@@ -166,7 +166,7 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 
 ### Step 1.5 — Mobile (Capacitor)
 
-- `apps/mobile`: Capacitor 8 iOS and Android projects using the client build as `webDir`. Prerequisites to check first: Node 22+, JDK 21, Xcode 26+. The native projects are committed as Capacitor generates them; `cap sync` copies the client build into them, outside git. iOS uses Swift Package Manager, Capacitor 8's default, so no CocoaPods.
+- `apps/mobile`: Capacitor 8 iOS and Android projects using the client build as `webDir`. Prerequisites to check first: Node 22+, JDK 21, Xcode 26+. The native projects are committed as Capacitor generates them, without its example tests (they assert the template's package name and `2 + 2`); `cap sync` copies the client build into them, outside git. iOS uses Swift Package Manager, Capacitor 8's default, so no CocoaPods.
 - System bars stay visible: the map runs edge to edge under them, and the UI keeps to the safe area as on the web. An immersive mode waits for the settings screen, like fullscreen on desktop. Both orientations, as on the web. Capacitor's default icons and splash screens stay until a release step brands the app.
 - CI: Android debug build on Linux, iOS simulator build on macOS; both jobs are required checks in the `main` ruleset.
 - No automated tests in this step beyond the CI builds. The agent verifies rendering by screenshots on the Android emulator (via `with-emulator`) and the iOS simulator, and tap selection on the Android emulator; the iOS simulator takes no injected taps without extra tools, so the owner taps there, verifies pinch zoom and, if a phone is at hand, real-device performance.
