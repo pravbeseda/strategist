@@ -11,11 +11,15 @@ const map = JSON.parse(
 test('the packaged app opens and draws the map', async () => {
   const app = await electron.launch({
     executablePath,
+    // Playwright turns the sandbox off on Linux unless asked; players run with it.
+    chromiumSandbox: true,
     args: [
       // Chromium's automatic software WebGL fallback is deprecated; GPU-less CI runners need it.
       '--enable-unsafe-swiftshader',
       '--use-angle=swiftshader',
       '--lang=en-US',
+      // A fresh profile: the machine's own one may hold a language chosen in the app.
+      `--user-data-dir=${test.info().outputPath('profile')}`,
     ],
   });
   try {
