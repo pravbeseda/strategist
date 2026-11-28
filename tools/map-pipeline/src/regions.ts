@@ -11,7 +11,7 @@ export interface RegionDefinition {
 
 /** Who owns what on the start map, where it differs from Natural Earth's `adm0_a3`. */
 export interface OwnershipOverrides {
-  /** Natural Earth entity → country, e.g. `KOS` → `SRB`, or `PSX` → its ISO code `PSE`. */
+  /** Natural Earth entity → country, e.g. `KOS` → `YUG`, or `PSX` → its ISO code `PSE`. */
   readonly countries: Readonly<Record<string, CountryId>>;
   /** Admin-1 unit → country, e.g. Crimea → `UKR`. Wins over `countries`. */
   readonly units: Readonly<Record<string, CountryId>>;

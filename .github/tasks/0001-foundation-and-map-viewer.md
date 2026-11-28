@@ -37,7 +37,7 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
   - `data/maps/<id>/map.json` — regions (ID, names per locale); this is the `MapData` the core loads.
   - `data/maps/<id>/geometry.topo.json` — one TopoJSON object per region keyed by `RegionId`, plus a non-playable background land layer; no country data; read only by `map-render`.
   - `data/scenarios/<id>/scenario.json` — countries (ID, names per locale, colour) and region ownership. No start date until turn logic needs one.
-- **IDs.** `RegionId` is a lowercase ASCII kebab-case slug without a country prefix (ownership changes across scenarios). `CountryId` is ISO 3166-1 alpha-3, or a former ISO 3166-3 code for a historical state.
+- **IDs.** `RegionId` is a lowercase ASCII kebab-case slug without a country prefix (ownership changes across scenarios). `CountryId` is an ISO 3166-1 alpha-3 code: a current one, or the withdrawn alpha-3 code of a historical state.
 - **Module layout and allowed imports:**
 
   ```
@@ -101,7 +101,7 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
 ### Starting scenario
 
 - **A stylised modern map.** It balances historical lands and the modern division; the game does not claim to show the modern political map. Ownership starts from the country codes of the Natural Earth units. The game's era and time span are not decided here: the scenario is replaceable data.
-- **Disputed territories** follow UN-recognised borders: Ukraine within its 1991 borders (Crimea and the four oblasts claimed by Russia → Ukraine); a united Cyprus; Transnistria → Moldova; Abkhazia and South Ossetia → Georgia; Golan Heights → Syria; West Bank and Gaza → Palestine (UN observer state); Kosovo → Yugoslavia (below).
+- **Disputed territories** follow UN-recognised borders: Ukraine within its 1991 borders (Crimea and the four oblasts claimed by Russia → Ukraine); a united Cyprus; Transnistria → Moldova; Abkhazia and South Ossetia → Georgia; Golan Heights → Syria; West Bank, Gaza and East Jerusalem → Palestine (UN observer state); Kosovo → Yugoslavia (below). The Golan Heights and East Jerusalem follow from the UN rule; the agent applied it, the owner did not decide them case by case.
 - **Merged into larger countries** (deliberate departures from the modern map, chosen by the owner):
   - **Yugoslavia** (`YUG`) = Slovenia, Croatia, Bosnia and Herzegovina, Serbia with Kosovo, Montenegro, North Macedonia;
   - **Czechoslovakia** (`CSK`) = Czechia and Slovakia;
@@ -109,11 +109,11 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
   - the south-west corner of the frame (Mauritania, plus the clipped pieces of Western Sahara and Mali) → Mauritania;
   - the clipped piece of Kazakhstan's Qostanay region, surrounded by Russia → Russia;
   - microstates and tiny UK territories → their neighbours (see Map).
-- **Country IDs:** ISO 3166-1 alpha-3, or the former ISO 3166-3 code of a historical state (`YUG`, `CSK`).
+- **Country IDs:** ISO 3166-1 alpha-3; a historical state keeps its withdrawn alpha-3 code (`YUG`, `CSK`). ISO 3166-3 codes are four letters (`YUCS`, `CSHH`) and are not used.
 - **Country colours** are computed by the pipeline: greedy colouring of the country adjacency graph from a fixed palette, so neighbours never share a colour.
 - Implementation, checked against Natural Earth 5.1.2 attributes:
   - **Ownership overrides** (scenario level), by entity (e.g. `KOS` → `YUG`, `CYN` → `CYP`, `PSX` → `PSE`) and by unit (Crimea and Sevastopol, listed under RUS → `UKR`; Qostanay → `RUS`).
-  - **Geometry patches** (map level): the Golan Heights, which exist only in the disputed-areas layer, cut out and attached to a Syrian region; the Cyprus buffer zone (CNM), which has no admin-1 units, taken from admin-0.
+  - **Geometry patches** (map level): the Golan Heights and East Jerusalem, taken from the disputed-areas layer and attached to a Syrian and the Palestinian region; the Cyprus buffer zone (CNM), which has no admin-1 units, taken from admin-0. Each patch is cut out of whatever units it overlapped (Natural Earth draws the Golan Heights inside Israel's Northern District, 1,194 km², and East Jerusalem inside its Jerusalem District, 67 km²).
   - Abkhazia, South Ossetia, Transnistria and the four oblasts are already listed under GEO, MDA and UKR: no override needed.
 
 ### Viewer
@@ -144,7 +144,7 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 - `tools/map-pipeline` runs on Node's type stripping (fallback `tsx`) and downloads Natural Earth `v5.1.2` with checksum verification into an ignored cache; raw geodata is not committed.
 - Owner checkpoint 1: the map frame and what lies inside it (done: see Map and Starting scenario).
 - Hand-written tables: the frame and non-playable land, regions (`id`, unit selectors, `en`/`ru` names), countries (`id`, `en`/`ru` names), ownership overrides, geometry patches.
-- Pipeline: project → clip to the frame → apply geometry patches → split off non-playable land → assign units to regions → resolve owners → dissolve into regions → simplify → colour countries → write `map.json`, `geometry.topo.json`, `scenario.json` and the SVG preview. The output is committed.
+- Pipeline: project → cut in the geometry patches → clip to the frame → split off non-playable land → assign units to regions → resolve owners → dissolve into regions → simplify → colour countries → write `map.json`, `geometry.topo.json`, `scenario.json` and the SVG preview. The output is committed.
 - Done when: the three test tiers pass and the owner has reviewed the region table against the SVG preview (owner checkpoint 2).
 
 ### Step 1.3 — Web map viewer
@@ -187,6 +187,5 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 ## Risks
 
 - **Mobile WebGL performance** is the main stack risk. First checked in a phone browser in step 1.3, then in the WebViews in step 1.5. The simplification tolerance is the first lever.
-- **Disputed-area geometry:** patches are needed only for the Golan Heights and the Cyprus buffer zone. Not yet verified: whether the Golan geometry overlaps an Israeli admin-1 district, which the patch would then have to cut out.
 - **WebGL in CI without a GPU:** Chromium's automatic software fallback is deprecated, hence the explicit SwiftShader flags. Not yet verified on the current Playwright Chromium and Electron on GitHub runners.
-- **Source consumption of workspace packages:** not yet verified with the Angular builder and with Node's type stripping through pnpm symlinks; fallbacks are listed under Architecture.
+- **Source consumption of workspace packages:** not yet verified with the Angular builder (Node's type stripping through pnpm symlinks works, checked in step 1.2); the fallback is listed under Architecture.
