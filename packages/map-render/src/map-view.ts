@@ -1,0 +1,278 @@
+import type { CountryId, RegionId } from '@strategist/core';
+import { Viewport } from 'pixi-viewport';
+import { Application, Container, FederatedPointerEvent, Graphics } from 'pixi.js';
+
+import {
+  borderLines,
+  decodeRegions,
+  dropFrameEdges,
+  frameOf,
+  hitTest,
+  interiorPoint,
+} from './geometry.ts';
+import type { BorderKind, Point, RegionShape, Topology } from './geometry.ts';
+import type { MapTheme } from './theme.ts';
+
+/** On-screen widths in CSS pixels, kept constant at every zoom level. */
+const LINE_WIDTH: Record<BorderKind, number> = { coast: 0.8, region: 0.7, country: 1.8 };
+const SELECTION_WIDTH = 2.5;
+/** How far from a region a tap still selects it, in CSS pixels. */
+const TAP_TOLERANCE = 12;
+const MAX_ZOOM = 40;
+
+export interface MapViewInput {
+  readonly topology: Topology;
+  readonly ownership: ReadonlyMap<RegionId, CountryId>;
+  readonly fills: ReadonlyMap<RegionId, string>;
+  readonly theme: MapTheme;
+}
+
+type Listener = (region: RegionId | undefined) => void;
+
+export interface MapView {
+  readonly regionCount: number;
+  setFills(fills: ReadonlyMap<RegionId, string>): void;
+  setOwnership(ownership: ReadonlyMap<RegionId, CountryId>): void;
+  setTheme(theme: MapTheme): void;
+  setSelection(region: RegionId | undefined): void;
+  onHover(listener: Listener): () => void;
+  onSelect(listener: Listener): () => void;
+  /** A point inside the region, in page coordinates — for tests that click on a region. */
+  regionScreenPoint(region: RegionId): Point | undefined;
+  destroy(): void;
+}
+
+/** Draws the map into `container` and handles pan, zoom, hover and selection. */
+export async function createMapView(container: HTMLElement, input: MapViewInput): Promise<MapView> {
+  let { ownership, fills, theme } = input;
+  const shapes = decodeRegions(input.topology, 'regions');
+  const backgroundShapes = decodeRegions(input.topology, 'background');
+  const frame = frameOf(input.topology);
+  const world = {
+    minX: frame.minX,
+    minY: frame.minY,
+    width: frame.maxX - frame.minX,
+    height: frame.maxY - frame.minY,
+  };
+
+  const app = new Application();
+  await app.init({
+    background: theme.outside,
+    resizeTo: container,
+    antialias: true,
+    autoDensity: true,
+    resolution: window.devicePixelRatio,
+  });
+  container.appendChild(app.canvas);
+
+  const viewport = new Viewport({
+    screenWidth: container.clientWidth,
+    screenHeight: container.clientHeight,
+    worldWidth: world.width,
+    worldHeight: world.height,
+    events: app.renderer.events,
+  });
+  app.stage.addChild(viewport);
+  // Map coordinates start wherever the projection puts them; the layer shifts them to the viewport's origin.
+  const layer = new Container();
+  layer.position.set(-world.minX, -world.minY);
+  viewport.addChild(layer);
+
+  const sea = new Graphics();
+  const background = new Graphics();
+  const regionFills = new Graphics();
+  const lines = { coast: new Graphics(), region: new Graphics(), country: new Graphics() };
+  const hoverLayer = new Graphics();
+  const selectionLayer = new Graphics();
+  layer.addChild(
+    sea,
+    background,
+    regionFills,
+    lines.coast,
+    lines.region,
+    lines.country,
+    hoverLayer,
+    selectionLayer,
+  );
+
+  let hovered: RegionId | undefined;
+  let selected: RegionId | undefined;
+  const hoverListeners = new Set<Listener>();
+  const selectListeners = new Set<Listener>();
+  const shapeOf = (id: RegionId | undefined) => shapes.find((shape) => shape.id === id);
+  const scale = () => viewport.scale.x;
+
+  const drawFills = () => {
+    sea.clear().rect(frame.minX, frame.minY, world.width, world.height).fill(theme.sea);
+    regionFills.clear();
+    for (const shape of shapes)
+      fillShape(regionFills, shape, fills.get(shape.id) ?? theme.background);
+    background.clear();
+    for (const shape of backgroundShapes) fillShape(background, shape, theme.background);
+  };
+  // Where the frame clipped land, its outline is a cut, not a coast.
+  const linesOf = (next: ReadonlyMap<RegionId, CountryId>) => {
+    const traced = borderLines(input.topology, next);
+    return { ...traced, coast: dropFrameEdges(traced.coast, frame) };
+  };
+  let borders = linesOf(ownership);
+  const drawLines = () => {
+    const colours: Record<BorderKind, string> = {
+      coast: theme.coast,
+      region: theme.regionBorder,
+      country: theme.countryBorder,
+    };
+    for (const kind of ['coast', 'region', 'country'] as const) {
+      strokeLines(lines[kind], borders[kind], LINE_WIDTH[kind] / scale(), colours[kind]);
+    }
+  };
+  const drawHighlight = (
+    target: Graphics,
+    region: RegionId | undefined,
+    colour: string,
+    alpha: number,
+    outline: boolean,
+  ) => {
+    target.clear();
+    const shape = shapeOf(region);
+    if (!shape) return;
+    // Holes are cut as in the fill: an enclave inside the region belongs to its neighbour.
+    fillShape(target, shape, { color: colour, alpha });
+    if (!outline) return;
+    for (const ring of shape.polygons.flat()) {
+      target.poly(ring).stroke({ width: SELECTION_WIDTH / scale(), color: colour });
+    }
+  };
+  const drawOverlays = () => {
+    drawHighlight(hoverLayer, hovered, theme.hover, 0.3, false);
+    drawHighlight(selectionLayer, selected, theme.selection, 0.15, true);
+  };
+  const drawAll = () => {
+    app.renderer.background.color = theme.outside;
+    drawFills();
+    drawLines();
+    drawOverlays();
+  };
+
+  // The map starts filling the screen; zooming out stops once the whole map fits. Re-creating
+  // clamp-zoom also lifts a zoom below the new minimum, so the range alone keeps the map in bounds.
+  const zoomRange = () => {
+    const horizontal = container.clientWidth / world.width;
+    const vertical = container.clientHeight / world.height;
+    const whole = Math.min(horizontal, vertical);
+    viewport.clampZoom({ minScale: whole, maxScale: whole * MAX_ZOOM });
+    return { whole, filled: Math.max(horizontal, vertical) };
+  };
+  viewport.drag().pinch().wheel().decelerate().clamp({ direction: 'all', underflow: 'center' });
+  let filled = zoomRange().filled;
+  viewport.setZoom(filled, true);
+  viewport.moveCenter(world.width / 2, world.height / 2);
+  drawAll();
+
+  // Line widths follow the zoom once it settles, so they stay constant on screen.
+  let redraw: ReturnType<typeof setTimeout> | undefined;
+  viewport.on('zoomed', () => {
+    clearTimeout(redraw);
+    redraw = setTimeout(() => {
+      drawLines();
+      drawOverlays();
+    }, 120);
+  });
+
+  viewport.on('clicked', (event) => {
+    const point = layer.toLocal(event.screen);
+    // A fingertip covers small regions; a mouse pointer is exact.
+    const tap = event.event instanceof FederatedPointerEvent && event.event.pointerType === 'touch';
+    const region = hitTest(shapes, point, tap ? TAP_TOLERANCE / scale() : 0);
+    for (const listener of selectListeners) listener(region);
+  });
+  viewport.on('pointermove', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    const region = hitTest(shapes, layer.toLocal(event.global), 0);
+    if (region === hovered) return;
+    hovered = region;
+    drawOverlays();
+    for (const listener of hoverListeners) listener(region);
+  });
+
+  // When the screen turns, a map the player has not zoomed fills the new screen again; a zoom
+  // the player chose is kept.
+  const resize = new ResizeObserver(() => {
+    // Resizing keeps the top-left corner in place; the player expects the centre to stay.
+    const centre = viewport.center;
+    const untouched = Math.abs(scale() - filled) <= filled * 1e-3;
+    viewport.resize(container.clientWidth, container.clientHeight, world.width, world.height);
+    filled = zoomRange().filled;
+    if (untouched) viewport.setZoom(filled);
+    viewport.moveCenter(centre);
+    // A zoom set inside the allowed range is not reported as `zoomed`, so redraw here.
+    drawLines();
+    drawOverlays();
+  });
+  resize.observe(container);
+
+  const subscribe = (listeners: Set<Listener>) => (listener: Listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+
+  return {
+    regionCount: shapes.length,
+    setFills(next) {
+      fills = next;
+      drawFills();
+    },
+    setOwnership(next) {
+      ownership = next;
+      borders = linesOf(ownership);
+      drawLines();
+    },
+    setTheme(next) {
+      theme = next;
+      drawAll();
+    },
+    setSelection(region) {
+      selected = region;
+      drawOverlays();
+    },
+    onHover: subscribe(hoverListeners),
+    onSelect: subscribe(selectListeners),
+    regionScreenPoint(region) {
+      const shape = shapeOf(region);
+      if (!shape) return undefined;
+      const point = layer.toGlobal(interiorPoint(shape));
+      const canvas = app.canvas.getBoundingClientRect();
+      return { x: canvas.left + point.x, y: canvas.top + point.y };
+    },
+    destroy() {
+      clearTimeout(redraw);
+      resize.disconnect();
+      app.destroy(true, { children: true });
+    },
+  };
+}
+
+function fillShape(
+  target: Graphics,
+  shape: RegionShape,
+  colour: string | { color: string; alpha: number },
+): void {
+  for (const [outer = [], ...holes] of shape.polygons) {
+    target.poly(outer).fill(colour);
+    for (const hole of holes) target.poly(hole).cut();
+  }
+}
+
+function strokeLines(
+  target: Graphics,
+  lines: readonly (readonly number[])[],
+  width: number,
+  colour: string,
+): void {
+  target.clear();
+  for (const line of lines) {
+    target.moveTo(line[0] ?? 0, line[1] ?? 0);
+    for (let i = 2; i + 1 < line.length; i += 2) target.lineTo(line[i] ?? 0, line[i + 1] ?? 0);
+  }
+  target.stroke({ width, color: colour, cap: 'round', join: 'round' });
+}

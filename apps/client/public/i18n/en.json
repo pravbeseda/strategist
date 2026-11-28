@@ -1,0 +1,15 @@
+{
+  "app": {
+    "loading": "Loading the map…",
+    "loadFailed": "The map could not be loaded."
+  },
+  "panel": {
+    "hint": "Select a region on the map"
+  },
+  "settings": {
+    "language": "Language",
+    "theme": "Theme",
+    "light": "Light theme",
+    "dark": "Dark theme"
+  }
+}

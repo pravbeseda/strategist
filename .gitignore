@@ -5,3 +5,7 @@ dist/
 *.log
 .env*
 .cache/
+.angular/
+apps/client/public/data/
+test-results/
+playwright-report/

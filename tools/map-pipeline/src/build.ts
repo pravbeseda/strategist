@@ -40,6 +40,7 @@ const PALETTE = [
 
 type Properties = Readonly<Record<string, unknown>>;
 type Topology = {
+  bbox?: number[];
   objects: Record<string, { geometries: (TopoRegion & { properties?: unknown })[] }>;
 };
 
@@ -129,6 +130,8 @@ const dissolved = await mapshaper.applyCommands(
   { 'regions.json': collection(regionUnits), 'background.json': collection(background) },
 );
 const topology = JSON.parse(text(dissolved['geometry.topo.json'])) as Topology;
+// The bbox carries the map frame rather than the extent of the land, which stops short of it.
+topology.bbox = [FRAME.west, FRAME.south, FRAME.east, FRAME.north];
 for (const object of Object.values(topology.objects)) {
   for (const geometry of object.geometries) delete geometry.properties;
 }

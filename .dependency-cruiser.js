@@ -9,9 +9,11 @@ export default {
     },
     {
       name: 'no-unresolvable',
+      comment:
+        'geojson and topojson-specification exist only as @types packages, which TypeScript checks.',
       severity: 'error',
       from: {},
-      to: { couldNotResolve: true },
+      to: { couldNotResolve: true, pathNot: '^(geojson|topojson-specification)$' },
     },
     {
       name: 'core-is-pure',
@@ -49,7 +51,7 @@ export default {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '^(coverage|dist)/' },
+    exclude: { path: '(^|/)(coverage|dist)/' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.base.json' },
     enhancedResolveOptions: {

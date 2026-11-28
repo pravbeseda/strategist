@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  borderLines,
+  classifyBorder,
+  decodeRegions,
+  dropFrameEdges,
+  frameOf,
+  hitTest,
+  interiorPoint,
+} from '../src/geometry.ts';
+import type { RegionShape } from '../src/geometry.ts';
+import { twoSquares } from './fixture.ts';
+
+describe('decodeRegions', () => {
+  it('turns the topology into flat rings in kilometres, with y pointing down', () => {
+    const [west] = decodeRegions(twoSquares, 'regions');
+
+    expect(west?.id).toBe('west');
+    expect(west?.bbox).toEqual({ minX: -1, minY: -1, maxX: 0, maxY: 0 });
+    expect(west?.polygons[0]?.[0]).toEqual([0, 0, 0, -1, -1, -1, -1, 0, 0, 0]);
+  });
+});
+
+describe('classifyBorder', () => {
+  const ownership = new Map([
+    ['brittany', 'FRA'],
+    ['normandy', 'FRA'],
+    ['flanders', 'BEL'],
+  ]);
+
+  it('tells coasts, borders inside a country and borders between countries apart', () => {
+    expect(classifyBorder('brittany', 'brittany', ownership)).toBe('coast');
+    expect(classifyBorder('brittany', 'normandy', ownership)).toBe('region');
+    expect(classifyBorder('normandy', 'flanders', ownership)).toBe('country');
+  });
+});
+
+describe('borderLines', () => {
+  it('draws a shared border between two countries as a country border', () => {
+    const lines = borderLines(
+      twoSquares,
+      new Map([
+        ['west', 'FRA'],
+        ['east', 'BEL'],
+      ]),
+    );
+
+    expect(lines.country).toEqual([[0, 0, 0, -1]]);
+    expect(lines.region).toEqual([]);
+    expect(lines.coast).toHaveLength(1);
+  });
+
+  it('draws it as a region border once both sides belong to one country', () => {
+    const lines = borderLines(
+      twoSquares,
+      new Map([
+        ['west', 'FRA'],
+        ['east', 'FRA'],
+      ]),
+    );
+
+    expect(lines.region).toEqual([[0, 0, 0, -1]]);
+    expect(lines.country).toEqual([]);
+  });
+});
+
+describe('frameOf', () => {
+  it('reads the map frame from the topology bbox, in world units', () => {
+    expect(frameOf({ ...twoSquares, bbox: [-1000, 0, 1000, 1000] })).toEqual({
+      minX: -1,
+      minY: -1,
+      maxX: 1,
+      maxY: 0,
+    });
+  });
+});
+
+describe('dropFrameEdges', () => {
+  const frame = { minX: 0, minY: 0, maxX: 10, maxY: 10 };
+
+  it('drops the stretches of a line that run along the frame, where land was clipped', () => {
+    // A coast that comes in from the frame's bottom edge, runs along it, and turns inland.
+    const line = [2, 10, 6, 10, 6, 5, 9, 5];
+
+    expect(dropFrameEdges([line], frame)).toEqual([[6, 10, 6, 5, 9, 5]]);
+  });
+
+  it('keeps lines that only touch the frame', () => {
+    expect(dropFrameEdges([[0, 5, 5, 5]], frame)).toEqual([[0, 5, 5, 5]]);
+  });
+});
+
+describe('hitTest', () => {
+  const shapes = decodeRegions(twoSquares, 'regions');
+
+  it('finds the region under a point', () => {
+    expect(hitTest(shapes, { x: -0.5, y: -0.5 }, 0)).toBe('west');
+    expect(hitTest(shapes, { x: 0.5, y: -0.5 }, 0)).toBe('east');
+  });
+
+  it('accepts a point near a region within the tolerance, and nothing beyond it', () => {
+    expect(hitTest(shapes, { x: 2, y: -0.5 }, 0.5)).toBeUndefined();
+    expect(hitTest(shapes, { x: 2, y: -0.5 }, 1.5)).toBe('east');
+  });
+});
+
+describe('interiorPoint', () => {
+  it('returns a point inside the region even when its box centre is outside', () => {
+    const lShape: RegionShape = {
+      id: 'l',
+      // An L: the bottom bar and the left column; the box centre (1.5, 1.5) is outside it.
+      polygons: [[[0, 0, 3, 0, 3, 1, 1, 1, 1, 3, 0, 3, 0, 0]]],
+      bbox: { minX: 0, minY: 0, maxX: 3, maxY: 3 },
+    };
+
+    expect(hitTest([lShape], interiorPoint(lShape), 0)).toBe('l');
+  });
+});

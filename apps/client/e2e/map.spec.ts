@@ -1,0 +1,57 @@
+import { readFileSync } from 'node:fs';
+
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+const map = JSON.parse(
+  readFileSync(new URL('../../../data/maps/europe/map.json', import.meta.url), 'utf8'),
+) as { regions: unknown[] };
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+declare global {
+  interface Window {
+    strategistMap?: { regionScreenPoint(region: string): Point | undefined };
+  }
+}
+
+async function pick(page: Page, region: string, isMobile: boolean): Promise<void> {
+  const point = await page.evaluate((id) => window.strategistMap?.regionScreenPoint(id), region);
+  if (!point) throw new Error(`region ${region} has no point on screen`);
+  if (isMobile) await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
+});
+
+test('draws every region and selects the one under a click or tap', async ({ page, isMobile }) => {
+  await expect(page.locator('app-map-host')).toHaveAttribute(
+    'data-region-count',
+    String(map.regions.length),
+  );
+
+  // Bohemia lies near the map's centre, so it is on screen in the starting view on any device.
+  await pick(page, 'bohemia', isMobile);
+
+  await expect(page.locator('app-region-panel')).toContainText('Bohemia');
+  await expect(page.locator('app-region-panel')).toContainText('Czechoslovakia');
+});
+
+test('switches the language and the theme', async ({ page, isMobile }) => {
+  await pick(page, 'bohemia', isMobile);
+
+  await page.locator('[data-language="ru"]').click();
+  await expect(page.locator('app-region-panel')).toContainText('Богемия');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+
+  await page.locator('[data-theme-choice="dark"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // The switch restyles the one map instead of creating another.
+  await expect(page.locator('app-map-host canvas')).toHaveCount(1);
+});
