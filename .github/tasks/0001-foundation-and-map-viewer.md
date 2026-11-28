@@ -118,7 +118,7 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
 
 ### Viewer
 
-- Pan and zoom: mouse drag and wheel; touch drag and pinch. The map starts filling the screen (the owner's choice after trying it on a phone); zooming out stops once the whole map fits.
+- Pan and zoom: mouse drag and wheel; touch drag and pinch. The map starts filling the screen (the owner's choice after trying it on a phone); zooming out stops once the whole map fits. When the screen turns, the centre stays; a map the player has not zoomed fills the new screen again, a zoom the player chose is kept.
 - Hover highlight on desktop; click or tap selects a region; a panel shows the region name and its country name. Tap hit-testing has a tolerance for small regions. This exercises the whole chain core → renderer hit-test → client store → Angular panel.
 - No labels on the map yet.
 - Languages: English and Russian from day one; English is the fallback. UI strings go through Transloco; region and country names live in the map and scenario data per locale, keyed by ID, independent of Angular.
@@ -179,7 +179,7 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
   - (c) contract tests on the committed output, run in CI without network: `loadWorld` passes on `map.json` + `scenario.json`; IDs match across the files.
 - **[1.3] Renderer (unit):** hit-testing returns the right region for points inside, near the edge within tolerance, in the sea and on background land; border classification marks country borders by ownership.
 - **[1.3] Client (component):** the panel shows the selected region and country names in `en` and `ru`; the preferences service starts from the system language and colour scheme, applies an explicit choice and restores it on the next start.
-- **[1.3] Smoke, web (Playwright):** waits for `data-map-ready`, checks `data-region-count`, clicks `regionScreenPoint` of a known region and expects its name in the panel; switches to RU and expects the Russian name; switches the theme and expects the map to stay ready.
+- **[1.3] Smoke, web (Playwright):** waits for `data-map-ready`, checks `data-region-count`, clicks `regionScreenPoint` of a known region and expects its name in the panel; switches to RU and expects the Russian name; switches the theme and expects the map to be restyled, not recreated (exactly one canvas).
 - **[1.4] Smoke, Electron (Playwright):** the packaged app opens and the map becomes ready.
 - **[1.5]** CI builds only; manual checks as described in the step.
 - **[all]** dependency-cruiser and coverage thresholds on every pull request.

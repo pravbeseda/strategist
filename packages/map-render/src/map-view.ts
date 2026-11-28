@@ -154,8 +154,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     drawOverlays();
   };
 
-  // The map starts filling the screen; zooming out stops once the whole map fits. Both follow
-  // the screen when it turns.
+  // The map starts filling the screen; zooming out stops once the whole map fits. Re-creating
+  // clamp-zoom also lifts a zoom below the new minimum, so the range alone keeps the map in bounds.
   const zoomRange = () => {
     const horizontal = container.clientWidth / world.width;
     const vertical = container.clientHeight / world.height;
@@ -164,7 +164,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     return { whole, filled: Math.max(horizontal, vertical) };
   };
   viewport.drag().pinch().wheel().decelerate().clamp({ direction: 'all', underflow: 'center' });
-  viewport.setZoom(zoomRange().filled, true);
+  let filled = zoomRange().filled;
+  viewport.setZoom(filled, true);
   viewport.moveCenter(world.width / 2, world.height / 2);
   drawAll();
 
@@ -194,11 +195,17 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     for (const listener of hoverListeners) listener(region);
   });
 
+  // When the screen turns, a map the player has not zoomed fills the new screen again; a zoom
+  // the player chose is kept.
   const resize = new ResizeObserver(() => {
+    // Resizing keeps the top-left corner in place; the player expects the centre to stay.
+    const centre = viewport.center;
+    const untouched = Math.abs(scale() - filled) <= filled * 1e-3;
     viewport.resize(container.clientWidth, container.clientHeight, world.width, world.height);
-    const { whole } = zoomRange();
-    if (scale() < whole) viewport.setZoom(whole, true);
-    // setZoom does not report a zoom that lands exactly on the new minimum, so redraw here.
+    filled = zoomRange().filled;
+    if (untouched) viewport.setZoom(filled);
+    viewport.moveCenter(centre);
+    // A zoom set inside the allowed range is not reported as `zoomed`, so redraw here.
     drawLines();
     drawOverlays();
   });
