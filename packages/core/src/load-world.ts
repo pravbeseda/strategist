@@ -67,7 +67,7 @@ interface Entries<T> {
 function parseEntries<T>(
   value: unknown,
   path: string,
-  kind: string,
+  kind: 'region' | 'country',
   parseItem: (value: unknown, path: string, issues: Issues) => Draft<T>,
   issues: Issues,
 ): Entries<T> | undefined {
