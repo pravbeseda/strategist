@@ -1,0 +1,691 @@
+{
+  "countries": [
+    {
+      "id": "ALB",
+      "names": {
+        "en": "Albania",
+        "ru": "Албания"
+      },
+      "color": "#d18a8a"
+    },
+    {
+      "id": "ARM",
+      "names": {
+        "en": "Armenia",
+        "ru": "Армения"
+      },
+      "color": "#9cbf7f"
+    },
+    {
+      "id": "AUT",
+      "names": {
+        "en": "Austria",
+        "ru": "Австрия"
+      },
+      "color": "#d9c96b"
+    },
+    {
+      "id": "AZE",
+      "names": {
+        "en": "Azerbaijan",
+        "ru": "Азербайджан"
+      },
+      "color": "#c99bc0"
+    },
+    {
+      "id": "BEL",
+      "names": {
+        "en": "Belgium",
+        "ru": "Бельгия"
+      },
+      "color": "#a891d1"
+    },
+    {
+      "id": "BGR",
+      "names": {
+        "en": "Bulgaria",
+        "ru": "Болгария"
+      },
+      "color": "#d18a8a"
+    },
+    {
+      "id": "BLR",
+      "names": {
+        "en": "Belarus",
+        "ru": "Беларусь"
+      },
+      "color": "#9cbf7f"
+    },
+    {
+      "id": "CHE",
+      "names": {
+        "en": "Switzerland",
+        "ru": "Швейцария"
+      },
+      "color": "#a891d1"
+    },
+    {
+      "id": "CSK",
+      "names": {
+        "en": "Czechoslovakia",
+        "ru": "Чехословакия"
+      },
+      "color": "#d9a066"
+    },
+    {
+      "id": "CYP",
+      "names": {
+        "en": "Cyprus",
+        "ru": "Кипр"
+      },
+      "color": "#9cbf7f"
+    },
+    {
+      "id": "DEU",
+      "names": {
+        "en": "Germany",
+        "ru": "Германия"
+      },
+      "color": "#9cbf7f"
+    },
+    {
+      "id": "DNK",
+      "names": {
+        "en": "Denmark",
+        "ru": "Дания"
+      },
+      "color": "#a891d1"
+    },
+    {
+      "id": "DZA",
+      "names": {
+        "en": "Algeria",
+        "ru": "Алжир"
+      },
+      "color": "#7fa8d1"
+    },
+    {
+      "id": "EGY",
+      "names": {
+        "en": "Egypt",
+        "ru": "Египет"
+      },
+      "color": "#9cbf7f"
+    },
+    {
+      "id": "ESP",
+      "names": {
+        "en": "Spain",
+        "ru": "Испания"
+      },
+      "color": "#d9c96b"
+    },
+    {
+      "id": "EST",
+      "names": {
+        "en": "Estonia",
+        "ru": "Эстония"
+      },
+      "color": "#a891d1"
+    },
+    {
+      "id": "FIN",
+      "names": {
+        "en": "Finland",
+        "ru": "Финляндия"
+      },
+      "color": "#74b8aa"
+    },
+    {
+      "id": "FRA",
+      "names": {
+        "en": "France",
+        "ru": "Франция"
+      },
+      "color": "#7fa8d1"
+    },
+    {
+      "id": "GBR",
+      "names": {
+        "en": "United Kingdom",
+        "ru": "Великобритания"
+      },
+      "color": "#d9c96b"
+    },
+    {
+      "id": "GEO",
+      "names": {
+        "en": "Georgia",
+        "ru": "Грузия"
+      },
+      "color": "#d9c96b"
+    },
+    {
+      "id": "GRC",
+      "names": {
+        "en": "Greece",
+        "ru": "Греция"
+      },
+      "color": "#74b8aa"
+    },
+    {
+      "id": "HUN",
+      "names": {
+        "en": "Hungary",
+        "ru": "Венгрия"
+      },
+      "color": "#74b8aa"
+    },
+    {
+      "id": "IRL",
+      "names": {
+        "en": "Ireland",
+        "ru": "Ирландия"
+      },
+      "color": "#74b8aa"
+    },
+    {
+      "id": "IRN",
+      "names": {
+        "en": "Iran",
+        "ru": "Иран"
+      },
+      "color": "#d9a066"
+    },
+    {
+      "id": "IRQ",
+      "names": {
+        "en": "Iraq",
+        "ru": "Ирак"
+      },
+      "color": "#d18a8a"
+    },
+    {
+      "id": "ISL",
+      "names": {
+        "en": "Iceland",
+        "ru": "Исландия"
+      },
+      "color": "#7fa8d1"
+    },
+    {
+      "id": "ISR",
+      "names": {
+        "en": "Israel",
+        "ru": "Израиль"
+      },
+      "color": "#a891d1"
+    },
+    {
+      "id": "ITA",
+      "names": {
+        "en": "Italy",
+        "ru": "Италия"
+      },
+      "color": "#c99bc0"
+    },
+    {
+      "id": "JOR",
+      "names": {
+        "en": "Jordan",
+        "ru": "Иордания"
+      },
+      "color": "#d9c96b"
+    },
+    {
+      "id": "KAZ",
+      "names": {
+        "en": "Kazakhstan",
+        "ru": "Казахстан"
+      },
+      "color": "#c99bc0"
+    },
+    {
+      "id": "LBN",
+      "names": {
+        "en": "Lebanon",
+        "ru": "Ливан"
+      },
+      "color": "#d9c96b"
+    },
+    {
+      "id": "LBY",
+      "names": {
+        "en": "Libya",
+        "ru": "Ливия"
+      },
+      "color": "#c99bc0"
+    },
+    {
+      "id": "LTU",
+      "names": {
+        "en": "Lithuania",
+        "ru": "Литва"
+      },
+      "color": "#7fa8d1"
+    },
+    {
+      "id": "LVA",
+      "names": {
+        "en": "Latvia",
+        "ru": "Латвия"
+      },
+      "color": "#d18a8a"
+    },
+    {
+      "id": "MAR",
+      "names": {
+        "en": "Morocco",
+        "ru": "Марокко"
+      },
+      "color": "#d9a066"
+    },
+    {
+      "id": "MDA",
+      "names": {
+        "en": "Moldova",
+        "ru": "Молдова"
+      },
+      "color": "#74b8aa"
+    },
+    {
+      "id": "MRT",
+      "names": {
+        "en": "Mauritania",
+        "ru": "Мавритания"
+      },
+      "color": "#c99bc0"
+    },
+    {
+      "id": "NLD",
+      "names": {
+        "en": "Netherlands",
+        "ru": "Нидерланды"
+      },
+      "color": "#d9a066"
+    },
+    {
+      "id": "NOR",
+      "names": {
+        "en": "Norway",
+        "ru": "Норвегия"
+      },
+      "color": "#9cbf7f"
+    },
+    {
+      "id": "POL",
+      "names": {
+        "en": "Poland",
+        "ru": "Польша"
+      },
+      "color": "#74b8aa"
+    },
+    {
+      "id": "PRT",
+      "names": {
+        "en": "Portugal",
+        "ru": "Португалия"
+      },
+      "color": "#d9a066"
+    },
+    {
+      "id": "PSE",
+      "names": {
+        "en": "Palestine",
+        "ru": "Палестина"
+      },
+      "color": "#7fa8d1"
+    },
+    {
+      "id": "ROU",
+      "names": {
+        "en": "Romania",
+        "ru": "Румыния"
+      },
+      "color": "#c99bc0"
+    },
+    {
+      "id": "RUS",
+      "names": {
+        "en": "Russia",
+        "ru": "Россия"
+      },
+      "color": "#d9a066"
+    },
+    {
+      "id": "SAU",
+      "names": {
+        "en": "Saudi Arabia",
+        "ru": "Саудовская Аравия"
+      },
+      "color": "#9cbf7f"
+    },
+    {
+      "id": "SWE",
+      "names": {
+        "en": "Sweden",
+        "ru": "Швеция"
+      },
+      "color": "#7fa8d1"
+    },
+    {
+      "id": "SYR",
+      "names": {
+        "en": "Syria",
+        "ru": "Сирия"
+      },
+      "color": "#d9a066"
+    },
+    {
+      "id": "TUN",
+      "names": {
+        "en": "Tunisia",
+        "ru": "Тунис"
+      },
+      "color": "#d18a8a"
+    },
+    {
+      "id": "TUR",
+      "names": {
+        "en": "Turkey",
+        "ru": "Турция"
+      },
+      "color": "#7fa8d1"
+    },
+    {
+      "id": "UKR",
+      "names": {
+        "en": "Ukraine",
+        "ru": "Украина"
+      },
+      "color": "#d18a8a"
+    },
+    {
+      "id": "YUG",
+      "names": {
+        "en": "Yugoslavia",
+        "ru": "Югославия"
+      },
+      "color": "#a891d1"
+    }
+  ],
+  "ownership": {
+    "cyprus": "CYP",
+    "israel": "ISR",
+    "palestine": "PSE",
+    "lebanon": "LBN",
+    "damascus": "SYR",
+    "marrakesh": "MAR",
+    "northern-mauritania": "MRT",
+    "siveria": "UKR",
+    "polesia": "BLR",
+    "volhynia": "UKR",
+    "kyiv": "UKR",
+    "orontes": "SYR",
+    "vitebsk": "BLR",
+    "aukstaitija": "LTU",
+    "vilnius-region": "LTU",
+    "black-ruthenia": "BLR",
+    "bohemia": "CSK",
+    "saxony": "DEU",
+    "bavaria": "DEU",
+    "south-estonia": "EST",
+    "vidzeme": "LVA",
+    "novgorod": "RUS",
+    "latgale": "LVA",
+    "semigallia": "LVA",
+    "samogitia": "LTU",
+    "courland": "LVA",
+    "northern-norway": "NOR",
+    "upper-norrland": "SWE",
+    "norrland": "SWE",
+    "trondelag": "NOR",
+    "eastern-norway": "NOR",
+    "svealand": "SWE",
+    "gotaland": "SWE",
+    "lapland": "FIN",
+    "palatinate": "DEU",
+    "wallonia": "BEL",
+    "picardy": "FRA",
+    "flanders": "BEL",
+    "champagne": "FRA",
+    "lorraine": "FRA",
+    "kuban": "RUS",
+    "abkhazia": "GEO",
+    "north-caucasus": "RUS",
+    "western-georgia": "GEO",
+    "kartli": "GEO",
+    "kakheti": "GEO",
+    "vardar-macedonia": "YUG",
+    "northern-albania": "ALB",
+    "southern-albania": "ALB",
+    "ganja": "AZE",
+    "kosovo": "YUG",
+    "erzurum": "TUR",
+    "pontus": "TUR",
+    "seville": "ESP",
+    "rif": "MAR",
+    "armenia": "ARM",
+    "schleswig-holstein": "DEU",
+    "jutland": "DNK",
+    "tripolitania": "LBY",
+    "southern-tunisia": "TUN",
+    "nakhchivan": "AZE",
+    "banat": "ROU",
+    "great-plain": "HUN",
+    "western-slovakia": "CSK",
+    "silesia": "POL",
+    "lesser-poland": "POL",
+    "eastern-slovakia": "CSK",
+    "donegal": "IRL",
+    "northern-ireland": "GBR",
+    "connacht": "IRL",
+    "leinster": "IRL",
+    "moravia": "CSK",
+    "czech-silesia": "CSK",
+    "greek-macedonia": "GRC",
+    "epirus": "GRC",
+    "eastern-galicia": "UKR",
+    "lower-austria": "AUT",
+    "upper-austria": "AUT",
+    "iraqi-kurdistan": "IRQ",
+    "upper-mesopotamia": "TUR",
+    "van": "TUR",
+    "transdanubia": "HUN",
+    "piedmont": "ITA",
+    "romandy": "CHE",
+    "eastern-switzerland": "CHE",
+    "lombardy": "ITA",
+    "south-tyrol": "ITA",
+    "tyrol": "AUT",
+    "iranian-azerbaijan": "IRN",
+    "masovia": "POL",
+    "warmia-masuria": "POL",
+    "frisia": "NLD",
+    "lower-saxony": "DEU",
+    "guelders": "NLD",
+    "westphalia": "DEU",
+    "brabant": "NLD",
+    "provence": "FRA",
+    "dauphine": "FRA",
+    "savoy": "FRA",
+    "karelia": "RUS",
+    "ostrobothnia": "FIN",
+    "savonia": "FIN",
+    "petersburg": "RUS",
+    "uusimaa": "FIN",
+    "shirvan": "AZE",
+    "vojvodina": "YUG",
+    "croatia-proper": "YUG",
+    "slavonia": "YUG",
+    "carniola": "YUG",
+    "istria": "YUG",
+    "lower-styria": "YUG",
+    "nejd": "SAU",
+    "upper-thrace": "BGR",
+    "eastern-thrace": "TUR",
+    "granada": "ESP",
+    "emilia": "ITA",
+    "marche": "ITA",
+    "basra": "IRQ",
+    "venetia": "ITA",
+    "inner-austria": "AUT",
+    "saoura": "DZA",
+    "aquitaine": "FRA",
+    "basque-country": "ESP",
+    "aragon": "ESP",
+    "toulousain": "FRA",
+    "catalonia": "ESP",
+    "languedoc": "FRA",
+    "southern-serbia": "YUG",
+    "moesia": "BGR",
+    "sumadija": "YUG",
+    "sofia": "BGR",
+    "dalmatia": "YUG",
+    "montenegro": "YUG",
+    "herzegovina": "YUG",
+    "swabia": "DEU",
+    "central-switzerland": "CHE",
+    "alsace": "FRA",
+    "franche-comte": "FRA",
+    "lyonnais": "FRA",
+    "extremadura": "ESP",
+    "alentejo": "PRT",
+    "bosnia": "YUG",
+    "central-hungary": "HUN",
+    "greater-poland": "POL",
+    "brandenburg": "DEU",
+    "pomerania": "POL",
+    "mecklenburg": "DEU",
+    "oltenia": "ROU",
+    "southern-dobruja": "BGR",
+    "muntenia": "ROU",
+    "northern-dobruja": "ROU",
+    "western-thrace": "GRC",
+    "moldavia": "ROU",
+    "moldova": "MDA",
+    "podolia": "UKR",
+    "southern-ukraine": "UKR",
+    "lublin": "POL",
+    "kaliningrad": "RUS",
+    "smolensk": "RUS",
+    "mogilev": "BLR",
+    "chernozemye": "RUS",
+    "sloboda-ukraine": "UKR",
+    "donbas": "UKR",
+    "don": "RUS",
+    "arran": "AZE",
+    "jazira": "SYR",
+    "aleppo": "SYR",
+    "cilicia": "TUR",
+    "zagros": "IRN",
+    "mosul": "IRQ",
+    "baghdad": "IRQ",
+    "northern-jordan": "JOR",
+    "southern-jordan": "JOR",
+    "mangyshlak": "KAZ",
+    "aktobe": "KAZ",
+    "yugra": "RUS",
+    "urals": "RUS",
+    "southern-urals": "RUS",
+    "west-kazakhstan": "KAZ",
+    "lower-volga": "RUS",
+    "sinai": "EGY",
+    "jawf": "SAU",
+    "anbar": "IRQ",
+    "grand-erg": "DZA",
+    "eastern-desert": "EGY",
+    "fes": "MAR",
+    "northern-tunisia": "TUN",
+    "constantine": "DZA",
+    "sahel": "TUN",
+    "cyrenaica": "LBY",
+    "western-desert": "EGY",
+    "middle-egypt": "EGY",
+    "fezzan": "LBY",
+    "estland": "EST",
+    "latium": "ITA",
+    "high-plateaus": "DZA",
+    "oranie": "DZA",
+    "crimea": "UKR",
+    "galicia": "ESP",
+    "northern-portugal": "PRT",
+    "beira": "PRT",
+    "leon": "ESP",
+    "wales": "GBR",
+    "north-west-england": "GBR",
+    "midlands": "GBR",
+    "west-country": "GBR",
+    "scottish-lowlands": "GBR",
+    "northumbria": "GBR",
+    "sirtica": "LBY",
+    "kabylia": "DZA",
+    "algiers": "DZA",
+    "atlantic-morocco": "MAR",
+    "northern-hejaz": "SAU",
+    "nile-delta": "EGY",
+    "munster": "IRL",
+    "zaporizhzhia": "UKR",
+    "bithynia": "TUR",
+    "yorkshire": "GBR",
+    "east-anglia": "GBR",
+    "south-east-england": "GBR",
+    "scottish-highlands": "GBR",
+    "iceland": "ISL",
+    "pomorye": "RUS",
+    "finland-proper": "FIN",
+    "scania": "SWE",
+    "western-norway": "NOR",
+    "paphlagonia": "TUR",
+    "ionia": "TUR",
+    "pamphylia": "TUR",
+    "thessaly": "GRC",
+    "central-greece": "GRC",
+    "peloponnese": "GRC",
+    "abruzzo": "ITA",
+    "apulia": "ITA",
+    "calabria": "ITA",
+    "campania": "ITA",
+    "tuscany": "ITA",
+    "valencia": "ESP",
+    "lisbon": "PRT",
+    "asturias": "ESP",
+    "poitou": "FRA",
+    "anjou": "FRA",
+    "brittany": "FRA",
+    "normandy": "FRA",
+    "holland": "NLD",
+    "crete": "GRC",
+    "aegean-islands": "GRC",
+    "sicily": "ITA",
+    "balearic-islands": "ESP",
+    "sardinia": "ITA",
+    "corsica": "FRA",
+    "zealand": "DNK",
+    "faroe-islands": "DNK",
+    "poltava": "UKR",
+    "galatia": "TUR",
+    "cappadocia": "TUR",
+    "new-castile": "ESP",
+    "old-castile": "ESP",
+    "transylvania": "ROU",
+    "hesse": "DEU",
+    "thuringia": "DEU",
+    "anhalt": "DEU",
+    "minsk": "BLR",
+    "lycaonia": "TUR",
+    "upper-euphrates": "TUR",
+    "middle-volga": "RUS",
+    "nizhny-novgorod": "RUS",
+    "moscow": "RUS",
+    "upper-volga": "RUS",
+    "vyatka": "RUS",
+    "komi": "RUS",
+    "perm": "RUS",
+    "tavastia": "FIN",
+    "auvergne": "FRA",
+    "orleanais": "FRA",
+    "ile-de-france": "FRA",
+    "burgundy": "FRA"
+  }
+}
