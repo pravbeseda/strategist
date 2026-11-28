@@ -1,7 +1,8 @@
 {
   "app": {
     "loading": "Loading the map…",
-    "loadFailed": "The map could not be loaded."
+    "loadFailed": "The map could not be loaded.",
+    "mapUnavailable": "The map cannot be shown on this device."
   },
   "panel": {
     "hint": "Select a region on the map"

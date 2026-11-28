@@ -2,11 +2,14 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  ErrorHandler,
+  InjectionToken,
   afterNextRender,
   computed,
   effect,
   inject,
   isDevMode,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -17,6 +20,11 @@ import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
 import { WorldStore } from './world';
 
+/** Starts the renderer; a token so that component tests can replace PixiJS. */
+export const CREATE_MAP_VIEW = new InjectionToken<typeof createMapView>('create map view', {
+  factory: () => createMapView,
+});
+
 declare global {
   interface Window {
     /** Installed in development builds only, for the smoke tests. */
@@ -26,7 +34,8 @@ declare global {
 
 /**
  * Hosts the PixiJS map. The renderer knows nothing about Angular: this component feeds it signals
- * and turns its events back into signals. `data-map-ready` appears once the first frame is drawn.
+ * and turns its events back into signals. `data-map-ready` appears once the first frame is drawn;
+ * `failed` fires when the renderer cannot start.
  */
 @Component({
   selector: 'app-map-host',
@@ -49,6 +58,10 @@ export class MapHost {
   private readonly selection = inject(SelectionStore);
   private readonly preferences = inject(Preferences);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly createMapView = inject(CREATE_MAP_VIEW);
+  private readonly errorHandler = inject(ErrorHandler);
+
+  readonly failed = output();
 
   protected readonly view = signal<MapView | undefined>(undefined);
   protected readonly ready = signal(false);
@@ -72,24 +85,32 @@ export class MapHost {
         const colour = world.countries.get(owner)?.color;
         if (colour) fills.set(region, colour);
       }
-      void createMapView(this.element, {
+      this.createMapView(this.element, {
         topology,
         ownership: world.ownership,
         fills,
         // Untracked: a theme switch during start-up must not create a second view.
         theme: untracked(this.mapTheme),
-      }).then((view) => {
-        view.onSelect((region) => {
-          this.selection.selected.set(region);
-        });
-        this.view.set(view);
-        if (isDevMode()) {
-          window.strategistMap = { regionScreenPoint: (region) => view.regionScreenPoint(region) };
-        }
-        requestAnimationFrame(() => {
-          this.ready.set(true);
-        });
-      });
+      }).then(
+        (view) => {
+          view.onSelect((region) => {
+            this.selection.selected.set(region);
+          });
+          this.view.set(view);
+          if (isDevMode()) {
+            window.strategistMap = {
+              regionScreenPoint: (region) => view.regionScreenPoint(region),
+            };
+          }
+          requestAnimationFrame(() => {
+            this.ready.set(true);
+          });
+        },
+        (error: unknown) => {
+          this.errorHandler.handleError(error);
+          this.failed.emit();
+        },
+      );
     });
 
     effect(() => {
