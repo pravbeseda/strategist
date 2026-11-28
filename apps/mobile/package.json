@@ -1,0 +1,21 @@
+{
+  "name": "@strategist/mobile",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "sync": "pnpm --filter @strategist/client build && cap sync",
+    "build:android": "pnpm run sync && cd android && ./gradlew assembleDebug",
+    "build:ios": "pnpm run sync && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/DerivedData CODE_SIGNING_ALLOWED=NO build",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "typescript": "catalog:"
+  }
+}
