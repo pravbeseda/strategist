@@ -7,7 +7,7 @@ export type LocalizedNames = Readonly<Record<Locale, string>>;
 /** Lowercase ASCII kebab-case slug without a country prefix, e.g. `brittany`. */
 export type RegionId = string;
 
-/** ISO 3166-1 alpha-3 code, e.g. `FRA`. */
+/** ISO 3166 alpha-3 code: a current one (`FRA`) or the former code of a historical state (`YUG`). */
 export type CountryId = string;
 
 export interface Region {

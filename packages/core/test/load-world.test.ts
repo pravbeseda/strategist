@@ -98,7 +98,7 @@ describe('loadWorld', () => {
 
     expect(issuesOf(badMap, badScenario)).toEqual([
       'map.regions[0].id: expected a kebab-case slug, got "Brittany"',
-      'scenario.countries[0].id: expected an ISO 3166-1 alpha-3 code, got "fra"',
+      'scenario.countries[0].id: expected an ISO 3166 alpha-3 code, got "fra"',
       'scenario.countries[0].color: expected a #rrggbb colour, got "red"',
     ]);
   });
