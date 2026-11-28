@@ -56,6 +56,11 @@ const failOn = (issues: readonly string[]) => {
   if (issues.length > 0)
     throw new Error(`The Europe map has ${String(issues.length)} issues:\n${issues.join('\n')}`);
 };
+const must = <T>(value: T | undefined, what: string): T => {
+  if (value === undefined) throw new Error(`The Europe map lacks ${what}`);
+  return value;
+};
+const frameBbox = [FRAME.west, FRAME.south, FRAME.east, FRAME.north].join(',');
 
 const [provinces, countries, disputedAreas] = await Promise.all([
   read(SOURCES.provinces),
@@ -72,7 +77,7 @@ const clipped = await mapshaper.applyCommands(
     `-proj ${PROJECTION} target=*`,
     '-erase target=provinces source=patches',
     '-merge-layers target=provinces,patches name=units force',
-    `-clip bbox=${[FRAME.west, FRAME.south, FRAME.east, FRAME.north].join(',')} target=units`,
+    `-clip bbox=${frameBbox} target=units`,
     '-filter-fields adm1_code,adm0_a3,name,region target=units',
     '-o format=geojson units.json',
   ].join(' '),
@@ -137,7 +142,10 @@ failOn(colourIssues);
 
 const map: MapData = { regions: REGIONS.map(({ id, names }) => ({ id, names })) };
 const scenario: Scenario = {
-  countries: COUNTRIES.map((country) => ({ ...country, color: colours[country.id] ?? '#000000' })),
+  countries: COUNTRIES.map((country) => ({
+    ...country,
+    color: must(colours[country.id], `a colour for ${country.id}`),
+  })),
   ownership,
 };
 loadWorld(map, scenario);
@@ -154,11 +162,11 @@ failOn(
 const previewRegions = JSON.parse(text(dissolved['preview-regions.json'])) as FeatureCollection<{
   region: RegionId;
 }>;
-const ownerOf = (region: RegionId): CountryId => ownership[region] ?? '';
+const ownerOf = (region: RegionId): CountryId => must(ownership[region], `an owner for ${region}`);
 const preview = await mapshaper.applyCommands(
   [
     '-i regions.json background.json combine-files',
-    `-rectangle bbox=${[FRAME.west, FRAME.south, FRAME.east, FRAME.north].join(',')} name=sea`,
+    `-rectangle bbox=${frameBbox} name=sea`,
     '-style target=sea fill=#b8d4e3',
     '-style target=background fill=#d9d4c7 stroke=#c4bcaa stroke-width=0.4',
     '-innerlines target=regions + name=region-lines',
