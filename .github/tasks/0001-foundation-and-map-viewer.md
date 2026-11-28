@@ -189,4 +189,4 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 ## Risks
 
 - **Mobile WebGL performance** is the main stack risk. First checked in a phone browser in step 1.3, then in the WebViews in step 1.5. The simplification tolerance is the first lever.
-- **WebGL in CI without a GPU:** Chromium's automatic software fallback is deprecated, hence the explicit SwiftShader flags. Not yet verified on the current Playwright Chromium and Electron on GitHub runners.
+- **WebGL in CI without a GPU:** Chromium's automatic software fallback is deprecated, hence the explicit SwiftShader flags. With them the smoke tests pass on GitHub's runners: Playwright Chromium on Linux, Electron on Linux, macOS and Windows. They do not check which renderer PixiJS picked, and PixiJS falls back to its canvas renderer when WebGL is missing, so a green smoke test does not by itself prove WebGL.
