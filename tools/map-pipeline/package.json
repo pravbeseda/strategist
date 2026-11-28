@@ -1,0 +1,18 @@
+{
+  "name": "@strategist/map-pipeline",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build": "node src/build.ts",
+    "typecheck": "tsc -p . && tsc -p test"
+  },
+  "dependencies": {
+    "@strategist/core": "workspace:*",
+    "mapshaper": "^0.8.12"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.8",
+    "typescript": "catalog:"
+  }
+}
