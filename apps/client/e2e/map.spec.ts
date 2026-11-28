@@ -51,5 +51,6 @@ test('switches the language and the theme', async ({ page, isMobile }) => {
 
   await page.locator('[data-theme-choice="dark"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached();
+  // The switch restyles the one map instead of creating another.
+  await expect(page.locator('app-map-host canvas')).toHaveCount(1);
 });

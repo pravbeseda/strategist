@@ -48,16 +48,16 @@ export function decodeRegions(topology: Topology, object: 'regions' | 'backgroun
 export function classifyBorder(
   a: RegionId,
   b: RegionId,
-  ownership: Readonly<Record<RegionId, CountryId>>,
+  ownership: ReadonlyMap<RegionId, CountryId>,
 ): BorderKind {
   if (a === b) return 'coast';
-  return ownership[a] === ownership[b] ? 'region' : 'country';
+  return ownership.get(a) === ownership.get(b) ? 'region' : 'country';
 }
 
 /** The coastline, region borders and country borders as flat polylines in world units. */
 export function borderLines(
   topology: Topology,
-  ownership: Readonly<Record<RegionId, CountryId>>,
+  ownership: ReadonlyMap<RegionId, CountryId>,
 ): Record<BorderKind, number[][]> {
   const lines = (kind: BorderKind) =>
     mesh(

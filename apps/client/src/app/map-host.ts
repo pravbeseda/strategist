@@ -8,6 +8,7 @@ import {
   inject,
   isDevMode,
   signal,
+  untracked,
 } from '@angular/core';
 import { createMapView, DARK_THEME, LIGHT_THEME } from '@strategist/map-render';
 import type { MapView, Point } from '@strategist/map-render';
@@ -73,9 +74,10 @@ export class MapHost {
       }
       void createMapView(this.element, {
         topology,
-        ownership: Object.fromEntries(world.ownership),
+        ownership: world.ownership,
         fills,
-        theme: this.mapTheme(),
+        // Untracked: a theme switch during start-up must not create a second view.
+        theme: untracked(this.mapTheme),
       }).then((view) => {
         view.onSelect((region) => {
           this.selection.selected.set(region);

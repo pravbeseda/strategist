@@ -23,7 +23,11 @@ describe('decodeRegions', () => {
 });
 
 describe('classifyBorder', () => {
-  const ownership = { brittany: 'FRA', normandy: 'FRA', flanders: 'BEL' };
+  const ownership = new Map([
+    ['brittany', 'FRA'],
+    ['normandy', 'FRA'],
+    ['flanders', 'BEL'],
+  ]);
 
   it('tells coasts, borders inside a country and borders between countries apart', () => {
     expect(classifyBorder('brittany', 'brittany', ownership)).toBe('coast');
@@ -34,7 +38,13 @@ describe('classifyBorder', () => {
 
 describe('borderLines', () => {
   it('draws a shared border between two countries as a country border', () => {
-    const lines = borderLines(twoSquares, { west: 'FRA', east: 'BEL' });
+    const lines = borderLines(
+      twoSquares,
+      new Map([
+        ['west', 'FRA'],
+        ['east', 'BEL'],
+      ]),
+    );
 
     expect(lines.country).toEqual([[0, 0, 0, -1]]);
     expect(lines.region).toEqual([]);
@@ -42,7 +52,13 @@ describe('borderLines', () => {
   });
 
   it('draws it as a region border once both sides belong to one country', () => {
-    const lines = borderLines(twoSquares, { west: 'FRA', east: 'FRA' });
+    const lines = borderLines(
+      twoSquares,
+      new Map([
+        ['west', 'FRA'],
+        ['east', 'FRA'],
+      ]),
+    );
 
     expect(lines.region).toEqual([[0, 0, 0, -1]]);
     expect(lines.country).toEqual([]);

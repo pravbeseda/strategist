@@ -1,6 +1,6 @@
 import type { CountryId, RegionId } from '@strategist/core';
 import { Viewport } from 'pixi-viewport';
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, FederatedPointerEvent, Graphics } from 'pixi.js';
 
 import {
   borderLines,
@@ -22,7 +22,7 @@ const MAX_ZOOM = 40;
 
 export interface MapViewInput {
   readonly topology: Topology;
-  readonly ownership: Readonly<Record<RegionId, CountryId>>;
+  readonly ownership: ReadonlyMap<RegionId, CountryId>;
   readonly fills: ReadonlyMap<RegionId, string>;
   readonly theme: MapTheme;
 }
@@ -32,7 +32,7 @@ type Listener = (region: RegionId | undefined) => void;
 export interface MapView {
   readonly regionCount: number;
   setFills(fills: ReadonlyMap<RegionId, string>): void;
-  setOwnership(ownership: Readonly<Record<RegionId, CountryId>>): void;
+  setOwnership(ownership: ReadonlyMap<RegionId, CountryId>): void;
   setTheme(theme: MapTheme): void;
   setSelection(region: RegionId | undefined): void;
   onHover(listener: Listener): () => void;
@@ -111,7 +111,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     for (const shape of backgroundShapes) fillShape(background, shape, theme.background);
   };
   // Where the frame clipped land, its outline is a cut, not a coast.
-  const linesOf = (next: Readonly<Record<RegionId, CountryId>>) => {
+  const linesOf = (next: ReadonlyMap<RegionId, CountryId>) => {
     const traced = borderLines(input.topology, next);
     return { ...traced, coast: dropFrameEdges(traced.coast, frame) };
   };
@@ -136,9 +136,11 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     target.clear();
     const shape = shapeOf(region);
     if (!shape) return;
-    for (const [outer = []] of shape.polygons) {
-      target.poly(outer).fill({ color: colour, alpha });
-      if (outline) target.poly(outer).stroke({ width: SELECTION_WIDTH / scale(), color: colour });
+    // Holes are cut as in the fill: an enclave inside the region belongs to its neighbour.
+    fillShape(target, shape, { color: colour, alpha });
+    if (!outline) return;
+    for (const ring of shape.polygons.flat()) {
+      target.poly(ring).stroke({ width: SELECTION_WIDTH / scale(), color: colour });
     }
   };
   const drawOverlays = () => {
@@ -178,7 +180,9 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
 
   viewport.on('clicked', (event) => {
     const point = layer.toLocal(event.screen);
-    const region = hitTest(shapes, point, TAP_TOLERANCE / scale());
+    // A fingertip covers small regions; a mouse pointer is exact.
+    const tap = event.event instanceof FederatedPointerEvent && event.event.pointerType === 'touch';
+    const region = hitTest(shapes, point, tap ? TAP_TOLERANCE / scale() : 0);
     for (const listener of selectListeners) listener(region);
   });
   viewport.on('pointermove', (event) => {
@@ -194,6 +198,9 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     viewport.resize(container.clientWidth, container.clientHeight, world.width, world.height);
     const fit = fitZoom();
     if (scale() < fit) viewport.setZoom(fit, true);
+    // setZoom does not report a zoom that lands exactly on the new minimum, so redraw here.
+    drawLines();
+    drawOverlays();
   });
   resize.observe(container);
 
@@ -238,7 +245,11 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   };
 }
 
-function fillShape(target: Graphics, shape: RegionShape, colour: string): void {
+function fillShape(
+  target: Graphics,
+  shape: RegionShape,
+  colour: string | { color: string; alpha: number },
+): void {
   for (const [outer = [], ...holes] of shape.polygons) {
     target.poly(outer).fill(colour);
     for (const hole of holes) target.poly(hole).cut();
