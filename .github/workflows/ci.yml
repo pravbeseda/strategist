@@ -24,10 +24,37 @@ jobs:
           require-lockfile: true
       - run: pnpm check
       - run: pnpm --filter @strategist/client exec playwright install --with-deps chromium
-      - run: pnpm smoke
+      - run: pnpm --filter @strategist/client e2e
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-results
           path: apps/client/test-results
+          if-no-files-found: ignore
+
+  desktop:
+    name: desktop (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          cache: true
+          require-lockfile: true
+      # Ubuntu's AppArmor blocks the unprivileged user namespaces that Chromium's sandbox needs.
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum pnpm --filter @strategist/desktop e2e
+      - if: runner.os != 'Linux'
+        run: pnpm --filter @strategist/desktop e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-results-${{ matrix.os }}
+          path: apps/desktop/test-results
           if-no-files-found: ignore

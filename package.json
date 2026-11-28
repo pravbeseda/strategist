@@ -21,7 +21,7 @@
     "test:coverage": "vitest run --coverage && pnpm --filter @strategist/client test",
     "depcruise": "depcruise .",
     "build": "pnpm --filter @strategist/client build",
-    "smoke": "pnpm --filter @strategist/client e2e",
+    "smoke": "pnpm --filter @strategist/client e2e && pnpm --filter @strategist/desktop e2e",
     "prepare": "husky"
   },
   "lint-staged": {

@@ -82,10 +82,10 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
 - Work goes through branches and pull requests. A repository ruleset on `main` requires a pull request and green checks. The only direct commit to `main` is the initial one (`LICENSE`, `.gitignore`), permitted by the owner explicitly in the implementation session.
 - App identity: `appId` `dev.kalugaman.strategist` (iOS bundle ID, Android package, macOS bundle ID); display name `Strategist` (home-screen labels truncate long names); the full title goes to store listings at release. The `appId` cannot change after the first store upload.
 - Agent instructions live in `AGENTS.md`; `CLAUDE.md` holds the single line `@AGENTS.md`.
-- Versions are pinned: `packageManager` and `devEngines.runtime` (Node) in the root `package.json`, which `pnpm/setup` also reads in CI; one TypeScript version through the catalog. Packages that need install scripts (electron, esbuild and others as they appear) are listed in pnpm's `allowBuilds`; the guard is never disabled globally.
+- Versions are pinned: `packageManager` and `devEngines.runtime` (Node) in the root `package.json`, which `pnpm/setup` also reads in CI; one TypeScript version through the catalog. Packages that need install scripts are listed in pnpm's `allowBuilds`; the guard is never disabled globally. Electron needs no entry: since version 45 it downloads its binary on first use, not at install.
 - Tooling: TypeScript strict; ESLint flat config with typescript-eslint strict type-checked rules (angular-eslint arrives with the client); Prettier; dependency-cruiser; Husky + lint-staged pre-commit hooks (format, lint, types).
-- Tests: plain Vitest for packages and tools; `ng test` (Angular's Vitest builder) for the client; Playwright smoke tests for web and Electron. Coverage thresholds (90% of lines) apply to `packages/core` and the pure modules of `map-render` and `map-pipeline`; glue code (PixiJS drawing, Angular components, Electron, Capacitor) is excluded.
-- CI (GitHub Actions) runs on `pull_request` and on pushes to `main` with a frozen lockfile: all checks; later, Electron build and smoke test on Windows, macOS and Linux, an Android debug build and an iOS simulator build. CI never downloads Natural Earth.
+- Tests: plain Vitest for packages, tools and the desktop main process; `ng test` (Angular's Vitest builder) for the client; Playwright smoke tests for web and Electron. Coverage thresholds (90% of lines) apply to `packages/core` and the pure modules of `map-render`, `map-pipeline` and `apps/desktop`; glue code (PixiJS drawing, Angular components, Electron, Capacitor) is excluded.
+- CI (GitHub Actions) runs on `pull_request` and on pushes to `main` with a frozen lockfile: all checks and the web smoke test; the Electron build and smoke test on Windows, macOS and Linux; later, an Android debug build and an iOS simulator build. CI never downloads Natural Earth. The three desktop jobs are required checks in the `main` ruleset next to `checks`.
 
 ### Map
 
@@ -157,9 +157,10 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 
 ### Step 1.4 — Desktop (Electron)
 
-- `apps/desktop`: Electron shell serving the client through a privileged custom scheme (`protocol.handle`), not `file://`, which would break loading the map data and translations. Secure defaults: context isolation, sandbox, no Node integration in the renderer. The `nodeCliInspect` fuse stays enabled so Playwright can attach.
-- `@electron/packager` produces an unpacked application directory per OS; macOS builds are ad-hoc signed so they launch on Apple Silicon. `electron` is listed in `allowBuilds`.
-- Playwright Electron smoke test against the packaged app, with software WebGL; on Linux under `xvfb-run`.
+- `apps/desktop`: Electron shell serving the client through a privileged custom scheme (`protocol.handle`), not `file://`, which would break loading the map data and translations. Secure defaults: context isolation, sandbox, no Node integration in the renderer. The main process is TypeScript run by Electron's own type stripping (Electron 45 ships Node 24), with no build step.
+- Window: opens maximized, titled Strategist. Packaged builds have no menu bar on Windows and Linux and the standard app, Edit and Window menus on macOS (Cmd+Q, copy and paste), and no developer tools; unpackaged development runs keep Electron's default menu and the developer tools. Fullscreen waits for the settings screen.
+- `@electron/packager` produces an unpacked application directory per OS, with the app in an asar archive; macOS builds are ad-hoc signed so they launch on Apple Silicon. Fuses: `RunAsNode`, `NODE_OPTIONS` and extra `file://` privileges off; cookie encryption, embedded asar integrity and asar-only loading on. The `nodeCliInspect` fuse stays enabled so Playwright can attach.
+- Playwright Electron smoke test against the packaged app, with software WebGL, in a fresh profile and with Chromium's sandbox on every OS (Playwright turns it off on Linux unless asked); on Linux under `xvfb-run`, with Ubuntu's AppArmor block on unprivileged user namespaces lifted. `pnpm smoke` runs it after the web smoke tests, for the host OS.
 - CI matrix builds and smoke-tests on Windows, macOS and Linux runners.
 - Done when: CI is green on all three and the app works on macOS locally.
 
@@ -180,11 +181,12 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 - **[1.3] Renderer (unit):** hit-testing returns the right region for points inside, near the edge within tolerance, in the sea and on background land; border classification marks country borders by ownership.
 - **[1.3] Client (component):** the panel shows the selected region and country names in `en` and `ru`; the preferences service starts from the system language and colour scheme, applies an explicit choice and restores it on the next start.
 - **[1.3] Smoke, web (Playwright):** waits for `data-map-ready`, checks `data-region-count`, clicks `regionScreenPoint` of a known region and expects its name in the panel; switches to RU and expects the Russian name; switches the theme and expects the map to be restyled, not recreated (exactly one canvas).
-- **[1.4] Smoke, Electron (Playwright):** the packaged app opens and the map becomes ready.
+- **[1.4] Desktop (unit):** the app scheme maps a URL to the file under the client build, serves `index.html` for the root, and refuses a path that escapes the build or a malformed escape.
+- **[1.4] Smoke, Electron (Playwright):** the packaged app opens and the map becomes ready with every region; the English hint shows, so the map data and the translations both load through the app scheme.
 - **[1.5]** CI builds only; manual checks as described in the step.
 - **[all]** dependency-cruiser and coverage thresholds on every pull request.
 
 ## Risks
 
 - **Mobile WebGL performance** is the main stack risk. First checked in a phone browser in step 1.3, then in the WebViews in step 1.5. The simplification tolerance is the first lever.
-- **WebGL in CI without a GPU:** Chromium's automatic software fallback is deprecated, hence the explicit SwiftShader flags. Not yet verified on the current Playwright Chromium and Electron on GitHub runners.
+- **WebGL in CI without a GPU:** Chromium's automatic software fallback is deprecated, hence the explicit SwiftShader flags. With them the smoke tests pass on GitHub's runners: Playwright Chromium on Linux, Electron on Linux, macOS and Windows. They do not check which renderer PixiJS picked, and PixiJS falls back to its canvas renderer when WebGL is missing, so a green smoke test does not by itself prove WebGL.
