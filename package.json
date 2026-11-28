@@ -19,7 +19,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "depcruise": "depcruise packages",
+    "depcruise": "depcruise .",
     "prepare": "husky"
   },
   "lint-staged": {
