@@ -36,17 +36,18 @@ test('draws every region and selects the one under a click or tap', async ({ pag
     String(map.regions.length),
   );
 
-  await pick(page, 'brittany', isMobile);
+  // Bohemia lies near the map's centre, so it is on screen in the starting view on any device.
+  await pick(page, 'bohemia', isMobile);
 
-  await expect(page.locator('app-region-panel')).toContainText('Brittany');
-  await expect(page.locator('app-region-panel')).toContainText('France');
+  await expect(page.locator('app-region-panel')).toContainText('Bohemia');
+  await expect(page.locator('app-region-panel')).toContainText('Czechoslovakia');
 });
 
 test('switches the language and the theme', async ({ page, isMobile }) => {
-  await pick(page, 'brittany', isMobile);
+  await pick(page, 'bohemia', isMobile);
 
   await page.locator('[data-language="ru"]').click();
-  await expect(page.locator('app-region-panel')).toContainText('Бретань');
+  await expect(page.locator('app-region-panel')).toContainText('Богемия');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
 
   await page.locator('[data-theme-choice="dark"]').click();

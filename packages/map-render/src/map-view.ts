@@ -154,17 +154,17 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     drawOverlays();
   };
 
-  // The whole map fits the screen at the smallest zoom; recomputed when the screen turns.
-  const fitZoom = () => {
-    const fit = Math.min(
-      container.clientWidth / world.width,
-      container.clientHeight / world.height,
-    );
-    viewport.clampZoom({ minScale: fit, maxScale: fit * MAX_ZOOM });
-    return fit;
+  // The map starts filling the screen; zooming out stops once the whole map fits. Both follow
+  // the screen when it turns.
+  const zoomRange = () => {
+    const horizontal = container.clientWidth / world.width;
+    const vertical = container.clientHeight / world.height;
+    const whole = Math.min(horizontal, vertical);
+    viewport.clampZoom({ minScale: whole, maxScale: whole * MAX_ZOOM });
+    return { whole, filled: Math.max(horizontal, vertical) };
   };
   viewport.drag().pinch().wheel().decelerate().clamp({ direction: 'all', underflow: 'center' });
-  viewport.setZoom(fitZoom(), true);
+  viewport.setZoom(zoomRange().filled, true);
   viewport.moveCenter(world.width / 2, world.height / 2);
   drawAll();
 
@@ -196,8 +196,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
 
   const resize = new ResizeObserver(() => {
     viewport.resize(container.clientWidth, container.clientHeight, world.width, world.height);
-    const fit = fitZoom();
-    if (scale() < fit) viewport.setZoom(fit, true);
+    const { whole } = zoomRange();
+    if (scale() < whole) viewport.setZoom(whole, true);
     // setZoom does not report a zoom that lands exactly on the new minimum, so redraw here.
     drawLines();
     drawOverlays();
