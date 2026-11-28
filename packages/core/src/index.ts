@@ -12,5 +12,5 @@ export type {
   World,
 } from './model.ts';
 
-import { readFileSync } from 'node:fs';
-export const forbidden = readFileSync;
+import { describe } from 'vitest';
+export const forbidden = describe;
