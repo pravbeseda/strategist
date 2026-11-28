@@ -1,0 +1,35 @@
+/** Everything the map draws except country fills, which are scenario data and the same in both themes. */
+export interface MapTheme {
+  /** Beyond the map frame. */
+  readonly outside: string;
+  readonly sea: string;
+  /** Non-playable land. */
+  readonly background: string;
+  readonly coast: string;
+  readonly regionBorder: string;
+  readonly countryBorder: string;
+  readonly hover: string;
+  readonly selection: string;
+}
+
+export const LIGHT_THEME: MapTheme = {
+  outside: '#e9e6df',
+  sea: '#b8d4e3',
+  background: '#d9d4c7',
+  coast: '#6f8d9e',
+  regionBorder: '#ffffff',
+  countryBorder: '#3a3a3a',
+  hover: '#ffffff',
+  selection: '#1a1a1a',
+};
+
+export const DARK_THEME: MapTheme = {
+  outside: '#0c1117',
+  sea: '#16222d',
+  background: '#3b3833',
+  coast: '#0b141c',
+  regionBorder: '#2b2b2b',
+  countryBorder: '#0a0a0a',
+  hover: '#ffffff',
+  selection: '#ffffff',
+};

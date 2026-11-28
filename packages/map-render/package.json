@@ -1,0 +1,24 @@
+{
+  "name": "@strategist/map-render",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p . && tsc -p test"
+  },
+  "dependencies": {
+    "@strategist/core": "workspace:*",
+    "pixi-viewport": "^7.0.3",
+    "pixi.js": "^8.22.0",
+    "topojson-client": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.8",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
+    "typescript": "catalog:"
+  }
+}
