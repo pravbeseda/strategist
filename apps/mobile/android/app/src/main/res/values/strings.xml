@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Strategist</string>
+    <string name="title_activity_main">Strategist</string>
+    <string name="package_name">dev.kalugaman.strategist</string>
+    <string name="custom_url_scheme">dev.kalugaman.strategist</string>
+</resources>

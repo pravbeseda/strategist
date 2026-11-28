@@ -51,7 +51,9 @@ export default {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: ['(^|/)(coverage|dist)/', '^apps/desktop/(build|out)/'] },
+    exclude: {
+      path: ['(^|/)(coverage|dist)/', '^apps/desktop/(build|out)/', '^apps/mobile/(android|ios)/'],
+    },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.base.json' },
     enhancedResolveOptions: {

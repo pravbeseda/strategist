@@ -58,3 +58,27 @@ jobs:
           name: desktop-results-${{ matrix.os }}
           path: apps/desktop/test-results
           if-no-files-found: ignore
+
+  mobile:
+    name: mobile (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            os: ubuntu-latest
+          - platform: ios
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          cache: true
+          require-lockfile: true
+      - if: matrix.platform == 'android'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: pnpm --filter @strategist/mobile build:${{ matrix.platform }}

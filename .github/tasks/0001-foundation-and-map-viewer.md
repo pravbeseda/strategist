@@ -85,7 +85,7 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
 - Versions are pinned: `packageManager` and `devEngines.runtime` (Node) in the root `package.json`, which `pnpm/setup` also reads in CI; one TypeScript version through the catalog. Packages that need install scripts are listed in pnpm's `allowBuilds`; the guard is never disabled globally. Electron needs no entry: since version 45 it downloads its binary on first use, not at install.
 - Tooling: TypeScript strict; ESLint flat config with typescript-eslint strict type-checked rules (angular-eslint arrives with the client); Prettier; dependency-cruiser; Husky + lint-staged pre-commit hooks (format, lint, types).
 - Tests: plain Vitest for packages, tools and the desktop main process; `ng test` (Angular's Vitest builder) for the client; Playwright smoke tests for web and Electron. Coverage thresholds (90% of lines) apply to `packages/core` and the pure modules of `map-render`, `map-pipeline` and `apps/desktop`; glue code (PixiJS drawing, Angular components, Electron, Capacitor) is excluded.
-- CI (GitHub Actions) runs on `pull_request` and on pushes to `main` with a frozen lockfile: all checks and the web smoke test; the Electron build and smoke test on Windows, macOS and Linux; later, an Android debug build and an iOS simulator build. CI never downloads Natural Earth. The three desktop jobs are required checks in the `main` ruleset next to `checks`.
+- CI (GitHub Actions) runs on `pull_request` and on pushes to `main` with a frozen lockfile: all checks and the web smoke test; the Electron build and smoke test on Windows, macOS and Linux; an Android debug build and an iOS simulator build. CI never downloads Natural Earth. The desktop and mobile jobs are required checks in the `main` ruleset next to `checks`.
 
 ### Map
 
@@ -166,9 +166,10 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 
 ### Step 1.5 — Mobile (Capacitor)
 
-- `apps/mobile`: Capacitor 8 iOS and Android projects using the client build as `webDir`. Prerequisites to check first: Node 22+, JDK 21, Xcode 26+.
-- CI: Android debug build on Linux, iOS simulator build on macOS.
-- No automated tests in this step beyond the CI builds. The agent verifies rendering and tap selection by screenshots on the Android emulator (via `with-emulator`) and the iOS simulator; the owner verifies pinch zoom and, if a phone is at hand, real-device performance.
+- `apps/mobile`: Capacitor 8 iOS and Android projects using the client build as `webDir`. Prerequisites to check first: Node 22+, JDK 21, Xcode 26+. The native projects are committed as Capacitor generates them, without its example tests (they assert the template's package name and `2 + 2`); `cap sync` copies the client build into them, outside git. iOS uses Swift Package Manager, Capacitor 8's default, so no CocoaPods.
+- System bars stay visible: the map runs edge to edge under them, and the UI keeps to the safe area as on the web. An immersive mode waits for the settings screen, like fullscreen on desktop. Both orientations, as on the web. Capacitor's default icons and splash screens stay until a release step brands the app.
+- CI: Android debug build on Linux, iOS simulator build on macOS; both jobs are required checks in the `main` ruleset.
+- No automated tests in this step beyond the CI builds. The agent verifies rendering by screenshots on the Android emulator (via `with-emulator`) and the iOS simulator, and tap selection on the Android emulator; the iOS simulator takes no injected taps without extra tools, so the owner taps there, verifies pinch zoom and, if a phone is at hand, real-device performance.
 - Done when: both builds are green and the checks above pass.
 
 ## Testing plan

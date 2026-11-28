@@ -11,6 +11,8 @@ export default defineConfig(
     'apps/client/public/data/',
     'apps/desktop/build/',
     'apps/desktop/out/',
+    'apps/mobile/android/',
+    'apps/mobile/ios/',
   ]),
   {
     files: ['**/*.ts', '**/*.js'],
