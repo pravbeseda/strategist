@@ -37,7 +37,7 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
   - `data/maps/<id>/map.json` — regions (ID, names per locale); this is the `MapData` the core loads.
   - `data/maps/<id>/geometry.topo.json` — one TopoJSON object per region keyed by `RegionId`, plus a non-playable background land layer; no country data; read only by `map-render`.
   - `data/scenarios/<id>/scenario.json` — countries (ID, names per locale, colour) and region ownership. No start date until turn logic needs one.
-- **IDs.** `RegionId` is a lowercase ASCII kebab-case slug without a country prefix (ownership changes across scenarios). `CountryId` is ISO 3166-1 alpha-3.
+- **IDs.** `RegionId` is a lowercase ASCII kebab-case slug without a country prefix (ownership changes across scenarios). `CountryId` is an ISO 3166-1 alpha-3 code: a current one, or the withdrawn alpha-3 code of a historical state.
 - **Module layout and allowed imports:**
 
   ```
@@ -90,25 +90,30 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
 ### Map
 
 - **Data source:** Natural Earth 5.1.2 (tag `v5.1.2` of `nvkelso/natural-earth-vector`), 10m admin-0, admin-1 and disputed areas; public domain, usable in a proprietary commercial game without attribution. Its `name_en` and `name_ru` fields seed the name drafts. Rejected: OpenStreetMap (ODbL share-alike on derived databases), Eurostat GISCO (commercial-use restrictions).
-- **Extent:** Europe plus the Mediterranean rim — from Iceland and Portugal to the Urals, plus Anatolia, the South Caucasus, the Levant and the North African coast from Morocco to Egypt. The Mediterranean is an inner sea. Defined operationally:
-  - an explicit list of playable countries, plus an explicit list of excluded admin-1 units for partially included countries; the agent drafts both, the owner approves them before the region table;
-  - in North Africa only coastal units are playable; Western Sahara is outside the map;
-  - remote islands (Canaries, Azores, Madeira, Svalbard, Novaya Zemlya) are decided in the extent draft;
-  - land inside the map frame that is not playable (the Sahara interior, the Middle East beyond the Levant, Iran, Kazakhstan and so on) is rendered as neutral, non-selectable background from admin-0;
-  - geometry is clipped to a fixed frame in projected coordinates.
-- **Special entities:** every Natural Earth admin-0 entity in the frame that is not a UN member or observer state gets an explicit row in the overrides. Faroe Islands → Denmark, Åland → Finland, Isle of Man, Jersey and Guernsey → United Kingdom, the UN buffer zone on Cyprus → Cyprus. Gibraltar and the UK sovereign base areas (Akrotiri, Dhekelia) are too small to be regions and are absorbed like microstates: Gibraltar into the neighbouring Spanish region, the base areas into the neighbouring Cypriot regions. This is a deliberate exception to the UN rule, accepted by the owner.
-- **Regions:** about 170–220 recognisable historical lands (e.g. France ~16 provinces, Germany ~14, European Russia ~15, Czechia 3), built from Natural Earth admin-1 units referenced by `adm1_code`; a region row selects a whole country, a Natural Earth `region` value or a list of units. Historical borders are approximated by modern administrative ones; no hand-drawn borders. A region never crosses a current state border (Tyrol splits into North Tyrol and South Tyrol), with one exception: microstates (Monaco, Andorra, San Marino, Liechtenstein, Vatican) and the tiny UK territories (Gibraltar, Akrotiri, Dhekelia) are absorbed into the neighbouring region and its country. The agent drafts the region table, the owner reviews it; the division may be revised after the owner sees the map, which is cheap while nothing depends on region IDs.
+- **Extent — a rectangular frame, filled edge to edge.** The frame is a rectangle in projected coordinates, fitted to the Atlantic coast of Morocco (west), Nordkapp (north), the Absheron peninsula (east) and the tip of Sinai (south), with a margin. All land inside it is playable; countries crossing the edge are clipped and stay playable in part — Russia (with a piece of Western Siberia), Kazakhstan, Iran, Iraq, Saudi Arabia, Egypt, Libya, Algeria, Morocco, Mauritania. The east edge stops short of Kuwait so that no sliver of it shows. Outside the map: the Canaries, Madeira, the Azores, Greenland and the Arctic islands.
+- **Non-playable land:** tiny island states (Malta) only — drawn as neutral, non-selectable background.
+- **Special entities:** every Natural Earth admin-0 entity in the frame that is not a UN member or observer state gets an explicit row in the overrides. Faroe Islands → Denmark, Åland → Finland, Isle of Man, Jersey and Guernsey → United Kingdom, the UN buffer zone on Cyprus → Cyprus. Gibraltar and the UK sovereign base areas (Akrotiri, Dhekelia) are too small to be regions and are absorbed like microstates: Gibraltar into the neighbouring Spanish region, the base areas into the neighbouring Cypriot regions.
+- **Regions:** about 280 recognisable historical lands (e.g. France ~21 provinces, Germany 12, Russia 21, Turkey 14, Czechia 3), built from Natural Earth admin-1 units; a region row selects a whole country, a Natural Earth `region` value, units by name or single units by `adm1_code`. Neighbouring units are merged so that region outlines read well. Historical borders are approximated by modern administrative ones; no hand-drawn borders. A region never mixes owners on the start map. The agent drafts the region table, the owner reviews it; the division may be revised after the owner sees the map, which is cheap while nothing depends on region IDs.
 - **Generated, not drawn:** `tools/map-pipeline` builds the map from the tables, so changing the extent or the division means editing a table and regenerating; existing region IDs stay stable. Each run also writes an SVG preview of the regions for visual review in pull requests.
 - **Projection:** Lambert azimuthal equal-area centred on Europe (cf. EPSG:3035), so region areas are true; Mercator would inflate Scandinavia and Russia.
 - **Style:** schematic political map — regions filled with their country's colour (scenario data), thin region borders, thick country borders with constant on-screen width at any zoom, simplified but recognisable coastlines, flat sea, muted background land. Two themes, light and dark: the map theme in `packages/map-render` covers borders, sea, background land and highlight; country colours are the same in both. Relief, rivers and decoration are later layers.
 
 ### Starting scenario
 
-- Modern borders (2026); region ownership comes from the country codes of the Natural Earth units. The game's era and time span are not decided here: the scenario is replaceable data.
-- Disputed territories follow UN-recognised borders — one rule for players: "the start map follows the UN position". Crimea and the four Ukrainian oblasts claimed by Russia → Ukraine; Kosovo → Serbia; Northern Cyprus → Cyprus; Transnistria → Moldova; Abkhazia and South Ossetia → Georgia; Golan Heights → Syria; West Bank and Gaza → Palestine (UN observer state).
+- **A stylised modern map.** It balances historical lands and the modern division; the game does not claim to show the modern political map. Ownership starts from the country codes of the Natural Earth units. The game's era and time span are not decided here: the scenario is replaceable data.
+- **Disputed territories** follow UN-recognised borders: Ukraine within its 1991 borders (Crimea and the four oblasts claimed by Russia → Ukraine); a united Cyprus; Transnistria → Moldova; Abkhazia and South Ossetia → Georgia; Golan Heights → Syria; West Bank, Gaza and East Jerusalem → Palestine (UN observer state); Kosovo → Yugoslavia (below). The Golan Heights and East Jerusalem follow from the UN rule; the agent applied it, the owner did not decide them case by case.
+- **Merged into larger countries** (deliberate departures from the modern map, chosen by the owner):
+  - **Yugoslavia** (`YUG`) = Slovenia, Croatia, Bosnia and Herzegovina, Serbia with Kosovo, Montenegro, North Macedonia;
+  - **Czechoslovakia** (`CSK`) = Czechia and Slovakia;
+  - Luxembourg → Belgium;
+  - the south-west corner of the frame (Mauritania, plus the clipped pieces of Western Sahara and Mali) → Mauritania;
+  - the clipped piece of Kazakhstan's Qostanay region, surrounded by Russia → Russia;
+  - microstates and tiny UK territories → their neighbours (see Map).
+- **Country IDs:** ISO 3166-1 alpha-3; a historical state keeps its withdrawn alpha-3 code (`YUG`, `CSK`). ISO 3166-3 codes are four letters (`YUCS`, `CSHH`) and are not used.
+- **Country colours** are computed by the pipeline: greedy colouring of the country adjacency graph from a fixed palette, so neighbours never share a colour.
 - Implementation, checked against Natural Earth 5.1.2 attributes:
-  - **Ownership overrides** (scenario level): Crimea and Sevastopol (listed under RUS), Kosovo (KOS), Northern Cyprus (CYN).
-  - **Geometry patches** (map level): the Golan Heights, which exist only in the disputed-areas layer, cut out and attached to a Syrian region; the Cyprus buffer zone (CNM), which has no admin-1 units, taken from admin-0.
+  - **Ownership overrides** (scenario level), by entity (e.g. `KOS` → `YUG`, `CYN` → `CYP`, `PSX` → `PSE`) and by unit (Crimea and Sevastopol, listed under RUS → `UKR`; Qostanay → `RUS`).
+  - **Geometry patches** (map level): the Golan Heights and East Jerusalem, taken from the disputed-areas layer and attached to a Syrian and the Palestinian region; the Cyprus buffer zone (CNM), which has no admin-1 units, taken from admin-0. Each patch is cut out of whatever units it overlapped (Natural Earth draws the Golan Heights inside Israel's Northern District, 1,194 km², and East Jerusalem inside its Jerusalem District, 67 km²).
   - Abkhazia, South Ossetia, Transnistria and the four oblasts are already listed under GEO, MDA and UKR: no override needed.
 
 ### Viewer
@@ -137,9 +142,9 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 ### Step 1.2 — Map pipeline and Europe data
 
 - `tools/map-pipeline` runs on Node's type stripping (fallback `tsx`) and downloads Natural Earth `v5.1.2` with checksum verification into an ignored cache; raw geodata is not committed.
-- Owner checkpoint 1: the extent lists (playable countries, excluded units, remote islands).
-- Hand-written tables: regions (`id`, unit selectors, `en`/`ru` names), countries (`id`, `en`/`ru` names, colour), ownership overrides, geometry patches, merges (microstates and the tiny UK territories).
-- Pipeline: select units in the extent → apply geometry patches and merges → dissolve into regions → build the background land layer → project → clip to the frame → simplify → write `map.json`, `geometry.topo.json`, `scenario.json` (ownership from the units' country codes plus the ownership overrides) and the SVG preview. The output is committed.
+- Owner checkpoint 1: the map frame and what lies inside it (done: see Map and Starting scenario).
+- Hand-written tables: the frame and non-playable land, regions (`id`, unit selectors, `en`/`ru` names), countries (`id`, `en`/`ru` names), ownership overrides, geometry patches.
+- Pipeline: project → cut in the geometry patches → clip to the frame → split off non-playable land → assign units to regions → resolve owners → dissolve into regions → simplify → colour countries → write `map.json`, `geometry.topo.json`, `scenario.json` and the SVG preview. The output is committed.
 - Done when: the three test tiers pass and the owner has reviewed the region table against the SVG preview (owner checkpoint 2).
 
 ### Step 1.3 — Web map viewer
@@ -170,7 +175,7 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 - **[1.1] Core (unit):** `loadWorld` rejects duplicate IDs, regions without an owner, owners missing from the scenario, and names missing in either locale; accepts a valid world.
 - **[1.2] Pipeline, three tiers:**
   - (a) unit tests of unit selection, overrides, geometry patches, merges and validation on a small synthetic fixture;
-  - (b) build-time assertions on real data: every unit of an included country is assigned to exactly one region or explicitly excluded; no region mixes source countries except through explicit merges; region IDs of `map.json` and `geometry.topo.json` match;
+  - (b) build-time assertions on real data: every playable unit inside the frame belongs to exactly one region; every selector and unit name matches; no region mixes owners; region IDs of `map.json` and `geometry.topo.json` match;
   - (c) contract tests on the committed output, run in CI without network: `loadWorld` passes on `map.json` + `scenario.json`; IDs match across the files.
 - **[1.3] Renderer (unit):** hit-testing returns the right region for points inside, near the edge within tolerance, in the sea and on background land; border classification marks country borders by ownership.
 - **[1.3] Client (component):** the panel shows the selected region and country names in `en` and `ru`; the preferences service starts from the system language and colour scheme, applies an explicit choice and restores it on the next start.
@@ -182,6 +187,5 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 ## Risks
 
 - **Mobile WebGL performance** is the main stack risk. First checked in a phone browser in step 1.3, then in the WebViews in step 1.5. The simplification tolerance is the first lever.
-- **Disputed-area geometry:** patches are needed only for the Golan Heights and the Cyprus buffer zone. Not yet verified: whether the Golan geometry overlaps an Israeli admin-1 district, which the patch would then have to cut out.
 - **WebGL in CI without a GPU:** Chromium's automatic software fallback is deprecated, hence the explicit SwiftShader flags. Not yet verified on the current Playwright Chromium and Electron on GitHub runners.
-- **Source consumption of workspace packages:** not yet verified with the Angular builder and with Node's type stripping through pnpm symlinks; fallbacks are listed under Architecture.
+- **Source consumption of workspace packages:** not yet verified with the Angular builder (Node's type stripping through pnpm symlinks works, checked in step 1.2); the fallback is listed under Architecture.

@@ -1,0 +1,38 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { loadWorld } from '@strategist/core';
+import { describe, expect, it } from 'vitest';
+
+// Contract tests on the committed output of `pnpm --filter @strategist/map-pipeline build`; no network.
+const DATA = join(import.meta.dirname, '..', '..', '..', 'data');
+const readJson = async (...path: string[]): Promise<unknown> =>
+  JSON.parse(await readFile(join(DATA, ...path), 'utf8'));
+
+interface Topology {
+  readonly objects: Readonly<
+    Record<string, { readonly geometries: readonly { readonly id?: unknown }[] }>
+  >;
+}
+
+describe('the committed Europe map and modern scenario', () => {
+  it('load into a valid world', async () => {
+    const world = loadWorld(
+      await readJson('maps', 'europe', 'map.json'),
+      await readJson('scenarios', 'europe-modern', 'scenario.json'),
+    );
+
+    expect(world.regions.size).toBeGreaterThan(0);
+  });
+
+  it('have exactly one geometry for every region, keyed by region id', async () => {
+    const world = loadWorld(
+      await readJson('maps', 'europe', 'map.json'),
+      await readJson('scenarios', 'europe-modern', 'scenario.json'),
+    );
+    const topology = (await readJson('maps', 'europe', 'geometry.topo.json')) as Topology;
+
+    const ids = (topology.objects.regions?.geometries ?? []).map((geometry) => geometry.id);
+    expect([...ids].sort()).toEqual([...world.regions.keys()].sort());
+  });
+});

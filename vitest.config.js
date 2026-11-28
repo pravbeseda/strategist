@@ -2,10 +2,13 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['packages/*/test/**/*.test.ts'],
+    include: ['{packages,tools}/*/test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['packages/core/src/**'],
+      include: [
+        'packages/core/src/**',
+        'tools/map-pipeline/src/{colours,patches,regions,select-units,sources}.ts',
+      ],
       thresholds: { lines: 90 },
     },
   },

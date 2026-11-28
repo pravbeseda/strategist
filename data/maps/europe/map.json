@@ -1,0 +1,1943 @@
+{
+  "regions": [
+    {
+      "id": "south-east-england",
+      "names": {
+        "en": "South East England",
+        "ru": "Юго-Восточная Англия"
+      }
+    },
+    {
+      "id": "east-anglia",
+      "names": {
+        "en": "East Anglia",
+        "ru": "Восточная Англия"
+      }
+    },
+    {
+      "id": "west-country",
+      "names": {
+        "en": "West Country",
+        "ru": "Западная Англия"
+      }
+    },
+    {
+      "id": "midlands",
+      "names": {
+        "en": "Midlands",
+        "ru": "Мидлендс"
+      }
+    },
+    {
+      "id": "yorkshire",
+      "names": {
+        "en": "Yorkshire",
+        "ru": "Йоркшир"
+      }
+    },
+    {
+      "id": "north-west-england",
+      "names": {
+        "en": "North West England",
+        "ru": "Северо-Западная Англия"
+      }
+    },
+    {
+      "id": "northumbria",
+      "names": {
+        "en": "Northumbria",
+        "ru": "Нортумбрия"
+      }
+    },
+    {
+      "id": "wales",
+      "names": {
+        "en": "Wales",
+        "ru": "Уэльс"
+      }
+    },
+    {
+      "id": "scottish-lowlands",
+      "names": {
+        "en": "Scottish Lowlands",
+        "ru": "Шотландская низменность"
+      }
+    },
+    {
+      "id": "scottish-highlands",
+      "names": {
+        "en": "Scottish Highlands",
+        "ru": "Шотландское высокогорье"
+      }
+    },
+    {
+      "id": "northern-ireland",
+      "names": {
+        "en": "Northern Ireland",
+        "ru": "Северная Ирландия"
+      }
+    },
+    {
+      "id": "leinster",
+      "names": {
+        "en": "Leinster",
+        "ru": "Ленстер"
+      }
+    },
+    {
+      "id": "munster",
+      "names": {
+        "en": "Munster",
+        "ru": "Мунстер"
+      }
+    },
+    {
+      "id": "connacht",
+      "names": {
+        "en": "Connacht",
+        "ru": "Коннахт"
+      }
+    },
+    {
+      "id": "donegal",
+      "names": {
+        "en": "Donegal",
+        "ru": "Донегол"
+      }
+    },
+    {
+      "id": "holland",
+      "names": {
+        "en": "Holland",
+        "ru": "Голландия"
+      }
+    },
+    {
+      "id": "brabant",
+      "names": {
+        "en": "Brabant and Limburg",
+        "ru": "Брабант и Лимбург"
+      }
+    },
+    {
+      "id": "guelders",
+      "names": {
+        "en": "Guelders and Overijssel",
+        "ru": "Гелдерн и Оверэйссел"
+      }
+    },
+    {
+      "id": "frisia",
+      "names": {
+        "en": "Frisia",
+        "ru": "Фрисландия"
+      }
+    },
+    {
+      "id": "flanders",
+      "names": {
+        "en": "Flanders",
+        "ru": "Фландрия"
+      }
+    },
+    {
+      "id": "wallonia",
+      "names": {
+        "en": "Wallonia and Luxembourg",
+        "ru": "Валлония и Люксембург"
+      }
+    },
+    {
+      "id": "ile-de-france",
+      "names": {
+        "en": "Île-de-France",
+        "ru": "Иль-де-Франс"
+      }
+    },
+    {
+      "id": "normandy",
+      "names": {
+        "en": "Normandy",
+        "ru": "Нормандия"
+      }
+    },
+    {
+      "id": "brittany",
+      "names": {
+        "en": "Brittany",
+        "ru": "Бретань"
+      }
+    },
+    {
+      "id": "picardy",
+      "names": {
+        "en": "Picardy and Flanders",
+        "ru": "Пикардия и Фландрия"
+      }
+    },
+    {
+      "id": "champagne",
+      "names": {
+        "en": "Champagne",
+        "ru": "Шампань"
+      }
+    },
+    {
+      "id": "lorraine",
+      "names": {
+        "en": "Lorraine",
+        "ru": "Лотарингия"
+      }
+    },
+    {
+      "id": "alsace",
+      "names": {
+        "en": "Alsace",
+        "ru": "Эльзас"
+      }
+    },
+    {
+      "id": "burgundy",
+      "names": {
+        "en": "Burgundy",
+        "ru": "Бургундия"
+      }
+    },
+    {
+      "id": "franche-comte",
+      "names": {
+        "en": "Franche-Comté",
+        "ru": "Франш-Конте"
+      }
+    },
+    {
+      "id": "orleanais",
+      "names": {
+        "en": "Orléanais",
+        "ru": "Орлеане"
+      }
+    },
+    {
+      "id": "anjou",
+      "names": {
+        "en": "Anjou and Maine",
+        "ru": "Анжу и Мэн"
+      }
+    },
+    {
+      "id": "poitou",
+      "names": {
+        "en": "Poitou",
+        "ru": "Пуату"
+      }
+    },
+    {
+      "id": "auvergne",
+      "names": {
+        "en": "Auvergne and Limousin",
+        "ru": "Овернь и Лимузен"
+      }
+    },
+    {
+      "id": "aquitaine",
+      "names": {
+        "en": "Guyenne and Gascony",
+        "ru": "Гиень и Гасконь"
+      }
+    },
+    {
+      "id": "toulousain",
+      "names": {
+        "en": "Toulousain",
+        "ru": "Тулузен"
+      }
+    },
+    {
+      "id": "languedoc",
+      "names": {
+        "en": "Languedoc",
+        "ru": "Лангедок"
+      }
+    },
+    {
+      "id": "lyonnais",
+      "names": {
+        "en": "Lyonnais",
+        "ru": "Лионне"
+      }
+    },
+    {
+      "id": "dauphine",
+      "names": {
+        "en": "Dauphiné",
+        "ru": "Дофине"
+      }
+    },
+    {
+      "id": "savoy",
+      "names": {
+        "en": "Savoy",
+        "ru": "Савойя"
+      }
+    },
+    {
+      "id": "provence",
+      "names": {
+        "en": "Provence",
+        "ru": "Прованс"
+      }
+    },
+    {
+      "id": "corsica",
+      "names": {
+        "en": "Corsica",
+        "ru": "Корсика"
+      }
+    },
+    {
+      "id": "iceland",
+      "names": {
+        "en": "Iceland",
+        "ru": "Исландия"
+      }
+    },
+    {
+      "id": "galicia",
+      "names": {
+        "en": "Galicia",
+        "ru": "Галисия"
+      }
+    },
+    {
+      "id": "asturias",
+      "names": {
+        "en": "Asturias and Cantabria",
+        "ru": "Астурия и Кантабрия"
+      }
+    },
+    {
+      "id": "basque-country",
+      "names": {
+        "en": "Basque Country and Navarre",
+        "ru": "Страна Басков и Наварра"
+      }
+    },
+    {
+      "id": "aragon",
+      "names": {
+        "en": "Aragon",
+        "ru": "Арагон"
+      }
+    },
+    {
+      "id": "catalonia",
+      "names": {
+        "en": "Catalonia",
+        "ru": "Каталония"
+      }
+    },
+    {
+      "id": "valencia",
+      "names": {
+        "en": "Valencia and Murcia",
+        "ru": "Валенсия и Мурсия"
+      }
+    },
+    {
+      "id": "balearic-islands",
+      "names": {
+        "en": "Balearic Islands",
+        "ru": "Балеарские острова"
+      }
+    },
+    {
+      "id": "leon",
+      "names": {
+        "en": "León",
+        "ru": "Леон"
+      }
+    },
+    {
+      "id": "old-castile",
+      "names": {
+        "en": "Old Castile",
+        "ru": "Старая Кастилия"
+      }
+    },
+    {
+      "id": "new-castile",
+      "names": {
+        "en": "New Castile",
+        "ru": "Новая Кастилия"
+      }
+    },
+    {
+      "id": "extremadura",
+      "names": {
+        "en": "Extremadura",
+        "ru": "Эстремадура"
+      }
+    },
+    {
+      "id": "seville",
+      "names": {
+        "en": "Seville",
+        "ru": "Севилья"
+      }
+    },
+    {
+      "id": "granada",
+      "names": {
+        "en": "Granada",
+        "ru": "Гранада"
+      }
+    },
+    {
+      "id": "northern-portugal",
+      "names": {
+        "en": "Northern Portugal",
+        "ru": "Северная Португалия"
+      }
+    },
+    {
+      "id": "beira",
+      "names": {
+        "en": "Beira",
+        "ru": "Бейра"
+      }
+    },
+    {
+      "id": "lisbon",
+      "names": {
+        "en": "Lisbon",
+        "ru": "Лиссабон"
+      }
+    },
+    {
+      "id": "alentejo",
+      "names": {
+        "en": "Alentejo and Algarve",
+        "ru": "Алентежу и Алгарве"
+      }
+    },
+    {
+      "id": "piedmont",
+      "names": {
+        "en": "Piedmont and Liguria",
+        "ru": "Пьемонт и Лигурия"
+      }
+    },
+    {
+      "id": "lombardy",
+      "names": {
+        "en": "Lombardy",
+        "ru": "Ломбардия"
+      }
+    },
+    {
+      "id": "south-tyrol",
+      "names": {
+        "en": "Trentino-South Tyrol",
+        "ru": "Трентино — Южный Тироль"
+      }
+    },
+    {
+      "id": "venetia",
+      "names": {
+        "en": "Venetia",
+        "ru": "Венето"
+      }
+    },
+    {
+      "id": "emilia",
+      "names": {
+        "en": "Emilia-Romagna",
+        "ru": "Эмилия-Романья"
+      }
+    },
+    {
+      "id": "tuscany",
+      "names": {
+        "en": "Tuscany",
+        "ru": "Тоскана"
+      }
+    },
+    {
+      "id": "latium",
+      "names": {
+        "en": "Latium and Umbria",
+        "ru": "Лацио и Умбрия"
+      }
+    },
+    {
+      "id": "marche",
+      "names": {
+        "en": "Marche",
+        "ru": "Марке"
+      }
+    },
+    {
+      "id": "abruzzo",
+      "names": {
+        "en": "Abruzzo and Molise",
+        "ru": "Абруцци и Молизе"
+      }
+    },
+    {
+      "id": "campania",
+      "names": {
+        "en": "Campania",
+        "ru": "Кампания"
+      }
+    },
+    {
+      "id": "apulia",
+      "names": {
+        "en": "Apulia",
+        "ru": "Апулия"
+      }
+    },
+    {
+      "id": "calabria",
+      "names": {
+        "en": "Calabria and Basilicata",
+        "ru": "Калабрия и Базиликата"
+      }
+    },
+    {
+      "id": "sicily",
+      "names": {
+        "en": "Sicily",
+        "ru": "Сицилия"
+      }
+    },
+    {
+      "id": "sardinia",
+      "names": {
+        "en": "Sardinia",
+        "ru": "Сардиния"
+      }
+    },
+    {
+      "id": "greek-macedonia",
+      "names": {
+        "en": "Greek Macedonia",
+        "ru": "Греческая Македония"
+      }
+    },
+    {
+      "id": "western-thrace",
+      "names": {
+        "en": "Western Thrace",
+        "ru": "Западная Фракия"
+      }
+    },
+    {
+      "id": "epirus",
+      "names": {
+        "en": "Epirus and the Ionian Islands",
+        "ru": "Эпир и Ионические острова"
+      }
+    },
+    {
+      "id": "thessaly",
+      "names": {
+        "en": "Thessaly",
+        "ru": "Фессалия"
+      }
+    },
+    {
+      "id": "central-greece",
+      "names": {
+        "en": "Attica and Central Greece",
+        "ru": "Аттика и Средняя Греция"
+      }
+    },
+    {
+      "id": "peloponnese",
+      "names": {
+        "en": "Peloponnese",
+        "ru": "Пелопоннес"
+      }
+    },
+    {
+      "id": "aegean-islands",
+      "names": {
+        "en": "Aegean Islands",
+        "ru": "Эгейские острова"
+      }
+    },
+    {
+      "id": "crete",
+      "names": {
+        "en": "Crete",
+        "ru": "Крит"
+      }
+    },
+    {
+      "id": "northern-albania",
+      "names": {
+        "en": "Northern Albania",
+        "ru": "Северная Албания"
+      }
+    },
+    {
+      "id": "southern-albania",
+      "names": {
+        "en": "Southern Albania",
+        "ru": "Южная Албания"
+      }
+    },
+    {
+      "id": "carniola",
+      "names": {
+        "en": "Carniola",
+        "ru": "Крайна"
+      }
+    },
+    {
+      "id": "lower-styria",
+      "names": {
+        "en": "Lower Styria",
+        "ru": "Нижняя Штирия"
+      }
+    },
+    {
+      "id": "croatia-proper",
+      "names": {
+        "en": "Croatia Proper",
+        "ru": "Собственно Хорватия"
+      }
+    },
+    {
+      "id": "slavonia",
+      "names": {
+        "en": "Slavonia",
+        "ru": "Славония"
+      }
+    },
+    {
+      "id": "istria",
+      "names": {
+        "en": "Istria and Kvarner",
+        "ru": "Истрия и Кварнер"
+      }
+    },
+    {
+      "id": "dalmatia",
+      "names": {
+        "en": "Dalmatia",
+        "ru": "Далмация"
+      }
+    },
+    {
+      "id": "bosnia",
+      "names": {
+        "en": "Bosnia",
+        "ru": "Босния"
+      }
+    },
+    {
+      "id": "herzegovina",
+      "names": {
+        "en": "Herzegovina",
+        "ru": "Герцеговина"
+      }
+    },
+    {
+      "id": "vojvodina",
+      "names": {
+        "en": "Vojvodina",
+        "ru": "Воеводина"
+      }
+    },
+    {
+      "id": "sumadija",
+      "names": {
+        "en": "Šumadija",
+        "ru": "Шумадия"
+      }
+    },
+    {
+      "id": "southern-serbia",
+      "names": {
+        "en": "Southern Serbia",
+        "ru": "Южная Сербия"
+      }
+    },
+    {
+      "id": "kosovo",
+      "names": {
+        "en": "Kosovo",
+        "ru": "Косово"
+      }
+    },
+    {
+      "id": "montenegro",
+      "names": {
+        "en": "Montenegro",
+        "ru": "Черногория"
+      }
+    },
+    {
+      "id": "vardar-macedonia",
+      "names": {
+        "en": "Vardar Macedonia",
+        "ru": "Вардарская Македония"
+      }
+    },
+    {
+      "id": "moesia",
+      "names": {
+        "en": "Moesia",
+        "ru": "Мёзия"
+      }
+    },
+    {
+      "id": "southern-dobruja",
+      "names": {
+        "en": "Southern Dobruja",
+        "ru": "Южная Добруджа"
+      }
+    },
+    {
+      "id": "upper-thrace",
+      "names": {
+        "en": "Upper Thrace",
+        "ru": "Верхняя Фракия"
+      }
+    },
+    {
+      "id": "sofia",
+      "names": {
+        "en": "Sofia",
+        "ru": "София"
+      }
+    },
+    {
+      "id": "oltenia",
+      "names": {
+        "en": "Oltenia",
+        "ru": "Олтения"
+      }
+    },
+    {
+      "id": "muntenia",
+      "names": {
+        "en": "Muntenia",
+        "ru": "Мунтения"
+      }
+    },
+    {
+      "id": "moldavia",
+      "names": {
+        "en": "Moldavia",
+        "ru": "Молдавия"
+      }
+    },
+    {
+      "id": "northern-dobruja",
+      "names": {
+        "en": "Northern Dobruja",
+        "ru": "Северная Добруджа"
+      }
+    },
+    {
+      "id": "transylvania",
+      "names": {
+        "en": "Transylvania",
+        "ru": "Трансильвания"
+      }
+    },
+    {
+      "id": "banat",
+      "names": {
+        "en": "Banat and Crișana",
+        "ru": "Банат и Кришана"
+      }
+    },
+    {
+      "id": "moldova",
+      "names": {
+        "en": "Moldova",
+        "ru": "Молдова"
+      }
+    },
+    {
+      "id": "schleswig-holstein",
+      "names": {
+        "en": "Schleswig-Holstein",
+        "ru": "Шлезвиг-Гольштейн"
+      }
+    },
+    {
+      "id": "mecklenburg",
+      "names": {
+        "en": "Mecklenburg and Pomerania",
+        "ru": "Мекленбург и Померания"
+      }
+    },
+    {
+      "id": "lower-saxony",
+      "names": {
+        "en": "Lower Saxony",
+        "ru": "Нижняя Саксония"
+      }
+    },
+    {
+      "id": "brandenburg",
+      "names": {
+        "en": "Brandenburg",
+        "ru": "Бранденбург"
+      }
+    },
+    {
+      "id": "westphalia",
+      "names": {
+        "en": "Westphalia and the Lower Rhine",
+        "ru": "Вестфалия и Нижний Рейн"
+      }
+    },
+    {
+      "id": "hesse",
+      "names": {
+        "en": "Hesse",
+        "ru": "Гессен"
+      }
+    },
+    {
+      "id": "palatinate",
+      "names": {
+        "en": "Palatinate and Saar",
+        "ru": "Пфальц и Саар"
+      }
+    },
+    {
+      "id": "saxony",
+      "names": {
+        "en": "Saxony",
+        "ru": "Саксония"
+      }
+    },
+    {
+      "id": "anhalt",
+      "names": {
+        "en": "Saxony-Anhalt",
+        "ru": "Саксония-Анхальт"
+      }
+    },
+    {
+      "id": "thuringia",
+      "names": {
+        "en": "Thuringia",
+        "ru": "Тюрингия"
+      }
+    },
+    {
+      "id": "bavaria",
+      "names": {
+        "en": "Bavaria",
+        "ru": "Бавария"
+      }
+    },
+    {
+      "id": "swabia",
+      "names": {
+        "en": "Swabia",
+        "ru": "Швабия"
+      }
+    },
+    {
+      "id": "romandy",
+      "names": {
+        "en": "Romandy",
+        "ru": "Романдия"
+      }
+    },
+    {
+      "id": "central-switzerland",
+      "names": {
+        "en": "Central Switzerland",
+        "ru": "Центральная Швейцария"
+      }
+    },
+    {
+      "id": "eastern-switzerland",
+      "names": {
+        "en": "Eastern Switzerland",
+        "ru": "Восточная Швейцария"
+      }
+    },
+    {
+      "id": "lower-austria",
+      "names": {
+        "en": "Lower Austria",
+        "ru": "Нижняя Австрия"
+      }
+    },
+    {
+      "id": "upper-austria",
+      "names": {
+        "en": "Upper Austria",
+        "ru": "Верхняя Австрия"
+      }
+    },
+    {
+      "id": "inner-austria",
+      "names": {
+        "en": "Inner Austria",
+        "ru": "Внутренняя Австрия"
+      }
+    },
+    {
+      "id": "tyrol",
+      "names": {
+        "en": "Tyrol",
+        "ru": "Тироль"
+      }
+    },
+    {
+      "id": "bohemia",
+      "names": {
+        "en": "Bohemia",
+        "ru": "Богемия"
+      }
+    },
+    {
+      "id": "moravia",
+      "names": {
+        "en": "Moravia",
+        "ru": "Моравия"
+      }
+    },
+    {
+      "id": "czech-silesia",
+      "names": {
+        "en": "Czech Silesia",
+        "ru": "Чешская Силезия"
+      }
+    },
+    {
+      "id": "western-slovakia",
+      "names": {
+        "en": "Western Slovakia",
+        "ru": "Западная Словакия"
+      }
+    },
+    {
+      "id": "eastern-slovakia",
+      "names": {
+        "en": "Eastern Slovakia",
+        "ru": "Восточная Словакия"
+      }
+    },
+    {
+      "id": "greater-poland",
+      "names": {
+        "en": "Greater Poland",
+        "ru": "Великая Польша"
+      }
+    },
+    {
+      "id": "pomerania",
+      "names": {
+        "en": "Pomerania",
+        "ru": "Померания"
+      }
+    },
+    {
+      "id": "warmia-masuria",
+      "names": {
+        "en": "Warmia and Masuria",
+        "ru": "Вармия и Мазуры"
+      }
+    },
+    {
+      "id": "masovia",
+      "names": {
+        "en": "Masovia",
+        "ru": "Мазовия"
+      }
+    },
+    {
+      "id": "silesia",
+      "names": {
+        "en": "Silesia",
+        "ru": "Силезия"
+      }
+    },
+    {
+      "id": "lesser-poland",
+      "names": {
+        "en": "Lesser Poland",
+        "ru": "Малая Польша"
+      }
+    },
+    {
+      "id": "lublin",
+      "names": {
+        "en": "Lublin",
+        "ru": "Люблинщина"
+      }
+    },
+    {
+      "id": "transdanubia",
+      "names": {
+        "en": "Transdanubia",
+        "ru": "Задунайский край"
+      }
+    },
+    {
+      "id": "central-hungary",
+      "names": {
+        "en": "Central Hungary",
+        "ru": "Центральная Венгрия"
+      }
+    },
+    {
+      "id": "great-plain",
+      "names": {
+        "en": "Great Hungarian Plain",
+        "ru": "Альфёльд"
+      }
+    },
+    {
+      "id": "jutland",
+      "names": {
+        "en": "Jutland",
+        "ru": "Ютландия"
+      }
+    },
+    {
+      "id": "zealand",
+      "names": {
+        "en": "Zealand",
+        "ru": "Зеландия"
+      }
+    },
+    {
+      "id": "faroe-islands",
+      "names": {
+        "en": "Faroe Islands",
+        "ru": "Фарерские острова"
+      }
+    },
+    {
+      "id": "eastern-norway",
+      "names": {
+        "en": "Eastern Norway",
+        "ru": "Эстланн"
+      }
+    },
+    {
+      "id": "western-norway",
+      "names": {
+        "en": "Western Norway",
+        "ru": "Вестланн"
+      }
+    },
+    {
+      "id": "trondelag",
+      "names": {
+        "en": "Trøndelag",
+        "ru": "Трёнделаг"
+      }
+    },
+    {
+      "id": "northern-norway",
+      "names": {
+        "en": "Northern Norway",
+        "ru": "Северная Норвегия"
+      }
+    },
+    {
+      "id": "scania",
+      "names": {
+        "en": "Scania",
+        "ru": "Сконе"
+      }
+    },
+    {
+      "id": "gotaland",
+      "names": {
+        "en": "Götaland",
+        "ru": "Гёталанд"
+      }
+    },
+    {
+      "id": "svealand",
+      "names": {
+        "en": "Svealand",
+        "ru": "Свеаланд"
+      }
+    },
+    {
+      "id": "norrland",
+      "names": {
+        "en": "Norrland",
+        "ru": "Норрланд"
+      }
+    },
+    {
+      "id": "upper-norrland",
+      "names": {
+        "en": "Upper Norrland",
+        "ru": "Верхний Норрланд"
+      }
+    },
+    {
+      "id": "finland-proper",
+      "names": {
+        "en": "Finland Proper",
+        "ru": "Собственно Финляндия"
+      }
+    },
+    {
+      "id": "uusimaa",
+      "names": {
+        "en": "Uusimaa",
+        "ru": "Уусимаа"
+      }
+    },
+    {
+      "id": "tavastia",
+      "names": {
+        "en": "Tavastia",
+        "ru": "Хяме"
+      }
+    },
+    {
+      "id": "savonia",
+      "names": {
+        "en": "Savonia and Karelia",
+        "ru": "Саво и Карелия"
+      }
+    },
+    {
+      "id": "ostrobothnia",
+      "names": {
+        "en": "Ostrobothnia",
+        "ru": "Остроботния"
+      }
+    },
+    {
+      "id": "lapland",
+      "names": {
+        "en": "Lapland",
+        "ru": "Лапландия"
+      }
+    },
+    {
+      "id": "estland",
+      "names": {
+        "en": "Estland",
+        "ru": "Эстляндия"
+      }
+    },
+    {
+      "id": "south-estonia",
+      "names": {
+        "en": "South Estonia",
+        "ru": "Южная Эстония"
+      }
+    },
+    {
+      "id": "courland",
+      "names": {
+        "en": "Courland",
+        "ru": "Курляндия"
+      }
+    },
+    {
+      "id": "semigallia",
+      "names": {
+        "en": "Semigallia",
+        "ru": "Земгалия"
+      }
+    },
+    {
+      "id": "vidzeme",
+      "names": {
+        "en": "Vidzeme",
+        "ru": "Видземе"
+      }
+    },
+    {
+      "id": "latgale",
+      "names": {
+        "en": "Latgale",
+        "ru": "Латгалия"
+      }
+    },
+    {
+      "id": "samogitia",
+      "names": {
+        "en": "Samogitia",
+        "ru": "Жемайтия"
+      }
+    },
+    {
+      "id": "aukstaitija",
+      "names": {
+        "en": "Aukštaitija",
+        "ru": "Аукштайтия"
+      }
+    },
+    {
+      "id": "vilnius-region",
+      "names": {
+        "en": "Vilnius Region",
+        "ru": "Виленский край"
+      }
+    },
+    {
+      "id": "moscow",
+      "names": {
+        "en": "Moscow",
+        "ru": "Москва"
+      }
+    },
+    {
+      "id": "upper-volga",
+      "names": {
+        "en": "Upper Volga",
+        "ru": "Верхнее Поволжье"
+      }
+    },
+    {
+      "id": "smolensk",
+      "names": {
+        "en": "Smolensk",
+        "ru": "Смоленщина"
+      }
+    },
+    {
+      "id": "chernozemye",
+      "names": {
+        "en": "Black Earth",
+        "ru": "Черноземье"
+      }
+    },
+    {
+      "id": "novgorod",
+      "names": {
+        "en": "Novgorod and Pskov",
+        "ru": "Новгород и Псков"
+      }
+    },
+    {
+      "id": "petersburg",
+      "names": {
+        "en": "Saint Petersburg",
+        "ru": "Санкт-Петербург"
+      }
+    },
+    {
+      "id": "karelia",
+      "names": {
+        "en": "Karelia and Kola",
+        "ru": "Карелия и Кольский край"
+      }
+    },
+    {
+      "id": "pomorye",
+      "names": {
+        "en": "Pomorye",
+        "ru": "Поморье"
+      }
+    },
+    {
+      "id": "komi",
+      "names": {
+        "en": "Komi",
+        "ru": "Коми"
+      }
+    },
+    {
+      "id": "kaliningrad",
+      "names": {
+        "en": "Kaliningrad",
+        "ru": "Калининград"
+      }
+    },
+    {
+      "id": "nizhny-novgorod",
+      "names": {
+        "en": "Nizhny Novgorod",
+        "ru": "Нижний Новгород"
+      }
+    },
+    {
+      "id": "vyatka",
+      "names": {
+        "en": "Vyatka",
+        "ru": "Вятка"
+      }
+    },
+    {
+      "id": "middle-volga",
+      "names": {
+        "en": "Middle Volga",
+        "ru": "Среднее Поволжье"
+      }
+    },
+    {
+      "id": "lower-volga",
+      "names": {
+        "en": "Lower Volga",
+        "ru": "Нижнее Поволжье"
+      }
+    },
+    {
+      "id": "don",
+      "names": {
+        "en": "Don",
+        "ru": "Дон"
+      }
+    },
+    {
+      "id": "kuban",
+      "names": {
+        "en": "Kuban",
+        "ru": "Кубань"
+      }
+    },
+    {
+      "id": "north-caucasus",
+      "names": {
+        "en": "North Caucasus",
+        "ru": "Северный Кавказ"
+      }
+    },
+    {
+      "id": "perm",
+      "names": {
+        "en": "Perm",
+        "ru": "Пермь"
+      }
+    },
+    {
+      "id": "southern-urals",
+      "names": {
+        "en": "Southern Urals",
+        "ru": "Южный Урал"
+      }
+    },
+    {
+      "id": "urals",
+      "names": {
+        "en": "Urals",
+        "ru": "Урал"
+      }
+    },
+    {
+      "id": "yugra",
+      "names": {
+        "en": "Yugra",
+        "ru": "Югра"
+      }
+    },
+    {
+      "id": "black-ruthenia",
+      "names": {
+        "en": "Black Ruthenia",
+        "ru": "Чёрная Русь"
+      }
+    },
+    {
+      "id": "polesia",
+      "names": {
+        "en": "Polesia",
+        "ru": "Полесье"
+      }
+    },
+    {
+      "id": "minsk",
+      "names": {
+        "en": "Minsk",
+        "ru": "Минщина"
+      }
+    },
+    {
+      "id": "vitebsk",
+      "names": {
+        "en": "Vitebsk",
+        "ru": "Витебщина"
+      }
+    },
+    {
+      "id": "mogilev",
+      "names": {
+        "en": "Mogilev",
+        "ru": "Могилёвщина"
+      }
+    },
+    {
+      "id": "eastern-galicia",
+      "names": {
+        "en": "Galicia and Transcarpathia",
+        "ru": "Галиция и Закарпатье"
+      }
+    },
+    {
+      "id": "volhynia",
+      "names": {
+        "en": "Volhynia",
+        "ru": "Волынь"
+      }
+    },
+    {
+      "id": "podolia",
+      "names": {
+        "en": "Podolia and Bukovina",
+        "ru": "Подолье и Буковина"
+      }
+    },
+    {
+      "id": "kyiv",
+      "names": {
+        "en": "Kyiv",
+        "ru": "Киевщина"
+      }
+    },
+    {
+      "id": "siveria",
+      "names": {
+        "en": "Siveria",
+        "ru": "Северщина"
+      }
+    },
+    {
+      "id": "poltava",
+      "names": {
+        "en": "Poltava",
+        "ru": "Полтавщина"
+      }
+    },
+    {
+      "id": "sloboda-ukraine",
+      "names": {
+        "en": "Sloboda Ukraine",
+        "ru": "Слобожанщина"
+      }
+    },
+    {
+      "id": "zaporizhzhia",
+      "names": {
+        "en": "Zaporizhzhia",
+        "ru": "Запорожье"
+      }
+    },
+    {
+      "id": "donbas",
+      "names": {
+        "en": "Donbas",
+        "ru": "Донбасс"
+      }
+    },
+    {
+      "id": "southern-ukraine",
+      "names": {
+        "en": "Southern Ukraine",
+        "ru": "Южная Украина"
+      }
+    },
+    {
+      "id": "crimea",
+      "names": {
+        "en": "Crimea",
+        "ru": "Крым"
+      }
+    },
+    {
+      "id": "west-kazakhstan",
+      "names": {
+        "en": "West Kazakhstan",
+        "ru": "Западный Казахстан"
+      }
+    },
+    {
+      "id": "aktobe",
+      "names": {
+        "en": "Aktobe",
+        "ru": "Актобе"
+      }
+    },
+    {
+      "id": "mangyshlak",
+      "names": {
+        "en": "Mangyshlak",
+        "ru": "Мангышлак"
+      }
+    },
+    {
+      "id": "eastern-thrace",
+      "names": {
+        "en": "Eastern Thrace",
+        "ru": "Восточная Фракия"
+      }
+    },
+    {
+      "id": "bithynia",
+      "names": {
+        "en": "Bithynia",
+        "ru": "Вифиния"
+      }
+    },
+    {
+      "id": "ionia",
+      "names": {
+        "en": "Ionia",
+        "ru": "Иония"
+      }
+    },
+    {
+      "id": "pamphylia",
+      "names": {
+        "en": "Pamphylia",
+        "ru": "Памфилия"
+      }
+    },
+    {
+      "id": "lycaonia",
+      "names": {
+        "en": "Lycaonia",
+        "ru": "Ликаония"
+      }
+    },
+    {
+      "id": "galatia",
+      "names": {
+        "en": "Galatia",
+        "ru": "Галатия"
+      }
+    },
+    {
+      "id": "cappadocia",
+      "names": {
+        "en": "Cappadocia",
+        "ru": "Каппадокия"
+      }
+    },
+    {
+      "id": "paphlagonia",
+      "names": {
+        "en": "Paphlagonia",
+        "ru": "Пафлагония"
+      }
+    },
+    {
+      "id": "pontus",
+      "names": {
+        "en": "Pontus",
+        "ru": "Понт"
+      }
+    },
+    {
+      "id": "cilicia",
+      "names": {
+        "en": "Cilicia",
+        "ru": "Киликия"
+      }
+    },
+    {
+      "id": "upper-euphrates",
+      "names": {
+        "en": "Upper Euphrates",
+        "ru": "Верхний Евфрат"
+      }
+    },
+    {
+      "id": "erzurum",
+      "names": {
+        "en": "Erzurum",
+        "ru": "Эрзурум"
+      }
+    },
+    {
+      "id": "van",
+      "names": {
+        "en": "Lake Van",
+        "ru": "Ван"
+      }
+    },
+    {
+      "id": "upper-mesopotamia",
+      "names": {
+        "en": "Upper Mesopotamia",
+        "ru": "Верхняя Месопотамия"
+      }
+    },
+    {
+      "id": "cyprus",
+      "names": {
+        "en": "Cyprus",
+        "ru": "Кипр"
+      }
+    },
+    {
+      "id": "abkhazia",
+      "names": {
+        "en": "Abkhazia",
+        "ru": "Абхазия"
+      }
+    },
+    {
+      "id": "western-georgia",
+      "names": {
+        "en": "Western Georgia",
+        "ru": "Западная Грузия"
+      }
+    },
+    {
+      "id": "kartli",
+      "names": {
+        "en": "Kartli",
+        "ru": "Картли"
+      }
+    },
+    {
+      "id": "kakheti",
+      "names": {
+        "en": "Kakheti",
+        "ru": "Кахетия"
+      }
+    },
+    {
+      "id": "armenia",
+      "names": {
+        "en": "Armenia",
+        "ru": "Армения"
+      }
+    },
+    {
+      "id": "shirvan",
+      "names": {
+        "en": "Shirvan",
+        "ru": "Ширван"
+      }
+    },
+    {
+      "id": "arran",
+      "names": {
+        "en": "Arran and Lankaran",
+        "ru": "Арран и Ленкорань"
+      }
+    },
+    {
+      "id": "ganja",
+      "names": {
+        "en": "Ganja and Karabakh",
+        "ru": "Гянджа и Карабах"
+      }
+    },
+    {
+      "id": "nakhchivan",
+      "names": {
+        "en": "Nakhchivan",
+        "ru": "Нахичевань"
+      }
+    },
+    {
+      "id": "aleppo",
+      "names": {
+        "en": "Aleppo",
+        "ru": "Халеб"
+      }
+    },
+    {
+      "id": "jazira",
+      "names": {
+        "en": "Jazira",
+        "ru": "Джазира"
+      }
+    },
+    {
+      "id": "orontes",
+      "names": {
+        "en": "Orontes and the Coast",
+        "ru": "Оронт и побережье"
+      }
+    },
+    {
+      "id": "damascus",
+      "names": {
+        "en": "Damascus",
+        "ru": "Дамаск"
+      }
+    },
+    {
+      "id": "lebanon",
+      "names": {
+        "en": "Lebanon",
+        "ru": "Ливан"
+      }
+    },
+    {
+      "id": "israel",
+      "names": {
+        "en": "Israel",
+        "ru": "Израиль"
+      }
+    },
+    {
+      "id": "palestine",
+      "names": {
+        "en": "Palestine",
+        "ru": "Палестина"
+      }
+    },
+    {
+      "id": "northern-jordan",
+      "names": {
+        "en": "Northern Jordan",
+        "ru": "Северная Иордания"
+      }
+    },
+    {
+      "id": "southern-jordan",
+      "names": {
+        "en": "Southern Jordan",
+        "ru": "Южная Иордания"
+      }
+    },
+    {
+      "id": "iraqi-kurdistan",
+      "names": {
+        "en": "Iraqi Kurdistan",
+        "ru": "Иракский Курдистан"
+      }
+    },
+    {
+      "id": "mosul",
+      "names": {
+        "en": "Mosul",
+        "ru": "Мосул"
+      }
+    },
+    {
+      "id": "anbar",
+      "names": {
+        "en": "Anbar",
+        "ru": "Анбар"
+      }
+    },
+    {
+      "id": "baghdad",
+      "names": {
+        "en": "Baghdad",
+        "ru": "Багдад"
+      }
+    },
+    {
+      "id": "basra",
+      "names": {
+        "en": "Basra",
+        "ru": "Басра"
+      }
+    },
+    {
+      "id": "iranian-azerbaijan",
+      "names": {
+        "en": "Iranian Azerbaijan",
+        "ru": "Иранский Азербайджан"
+      }
+    },
+    {
+      "id": "zagros",
+      "names": {
+        "en": "Zagros",
+        "ru": "Загрос"
+      }
+    },
+    {
+      "id": "northern-hejaz",
+      "names": {
+        "en": "Northern Hejaz",
+        "ru": "Северный Хиджаз"
+      }
+    },
+    {
+      "id": "jawf",
+      "names": {
+        "en": "Al-Jawf",
+        "ru": "Эль-Джауф"
+      }
+    },
+    {
+      "id": "nejd",
+      "names": {
+        "en": "Nejd",
+        "ru": "Неджд"
+      }
+    },
+    {
+      "id": "nile-delta",
+      "names": {
+        "en": "Nile Delta",
+        "ru": "Дельта Нила"
+      }
+    },
+    {
+      "id": "middle-egypt",
+      "names": {
+        "en": "Cairo and Middle Egypt",
+        "ru": "Каир и Средний Египет"
+      }
+    },
+    {
+      "id": "sinai",
+      "names": {
+        "en": "Sinai and the Canal",
+        "ru": "Синай и канал"
+      }
+    },
+    {
+      "id": "western-desert",
+      "names": {
+        "en": "Western Desert",
+        "ru": "Западная пустыня"
+      }
+    },
+    {
+      "id": "eastern-desert",
+      "names": {
+        "en": "Eastern Desert",
+        "ru": "Восточная пустыня"
+      }
+    },
+    {
+      "id": "tripolitania",
+      "names": {
+        "en": "Tripolitania",
+        "ru": "Триполитания"
+      }
+    },
+    {
+      "id": "sirtica",
+      "names": {
+        "en": "Sirtica",
+        "ru": "Сиртика"
+      }
+    },
+    {
+      "id": "fezzan",
+      "names": {
+        "en": "Fezzan",
+        "ru": "Феццан"
+      }
+    },
+    {
+      "id": "cyrenaica",
+      "names": {
+        "en": "Cyrenaica",
+        "ru": "Киренаика"
+      }
+    },
+    {
+      "id": "northern-tunisia",
+      "names": {
+        "en": "Northern Tunisia",
+        "ru": "Северный Тунис"
+      }
+    },
+    {
+      "id": "sahel",
+      "names": {
+        "en": "Sahel",
+        "ru": "Сахель"
+      }
+    },
+    {
+      "id": "southern-tunisia",
+      "names": {
+        "en": "Southern Tunisia",
+        "ru": "Южный Тунис"
+      }
+    },
+    {
+      "id": "oranie",
+      "names": {
+        "en": "Oran",
+        "ru": "Оран"
+      }
+    },
+    {
+      "id": "algiers",
+      "names": {
+        "en": "Algiers",
+        "ru": "Алжир и Митиджа"
+      }
+    },
+    {
+      "id": "kabylia",
+      "names": {
+        "en": "Kabylia",
+        "ru": "Кабилия"
+      }
+    },
+    {
+      "id": "constantine",
+      "names": {
+        "en": "Constantine",
+        "ru": "Константина"
+      }
+    },
+    {
+      "id": "high-plateaus",
+      "names": {
+        "en": "High Plateaus",
+        "ru": "Высокие плато"
+      }
+    },
+    {
+      "id": "saoura",
+      "names": {
+        "en": "Saoura",
+        "ru": "Саура"
+      }
+    },
+    {
+      "id": "grand-erg",
+      "names": {
+        "en": "Grand Erg",
+        "ru": "Большой Эрг"
+      }
+    },
+    {
+      "id": "rif",
+      "names": {
+        "en": "Rif and Oriental",
+        "ru": "Риф и Восток"
+      }
+    },
+    {
+      "id": "fes",
+      "names": {
+        "en": "Fez and Meknes",
+        "ru": "Фес и Мекнес"
+      }
+    },
+    {
+      "id": "atlantic-morocco",
+      "names": {
+        "en": "Rabat and Casablanca",
+        "ru": "Рабат и Касабланка"
+      }
+    },
+    {
+      "id": "marrakesh",
+      "names": {
+        "en": "Marrakesh and Sous",
+        "ru": "Марракеш и Сус"
+      }
+    },
+    {
+      "id": "northern-mauritania",
+      "names": {
+        "en": "Northern Mauritania",
+        "ru": "Северная Мавритания"
+      }
+    }
+  ]
+}

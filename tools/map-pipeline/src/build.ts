@@ -1,0 +1,204 @@
+// Builds the Europe map and its modern scenario into data/: node tools/map-pipeline/src/build.ts
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { loadWorld } from '@strategist/core';
+import type { CountryId, MapData, RegionId, Scenario } from '@strategist/core';
+import mapshaper from 'mapshaper';
+
+import { COUNTRIES } from '../maps/europe/countries.ts';
+import { FRAME, NON_PLAYABLE, PROJECTION } from '../maps/europe/extent.ts';
+import { OWNERSHIP } from '../maps/europe/ownership.ts';
+import { PATCHES } from '../maps/europe/patches.ts';
+import { REGIONS } from '../maps/europe/regions/index.ts';
+import { colourCountries, countryNeighbours, regionNeighbours } from './colours.ts';
+import type { TopoRegion } from './colours.ts';
+import type { Feature, FeatureCollection } from './geojson.ts';
+import { buildPatches } from './patches.ts';
+import { assignUnits, resolveOwners } from './regions.ts';
+import { splitUnits } from './select-units.ts';
+import type { UnitProperties } from './select-units.ts';
+import { loadSource, SOURCES } from './sources.ts';
+import type { Source } from './sources.ts';
+
+const ROOT = join(import.meta.dirname, '..', '..', '..');
+const MAP_DIR = join(ROOT, 'data', 'maps', 'europe');
+const SCENARIO_DIR = join(ROOT, 'data', 'scenarios', 'europe-modern');
+const CACHE_DIR = join(import.meta.dirname, '..', '.cache');
+/** Vertices closer than this (in projected metres) are simplified away. */
+const SIMPLIFY_INTERVAL = 1500;
+const PALETTE = [
+  '#d9a066',
+  '#9cbf7f',
+  '#7fa8d1',
+  '#d18a8a',
+  '#a891d1',
+  '#d9c96b',
+  '#74b8aa',
+  '#c99bc0',
+];
+
+type Properties = Readonly<Record<string, unknown>>;
+type Topology = {
+  objects: Record<string, { geometries: (TopoRegion & { properties?: unknown })[] }>;
+};
+
+const decoder = new TextDecoder();
+const read = async (source: Source) =>
+  JSON.parse(decoder.decode(await loadSource(source, CACHE_DIR))) as FeatureCollection<Properties>;
+const text = (output: string | Uint8Array | undefined) =>
+  typeof output === 'string' ? output : decoder.decode(output);
+const collection = <P>(features: readonly Feature<P>[]) => ({
+  type: 'FeatureCollection',
+  features,
+});
+const failOn = (issues: readonly string[]) => {
+  if (issues.length > 0)
+    throw new Error(`The Europe map has ${String(issues.length)} issues:\n${issues.join('\n')}`);
+};
+const must = <T>(value: T | undefined, what: string): T => {
+  if (value === undefined) throw new Error(`The Europe map lacks ${what}`);
+  return value;
+};
+const frameBbox = [FRAME.west, FRAME.south, FRAME.east, FRAME.north].join(',');
+
+const [provinces, countries, disputedAreas] = await Promise.all([
+  read(SOURCES.provinces),
+  read(SOURCES.countries),
+  read(SOURCES.disputedAreas),
+]);
+const patches = buildPatches(PATCHES, { countries, disputedAreas });
+failOn(patches.issues);
+
+// Pass 1: project, cut the patches out of whatever they overlap, and clip everything to the frame.
+const clipped = await mapshaper.applyCommands(
+  [
+    '-i provinces.json patches.json combine-files',
+    `-proj ${PROJECTION} target=*`,
+    '-erase target=provinces source=patches',
+    '-merge-layers target=provinces,patches name=units force',
+    `-clip bbox=${frameBbox} target=units`,
+    '-filter-fields adm1_code,adm0_a3,name,region target=units',
+    '-o format=geojson units.json',
+  ].join(' '),
+  {
+    'provinces.json': provinces,
+    'patches.json': collection(patches.units),
+  },
+);
+const units = (
+  JSON.parse(text(clipped['units.json'])) as FeatureCollection<UnitProperties>
+).features.filter((unit) => unit.geometry !== null);
+
+const { playable, background, issues: splitIssues } = splitUnits(units, NON_PLAYABLE);
+const { assignment, issues: assignIssues } = assignUnits(
+  playable.map((unit) => unit.properties),
+  REGIONS,
+);
+const { ownership, issues: ownerIssues } = resolveOwners(
+  playable.map((unit) => unit.properties),
+  assignment,
+  OWNERSHIP,
+);
+const countryIds = new Set(COUNTRIES.map((country) => country.id));
+const owners = new Set(Object.values(ownership));
+failOn([
+  ...splitIssues,
+  ...assignIssues,
+  ...ownerIssues,
+  ...[...owners]
+    .filter((id) => !countryIds.has(id))
+    .map((id) => `country ${id} owns regions but is not in the country table`),
+  ...[...countryIds].filter((id) => !owners.has(id)).map((id) => `country ${id} owns no region`),
+]);
+
+// Pass 2: dissolve the units into regions, simplify, and write the topology plus a GeoJSON copy for the preview.
+const regionUnits = playable.map((unit) => ({
+  ...unit,
+  properties: { region: assignment.get(unit.properties.adm1_code) },
+}));
+const dissolved = await mapshaper.applyCommands(
+  [
+    '-i regions.json background.json combine-files',
+    '-dissolve region target=regions',
+    '-dissolve target=background',
+    `-simplify interval=${String(SIMPLIFY_INTERVAL)} keep-shapes`,
+    '-o target=regions,background format=topojson id-field=region quantization=100000 bbox geometry.topo.json',
+    '-o target=regions format=geojson preview-regions.json',
+  ].join(' '),
+  { 'regions.json': collection(regionUnits), 'background.json': collection(background) },
+);
+const topology = JSON.parse(text(dissolved['geometry.topo.json'])) as Topology;
+for (const object of Object.values(topology.objects)) {
+  for (const geometry of object.geometries) delete geometry.properties;
+}
+
+const neighbours = countryNeighbours(
+  regionNeighbours(topology.objects.regions?.geometries ?? []),
+  ownership,
+);
+const { colours, issues: colourIssues } = colourCountries([...countryIds], neighbours, PALETTE);
+failOn(colourIssues);
+
+const map: MapData = { regions: REGIONS.map(({ id, names }) => ({ id, names })) };
+const scenario: Scenario = {
+  countries: COUNTRIES.map((country) => ({
+    ...country,
+    color: must(colours[country.id], `a colour for ${country.id}`),
+  })),
+  ownership,
+};
+loadWorld(map, scenario);
+const topologyIds = new Set(
+  (topology.objects.regions?.geometries ?? []).map((geometry) => geometry.id),
+);
+failOn(
+  map.regions
+    .filter(({ id }) => !topologyIds.has(id))
+    .map(({ id }) => `region ${id} has no geometry`),
+);
+
+// Preview: regions in their country's colour, thin region borders, thick country borders.
+const previewRegions = JSON.parse(text(dissolved['preview-regions.json'])) as FeatureCollection<{
+  region: RegionId;
+}>;
+const ownerOf = (region: RegionId): CountryId => must(ownership[region], `an owner for ${region}`);
+const preview = await mapshaper.applyCommands(
+  [
+    '-i regions.json background.json combine-files',
+    `-rectangle bbox=${frameBbox} name=sea`,
+    '-style target=sea fill=#b8d4e3',
+    '-style target=background fill=#d9d4c7 stroke=#c4bcaa stroke-width=0.4',
+    '-innerlines target=regions + name=region-lines',
+    '-style target=region-lines stroke=#ffffff stroke-width=0.5',
+    '-dissolve owner target=regions + name=countries',
+    '-innerlines target=countries + name=country-lines',
+    '-style target=country-lines stroke=#4a4a4a stroke-width=1.2',
+    '-o target=sea,background,regions,region-lines,country-lines format=svg width=2000 preview.svg',
+  ].join(' '),
+  {
+    'regions.json': collection(
+      previewRegions.features.map((feature) => ({
+        ...feature,
+        properties: {
+          owner: ownerOf(feature.properties.region),
+          fill: colours[ownerOf(feature.properties.region)],
+        },
+      })),
+    ),
+    'background.json': collection(background),
+  },
+);
+
+await mkdir(MAP_DIR, { recursive: true });
+await mkdir(SCENARIO_DIR, { recursive: true });
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+await Promise.all([
+  writeFile(join(MAP_DIR, 'map.json'), json(map)),
+  writeFile(join(MAP_DIR, 'geometry.topo.json'), JSON.stringify(topology)),
+  writeFile(join(MAP_DIR, 'preview.svg'), text(preview['preview.svg'])),
+  writeFile(join(SCENARIO_DIR, 'scenario.json'), json(scenario)),
+]);
+console.log(
+  `Europe: ${String(map.regions.length)} regions, ${String(scenario.countries.length)} countries, ${String(background.length)} non-playable units`,
+);

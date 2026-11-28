@@ -5,3 +5,8 @@ packages:
 
 catalog:
   typescript: ~6.0.3
+
+# Native add-ons pulled in by mapshaper for formats the pipeline does not use (GeoPackage, msgpack speed-ups).
+allowBuilds:
+  better-sqlite3: false
+  msgpackr-extract: false
