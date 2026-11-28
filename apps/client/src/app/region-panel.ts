@@ -1,0 +1,78 @@
+import { Component, computed, inject } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
+
+import { Preferences } from './preferences';
+import { SelectionStore } from './selection';
+import { WorldStore } from './world';
+
+/** The selected region and its country, in the player's language. */
+@Component({
+  selector: 'app-region-panel',
+  imports: [TranslocoPipe],
+  template: `
+    @if (details(); as details) {
+      <p class="region">{{ details.region }}</p>
+      <p class="country">
+        <span class="swatch" [style.background]="details.colour"></span>{{ details.country }}
+      </p>
+    } @else {
+      <p class="hint">{{ 'panel.hint' | transloco }}</p>
+    }
+  `,
+  styles: `
+    :host {
+      display: block;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+    p {
+      margin: 0;
+    }
+    .region {
+      font-weight: 600;
+      font-size: 17px;
+    }
+    .country {
+      margin-top: 2px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      border: 1px solid var(--border);
+    }
+    .hint {
+      color: var(--muted);
+    }
+  `,
+  host: { 'aria-live': 'polite' },
+})
+export class RegionPanel {
+  private readonly world = inject(WorldStore);
+  private readonly selection = inject(SelectionStore);
+  private readonly preferences = inject(Preferences);
+
+  protected readonly details = computed(() => {
+    const loaded = this.world.loaded();
+    const id = this.selection.selected();
+    if (!loaded || id === undefined) return undefined;
+    const region = loaded.world.regions.get(id);
+    const owner = loaded.world.ownership.get(id);
+    const country = owner === undefined ? undefined : loaded.world.countries.get(owner);
+    if (!region || !country) return undefined;
+    const language = this.preferences.language();
+    return {
+      region: region.names[language],
+      country: country.names[language],
+      colour: country.color,
+    };
+  });
+}

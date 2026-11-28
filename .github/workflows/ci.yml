@@ -23,3 +23,11 @@ jobs:
           cache: true
           require-lockfile: true
       - run: pnpm check
+      - run: pnpm --filter @strategist/client exec playwright install --with-deps chromium
+      - run: pnpm smoke
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-results
+          path: apps/client/test-results
+          if-no-files-found: ignore

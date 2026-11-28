@@ -12,14 +12,16 @@
     }
   },
   "scripts": {
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm depcruise",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm depcruise && pnpm build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test": "vitest run && pnpm --filter @strategist/client test",
+    "test:coverage": "vitest run --coverage && pnpm --filter @strategist/client test",
     "depcruise": "depcruise .",
+    "build": "pnpm --filter @strategist/client build",
+    "smoke": "pnpm --filter @strategist/client e2e",
     "prepare": "husky"
   },
   "lint-staged": {
@@ -32,6 +34,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@vitest/coverage-v8": "^5.1.2",
+    "angular-eslint": "^22.8.0",
     "dependency-cruiser": "^18.9.0",
     "eslint": "^10.15.0",
     "husky": "^9.1.7",

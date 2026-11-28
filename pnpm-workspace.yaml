@@ -6,7 +6,11 @@ packages:
 catalog:
   typescript: ~6.0.3
 
-# Native add-ons pulled in by mapshaper for formats the pipeline does not use (GeoPackage, msgpack speed-ups).
+# Install scripts of native add-ons are denied: mapshaper pulls in better-sqlite3 and msgpackr-extract for
+# formats the pipeline does not use; the Angular CLI works without the others, as its own defaults say.
 allowBuilds:
+  '@parcel/watcher': false
   better-sqlite3: false
+  esbuild: false
+  lmdb: false
   msgpackr-extract: false
