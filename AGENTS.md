@@ -17,3 +17,4 @@ Design decisions and their rationale live in the task plans under `.github/tasks
 - Everything in the repository is English.
 - Workspace packages are consumed as TypeScript source, with no build step: `exports` point at `src/index.ts`, relative imports carry the `.ts` extension, type-only imports use `import type`.
 - Tests live in each package's `test/` directory with their own `tsconfig.json`, so library sources compile without test or Node types.
+- Map and scenario files in `data/` are generated: change the tables in `tools/map-pipeline/maps/` and run `pnpm --filter @strategist/map-pipeline build`, never edit the output. The first run downloads Natural Earth into an ignored cache.
