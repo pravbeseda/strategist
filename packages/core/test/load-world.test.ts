@@ -1,0 +1,129 @@
+import { describe, expect, expectTypeOf, it } from 'vitest';
+
+import { loadWorld, SUPPORTED_LOCALES, WorldValidationError } from '../src/index.ts';
+import type { MapData, Region, Scenario } from '../src/index.ts';
+
+const map: MapData = {
+  regions: [
+    { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
+    { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
+  ],
+};
+
+const scenario: Scenario = {
+  countries: [
+    { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
+    { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+  ],
+  ownership: { brittany: 'FRA', bavaria: 'DEU' },
+};
+
+function issuesOf(mapInput: unknown, scenarioInput: unknown): readonly string[] {
+  try {
+    loadWorld(mapInput, scenarioInput);
+  } catch (error) {
+    if (error instanceof WorldValidationError) return error.issues;
+    throw error;
+  }
+  throw new Error('expected loadWorld to reject the input');
+}
+
+describe('loadWorld', () => {
+  it('builds a world from a valid map and scenario', () => {
+    const world = loadWorld(map, scenario);
+
+    expect(world.regions.get('brittany')?.names.ru).toBe('Бретань');
+    expect(world.countries.get('DEU')?.color).toBe('#c9a227');
+    expect(world.ownership.get('bavaria')).toBe('DEU');
+    expect([world.regions.size, world.countries.size, world.ownership.size]).toEqual([2, 2, 2]);
+  });
+
+  it('exposes a read-only world', () => {
+    const world = loadWorld(map, scenario);
+
+    expectTypeOf(world.regions).toEqualTypeOf<ReadonlyMap<string, Region>>();
+  });
+
+  it('rejects duplicate region ids', () => {
+    const duplicated = { regions: [...map.regions, map.regions[0]] };
+
+    expect(issuesOf(duplicated, scenario)).toEqual([
+      'map.regions[2].id: duplicate region id "brittany"',
+    ]);
+  });
+
+  it('rejects duplicate country ids', () => {
+    const duplicated = { ...scenario, countries: [...scenario.countries, scenario.countries[1]] };
+
+    expect(issuesOf(map, duplicated)).toEqual([
+      'scenario.countries[2].id: duplicate country id "DEU"',
+    ]);
+  });
+
+  it('rejects a region without an owner', () => {
+    const unowned = { ...scenario, ownership: { brittany: 'FRA' } };
+
+    expect(issuesOf(map, unowned)).toEqual(['scenario.ownership: region "bavaria" has no owner']);
+  });
+
+  it('rejects ownership of a region that is not on the map', () => {
+    const extra = { ...scenario, ownership: { ...scenario.ownership, atlantis: 'FRA' } };
+
+    expect(issuesOf(map, extra)).toEqual(['scenario.ownership.atlantis: region is not on the map']);
+  });
+
+  it('rejects an owner that is not a scenario country', () => {
+    const foreign = { ...scenario, ownership: { ...scenario.ownership, bavaria: 'AUT' } };
+
+    expect(issuesOf(map, foreign)).toEqual([
+      'scenario.ownership.bavaria: owner "AUT" is not a scenario country',
+    ]);
+  });
+
+  it.each(SUPPORTED_LOCALES)('rejects a name missing in the "%s" locale', (locale) => {
+    const [first, second] = map.regions;
+    const regions = [{ ...first, names: { ...first?.names, [locale]: '' } }, second];
+
+    expect(issuesOf({ regions }, scenario)).toEqual([
+      `map.regions[0].names.${locale}: expected a non-empty string`,
+    ]);
+  });
+
+  it('rejects malformed ids and colours', () => {
+    const badMap = { regions: [{ ...map.regions[0], id: 'Brittany' }, map.regions[1]] };
+    const badScenario = {
+      countries: [{ ...scenario.countries[0], id: 'fra', color: 'red' }, scenario.countries[1]],
+      ownership: { Brittany: 'fra', bavaria: 'DEU' },
+    };
+
+    expect(issuesOf(badMap, badScenario)).toEqual([
+      'map.regions[0].id: expected a kebab-case slug, got "Brittany"',
+      'scenario.countries[0].id: expected an ISO 3166-1 alpha-3 code, got "fra"',
+      'scenario.countries[0].color: expected a #rrggbb colour, got "red"',
+    ]);
+  });
+
+  it('rejects input of the wrong shape', () => {
+    expect(issuesOf(null, scenario)).toEqual(['map: expected an object']);
+    expect(issuesOf({ regions: 'all' }, scenario)).toEqual(['map.regions: expected an array']);
+    expect(issuesOf(map, { countries: scenario.countries, ownership: [] })).toEqual([
+      'scenario.ownership: expected an object',
+    ]);
+  });
+
+  it('rejects unknown keys', () => {
+    const extraKey = { regions: [{ ...map.regions[0], area: 27208 }, map.regions[1]] };
+
+    expect(issuesOf(extraKey, scenario)).toEqual(['map.regions[0]: unexpected key "area"']);
+  });
+
+  it('reports every issue of both inputs at once', () => {
+    const regions = [{ ...map.regions[0], names: { en: '', ru: 'Бретань' } }, map.regions[1]];
+    const ownership = { ...scenario.ownership, bavaria: 'AUT' };
+
+    expect(issuesOf({ regions }, { ...scenario, ownership })).toEqual([
+      'map.regions[0].names.en: expected a non-empty string',
+      'scenario.ownership.bavaria: owner "AUT" is not a scenario country',
+    ]);
+  });
+});

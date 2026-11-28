@@ -1,0 +1,187 @@
+# 0001 — Foundation and map viewer (POC)
+
+## Goal
+
+Set up the development foundation of **Strategist: The Art of Governance** and ship the first, deliberately tiny feature: viewing the Europe map, regions grouped into countries, on web, desktop and mobile. The foundation must carry the game's future growth without a rewrite.
+
+## Vision
+
+- Turn-based game about developing a state on a map. The goal is a developed state, not conquering every neighbour; taking territory is possible, and different development models are viable.
+- Map play resembles Age of Conquest, with far more weight on economy, demography, science, sociology and diplomacy.
+- Economy and diplomacy are deep; the military side is schematic. No moving of individual units (unlike Civilization).
+- Some mechanics resemble Democracy; designed in later steps.
+- Many maps eventually; Europe first.
+- The map is divided into historical territories (regions); a country is one region or several united regions.
+- Targets: web, mobile (iOS, Android), desktop via Steam (Windows, macOS, probably Linux).
+
+## Working principles
+
+- "Progressive JPEG": start very simple (map, then e.g. population growth) and add one new element per step.
+- No initiative beyond the agreed step: the simplest working variant first, then improve step by step.
+- A POC with sound architecture foundations.
+- Strict, explicit architecture over a loosely structured one.
+- Automated quality control from the first step: formatting, linting, strict types, tests and architectural boundary checks, locally and in CI.
+
+## Scope
+
+**In:** toolchain and repository; builds for web, desktop (Windows, macOS, Linux) and mobile (iOS, Android); the Europe map viewer.
+
+**Out:** turn logic and RNG, map labels, relief and decorative styling, installers, code signing beyond macOS ad-hoc signing, notarization, store and Steam publishing (they need paid accounts and belong to a release step).
+
+## Design decisions
+
+### Architecture
+
+- **Multiplayer-ready core.** Single-player for now, but the core is a pure module — `state + player orders → new state`, seeded RNG, serializable state — so asynchronous turn-based multiplayer (as in Age of Conquest) can be added without a rewrite. No server or accounts yet; step 1 has no turn logic, this only constrains its future design.
+- **Data files.** The map and the scenario are separate, so one map can carry several scenarios, including historical ones, without touching geometry:
+  - `data/maps/<id>/map.json` — regions (ID, names per locale); this is the `MapData` the core loads.
+  - `data/maps/<id>/geometry.topo.json` — one TopoJSON object per region keyed by `RegionId`, plus a non-playable background land layer; no country data; read only by `map-render`.
+  - `data/scenarios/<id>/scenario.json` — countries (ID, names per locale, colour) and region ownership. No start date until turn logic needs one.
+- **IDs.** `RegionId` is a lowercase ASCII kebab-case slug without a country prefix (ownership changes across scenarios). `CountryId` is ISO 3166-1 alpha-3.
+- **Module layout and allowed imports:**
+
+  ```
+  packages/core          pure TS: world model (turn logic later)  → nothing
+  packages/map-render    PixiJS map rendering                     → core
+  apps/client            Angular: panels, wires it all            → core, map-render
+  apps/desktop           Electron, loads the client build         → no source imports
+  apps/mobile            Capacitor (ios/, android/)               → no source imports
+  tools/map-pipeline     Node: geodata → map and scenario data    → core
+  ```
+
+  The core knows nothing about UI or PixiJS; the renderer knows nothing about Angular; Angular is a thin panel layer.
+
+- **Boundary enforcement.**
+  - pnpm's strict `node_modules` blocks imports of undeclared workspace packages.
+  - dependency-cruiser fails CI on forbidden imports, including `node:*` and npm packages in `core` and `@angular/*` in `map-render`.
+  - `packages/core` compiles with a `lib` without DOM and `types: []`, and has no dependencies.
+- **Package consumption.** Workspace packages are consumed as TypeScript source through `exports` and `workspace:*`: no build step, no tsconfig `paths`, no hoisted linker (both would silently disable the pnpm boundary). `erasableSyntaxOnly` keeps sources runnable by Node's type stripping. Fallbacks if a tool rejects source consumption (checked first in the step that introduces it): `tsc -b` builds for Angular, `tsx` for the pipeline.
+- **Renderer contract.** `map-render` takes the topology, a mutable `RegionId → fill colour` input and a mutable theme input. Country borders are derived at runtime from the topology and the ownership passed in, never stored in the map file, so future territory changes need no map regeneration. It emits `hover` and `select` with a `RegionId`. Selection state lives in a client signal store; the client tells the renderer what to highlight. The renderer never touches Angular; its events land in signals.
+
+### Technology stack
+
+| Concern            | Choice                                                                                                                       | Why                                                                                                                                                                                           | Rejected                                                                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language           | TypeScript                                                                                                                   | The game is mostly UI and simulation; web is a first-class target; one language for the map pipeline, core, UI and a future server. Accepted downside: consoles are practically out of reach. | Godot (manual data-heavy UI, core tied to the engine), Unity (heavy, slow iteration, heavy web builds), Flutter + Flame (Steam path barely proven) |
+| TypeScript version | One version for the whole workspace via a pnpm catalog, within the range Angular and typescript-eslint support (6.0.x today) | TypeScript 7 is not yet supported by Angular 22 or typescript-eslint                                                                                                                          | `typescript@latest`                                                                                                                                |
+| Map rendering      | PixiJS 8 (WebGL)                                                                                                             | Fast 2D rendering of a few hundred polygons, including on mobile                                                                                                                              | —                                                                                                                                                  |
+| Pan and zoom       | pixi-viewport                                                                                                                | Mouse and touch (pinch) handling without hand-written gesture code                                                                                                                            | Hand-written pan/zoom                                                                                                                              |
+| UI framework       | Angular: standalone components, signals, zoneless                                                                            | Strict structure and explicit dependencies (DI); the owner can review it                                                                                                                      | React (structure only by discipline; unfamiliar to the owner)                                                                                      |
+| Mobile UI kit      | none — **no Ionic Framework**                                                                                                | The game UI is custom, not native-looking widgets                                                                                                                                             | Ionic Framework                                                                                                                                    |
+| Desktop wrapper    | Electron                                                                                                                     | Ships its own Chromium: one engine on all desktops; most proven path to Steam (steamworks.js)                                                                                                 | Tauri 2 (system WebViews, WebKitGTK on Linux is a WebGL weak spot)                                                                                 |
+| Desktop packaging  | `@electron/packager`                                                                                                         | Produces an unpacked application directory per OS, which is what Steam needs                                                                                                                  | Installers (not needed before release)                                                                                                             |
+| Mobile wrapper     | Capacitor 8                                                                                                                  | The most mature WebView wrapper                                                                                                                                                               | Tauri 2 mobile (younger)                                                                                                                           |
+| Map tooling        | mapshaper as a Node library (no published types: a local declaration file)                                                   | Selection, dissolve, projection, simplification and TopoJSON/SVG output in one tool                                                                                                           | —                                                                                                                                                  |
+| Monorepo           | pnpm workspaces + dependency-cruiser                                                                                         | Standard tools, no extra layer. The layout follows Nx conventions, so `nx init` later is an incremental change.                                                                               | Nx (own concepts and migrations, its speed-ups unneeded at this size)                                                                              |
+| UI translations    | Transloco                                                                                                                    | Runtime language switching, which Angular's compile-time i18n lacks                                                                                                                           | Angular built-in i18n                                                                                                                              |
+
+### Repository and quality
+
+- Public GitHub repository `strategist` (public repos get free standard GitHub Actions runners, macOS included).
+- License: all rights reserved — proprietary notice in `LICENSE`, `"license": "UNLICENSED"` and `"private": true` in every `package.json`. The code is visible but not reusable; opening it later stays possible, while an open license could not be withdrawn for released versions.
+- Work goes through branches and pull requests. A repository ruleset on `main` requires a pull request and green checks. The only direct commit to `main` is the initial one (`LICENSE`, `.gitignore`), permitted by the owner explicitly in the implementation session.
+- App identity: `appId` `dev.kalugaman.strategist` (iOS bundle ID, Android package, macOS bundle ID); display name `Strategist` (home-screen labels truncate long names); the full title goes to store listings at release. The `appId` cannot change after the first store upload.
+- Agent instructions live in `AGENTS.md`; `CLAUDE.md` holds the single line `@AGENTS.md`.
+- Versions are pinned: `packageManager` and `devEngines.runtime` (Node) in the root `package.json`, which `pnpm/setup` also reads in CI; one TypeScript version through the catalog. Packages that need install scripts (electron, esbuild and others as they appear) are listed in pnpm's `allowBuilds`; the guard is never disabled globally.
+- Tooling: TypeScript strict; ESLint flat config with typescript-eslint strict type-checked rules (angular-eslint arrives with the client); Prettier; dependency-cruiser; Husky + lint-staged pre-commit hooks (format, lint, types).
+- Tests: plain Vitest for packages and tools; `ng test` (Angular's Vitest builder) for the client; Playwright smoke tests for web and Electron. Coverage thresholds (90% of lines) apply to `packages/core` and the pure modules of `map-render` and `map-pipeline`; glue code (PixiJS drawing, Angular components, Electron, Capacitor) is excluded.
+- CI (GitHub Actions) runs on `pull_request` and on pushes to `main` with a frozen lockfile: all checks; later, Electron build and smoke test on Windows, macOS and Linux, an Android debug build and an iOS simulator build. CI never downloads Natural Earth.
+
+### Map
+
+- **Data source:** Natural Earth 5.1.2 (tag `v5.1.2` of `nvkelso/natural-earth-vector`), 10m admin-0, admin-1 and disputed areas; public domain, usable in a proprietary commercial game without attribution. Its `name_en` and `name_ru` fields seed the name drafts. Rejected: OpenStreetMap (ODbL share-alike on derived databases), Eurostat GISCO (commercial-use restrictions).
+- **Extent:** Europe plus the Mediterranean rim — from Iceland and Portugal to the Urals, plus Anatolia, the South Caucasus, the Levant and the North African coast from Morocco to Egypt. The Mediterranean is an inner sea. Defined operationally:
+  - an explicit list of playable countries, plus an explicit list of excluded admin-1 units for partially included countries; the agent drafts both, the owner approves them before the region table;
+  - in North Africa only coastal units are playable; Western Sahara is outside the map;
+  - remote islands (Canaries, Azores, Madeira, Svalbard, Novaya Zemlya) are decided in the extent draft;
+  - land inside the map frame that is not playable (the Sahara interior, the Middle East beyond the Levant, Iran, Kazakhstan and so on) is rendered as neutral, non-selectable background from admin-0;
+  - geometry is clipped to a fixed frame in projected coordinates.
+- **Special entities:** every Natural Earth admin-0 entity in the frame that is not a UN member or observer state gets an explicit row in the overrides. Faroe Islands → Denmark, Åland → Finland, Isle of Man, Jersey and Guernsey → United Kingdom, the UN buffer zone on Cyprus → Cyprus. Gibraltar and the UK sovereign base areas (Akrotiri, Dhekelia) are too small to be regions and are absorbed like microstates: Gibraltar into the neighbouring Spanish region, the base areas into the neighbouring Cypriot regions. This is a deliberate exception to the UN rule, accepted by the owner.
+- **Regions:** about 170–220 recognisable historical lands (e.g. France ~16 provinces, Germany ~14, European Russia ~15, Czechia 3), built from Natural Earth admin-1 units referenced by `adm1_code`; a region row selects a whole country, a Natural Earth `region` value or a list of units. Historical borders are approximated by modern administrative ones; no hand-drawn borders. A region never crosses a current state border (Tyrol splits into North Tyrol and South Tyrol), with one exception: microstates (Monaco, Andorra, San Marino, Liechtenstein, Vatican) and the tiny UK territories (Gibraltar, Akrotiri, Dhekelia) are absorbed into the neighbouring region and its country. The agent drafts the region table, the owner reviews it; the division may be revised after the owner sees the map, which is cheap while nothing depends on region IDs.
+- **Generated, not drawn:** `tools/map-pipeline` builds the map from the tables, so changing the extent or the division means editing a table and regenerating; existing region IDs stay stable. Each run also writes an SVG preview of the regions for visual review in pull requests.
+- **Projection:** Lambert azimuthal equal-area centred on Europe (cf. EPSG:3035), so region areas are true; Mercator would inflate Scandinavia and Russia.
+- **Style:** schematic political map — regions filled with their country's colour (scenario data), thin region borders, thick country borders with constant on-screen width at any zoom, simplified but recognisable coastlines, flat sea, muted background land. Two themes, light and dark: the map theme in `packages/map-render` covers borders, sea, background land and highlight; country colours are the same in both. Relief, rivers and decoration are later layers.
+
+### Starting scenario
+
+- Modern borders (2026); region ownership comes from the country codes of the Natural Earth units. The game's era and time span are not decided here: the scenario is replaceable data.
+- Disputed territories follow UN-recognised borders — one rule for players: "the start map follows the UN position". Crimea and the four Ukrainian oblasts claimed by Russia → Ukraine; Kosovo → Serbia; Northern Cyprus → Cyprus; Transnistria → Moldova; Abkhazia and South Ossetia → Georgia; Golan Heights → Syria; West Bank and Gaza → Palestine (UN observer state).
+- Implementation, checked against Natural Earth 5.1.2 attributes:
+  - **Ownership overrides** (scenario level): Crimea and Sevastopol (listed under RUS), Kosovo (KOS), Northern Cyprus (CYN).
+  - **Geometry patches** (map level): the Golan Heights, which exist only in the disputed-areas layer, cut out and attached to a Syrian region; the Cyprus buffer zone (CNM), which has no admin-1 units, taken from admin-0.
+  - Abkhazia, South Ossetia, Transnistria and the four oblasts are already listed under GEO, MDA and UKR: no override needed.
+
+### Viewer
+
+- Pan and zoom: mouse drag and wheel; touch drag and pinch.
+- Hover highlight on desktop; click or tap selects a region; a panel shows the region name and its country name. Tap hit-testing has a tolerance for small regions. This exercises the whole chain core → renderer hit-test → client store → Angular panel.
+- No labels on the map yet.
+- Languages: English and Russian from day one; English is the fallback. UI strings go through Transloco; region and country names live in the map and scenario data per locale, keyed by ID, independent of Angular.
+- Themes: light and dark. UI colours are CSS custom properties; the same theme choice drives the map theme.
+- Switchers: a language switcher (EN / RU) and a theme switcher (light / dark) in a screen corner. Both apply instantly. On first launch the language follows the system locale and the theme follows the system colour scheme; an explicit choice is remembered on the device. The future settings screen takes them over.
+- Preferences live in a client preferences service (signals) backed by `localStorage`. Accepted shortcut: iOS may evict WebView storage, which only resets the choices to the system defaults; move to Capacitor Preferences when settings start to matter.
+
+## Implementation steps
+
+Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, then the owner merges. The next step starts after the merge. Each step adds only the packages and tools it needs.
+
+### Step 1.1 — Repository, workspace, quality gates, core model
+
+- Bootstrap: `git init`, initial commit on `main` (`LICENSE`, `.gitignore`), public repo on GitHub, ruleset on `main`, working branch. This plan is committed in the first pull request.
+- `AGENTS.md` with the working principles; `CLAUDE.md` stub.
+- pnpm workspace with root tooling and `packages/core` only: catalog, `packageManager`, `devEngines.runtime`, shared strict `tsconfig`, ESLint, Prettier, Vitest with coverage thresholds, dependency-cruiser rules for the full module graph, Husky + lint-staged.
+- `packages/core`: types `RegionId`, `CountryId`, `Region`, `Country`, `MapData`, `Scenario`, `LocalizedNames`; `loadWorld(map, scenario)` validates both and returns a read-only world.
+- GitHub Actions: format check, lint, typecheck, tests with coverage, dependency-cruiser.
+- Done when: CI is green, the ruleset is active, and the red CI run of a deliberate forbidden import is recorded in the PR description.
+
+### Step 1.2 — Map pipeline and Europe data
+
+- `tools/map-pipeline` runs on Node's type stripping (fallback `tsx`) and downloads Natural Earth `v5.1.2` with checksum verification into an ignored cache; raw geodata is not committed.
+- Owner checkpoint 1: the extent lists (playable countries, excluded units, remote islands).
+- Hand-written tables: regions (`id`, unit selectors, `en`/`ru` names), countries (`id`, `en`/`ru` names, colour), ownership overrides, geometry patches, merges (microstates and the tiny UK territories).
+- Pipeline: select units in the extent → apply geometry patches and merges → dissolve into regions → build the background land layer → project → clip to the frame → simplify → write `map.json`, `geometry.topo.json`, `scenario.json` (ownership from the units' country codes plus the ownership overrides) and the SVG preview. The output is committed.
+- Done when: the three test tiers pass and the owner has reviewed the region table against the SVG preview (owner checkpoint 2).
+
+### Step 1.3 — Web map viewer
+
+- First check that the Angular builder compiles workspace packages from source; switch to the `tsc -b` fallback if it does not.
+- `packages/map-render` (PixiJS, pixi-viewport) per the renderer contract. Pure, unit-tested functions: hit-testing with tap tolerance, border classification (region border vs country border by ownership). It also exposes `regionScreenPoint(regionId)`, which the map host makes reachable from Playwright through a hook installed only in non-production builds.
+- `apps/client` (Angular workspace, angular-eslint): a map host component, a signal store for the selection, the region panel, Transloco with `en` and `ru`, light and dark themes, the preferences service with the language and theme switchers. After the first frame the map host sets `data-map-ready` and `data-region-count`.
+- Playwright smoke test with software WebGL flags (`--enable-unsafe-swiftshader`).
+- Done when: the smoke test passes; the owner has opened the web build in a phone browser (dev server on the local network; mobile Safari and Chrome use the same engines as the WebViews), which is the first check of the main stack risk; the owner has looked at the map (the region division may be revised here).
+
+### Step 1.4 — Desktop (Electron)
+
+- `apps/desktop`: Electron shell serving the client through a privileged custom scheme (`protocol.handle`), not `file://`, which would break loading the map data and translations. Secure defaults: context isolation, sandbox, no Node integration in the renderer. The `nodeCliInspect` fuse stays enabled so Playwright can attach.
+- `@electron/packager` produces an unpacked application directory per OS; macOS builds are ad-hoc signed so they launch on Apple Silicon. `electron` is listed in `allowBuilds`.
+- Playwright Electron smoke test against the packaged app, with software WebGL; on Linux under `xvfb-run`.
+- CI matrix builds and smoke-tests on Windows, macOS and Linux runners.
+- Done when: CI is green on all three and the app works on macOS locally.
+
+### Step 1.5 — Mobile (Capacitor)
+
+- `apps/mobile`: Capacitor 8 iOS and Android projects using the client build as `webDir`. Prerequisites to check first: Node 22+, JDK 21, Xcode 26+.
+- CI: Android debug build on Linux, iOS simulator build on macOS.
+- No automated tests in this step beyond the CI builds. The agent verifies rendering and tap selection by screenshots on the Android emulator (via `with-emulator`) and the iOS simulator; the owner verifies pinch zoom and, if a phone is at hand, real-device performance.
+- Done when: both builds are green and the checks above pass.
+
+## Testing plan
+
+- **[1.1] Core (unit):** `loadWorld` rejects duplicate IDs, regions without an owner, owners missing from the scenario, and names missing in either locale; accepts a valid world.
+- **[1.2] Pipeline, three tiers:**
+  - (a) unit tests of unit selection, overrides, geometry patches, merges and validation on a small synthetic fixture;
+  - (b) build-time assertions on real data: every unit of an included country is assigned to exactly one region or explicitly excluded; no region mixes source countries except through explicit merges; region IDs of `map.json` and `geometry.topo.json` match;
+  - (c) contract tests on the committed output, run in CI without network: `loadWorld` passes on `map.json` + `scenario.json`; IDs match across the files.
+- **[1.3] Renderer (unit):** hit-testing returns the right region for points inside, near the edge within tolerance, in the sea and on background land; border classification marks country borders by ownership.
+- **[1.3] Client (component):** the panel shows the selected region and country names in `en` and `ru`; the preferences service starts from the system language and colour scheme, applies an explicit choice and restores it on the next start.
+- **[1.3] Smoke, web (Playwright):** waits for `data-map-ready`, checks `data-region-count`, clicks `regionScreenPoint` of a known region and expects its name in the panel; switches to RU and expects the Russian name; switches the theme and expects the map to stay ready.
+- **[1.4] Smoke, Electron (Playwright):** the packaged app opens and the map becomes ready.
+- **[1.5]** CI builds only; manual checks as described in the step.
+- **[all]** dependency-cruiser and coverage thresholds on every pull request.
+
+## Risks
+
+- **Mobile WebGL performance** is the main stack risk. First checked in a phone browser in step 1.3, then in the WebViews in step 1.5. The simplification tolerance is the first lever.
+- **Disputed-area geometry:** patches are needed only for the Golan Heights and the Cyprus buffer zone. Not yet verified: whether the Golan geometry overlaps an Israeli admin-1 district, which the patch would then have to cut out.
+- **WebGL in CI without a GPU:** Chromium's automatic software fallback is deprecated, hence the explicit SwiftShader flags. Not yet verified on the current Playwright Chromium and Electron on GitHub runners.
+- **Source consumption of workspace packages:** not yet verified with the Angular builder and with Node's type stripping through pnpm symlinks; fallbacks are listed under Architecture.
