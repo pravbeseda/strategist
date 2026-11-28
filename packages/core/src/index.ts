@@ -11,3 +11,6 @@ export type {
   Scenario,
   World,
 } from './model.ts';
+
+import { readFileSync } from 'node:fs';
+export const forbidden = readFileSync;
