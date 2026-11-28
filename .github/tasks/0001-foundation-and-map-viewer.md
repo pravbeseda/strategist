@@ -35,7 +35,7 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
 - **Multiplayer-ready core.** Single-player for now, but the core is a pure module — `state + player orders → new state`, seeded RNG, serializable state — so asynchronous turn-based multiplayer (as in Age of Conquest) can be added without a rewrite. No server or accounts yet; step 1 has no turn logic, this only constrains its future design.
 - **Data files.** The map and the scenario are separate, so one map can carry several scenarios, including historical ones, without touching geometry:
   - `data/maps/<id>/map.json` — regions (ID, names per locale); this is the `MapData` the core loads.
-  - `data/maps/<id>/geometry.topo.json` — one TopoJSON object per region keyed by `RegionId`, plus a non-playable background land layer; no country data; read only by `map-render`.
+  - `data/maps/<id>/geometry.topo.json` — one TopoJSON object per region keyed by `RegionId`, plus a non-playable background land layer; its `bbox` is the map frame; no country data; read only by `map-render`.
   - `data/scenarios/<id>/scenario.json` — countries (ID, names per locale, colour) and region ownership. No start date until turn logic needs one.
 - **IDs.** `RegionId` is a lowercase ASCII kebab-case slug without a country prefix (ownership changes across scenarios). `CountryId` is an ISO 3166-1 alpha-3 code: a current one, or the withdrawn alpha-3 code of a historical state.
 - **Module layout and allowed imports:**
@@ -55,7 +55,7 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
   - pnpm's strict `node_modules` blocks imports of undeclared workspace packages.
   - dependency-cruiser fails CI on forbidden imports, including `node:*` and npm packages in `core` and `@angular/*` in `map-render`.
   - `packages/core` compiles with a `lib` without DOM and `types: []`, and has no dependencies.
-- **Package consumption.** Workspace packages are consumed as TypeScript source through `exports` and `workspace:*`: no build step, no tsconfig `paths`, no hoisted linker (both would silently disable the pnpm boundary). `erasableSyntaxOnly` keeps sources runnable by Node's type stripping. Fallbacks if a tool rejects source consumption (checked first in the step that introduces it): `tsc -b` builds for Angular, `tsx` for the pipeline.
+- **Package consumption.** Workspace packages are consumed as TypeScript source through `exports` and `workspace:*`: no build step, no tsconfig `paths`, no hoisted linker (both would silently disable the pnpm boundary). `erasableSyntaxOnly` keeps sources runnable by Node's type stripping. Verified: Node's type stripping runs the pipeline on sources through pnpm symlinks, and the Angular builder compiles them with `rewriteRelativeImportExtensions`; the client's dev server runs with `prebundle: false`, because prebundling would freeze workspace packages consumed as source.
 - **Renderer contract.** `map-render` takes the topology, a mutable `RegionId → fill colour` input and a mutable theme input. Country borders are derived at runtime from the topology and the ownership passed in, never stored in the map file, so future territory changes need no map regeneration. It emits `hover` and `select` with a `RegionId`. Selection state lives in a client signal store; the client tells the renderer what to highlight. The renderer never touches Angular; its events land in signals.
 
 ### Technology stack
@@ -96,7 +96,7 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
 - **Regions:** about 280 recognisable historical lands (e.g. France ~21 provinces, Germany 12, Russia 21, Turkey 14, Czechia 3), built from Natural Earth admin-1 units; a region row selects a whole country, a Natural Earth `region` value, units by name or single units by `adm1_code`. Neighbouring units are merged so that region outlines read well. Historical borders are approximated by modern administrative ones; no hand-drawn borders. A region never mixes owners on the start map. The agent drafts the region table, the owner reviews it; the division may be revised after the owner sees the map, which is cheap while nothing depends on region IDs.
 - **Generated, not drawn:** `tools/map-pipeline` builds the map from the tables, so changing the extent or the division means editing a table and regenerating; existing region IDs stay stable. Each run also writes an SVG preview of the regions for visual review in pull requests.
 - **Projection:** Lambert azimuthal equal-area centred on Europe (cf. EPSG:3035), so region areas are true; Mercator would inflate Scandinavia and Russia.
-- **Style:** schematic political map — regions filled with their country's colour (scenario data), thin region borders, thick country borders with constant on-screen width at any zoom, simplified but recognisable coastlines, flat sea, muted background land. Two themes, light and dark: the map theme in `packages/map-render` covers borders, sea, background land and highlight; country colours are the same in both. Relief, rivers and decoration are later layers.
+- **Style:** schematic political map — regions filled with their country's colour (scenario data), thin region borders, thick country borders with constant on-screen width at any zoom, simplified but recognisable coastlines, flat sea, muted background land. Two themes, light and dark: the map theme in `packages/map-render` covers the area beyond the frame, sea, borders, background land and highlight; country colours are the same in both. The sea fills the frame only and a neutral colour lies beyond it; where the frame clips land, no coastline is drawn. Relief, rivers and decoration are later layers.
 
 ### Starting scenario
 
@@ -149,7 +149,7 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 
 ### Step 1.3 — Web map viewer
 
-- First check that the Angular builder compiles workspace packages from source; switch to the `tsc -b` fallback if it does not.
+- The Angular builder compiles workspace packages from source (verified), so no `tsc -b` fallback is needed.
 - `packages/map-render` (PixiJS, pixi-viewport) per the renderer contract. Pure, unit-tested functions: hit-testing with tap tolerance, border classification (region border vs country border by ownership). It also exposes `regionScreenPoint(regionId)`, which the map host makes reachable from Playwright through a hook installed only in non-production builds.
 - `apps/client` (Angular workspace, angular-eslint): a map host component, a signal store for the selection, the region panel, Transloco with `en` and `ru`, light and dark themes, the preferences service with the language and theme switchers. After the first frame the map host sets `data-map-ready` and `data-region-count`.
 - Playwright smoke test with software WebGL flags (`--enable-unsafe-swiftshader`).
@@ -188,4 +188,3 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 
 - **Mobile WebGL performance** is the main stack risk. First checked in a phone browser in step 1.3, then in the WebViews in step 1.5. The simplification tolerance is the first lever.
 - **WebGL in CI without a GPU:** Chromium's automatic software fallback is deprecated, hence the explicit SwiftShader flags. Not yet verified on the current Playwright Chromium and Electron on GitHub runners.
-- **Source consumption of workspace packages:** not yet verified with the Angular builder (Node's type stripping through pnpm symlinks works, checked in step 1.2); the fallback is listed under Architecture.

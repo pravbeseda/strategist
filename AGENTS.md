@@ -10,11 +10,12 @@ Design decisions and their rationale live in the task plans under `.github/tasks
 
 - **Progressive JPEG:** each step adds one new element to the simplest working game. Build exactly what the agreed step names.
 - **Strict architecture:** the import rules in `.dependency-cruiser.js` are the contract. `packages/core` imports nothing outside itself; renderers and apps depend inward on the core.
-- **Quality gates:** `pnpm check` runs every gate CI runs; keep it green before every push.
+- **Quality gates:** `pnpm check` runs every gate CI runs except the browser smoke tests, `pnpm smoke` (Playwright; install its Chromium once with `pnpm --filter @strategist/client exec playwright install chromium`). Keep both green before every push.
 
 ## Conventions
 
 - Everything in the repository is English.
 - Workspace packages are consumed as TypeScript source, with no build step: `exports` point at `src/index.ts`, relative imports carry the `.ts` extension, type-only imports use `import type`.
-- Tests live in each package's `test/` directory with their own `tsconfig.json`, so library sources compile without test or Node types.
+- Tests live in each package's `test/` directory with their own `tsconfig.json`, so library sources compile without test or Node types. The Angular client follows Angular's convention instead: `*.spec.ts` beside the code, run by `ng test`.
+- The client's dev server runs without dependency prebundling (`prebundle: false` in `angular.json`): prebundling would freeze the workspace packages, which are consumed as source. Its `start` and `build` scripts copy `data/` into `public/data/` first, because Angular serves assets only from inside its own workspace.
 - Map and scenario files in `data/` are generated: change the tables in `tools/map-pipeline/maps/` and run `pnpm --filter @strategist/map-pipeline build`, never edit the output. The first run downloads Natural Earth into an ignored cache.
