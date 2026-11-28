@@ -1,4 +1,4 @@
-import { DOCUMENT, Component, effect, inject } from '@angular/core';
+import { DOCUMENT, Component, computed, effect, inject, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { MapHost } from './map-host';
@@ -11,14 +11,12 @@ import { WorldStore } from './world';
   selector: 'app-root',
   imports: [MapHost, RegionPanel, SettingsBar, TranslocoPipe],
   template: `
-    <app-map-host />
+    <app-map-host (failed)="mapFailed.set(true)" />
     <app-settings-bar class="settings" />
-    @if (world.loaded()) {
-      <app-region-panel class="panel" />
+    @if (status(); as status) {
+      <p class="status" role="status">{{ status | transloco }}</p>
     } @else {
-      <p class="status" role="status">
-        {{ (world.failed() ? 'app.loadFailed' : 'app.loading') | transloco }}
-      </p>
+      <app-region-panel class="panel" />
     }
   `,
   styles: `
@@ -48,7 +46,14 @@ import { WorldStore } from './world';
   `,
 })
 export class App {
-  protected readonly world = inject(WorldStore);
+  private readonly world = inject(WorldStore);
+  protected readonly mapFailed = signal(false);
+  /** The translation key of the message shown instead of the region panel, if any. */
+  protected readonly status = computed(() => {
+    if (this.world.failed()) return 'app.loadFailed';
+    if (this.mapFailed()) return 'app.mapUnavailable';
+    return this.world.loaded() ? undefined : 'app.loading';
+  });
 
   constructor() {
     const preferences = inject(Preferences);
