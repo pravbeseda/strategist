@@ -82,7 +82,7 @@ describe('layoutArrows', () => {
   });
 
   it('points through the gap where the plates leave no room for an arc', () => {
-    const [arrow] = layoutArrows([request({ to: { x: 0, y: 30 }, toPlate: plate(0, 30) })], [], 1);
+    const [arrow] = layoutArrows([request({ to: { x: 0, y: 36 }, toPlate: plate(0, 36) })], [], 1);
 
     expect(arrow?.body).toHaveLength(6);
     const tip = vertices(arrow?.body ?? []).reduce((best, point) =>
@@ -113,5 +113,30 @@ describe('layoutArrows', () => {
       [-30, 0, 30, 60, 90, 120].map((y) => plate(dx, y, 30, 30)),
     );
     expect(layoutArrows([short], crowd, 1)[0]?.label).toBeUndefined();
+  });
+
+  it('stands a short arrow beside plates that leave no gap between them', () => {
+    const [arrow] = layoutArrows([request({ to: { x: 0, y: 18 }, toPlate: plate(0, 18) })], [], 1);
+    const points = vertices(arrow?.body ?? []);
+
+    expect(points.some((point) => inside(point, plate(0, 0)) || inside(point, plate(0, 18)))).toBe(
+      false,
+    );
+    const ys = points.map(({ y }) => y);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(27);
+    // It points down the route, as the order goes.
+    const tip = points.reduce((best, point) => (point.y > best.y ? point : best));
+    expect(tip.y).toBeGreaterThan(9);
+  });
+
+  it("keeps a long arc's label off another garrison, beside the arc instead", () => {
+    // An opposed order keeps its side, so the arc cannot simply bend away from the plate.
+    const [free] = layoutArrows([request({ label, opposed: true })], [], 1);
+    const taken = plate(free?.label?.x ?? 0, free?.label?.y ?? 0, 40, 24);
+
+    const [arrow] = layoutArrows([request({ label, opposed: true })], [taken], 1);
+
+    expect(arrow?.label).toBeDefined();
+    expect(arrow?.label && covers(arrow.label, taken)).toBe(false);
   });
 });

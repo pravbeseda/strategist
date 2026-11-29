@@ -140,9 +140,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     lines.country,
     hoverLayer,
     selectionLayer,
-    markerLayer,
-    // Arrows lie over the markers: on a short route the markers would hide them.
+    // Arrows stop at the plates at their ends, so markers over them hide only an arc that crosses
+    // a third region: no garrison's number is ever covered.
     arrowLayer,
+    markerLayer,
     arrowLabelLayer,
   );
 
@@ -263,7 +264,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     return { plate, size };
   };
   // Plates keep their on-screen size at every zoom. Past the overview a marker shows once its
-  // region is larger than it is, and the selected region's at any zoom; arrow labels always show.
+  // region is larger than it is, and the selected region's at any zoom; the arrows decide where
+  // their own labels go, and whether they show.
   const placePlates = () => {
     const zoom = scale();
     const overview = zoom < filled * MARKER_ZOOM;
@@ -446,6 +448,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     setMarkers(next) {
       markers = next;
       drawMarkers();
+      // Arrows stop at the markers, so they follow them.
+      drawArrows();
     },
     setArrows(next) {
       arrows = next;

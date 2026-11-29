@@ -35,6 +35,8 @@ const ARROW = {
   minLength: 28,
   /** A cut arc shorter than this gives way to a pointer between the plates. */
   minArc: 30,
+  /** A gap shorter than this gives way to an arrow beside the plates. */
+  minPointer: 8,
   /** Room kept between an arrow and the plates at its ends. */
   plateGap: 3,
   /** The arc's bend: a share of the route, between these bounds. */
@@ -107,11 +109,44 @@ function layoutArrow(
     const tip = along(line[line.length - 1] ?? to, left, shift);
     const width =
       Math.min(ARROW.headWidth / 2, Math.max(8, (distance(base, tip) / pixel) * 1.2)) * pixel;
-    const body = [tip, along(base, left, width / 2), along(base, left, -width / 2)];
-    const centre = midpoint(base, tip);
+    const pointer = [tip, along(base, left, width / 2), along(base, left, -width / 2)];
+    const fits =
+      distance(base, tip) >= ARROW.minPointer * pixel &&
+      !pointer.some((point) => ends.some((plate) => covers(plate, point, 0)));
+    if (fits) {
+      const centre = midpoint(base, tip);
+      return {
+        body: flat(pointer),
+        label: label && beside(centre, [left, scale(left, -1)], label, obstacles, pointer, pixel),
+      };
+    }
+    // Not even a pointer fits between them: a short arrow beside the pair, along the route.
+    const sides = opposed ? [left] : [left, scale(left, -1)];
+    const layouts = sides.map((side) => {
+      const reach = Math.max(
+        ...ends.map(
+          ({ size }) => (Math.abs(side.x) * size.width + Math.abs(side.y) * size.height) / 2,
+        ),
+      );
+      const centre = along(middle, side, reach + gap + (ARROW.headWidth / 2) * pixel);
+      const half = (ARROW.minLength * pixel) / 2;
+      const shaft = [along(centre, u, -half), along(centre, u, half)];
+      const body = blockArrow(
+        shaft,
+        ARROW.shaft * pixel,
+        ARROW.headWidth * pixel,
+        ARROW.headLength * pixel,
+      );
+      const clear = !vertices(body).some((point) =>
+        [...others, ...ends].some((plate) => covers(plate, point, 0)),
+      );
+      return { body, centre, side, shaft, clear };
+    });
+    const chosen = layouts.find(({ clear }) => clear) ?? layouts[0];
+    if (!chosen) return { body: flat(pointer) };
     return {
-      body: flat(body),
-      label: label && beside(centre, [left, scale(left, -1)], label, obstacles, body, pixel),
+      body: chosen.body,
+      label: label && beside(chosen.centre, [chosen.side], label, obstacles, chosen.shaft, pixel),
     };
   }
 
@@ -124,20 +159,32 @@ function layoutArrow(
   if (!label) return { body };
   const total = pathLength(path);
   const head = ARROW.headLength * pixel;
-  // On the arc where it has room to spare; else beside it, at a few points along it, tried
-  // outwards from its bend, then sideways, then up or down.
+  // On the arc where it has room to spare and covers nothing; else beside it, at a few points
+  // along it, tried across the arc on either side, then outwards from its bend, sideways, up or down.
   if (total >= label.width + head + ARROW.labelRoom * pixel) {
-    return { body, label: pointAt(path, (total - head) / 2) };
+    const onArc = pointAt(path, (total - head) / 2);
+    if (!coversPlates(onArc, label, obstacles, pixel)) return { body, label: onArc };
   }
   const chordMiddle = midpoint(path[0] ?? from, path[path.length - 1] ?? to);
-  for (const share of [0.5, 0.35, 0.65]) {
-    const at = pointAt(path, (total - head) * share);
+  for (const share of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+    const walk = (total - head) * share;
+    const at = pointAt(path, walk);
+    const behind = pointAt(path, Math.max(0, walk - pixel * 4));
+    const ahead = pointAt(path, walk + pixel * 4);
+    const tangent = distance(behind, ahead) || pixel;
+    const across = { x: (behind.y - ahead.y) / tangent, y: (ahead.x - behind.x) / tangent };
     const out = { x: at.x - chordMiddle.x, y: at.y - chordMiddle.y };
     const outLength = Math.hypot(out.x, out.y);
     const outwards = outLength > pixel ? scale(out, 1 / outLength) : left;
     const spot = beside(
       at,
-      [outwards, { x: Math.sign(outwards.x) || 1, y: 0 }, { x: 0, y: Math.sign(outwards.y) || -1 }],
+      [
+        across,
+        scale(across, -1),
+        outwards,
+        { x: Math.sign(outwards.x) || 1, y: 0 },
+        { x: 0, y: Math.sign(outwards.y) || -1 },
+      ],
       label,
       obstacles,
       path,
@@ -163,11 +210,7 @@ function beside(
       (Math.abs(direction.x) * label.width) / 2 + (Math.abs(direction.y) * label.height) / 2;
     const spot = along(at, direction, reach + margin);
     const covered =
-      plates.some(
-        ({ centre, size }) =>
-          Math.abs(spot.x - centre.x) < (label.width + size.width) / 2 + ARROW.plateGap * pixel &&
-          Math.abs(spot.y - centre.y) < (label.height + size.height) / 2 + ARROW.plateGap * pixel,
-      ) ||
+      coversPlates(spot, label, plates, pixel) ||
       shape.some(
         (point) =>
           Math.abs(spot.x - point.x) < label.width / 2 + margin - pixel &&
@@ -176,6 +219,15 @@ function beside(
     if (!covered) return spot;
   }
   return undefined;
+}
+
+/** Whether a label at `spot` would cover any of the plates, with a little room around them. */
+function coversPlates(spot: Point, label: Size, plates: readonly Plate[], pixel: number): boolean {
+  return plates.some(
+    ({ centre, size }) =>
+      Math.abs(spot.x - centre.x) < (label.width + size.width) / 2 + ARROW.plateGap * pixel &&
+      Math.abs(spot.y - centre.y) < (label.height + size.height) / 2 + ARROW.plateGap * pixel,
+  );
 }
 
 /** A quadratic Bézier curve through `control`, sampled from `start` to `end`. */
@@ -297,3 +349,8 @@ const along = (point: Point, direction: Point, by: number) => ({
 });
 const scale = (point: Point, by: number) => ({ x: point.x * by, y: point.y * by });
 const flat = (points: readonly Point[]) => points.flatMap(({ x, y }) => [x, y]);
+const vertices = (body: readonly number[]): Point[] =>
+  Array.from({ length: body.length / 2 }, (_, i) => ({
+    x: body[2 * i] ?? 0,
+    y: body[2 * i + 1] ?? 0,
+  }));
