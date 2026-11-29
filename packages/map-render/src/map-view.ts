@@ -22,6 +22,8 @@ const TAP_TOLERANCE = 12;
 const MAX_ZOOM = 40;
 /** Marker plates, in CSS pixels. */
 const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4 };
+/** Below this scale, in CSS pixels per kilometre, the map is an overview and shows no markers. */
+const MARKER_SCALE = 0.5;
 
 export interface MapViewInput {
   readonly topology: Topology;
@@ -168,14 +170,16 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   let plates: { region: RegionId; plate: Container; size: Size; room: Size }[] = [];
   // Plates are set in the font the map's element inherits, as the controls around the map are.
   const markerFont = getComputedStyle(container).fontFamily;
-  // Plates keep their on-screen size at every zoom, and show once their region is larger than they are.
+  // Plates keep their on-screen size at every zoom. Past the overview they show once their region
+  // is larger than they are; the selected region's shows at any zoom.
   const placeMarkers = () => {
     const zoom = scale();
+    const overview = zoom < MARKER_SCALE;
     for (const { region, plate, size, room } of plates) {
       plate.scale.set(1 / zoom);
       plate.visible =
         region === selected ||
-        (room.width * zoom >= size.width && room.height * zoom >= size.height);
+        (!overview && room.width * zoom >= size.width && room.height * zoom >= size.height);
     }
   };
   const drawMarkers = () => {
