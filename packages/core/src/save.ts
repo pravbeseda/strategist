@@ -1,29 +1,36 @@
 import type { GameState } from './game.ts';
-import type { RegionId, World } from './model.ts';
+import type { CountryId, RegionId, World } from './model.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
   readonly version: number;
   readonly turn: number;
+  readonly country: CountryId;
   readonly population: Readonly<Record<RegionId, number>>;
 }
 
 export function toSave(state: GameState): SavedGame {
-  return { version: SAVE_VERSION, turn: state.turn, population: state.population };
+  return {
+    version: SAVE_VERSION,
+    turn: state.turn,
+    country: state.country,
+    population: state.population,
+  };
 }
 
 /**
- * The game a stored save holds, or `undefined` when it does not fit: another version, or another
- * set of regions than the world's, or values no game can have or keep. Saves come from outside the
+ * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
+ * a set of regions other than the world's, or values no game can have or keep. Saves come from outside the
  * code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
-  const { turn, population } = saved;
+  const { turn, country, population } = saved;
   if (typeof turn !== 'number' || !Number.isSafeInteger(turn) || turn < 1) return undefined;
+  if (typeof country !== 'string' || !world.countries.has(country)) return undefined;
   if (!isRecord(population)) return undefined;
   const regions = Object.keys(population);
   const fits =
@@ -38,7 +45,9 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
         people <= Number.MAX_SAFE_INTEGER
       );
     });
-  return fits ? { turn, population: population as Readonly<Record<RegionId, number>> } : undefined;
+  return fits
+    ? { turn, country, population: population as Readonly<Record<RegionId, number>> }
+    : undefined;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>

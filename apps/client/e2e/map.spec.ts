@@ -1,41 +1,16 @@
 import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+
+import { openMap, pick, playCzechoslovakia, visibleMarkers } from './map-page.ts';
 
 const map = JSON.parse(
   readFileSync(new URL('../../../data/maps/europe/map.json', import.meta.url), 'utf8'),
 ) as { regions: unknown[] };
 
-interface Point {
-  x: number;
-  y: number;
-}
-
-declare global {
-  interface Window {
-    strategistMap?: {
-      regionScreenPoint(region: string): Point | undefined;
-      hoveredRegion(): string | undefined;
-      visibleMarkers(): string[];
-    };
-  }
-}
-
-async function pick(page: Page, region: string, isMobile: boolean): Promise<void> {
-  const point = await page.evaluate((id) => window.strategistMap?.regionScreenPoint(id), region);
-  if (!point) throw new Error(`region ${region} has no point on screen`);
-  if (isMobile) await page.touchscreen.tap(point.x, point.y);
-  else await page.mouse.click(point.x, point.y);
-}
-
-async function visibleMarkers(page: Page): Promise<string[]> {
-  return page.evaluate(() => window.strategistMap?.visibleMarkers() ?? []);
-}
-
-test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
+test.beforeEach(async ({ page, isMobile }) => {
+  await openMap(page);
+  await playCzechoslovakia(page, isMobile);
 });
 
 test('draws every region and selects the one under a click or tap', async ({ page, isMobile }) => {
@@ -161,7 +136,7 @@ test('resumes the saved game after a reload', async ({ page }) => {
   await expect(turnBar).toContainText('Turn 2');
 });
 
-test('starts a new game from the menu once confirmed', async ({ page }) => {
+test('starts a new game from the menu once confirmed', async ({ page, isMobile }) => {
   const turnBar = page.locator('app-turn-bar');
   await turnBar.getByRole('button', { name: 'Next turn' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a new game?' });
@@ -175,7 +150,10 @@ test('starts a new game from the menu once confirmed', async ({ page }) => {
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'New game' }).click();
   await dialog.getByRole('button', { name: 'Start new game' }).click();
-  await expect(turnBar).toContainText('Turn 1');
+  await expect(page.locator('app-country-picker')).toContainText('Choose your country');
+  await expect(turnBar).toBeHidden();
+
+  await playCzechoslovakia(page, isMobile);
 });
 
 test('hovers no region under the controls above the map', async ({ page, isMobile }) => {

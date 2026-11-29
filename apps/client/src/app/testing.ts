@@ -13,14 +13,22 @@ import type { GameStorage } from './game-storage';
 import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
 import { WorldStore } from './world';
 
-/** A one-region world for component tests. */
+/** A world of two regions and two countries for component tests. */
 export const TEST_WORLD = loadWorld(
-  { regions: [{ id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } }] },
   {
-    countries: [{ id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' }],
-    ownership: { brittany: 'FRA' },
-    population: { brittany: 3_400_000 },
-    army: { brittany: 13_600 },
+    regions: [
+      { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
+      { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
+    ],
+  },
+  {
+    countries: [
+      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' },
+      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+    ],
+    ownership: { brittany: 'FRA', bavaria: 'DEU' },
+    population: { brittany: 3_400_000, bavaria: 13_100_000 },
+    army: { brittany: 13_600, bavaria: 52_400 },
   },
 );
 
@@ -53,10 +61,20 @@ export const TEST_DEVICE: Provider[] = [
   { provide: GAME_STORAGE, useExisting: MemoryGameStorage },
 ];
 
-/** Hands the test world to the app as if it had been downloaded, and waits for the game to start. */
+/**
+ * Hands the test world to the app as if it had been downloaded, and waits for a stored game to
+ * resume or, with none, for the player to be asked for a country.
+ */
 export async function loadTestWorld(): Promise<void> {
   TestBed.inject(GameStore);
   TestBed.inject(WorldStore).loaded.set({ world: TEST_WORLD, topology: {} as Topology });
+  await TestBed.inject(ApplicationRef).whenStable();
+}
+
+/** Loads the test world and starts a game as the player of France. */
+export async function playTestGame(): Promise<void> {
+  await loadTestWorld();
+  TestBed.inject(GameStore).start('FRA');
   await TestBed.inject(ApplicationRef).whenStable();
 }
 

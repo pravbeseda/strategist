@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest';
 import en from '../../public/i18n/en.json';
 import { GameMenu } from './game-menu';
 import { GameStore } from './game';
-import { loadTestWorld, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import { playTestGame, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
 async function render({ started = true } = {}) {
   stubDialogs();
   TestBed.configureTestingModule({ imports: [GameMenu, TEST_TRANSLOCO], providers: TEST_DEVICE });
   const game = TestBed.inject(GameStore);
   if (started) {
-    await loadTestWorld();
+    await playTestGame();
     game.endTurn();
     game.endTurn();
   }
@@ -40,6 +40,14 @@ describe('GameMenu', () => {
     expect(element.textContent).toContain(en.menu.newGame);
   });
 
+  it("names the player's country at the top of the menu", async () => {
+    const { element, click } = await render();
+
+    await click(en.menu.open);
+
+    expect(element.querySelector('.country')?.textContent.trim()).toBe('France');
+  });
+
   it('asks before starting a new game and keeps the game when cancelled', async () => {
     const { game, click, dialog } = await render();
 
@@ -66,6 +74,7 @@ describe('GameMenu', () => {
     await click(en.menu.open);
     await click(en.menu.newGame);
     await click(en.newGame.confirm);
+    game.start('FRA');
     game.endTurn();
     game.endTurn();
 
@@ -76,13 +85,14 @@ describe('GameMenu', () => {
     expect(game.state()?.turn).toBe(3);
   });
 
-  it('starts a new game once confirmed', async () => {
+  it('goes back to choosing a country once a new game is confirmed', async () => {
     const { game, click } = await render();
 
     await click(en.menu.open);
     await click(en.menu.newGame);
     await click(en.newGame.confirm);
 
-    expect(game.state()?.turn).toBe(1);
+    expect(game.state()).toBeUndefined();
+    expect(game.choosing()).toBe(true);
   });
 });

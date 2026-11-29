@@ -29,7 +29,7 @@ test('the packaged app opens and draws the map', async () => {
     await expect(host).toHaveAttribute('data-map-ready', 'true', { timeout: 30_000 });
     // The map data and the translations both arrive through the app scheme.
     await expect(host).toHaveAttribute('data-region-count', String(map.regions.length));
-    await expect(window.locator('app-region-panel')).toContainText('Select a region on the map');
+    await expect(window.locator('app-country-picker')).toContainText('Choose your country');
   } finally {
     await app.close();
   }
