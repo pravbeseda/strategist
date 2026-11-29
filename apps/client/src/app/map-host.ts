@@ -28,7 +28,10 @@ export const CREATE_MAP_VIEW = new InjectionToken<typeof createMapView>('create 
 declare global {
   interface Window {
     /** Installed in development builds only, for the smoke tests. */
-    strategistMap?: { regionScreenPoint(region: string): Point | undefined };
+    strategistMap?: {
+      regionScreenPoint(region: string): Point | undefined;
+      hoveredRegion(): string | undefined;
+    };
   }
 }
 
@@ -98,8 +101,13 @@ export class MapHost {
           });
           this.view.set(view);
           if (isDevMode()) {
+            let hovered: string | undefined;
+            view.onHover((region) => {
+              hovered = region;
+            });
             window.strategistMap = {
               regionScreenPoint: (region) => view.regionScreenPoint(region),
+              hoveredRegion: () => hovered,
             };
           }
           requestAnimationFrame(() => {
