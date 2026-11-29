@@ -1,3 +1,4 @@
+import { ApplicationRef, Injectable } from '@angular/core';
 import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
@@ -6,6 +7,9 @@ import type { Topology } from '@strategist/map-render';
 
 import en from '../../public/i18n/en.json';
 import ru from '../../public/i18n/ru.json';
+import { GameStore } from './game';
+import { GAME_STORAGE } from './game-storage';
+import type { GameStorage } from './game-storage';
 import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
 import { WorldStore } from './world';
 
@@ -25,13 +29,45 @@ export const TEST_TRANSLOCO = TranslocoTestingModule.forRoot({
   translocoConfig: { availableLangs: ['en', 'ru'], defaultLang: 'en', reRenderOnLangChange: true },
 });
 
+/** Keeps the game in memory; a test may store one before the game starts. */
+@Injectable()
+export class MemoryGameStorage implements GameStorage {
+  saved: unknown;
+
+  load(): Promise<unknown> {
+    return Promise.resolve(this.saved);
+  }
+
+  save(game: unknown): Promise<void> {
+    this.saved = game;
+    return Promise.resolve();
+  }
+}
+
 /** A device in British English with a light theme and nothing saved. */
-export const TEST_PREFERENCES: Provider[] = [
+export const TEST_DEVICE: Provider[] = [
   { provide: SYSTEM_PREFERENCES, useValue: { language: 'en-GB', prefersDark: false } },
   { provide: PREFERENCE_STORAGE, useValue: { get: () => null, set: () => undefined } },
+  MemoryGameStorage,
+  { provide: GAME_STORAGE, useExisting: MemoryGameStorage },
 ];
 
-/** Hands the test world to the app as if it had been downloaded. */
-export function loadTestWorld(): void {
+/** Hands the test world to the app as if it had been downloaded, and waits for the game to start. */
+export async function loadTestWorld(): Promise<void> {
+  TestBed.inject(GameStore);
   TestBed.inject(WorldStore).loaded.set({ world: TEST_WORLD, topology: {} as Topology });
+  await TestBed.inject(ApplicationRef).whenStable();
+}
+
+/** jsdom has no `<dialog>` behaviour; this stands in for just enough of it. */
+export function stubDialogs(): void {
+  const dialog = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
+  dialog.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  dialog.close ??= function (this: HTMLDialogElement, returnValue?: string) {
+    this.returnValue = returnValue ?? '';
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
 }

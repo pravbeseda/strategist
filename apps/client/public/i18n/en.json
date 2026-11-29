@@ -6,7 +6,8 @@
   },
   "panel": {
     "hint": "Select a region on the map",
-    "population": "Population: {{people}}"
+    "population": "Population: {{people}}",
+    "saveDropped": "Your saved game does not fit this version, so a new game has started."
   },
   "settings": {
     "language": "Language",
@@ -17,5 +18,15 @@
   "turn": {
     "number": "Turn {{turn}}",
     "next": "Next turn"
+  },
+  "menu": {
+    "open": "Menu",
+    "newGame": "New game"
+  },
+  "newGame": {
+    "title": "Start a new game?",
+    "text": "The current game will be lost.",
+    "confirm": "Start new game",
+    "cancel": "Cancel"
   }
 }

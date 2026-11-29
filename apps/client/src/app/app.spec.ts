@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../public/i18n/en.json';
 import { App } from './app';
 import { CREATE_MAP_VIEW } from './map-host';
-import { loadTestWorld, TEST_PREFERENCES, TEST_TRANSLOCO } from './testing';
+import { loadTestWorld, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 import { WorldStore } from './world';
 
 describe('App', () => {
@@ -17,13 +17,13 @@ describe('App', () => {
       imports: [App, TEST_TRANSLOCO],
       providers: [
         provideHttpClient(),
-        ...TEST_PREFERENCES,
+        ...TEST_DEVICE,
         { provide: CREATE_MAP_VIEW, useValue: () => Promise.reject(failure) },
         { provide: ErrorHandler, useValue: errorHandler },
       ],
     });
     vi.spyOn(TestBed.inject(WorldStore), 'load').mockResolvedValue();
-    loadTestWorld();
+    await loadTestWorld();
 
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();

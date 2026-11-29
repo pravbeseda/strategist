@@ -1,6 +1,7 @@
 import { DOCUMENT, Component, computed, effect, inject, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
+import { GameMenu } from './game-menu';
 import { MapHost } from './map-host';
 import { Preferences } from './preferences';
 import { RegionPanel } from './region-panel';
@@ -10,9 +11,10 @@ import { WorldStore } from './world';
 
 @Component({
   selector: 'app-root',
-  imports: [MapHost, RegionPanel, SettingsBar, TranslocoPipe, TurnBar],
+  imports: [GameMenu, MapHost, RegionPanel, SettingsBar, TranslocoPipe, TurnBar],
   template: `
     <app-map-host (failed)="mapFailed.set(true)" />
+    <app-game-menu class="menu" />
     <app-settings-bar class="settings" />
     <div class="bottom">
       @if (status(); as status) {
@@ -27,6 +29,11 @@ import { WorldStore } from './world';
     :host {
       position: fixed;
       inset: 0;
+    }
+    .menu {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
     }
     .settings {
       position: absolute;
