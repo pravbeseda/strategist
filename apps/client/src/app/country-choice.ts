@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import type { CountryId, RegionId } from '@strategist/core';
 
 import { WorldStore } from './world';
@@ -7,24 +7,28 @@ import { WorldStore } from './world';
 @Injectable({ providedIn: 'root' })
 export class CountryChoice {
   private readonly world = inject(WorldStore);
-  private readonly chosen = signal<CountryId | undefined>(undefined);
+  private readonly chosen = signal<{ country: CountryId; atRandom: boolean } | undefined>(
+    undefined,
+  );
 
-  readonly country = this.chosen.asReadonly();
+  readonly country = computed(() => this.chosen()?.country);
+  /** Whether the country came from Random rather than a pick on the map, so may lie off screen. */
+  readonly pickedAtRandom = computed(() => this.chosen()?.atRandom ?? false);
 
   /** Chooses the country that owns the region; a pick beside the map chooses none. */
   pickRegion(region: RegionId | undefined): void {
-    const ownership = this.world.loaded()?.world.ownership;
-    this.chosen.set(region === undefined ? undefined : ownership?.get(region));
+    const owner =
+      region === undefined ? undefined : this.world.loaded()?.world.ownership.get(region);
+    this.chosen.set(owner === undefined ? undefined : { country: owner, atRandom: false });
   }
 
   /** Chooses one of the countries with equal chances, never the one already chosen. */
   pickRandom(): void {
     const countries = [...(this.world.loaded()?.world.countries.keys() ?? [])].filter(
-      (country) => country !== this.chosen(),
+      (country) => country !== this.country(),
     );
-    if (countries.length > 0) {
-      this.chosen.set(countries[Math.floor(Math.random() * countries.length)]);
-    }
+    const country = countries[Math.floor(Math.random() * countries.length)];
+    if (country !== undefined) this.chosen.set({ country, atRandom: true });
   }
 
   clear(): void {

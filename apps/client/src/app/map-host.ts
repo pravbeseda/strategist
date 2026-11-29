@@ -160,6 +160,11 @@ export class MapHost {
     effect(() => {
       this.view()?.setFocus(this.focus());
     });
+    // A country picked on the map is on screen already; one chosen at random may not be.
+    effect(() => {
+      const regions = this.focus();
+      if (regions && this.choice.pickedAtRandom()) this.view()?.showRegions(regions);
+    });
 
     inject(DestroyRef).onDestroy(() => {
       this.view()?.destroy();

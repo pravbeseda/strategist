@@ -36,6 +36,16 @@ describe('CountryChoice', () => {
     expect(countries.country()).toBe('DEU');
   });
 
+  it('remembers whether the country was chosen at random', async () => {
+    const countries = await choice();
+
+    countries.pickRandom();
+    expect(countries.pickedAtRandom()).toBe(true);
+
+    countries.pickRegion('brittany');
+    expect(countries.pickedAtRandom()).toBe(false);
+  });
+
   it('forgets the choice once cleared', async () => {
     const countries = await choice();
     countries.pickRegion('brittany');

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { loadWorld } from '@strategist/core';
 import type { MapView, MapViewInput, Topology } from '@strategist/map-render';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CountryChoice } from './country-choice';
 import { GameStore } from './game';
@@ -35,6 +35,7 @@ async function render() {
   const markers: ReadonlyMap<string, string>[] = [];
   let focus: ReadonlySet<string> | undefined;
   let selection: string | undefined;
+  let shown: ReadonlySet<string> | undefined;
   let tapped: (region: string | undefined) => void = () => undefined;
   const view = {
     regionCount: 3,
@@ -45,6 +46,9 @@ async function render() {
     },
     setFocus: (regions: ReadonlySet<string> | undefined) => {
       focus = regions;
+    },
+    showRegions: (regions: ReadonlySet<string>) => {
+      shown = regions;
     },
     onSelect: (listener: (region: string | undefined) => void) => {
       tapped = listener;
@@ -74,6 +78,7 @@ async function render() {
     markers: () => markers.at(-1),
     focus: () => focus,
     selection: () => selection,
+    shown: () => shown,
     tap: async (region: string | undefined) => {
       tapped(region);
       await fixture.whenStable();
@@ -85,6 +90,10 @@ const compact = (language: string, soldiers: number) =>
   new Intl.NumberFormat(language, { notation: 'compact' }).format(soldiers);
 
 describe('MapHost', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('marks every region that has soldiers with its army, abbreviated in the active language', async () => {
     const { fixture, markers } = await render();
 
@@ -104,6 +113,17 @@ describe('MapHost', () => {
     expect(TestBed.inject(CountryChoice).country()).toBe('FRA');
     expect(focus()).toEqual(new Set(['brittany', 'normandy']));
     expect(selection()).toBeUndefined();
+  });
+
+  it('brings a country chosen at random on screen, and leaves the map be after a tap', async () => {
+    const { fixture, tap, shown } = await render();
+
+    await tap('normandy');
+    expect(shown()).toBeUndefined();
+
+    TestBed.inject(CountryChoice).pickRandom();
+    await fixture.whenStable();
+    expect(shown()).toEqual(new Set(['bavaria']));
   });
 
   it('selects regions with a tap once the game is on, without a focus', async () => {

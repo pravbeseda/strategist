@@ -10,6 +10,7 @@ import {
   hitTest,
   interiorPoint,
   roomAround,
+  viewShowing,
 } from './geometry.ts';
 import type { BorderKind, Point, RegionShape, Size, Topology } from './geometry.ts';
 import type { MapTheme } from './theme.ts';
@@ -22,6 +23,8 @@ const DIM_ALPHA = 0.6;
 /** How far from a region a tap still selects it, in CSS pixels. */
 const TAP_TOLERANCE = 12;
 const MAX_ZOOM = 40;
+/** The room `showRegions` leaves between the regions and the screen's edges, in CSS pixels. */
+const SHOW_MARGIN = 24;
 /** Marker plates, in CSS pixels. */
 const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4 };
 /** Below this many times the starting zoom the map is an overview and shows no markers. */
@@ -47,6 +50,8 @@ export interface MapView {
   setSelection(region: RegionId | undefined): void;
   /** Dims every region outside `regions`; `undefined` dims none. */
   setFocus(regions: ReadonlySet<RegionId> | undefined): void;
+  /** Moves the view so that all the regions are on screen, zooming out only as far as they need. */
+  showRegions(regions: ReadonlySet<RegionId>): void;
   onHover(listener: Listener): () => void;
   onSelect(listener: Listener): () => void;
   /** A point inside the region, in page coordinates — for tests that click on a region. */
@@ -331,6 +336,33 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     setFocus(regions) {
       focus = regions;
       drawFocus();
+    },
+    showRegions(regions) {
+      const boxes = shapes.filter((shape) => regions.has(shape.id)).map((shape) => shape.bbox);
+      if (boxes.length === 0) return;
+      // The viewport's coordinates start at the frame's corner.
+      const box = {
+        minX: Math.min(...boxes.map(({ minX }) => minX)) - frame.minX,
+        minY: Math.min(...boxes.map(({ minY }) => minY)) - frame.minY,
+        maxX: Math.max(...boxes.map(({ maxX }) => maxX)) - frame.minX,
+        maxY: Math.max(...boxes.map(({ maxY }) => maxY)) - frame.minY,
+      };
+      const next = viewShowing(
+        box,
+        {
+          centre: viewport.center,
+          scale: scale(),
+          width: viewport.screenWidth,
+          height: viewport.screenHeight,
+        },
+        SHOW_MARGIN,
+      );
+      viewport.setZoom(next.scale, true);
+      viewport.moveCenter(next.centre.x, next.centre.y);
+      // Zooming from code is not reported as `zoomed`, so redraw here.
+      drawLines();
+      drawOverlays();
+      placeMarkers();
     },
     onHover: subscribe(hoverListeners),
     onSelect: subscribe(selectListeners),
