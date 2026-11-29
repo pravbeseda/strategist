@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { loadWorld } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
+import { ARMY_SHARE } from '../maps/europe/army.ts';
+
 // Contract tests on the committed output of `pnpm --filter @strategist/map-pipeline build`; no network.
 const DATA = join(import.meta.dirname, '..', '..', '..', 'data');
 const readJson = async (...path: string[]): Promise<unknown> =>
@@ -33,6 +35,18 @@ describe('the committed Europe map and modern scenario', () => {
 
     const odd = [...world.population].filter(
       ([, people]) => !Number.isInteger(people) || people <= 0,
+    );
+    expect(odd).toEqual([]);
+  });
+
+  it("give every region an army of its population's share, rounded", async () => {
+    const world = loadWorld(
+      await readJson('maps', 'europe', 'map.json'),
+      await readJson('scenarios', 'europe-modern', 'scenario.json'),
+    );
+
+    const odd = [...world.population].filter(
+      ([region, people]) => world.army.get(region) !== Math.round(people * ARMY_SHARE),
     );
     expect(odd).toEqual([]);
   });

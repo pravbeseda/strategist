@@ -20,6 +20,7 @@ export const TEST_WORLD = loadWorld(
     countries: [{ id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' }],
     ownership: { brittany: 'FRA' },
     population: { brittany: 3_400_000 },
+    army: { brittany: 13_600 },
   },
 );
 

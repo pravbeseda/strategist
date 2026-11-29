@@ -16,6 +16,7 @@ const world = loadWorld(
     ],
     ownership: { brittany: 'FRA', bavaria: 'DEU' },
     population: { brittany: 3_400_000, bavaria: 13_100_000 },
+    army: { brittany: 13_600, bavaria: 52_400 },
   },
 );
 
