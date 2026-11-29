@@ -6,6 +6,7 @@ import { loadWorld } from '@strategist/core';
 import type { CountryId, MapData, RegionId, Scenario } from '@strategist/core';
 import mapshaper from 'mapshaper';
 
+import { ARMY_SHARE } from '../maps/europe/army.ts';
 import { COUNTRIES } from '../maps/europe/countries.ts';
 import { FRAME, NON_PLAYABLE, PROJECTION } from '../maps/europe/extent.ts';
 import { OWNERSHIP } from '../maps/europe/ownership.ts';
@@ -196,14 +197,18 @@ const { colours, issues: colourIssues } = colourCountries([...countryIds], neigh
 failOn(colourIssues);
 
 const map: MapData = { regions: REGIONS.map(({ id, names }) => ({ id, names })) };
+const population = Object.fromEntries(
+  REGIONS.map(({ id }) => [id, must(regionPopulation[id], `a population for ${id}`)]),
+);
 const scenario: Scenario = {
   countries: COUNTRIES.map((country) => ({
     ...country,
     color: must(colours[country.id], `a colour for ${country.id}`),
   })),
   ownership,
-  population: Object.fromEntries(
-    REGIONS.map(({ id }) => [id, must(regionPopulation[id], `a population for ${id}`)]),
+  population,
+  army: Object.fromEntries(
+    Object.entries(population).map(([id, people]) => [id, Math.round(people * ARMY_SHARE)]),
   ),
 };
 loadWorld(map, scenario);

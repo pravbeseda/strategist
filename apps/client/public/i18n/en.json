@@ -5,6 +5,7 @@
     "mapUnavailable": "The map cannot be shown on this device."
   },
   "panel": {
+    "army": "Army: {{soldiers}}",
     "hint": "Select a region on the map",
     "population": "Population: {{people}}",
     "saveDropped": "Your saved game does not fit this version, so a new game has started."

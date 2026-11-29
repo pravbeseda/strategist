@@ -37,7 +37,7 @@ export function loadWorld(map: unknown, scenario: unknown): World {
   const scenarioRecord = readObject(
     scenario,
     'scenario',
-    ['countries', 'ownership', 'population'],
+    ['countries', 'ownership', 'population', 'army'],
     issues,
   );
   const countries =
@@ -48,6 +48,8 @@ export function loadWorld(map: unknown, scenario: unknown): World {
   const populationRecord =
     scenarioRecord &&
     readObject(scenarioRecord.population, 'scenario.population', undefined, issues);
+  const armyRecord =
+    scenarioRecord && readObject(scenarioRecord.army, 'scenario.army', undefined, issues);
 
   // Cross-checks only make sense once both inputs have a readable structure.
   const ownership =
@@ -72,9 +74,20 @@ export function loadWorld(map: unknown, scenario: unknown): World {
           issues,
         )
       : new Map<RegionId, number>();
+  const army =
+    regions && armyRecord
+      ? parseRegionRecord(
+          armyRecord,
+          'scenario.army',
+          regions.ids,
+          'army',
+          (soldiers, path) => readArmy(soldiers, path, issues),
+          issues,
+        )
+      : new Map<RegionId, number>();
 
   if (issues.length > 0 || !regions || !countries) throw new WorldValidationError(issues);
-  return { regions: regions.items, countries: countries.items, ownership, population };
+  return { regions: regions.items, countries: countries.items, ownership, population, army };
 }
 
 type Issues = string[];
@@ -176,6 +189,12 @@ function readOwner(
 function readPopulation(value: unknown, path: string, issues: Issues): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value;
   issues.push(`${path}: expected a finite non-negative number, got ${describe(value)}`);
+  return undefined;
+}
+
+function readArmy(value: unknown, path: string, issues: Issues): number | undefined {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
+  issues.push(`${path}: expected a whole non-negative number, got ${describe(value)}`);
   return undefined;
 }
 

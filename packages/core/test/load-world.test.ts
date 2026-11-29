@@ -17,6 +17,7 @@ const scenario: Scenario = {
   ],
   ownership: { brittany: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3_400_000, bavaria: 13_100_000 },
+  army: { brittany: 13_600, bavaria: 52_400 },
 };
 
 function issuesOf(mapInput: unknown, scenarioInput: unknown): readonly string[] {
@@ -37,6 +38,7 @@ describe('loadWorld', () => {
     expect(world.countries.get('DEU')?.color).toBe('#c9a227');
     expect(world.ownership.get('bavaria')).toBe('DEU');
     expect(world.population.get('bavaria')).toBe(13_100_000);
+    expect(world.army.get('bavaria')).toBe(52_400);
     expect([world.regions.size, world.countries.size, world.ownership.size]).toEqual([2, 2, 2]);
   });
 
@@ -112,6 +114,28 @@ describe('loadWorld', () => {
     ]);
   });
 
+  it('rejects a region without an army and an army of a region not on the map', () => {
+    const misplaced = { ...scenario, army: { brittany: 13_600, atlantis: 1 } };
+
+    expect(issuesOf(map, misplaced)).toEqual([
+      'scenario.army.atlantis: region is not on the map',
+      'scenario.army: region "bavaria" has no army',
+    ]);
+  });
+
+  it('rejects an army that is not a whole non-negative number', () => {
+    const army = { brittany: -1, bavaria: 0.5 };
+
+    expect(issuesOf(map, { ...scenario, army })).toEqual([
+      'scenario.army.brittany: expected a whole non-negative number, got -1',
+      'scenario.army.bavaria: expected a whole non-negative number, got 0.5',
+    ]);
+    expect(issuesOf(map, { ...scenario, army: { ...army, bavaria: '100' } })).toEqual([
+      'scenario.army.brittany: expected a whole non-negative number, got -1',
+      'scenario.army.bavaria: expected a whole non-negative number, got "100"',
+    ]);
+  });
+
   it.each(SUPPORTED_LOCALES)('rejects a name missing in the "%s" locale', (locale) => {
     const [first, second] = map.regions;
     const regions = [{ ...first, names: { ...first?.names, [locale]: '' } }, second];
@@ -128,6 +152,7 @@ describe('loadWorld', () => {
       countries: [{ ...scenario.countries[0], id: 'fra', color: 'red' }, scenario.countries[1]],
       ownership: { Brittany: 'fra', bavaria: 'DEU' },
       population: { Brittany: 3_400_000, bavaria: 13_100_000 },
+      army: { Brittany: 13_600, bavaria: 52_400 },
     };
 
     expect(issuesOf(badMap, badScenario)).toEqual([
