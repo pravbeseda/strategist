@@ -38,7 +38,13 @@ describe('GameStore', () => {
   });
 
   it('resumes the stored game', async () => {
-    const stored = { turn: 5, country: 'FRA', population: { brittany: 3.5e6, bavaria: 1.3e7 } };
+    const stored = {
+      turn: 5,
+      country: 'FRA',
+      population: { brittany: 3.5e6, bavaria: 1.3e7 },
+      army: { brittany: 13_600, bavaria: 52_400 },
+      orders: [],
+    };
     const { game } = await start({ version: SAVE_VERSION, ...stored });
 
     expect(game.state()).toEqual(stored);
