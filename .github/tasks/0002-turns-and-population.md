@@ -24,7 +24,7 @@ Add the first game mechanic: turns. Every region has a population; ending a turn
 - **No saving.** Every start is a new game at turn 1. The core state is plain data (records, arrays, numbers), and a test round-trips it through JSON, so it stays serializable for saving and multiplayer later.
 - **No RNG yet:** growth is deterministic. The seeded RNG arrives with the first random mechanic.
 - **Core API** (pure, in `packages/core`): `newGame(world) → GameState` and `endTurn(state) → GameState`. `GameState` holds the turn number and `population: Record<RegionId, number>`. Populations are stored unrounded and rounded for display only.
-- **Client:** a game store (signals) holds the `GameState`; the turn bar sits in the bottom-right corner (the region panel keeps the bottom left, the switchers the top right) and respects the safe area. The panel adds the region's population in the active language's compact notation (`Intl.NumberFormat`, e.g. `1.2M` / `1,2 млн`).
+- **Client:** a game store (signals) holds the `GameState`; the turn bar sits in the bottom-right corner (the region panel keeps the bottom left, the switchers the top right) and respects the safe area. The panel adds the region's population as a whole number with the active language's digit grouping (`Intl.NumberFormat`, e.g. `5,513,908` / `5 513 908`). Compact notation (`5.5M`) was dropped before step 2.2: a turn adds about 0.125 %, which it would hide for dozens of turns. A per-turn change can join it with the demography model.
 
 ## Beyond this plan: the demography model
 
@@ -66,4 +66,3 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 ## Risks
 
 - **The population heuristic** can misplace people where Natural Earth's places are sparse or its `POP_MAX` counts whole agglomerations. The owner checkpoint in step 2.1 is the guard; a gridded dataset can replace the weights later without changing the data format.
-- **Compact number formatting** depends on the WebView's `Intl` data; Android and iOS WebViews of the supported versions have it, but the mobile apps are checked by hand.
