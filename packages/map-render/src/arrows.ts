@@ -121,7 +121,7 @@ function layoutArrow(
       };
     }
     // Not even a pointer fits between them: a short arrow beside the pair, along the route, on
-    // the side and at the distance where it covers the fewest plates; the nearer one wins a tie.
+    // the side and at the distance where the fewest of its corners lie on plates; nearer wins a tie.
     const sides = opposed ? [left] : [left, scale(left, -1)];
     const candidates = [0, ARROW.headWidth].flatMap((further) =>
       sides.map((side) => {
