@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 
-import { onScreen, openMap, pick } from './map-page.ts';
+import { expectCanvas, onScreen, openMap, pick, pickBetween } from './map-page.ts';
 
 const scenario = JSON.parse(
   readFileSync(
@@ -67,4 +67,16 @@ test('brings a country chosen at random on screen', async ({ page }) => {
 
   await expect(page.locator('app-country-picker')).toContainText('Portugal');
   expect(await onScreen(page, portugal)).toBe(true);
+});
+
+test('lifts the dimming once the choice is dropped', async ({ page, isMobile }) => {
+  const picker = page.locator('app-country-picker');
+  const before = await page.locator('app-map-host canvas').screenshot();
+  await pick(page, 'bohemia', isMobile);
+  await expect(picker).toContainText('Czechoslovakia');
+
+  await pickBetween(page, ['sardinia', 'balearic-islands'], isMobile);
+
+  await expect(picker.locator('.country')).toBeHidden();
+  await expectCanvas(page, before);
 });

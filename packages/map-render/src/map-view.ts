@@ -139,6 +139,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     viewport.dirty = false;
   };
   Ticker.shared.add(renderIfChanged, undefined, UPDATE_PRIORITY.LOW);
+  // A restored WebGL context starts blank.
+  app.canvas.addEventListener('webglcontextrestored', () => {
+    changed = true;
+  });
 
   let hovered: RegionId | undefined;
   let selected: RegionId | undefined;
@@ -159,9 +163,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   };
   const drawFocus = () => {
     dimLayer.clear();
-    if (!focus) return;
     for (const shape of shapes) {
-      if (!focus.has(shape.id)) fillShape(dimLayer, shape, { color: theme.dim, alpha: DIM_ALPHA });
+      if (focus && !focus.has(shape.id)) {
+        fillShape(dimLayer, shape, { color: theme.dim, alpha: DIM_ALPHA });
+      }
     }
     changed = true;
   };

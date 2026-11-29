@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 
-import { onScreen, openMap, pick, playCzechoslovakia, visibleMarkers } from './map-page.ts';
+import {
+  expectCanvas,
+  onScreen,
+  openMap,
+  pick,
+  playCzechoslovakia,
+  visibleMarkers,
+} from './map-page.ts';
 
 const map = JSON.parse(
   readFileSync(new URL('../../../data/maps/europe/map.json', import.meta.url), 'utf8'),
@@ -81,6 +88,34 @@ test("highlights the player's country from the turn bar, wherever the map is", a
 
   await pick(page, 'bohemia', isMobile);
   await expect(country).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('draws the map again once the browser restores its lost graphics', async ({ page }) => {
+  const before = await page.locator('app-map-host canvas').screenshot();
+
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('app-map-host canvas');
+        const gl = canvas?.getContext('webgl2') ?? canvas?.getContext('webgl');
+        const loss = gl?.getExtension('WEBGL_lose_context');
+        if (!canvas || !loss) throw new Error('the map has no WebGL context to lose');
+        const restore = () => {
+          loss.restoreContext();
+        };
+        canvas.addEventListener('webglcontextlost', () => setTimeout(restore), { once: true });
+        canvas.addEventListener(
+          'webglcontextrestored',
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
+        loss.loseContext();
+      }),
+  );
+
+  await expectCanvas(page, before);
 });
 
 test('switches the language and the theme', async ({ page, isMobile }) => {

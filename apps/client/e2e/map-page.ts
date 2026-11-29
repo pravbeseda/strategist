@@ -22,11 +22,36 @@ export async function openMap(page: Page): Promise<void> {
   await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
 }
 
-export async function pick(page: Page, region: string, isMobile: boolean): Promise<void> {
+async function regionPoint(page: Page, region: string): Promise<Point> {
   const point = await page.evaluate((id) => window.strategistMap?.regionScreenPoint(id), region);
   if (!point) throw new Error(`region ${region} has no point on screen`);
-  if (isMobile) await page.touchscreen.tap(point.x, point.y);
-  else await page.mouse.click(point.x, point.y);
+  return point;
+}
+
+async function tap(page: Page, { x, y }: Point, isMobile: boolean): Promise<void> {
+  if (isMobile) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+
+export async function pick(page: Page, region: string, isMobile: boolean): Promise<void> {
+  await tap(page, await regionPoint(page, region), isMobile);
+}
+
+/** Picks the point halfway between two regions, for a pick at sea between them. */
+export async function pickBetween(
+  page: Page,
+  regions: readonly [string, string],
+  isMobile: boolean,
+): Promise<void> {
+  const [a, b] = await Promise.all(regions.map((region) => regionPoint(page, region)));
+  if (!a || !b) throw new Error('the regions have no points on screen');
+  await tap(page, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, isMobile);
+}
+
+/** Waits until the map's canvas shows exactly what it showed in `earlier`. */
+export async function expectCanvas(page: Page, earlier: Buffer): Promise<void> {
+  const canvas = page.locator('app-map-host canvas');
+  await expect.poll(async () => (await canvas.screenshot()).equals(earlier)).toBe(true);
 }
 
 /** Chooses Czechoslovakia through Bohemia, near the map's centre, and starts the game. */
