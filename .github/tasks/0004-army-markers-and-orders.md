@@ -37,7 +37,8 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 ### Step 4.2 — The player's country
 
 - Core: the player's country in `GameState`, `newGame` and the save.
-- Client: the choosing mode at the first start and after New game, the `Random` button, the hint and the panel's `Play`.
+- Map render: `setFocus`, which dims the regions outside a set, and its colour in both map themes.
+- Client: the choosing mode at the first start and after New game, the `Random` button, the hint and the panel's `Play`; the player's country in the turn bar and the menu.
 - Done when: the tests below pass, CI is green on every platform, and the owner has picked a country, by tap and at random, on the web.
 
 ### Step 4.3 — Move orders

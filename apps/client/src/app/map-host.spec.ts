@@ -16,13 +16,17 @@ const world = loadWorld(
     regions: [
       { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
       { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
+      { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
     ],
   },
   {
-    countries: [{ id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' }],
-    ownership: { brittany: 'FRA', normandy: 'FRA' },
-    population: { brittany: 3_400_000, normandy: 3_300_000 },
-    army: { brittany: 13_600, normandy: 0 },
+    countries: [
+      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' },
+      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+    ],
+    ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
+    population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000 },
+    army: { brittany: 13_600, normandy: 0, bavaria: 0 },
   },
 );
 
@@ -33,7 +37,7 @@ async function render() {
   let selection: string | undefined;
   let tapped: (region: string | undefined) => void = () => undefined;
   const view = {
-    regionCount: 2,
+    regionCount: 3,
     setMarkers: (next: ReadonlyMap<string, string>) => markers.push(next),
     setTheme: () => undefined,
     setSelection: (region: string | undefined) => {
