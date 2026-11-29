@@ -25,6 +25,8 @@ export interface Country {
 /** The content of a map's `map.json`. */
 export interface MapData {
   readonly regions: readonly Region[];
+  /** The regions each region shares a land border with; an island has none. */
+  readonly neighbours: Readonly<Record<RegionId, readonly RegionId[]>>;
 }
 
 /** The content of a scenario's `scenario.json`. */
@@ -43,4 +45,5 @@ export interface World {
   readonly ownership: ReadonlyMap<RegionId, CountryId>;
   readonly population: ReadonlyMap<RegionId, number>;
   readonly army: ReadonlyMap<RegionId, number>;
+  readonly neighbours: ReadonlyMap<RegionId, ReadonlySet<RegionId>>;
 }

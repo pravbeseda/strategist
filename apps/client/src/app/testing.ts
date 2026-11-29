@@ -20,6 +20,7 @@ export const TEST_WORLD = loadWorld(
       { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
       { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
     ],
+    neighbours: { brittany: ['bavaria'], bavaria: ['brittany'] },
   },
   {
     countries: [

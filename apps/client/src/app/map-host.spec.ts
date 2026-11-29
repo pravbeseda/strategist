@@ -18,6 +18,11 @@ const world = loadWorld(
       { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
       { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
     ],
+    neighbours: {
+      brittany: ['normandy'],
+      normandy: ['brittany', 'bavaria'],
+      bavaria: ['normandy'],
+    },
   },
   {
     countries: [
