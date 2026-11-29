@@ -1,10 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { loadWorld } from '@strategist/core';
 import type { MapView, MapViewInput, Topology } from '@strategist/map-render';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CountryChoice } from './country-choice';
+import { GameStore } from './game';
 import { CREATE_MAP_VIEW, MapHost } from './map-host';
 import { Preferences } from './preferences';
+import { SelectionStore } from './selection';
 import { TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 import { WorldStore } from './world';
 
@@ -13,25 +16,44 @@ const world = loadWorld(
     regions: [
       { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
       { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
+      { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
     ],
   },
   {
-    countries: [{ id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' }],
-    ownership: { brittany: 'FRA', normandy: 'FRA' },
-    population: { brittany: 3_400_000, normandy: 3_300_000 },
-    army: { brittany: 13_600, normandy: 0 },
+    countries: [
+      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' },
+      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+    ],
+    ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
+    population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000 },
+    army: { brittany: 13_600, normandy: 0, bavaria: 0 },
   },
 );
 
-/** Starts the host on a stand-in renderer and returns the markers it was given, latest last. */
+/** Starts the host on a stand-in renderer that records what it is given, and can be tapped. */
 async function render() {
   const markers: ReadonlyMap<string, string>[] = [];
+  let focus: ReadonlySet<string> | undefined;
+  let selection: string | undefined;
+  const shown: ReadonlySet<string>[] = [];
+  let tapped: (region: string | undefined) => void = () => undefined;
   const view = {
-    regionCount: 2,
+    regionCount: 3,
     setMarkers: (next: ReadonlyMap<string, string>) => markers.push(next),
     setTheme: () => undefined,
-    setSelection: () => undefined,
-    onSelect: () => () => undefined,
+    setSelection: (region: string | undefined) => {
+      selection = region;
+    },
+    setFocus: (regions: ReadonlySet<string> | undefined) => {
+      focus = regions;
+    },
+    showRegions: (regions: ReadonlySet<string>) => {
+      shown.push(regions);
+    },
+    onSelect: (listener: (region: string | undefined) => void) => {
+      tapped = listener;
+      return () => undefined;
+    },
     onHover: () => () => undefined,
     destroy: () => undefined,
   } as Partial<MapView> as MapView;
@@ -51,13 +73,28 @@ async function render() {
   TestBed.inject(WorldStore).loaded.set({ world, topology: {} as Topology });
   const fixture = TestBed.createComponent(MapHost);
   await fixture.whenStable();
-  return { fixture, markers: () => markers.at(-1) };
+  return {
+    fixture,
+    markers: () => markers.at(-1),
+    focus: () => focus,
+    selection: () => selection,
+    shown: () => shown.at(-1),
+    showCount: () => shown.length,
+    tap: async (region: string | undefined) => {
+      tapped(region);
+      await fixture.whenStable();
+    },
+  };
 }
 
 const compact = (language: string, soldiers: number) =>
   new Intl.NumberFormat(language, { notation: 'compact' }).format(soldiers);
 
 describe('MapHost', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('marks every region that has soldiers with its army, abbreviated in the active language', async () => {
     const { fixture, markers } = await render();
 
@@ -67,5 +104,57 @@ describe('MapHost', () => {
     await fixture.whenStable();
 
     expect(markers()).toEqual(new Map([['brittany', compact('ru', 13_600)]]));
+  });
+
+  it('chooses a country with a tap while choosing, and focuses the map on it', async () => {
+    const { tap, focus, selection } = await render();
+
+    await tap('normandy');
+
+    expect(TestBed.inject(CountryChoice).country()).toBe('FRA');
+    expect(focus()).toEqual(new Set(['brittany', 'normandy']));
+    expect(selection()).toBeUndefined();
+  });
+
+  it('brings a country chosen at random on screen, and leaves the map be after a tap', async () => {
+    const { fixture, tap, shown } = await render();
+
+    await tap('normandy');
+    expect(shown()).toBeUndefined();
+
+    TestBed.inject(CountryChoice).pickRandom();
+    await fixture.whenStable();
+    expect(shown()).toEqual(new Set(['bavaria']));
+  });
+
+  it("highlights the player's country from the turn bar, centres on it once, and lets a tap end it", async () => {
+    const { fixture, tap, focus, shown, showCount } = await render();
+    const game = TestBed.inject(GameStore);
+    game.start('FRA');
+    await fixture.whenStable();
+
+    TestBed.inject(SelectionStore).toggleCountry();
+    await fixture.whenStable();
+    expect(focus()).toEqual(new Set(['brittany', 'normandy']));
+    expect(shown()).toEqual(new Set(['brittany', 'normandy']));
+
+    game.endTurn();
+    await fixture.whenStable();
+    expect(showCount()).toBe(1);
+
+    await tap('bavaria');
+    expect(focus()).toBeUndefined();
+  });
+
+  it('selects regions with a tap once the game is on, without a focus', async () => {
+    const { fixture, tap, focus, selection } = await render();
+    TestBed.inject(GameStore).start('FRA');
+    await fixture.whenStable();
+
+    await tap('normandy');
+
+    expect(TestBed.inject(SelectionStore).selected()).toBe('normandy');
+    expect(selection()).toBe('normandy');
+    expect(focus()).toBeUndefined();
   });
 });

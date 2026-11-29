@@ -1,11 +1,22 @@
-import { ErrorHandler, Injectable, PendingTasks, effect, inject, signal } from '@angular/core';
+import {
+  ErrorHandler,
+  Injectable,
+  PendingTasks,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { endTurn, fromSave, newGame, toSave } from '@strategist/core';
-import type { GameState, World } from '@strategist/core';
+import type { CountryId, GameState, World } from '@strategist/core';
 
 import { GAME_STORAGE } from './game-storage';
 import { WorldStore } from './world';
 
-/** The game in progress: resumed from storage when a world loads, and saved after every change. */
+/**
+ * The game in progress: resumed from storage when a world loads, started once the player has chosen
+ * a country, and saved after every change.
+ */
 @Injectable({ providedIn: 'root' })
 export class GameStore {
   private readonly world = inject(WorldStore);
@@ -13,12 +24,20 @@ export class GameStore {
   private readonly pendingTasks = inject(PendingTasks);
   private readonly errorHandler = inject(ErrorHandler);
   private readonly game = signal<GameState | undefined>(undefined);
+  private readonly askingForCountry = signal(false);
   private readonly dropped = signal(false);
   /** The saves in flight, one after another, so that a slow storage cannot keep an older game. */
   private saving = Promise.resolve();
 
   readonly state = this.game.asReadonly();
-  /** Whether a stored game did not fit and a new one started; the next turn or new game clears it. */
+  /** The country the player governs, while a game is on. */
+  readonly country = computed(() => {
+    const id = this.game()?.country;
+    return id === undefined ? undefined : this.world.loaded()?.world.countries.get(id);
+  });
+  /** Whether the player is choosing a country for a new game; there is no game meanwhile. */
+  readonly choosing = this.askingForCountry.asReadonly();
+  /** Whether a stored game did not fit; starting a game clears it. */
   readonly droppedSave = this.dropped.asReadonly();
 
   constructor() {
@@ -28,26 +47,42 @@ export class GameStore {
     });
   }
 
+  /** Starts a game as the player of `country`. */
+  start(country: CountryId): void {
+    const loaded = this.world.loaded();
+    if (loaded) this.play(newGame(loaded.world, country));
+  }
+
   endTurn(): void {
     const state = this.game();
     if (state) this.play(endTurn(state));
   }
 
-  /** Starts over; does nothing before the game has started, so that resuming cannot undo it. */
+  /**
+   * Goes back to choosing a country. The game stays saved until the next one starts. Does nothing
+   * before the game has started, so that resuming cannot undo it.
+   */
   newGame(): void {
-    const loaded = this.world.loaded();
-    if (loaded && this.game()) this.play(newGame(loaded.world));
+    if (!this.game()) return;
+    this.game.set(undefined);
+    this.askingForCountry.set(true);
   }
 
   private async resume(world: World): Promise<void> {
     const saved = await this.storage.load();
     const restored = saved === undefined ? undefined : fromSave(world, saved);
-    this.play(restored ?? newGame(world), saved !== undefined && !restored);
+    if (restored) {
+      this.play(restored);
+      return;
+    }
+    this.askingForCountry.set(true);
+    this.dropped.set(saved !== undefined);
   }
 
-  private play(state: GameState, dropped = false): void {
+  private play(state: GameState): void {
     this.game.set(state);
-    this.dropped.set(dropped);
+    this.askingForCountry.set(false);
+    this.dropped.set(false);
     const save = toSave(state);
     this.saving = this.saving
       .then(() => this.storage.save(save))

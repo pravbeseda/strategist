@@ -7,8 +7,7 @@
   "panel": {
     "army": "Army: {{soldiers}}",
     "hint": "Select a region on the map",
-    "population": "Population: {{people}}",
-    "saveDropped": "Your saved game does not fit this version, so a new game has started."
+    "population": "Population: {{people}}"
   },
   "settings": {
     "language": "Language",
@@ -18,7 +17,8 @@
   },
   "turn": {
     "number": "Turn {{turn}}",
-    "next": "Next turn"
+    "next": "Next turn",
+    "country": "Your country: {{country}}"
   },
   "menu": {
     "open": "Menu",
@@ -29,5 +29,11 @@
     "text": "The current game will be lost.",
     "confirm": "Start new game",
     "cancel": "Cancel"
+  },
+  "choose": {
+    "hint": "Choose your country",
+    "saveDropped": "Your saved game does not fit this version. Choose a country for a new one.",
+    "random": "Random",
+    "play": "Play"
   }
 }

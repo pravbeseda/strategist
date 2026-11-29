@@ -1,6 +1,14 @@
 import type { CountryId, RegionId } from '@strategist/core';
 import { Viewport } from 'pixi-viewport';
-import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js';
+import {
+  Application,
+  Container,
+  FederatedPointerEvent,
+  Graphics,
+  Text,
+  Ticker,
+  UPDATE_PRIORITY,
+} from 'pixi.js';
 
 import {
   borderLines,
@@ -10,6 +18,7 @@ import {
   hitTest,
   interiorPoint,
   roomAround,
+  viewCentredOn,
 } from './geometry.ts';
 import type { BorderKind, Point, RegionShape, Size, Topology } from './geometry.ts';
 import type { MapTheme } from './theme.ts';
@@ -17,9 +26,13 @@ import type { MapTheme } from './theme.ts';
 /** On-screen widths in CSS pixels, kept constant at every zoom level. */
 const LINE_WIDTH: Record<BorderKind, number> = { coast: 0.8, region: 0.7, country: 1.8 };
 const SELECTION_WIDTH = 2.5;
+/** How far the regions outside the focus fade towards the theme's dim colour. */
+const DIM_ALPHA = 0.6;
 /** How far from a region a tap still selects it, in CSS pixels. */
 const TAP_TOLERANCE = 12;
 const MAX_ZOOM = 40;
+/** The least room `showRegions` leaves between the regions and the screen's edges, in CSS pixels. */
+const SHOW_MARGIN = 24;
 /** Marker plates, in CSS pixels. */
 const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4 };
 /** Below this many times the starting zoom the map is an overview and shows no markers. */
@@ -43,6 +56,10 @@ export interface MapView {
   setMarkers(markers: ReadonlyMap<RegionId, string>): void;
   setTheme(theme: MapTheme): void;
   setSelection(region: RegionId | undefined): void;
+  /** Dims every region outside `regions`; `undefined` dims none. */
+  setFocus(regions: ReadonlySet<RegionId> | undefined): void;
+  /** Centres the view on the regions, zooming out only as far as they need to fit on screen. */
+  showRegions(regions: ReadonlySet<RegionId>): void;
   onHover(listener: Listener): () => void;
   onSelect(listener: Listener): () => void;
   /** A point inside the region, in page coordinates — for tests that click on a region. */
@@ -68,7 +85,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const app = new Application();
   await app.init({
     background: theme.outside,
-    resizeTo: container,
+    width: container.clientWidth,
+    height: container.clientHeight,
+    // Frames are drawn on change only, below; the resize observer sizes the canvas.
+    autoStart: false,
     antialias: true,
     autoDensity: true,
     resolution: window.devicePixelRatio,
@@ -91,6 +111,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const sea = new Graphics();
   const background = new Graphics();
   const regionFills = new Graphics();
+  const dimLayer = new Graphics();
   const lines = { coast: new Graphics(), region: new Graphics(), country: new Graphics() };
   const hoverLayer = new Graphics();
   const selectionLayer = new Graphics();
@@ -99,6 +120,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     sea,
     background,
     regionFills,
+    dimLayer,
     lines.coast,
     lines.region,
     lines.country,
@@ -107,8 +129,24 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     markerLayer,
   );
 
+  // The map renders only when it changes, so an idle map costs no frames: that spares a phone's
+  // battery and the software renderer on CI. The viewport marks itself dirty when it moves.
+  let changed = true;
+  const renderIfChanged = () => {
+    if (!changed && !viewport.dirty) return;
+    app.render();
+    changed = false;
+    viewport.dirty = false;
+  };
+  Ticker.shared.add(renderIfChanged, undefined, UPDATE_PRIORITY.LOW);
+  // A restored WebGL context starts blank.
+  app.canvas.addEventListener('webglcontextrestored', () => {
+    changed = true;
+  });
+
   let hovered: RegionId | undefined;
   let selected: RegionId | undefined;
+  let focus: ReadonlySet<RegionId> | undefined;
   const hoverListeners = new Set<Listener>();
   const selectListeners = new Set<Listener>();
   const shapeOf = (id: RegionId | undefined) => shapes.find((shape) => shape.id === id);
@@ -121,6 +159,16 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       fillShape(regionFills, shape, fills.get(shape.id) ?? theme.background);
     background.clear();
     for (const shape of backgroundShapes) fillShape(background, shape, theme.background);
+    changed = true;
+  };
+  const drawFocus = () => {
+    dimLayer.clear();
+    for (const shape of shapes) {
+      if (focus && !focus.has(shape.id)) {
+        fillShape(dimLayer, shape, { color: theme.dim, alpha: DIM_ALPHA });
+      }
+    }
+    changed = true;
   };
   // Where the frame clipped land, its outline is a cut, not a coast.
   const linesOf = (next: ReadonlyMap<RegionId, CountryId>) => {
@@ -137,6 +185,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     for (const kind of ['coast', 'region', 'country'] as const) {
       strokeLines(lines[kind], borders[kind], LINE_WIDTH[kind] / scale(), colours[kind]);
     }
+    changed = true;
   };
   const drawHighlight = (
     target: Graphics,
@@ -158,6 +207,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const drawOverlays = () => {
     drawHighlight(hoverLayer, hovered, theme.hover, 0.3, false);
     drawHighlight(selectionLayer, selected, theme.selection, 0.15, true);
+    changed = true;
   };
 
   // A marker sits at its region's interior point; the room around that point decides when it fits.
@@ -181,6 +231,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         region === selected ||
         (!overview && room.width * zoom >= size.width && room.height * zoom >= size.height);
     }
+    changed = true;
   };
   const drawMarkers = () => {
     for (const plate of markerLayer.removeChildren()) plate.destroy({ children: true });
@@ -217,6 +268,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const drawAll = () => {
     app.renderer.background.color = theme.outside;
     drawFills();
+    drawFocus();
     drawLines();
     drawOverlays();
     drawMarkers();
@@ -270,6 +322,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   // When the screen turns, a map the player has not zoomed fills the new screen again; a zoom
   // the player chose is kept.
   const resize = new ResizeObserver(() => {
+    // Resizing clears the canvas; the redraws below render it again.
+    app.renderer.resize(container.clientWidth, container.clientHeight);
     // Resizing keeps the top-left corner in place; the player expects the centre to stay.
     const centre = viewport.center;
     const untouched = Math.abs(scale() - filled) <= filled * 1e-3;
@@ -313,6 +367,37 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       drawOverlays();
       placeMarkers();
     },
+    setFocus(regions) {
+      focus = regions;
+      drawFocus();
+    },
+    showRegions(regions) {
+      const boxes = shapes.filter((shape) => regions.has(shape.id)).map((shape) => shape.bbox);
+      if (boxes.length === 0) return;
+      // The viewport's coordinates start at the frame's corner.
+      const box = {
+        minX: Math.min(...boxes.map(({ minX }) => minX)) - frame.minX,
+        minY: Math.min(...boxes.map(({ minY }) => minY)) - frame.minY,
+        maxX: Math.max(...boxes.map(({ maxX }) => maxX)) - frame.minX,
+        maxY: Math.max(...boxes.map(({ maxY }) => maxY)) - frame.minY,
+      };
+      const next = viewCentredOn(
+        box,
+        {
+          centre: viewport.center,
+          scale: scale(),
+          width: viewport.screenWidth,
+          height: viewport.screenHeight,
+        },
+        SHOW_MARGIN,
+      );
+      viewport.setZoom(next.scale, true);
+      viewport.moveCenter(next.centre.x, next.centre.y);
+      // Zooming from code is not reported as `zoomed`, so redraw here.
+      drawLines();
+      drawOverlays();
+      placeMarkers();
+    },
     onHover: subscribe(hoverListeners),
     onSelect: subscribe(selectListeners),
     regionScreenPoint(region) {
@@ -328,6 +413,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     destroy() {
       clearTimeout(redraw);
       resize.disconnect();
+      Ticker.shared.remove(renderIfChanged);
       app.destroy(true, { children: true });
     },
   };

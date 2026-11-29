@@ -17,33 +17,48 @@ async function start(saved?: unknown) {
 }
 
 describe('GameStore', () => {
-  it('starts and saves a new game when nothing is stored', async () => {
+  it('asks for a country when nothing is stored, and saves nothing yet', async () => {
     const { game, storage } = await start();
 
-    expect(game.state()?.turn).toBe(1);
-    expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD)));
+    expect(game.state()).toBeUndefined();
+    expect(game.choosing()).toBe(true);
     expect(game.droppedSave()).toBe(false);
+    expect(storage.saved).toBeUndefined();
+  });
+
+  it('starts and saves a game as the chosen country', async () => {
+    const { game, storage } = await start();
+
+    game.start('DEU');
+
+    expect(game.state()).toEqual(newGame(TEST_WORLD, 'DEU'));
+    expect(game.choosing()).toBe(false);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD, 'DEU')));
   });
 
   it('resumes the stored game', async () => {
-    const { game } = await start({
-      version: SAVE_VERSION,
-      turn: 5,
-      population: { brittany: 3_500_000 },
-    });
+    const stored = { turn: 5, country: 'FRA', population: { brittany: 3.5e6, bavaria: 1.3e7 } };
+    const { game } = await start({ version: SAVE_VERSION, ...stored });
 
-    expect(game.state()).toEqual({ turn: 5, population: { brittany: 3_500_000 } });
+    expect(game.state()).toEqual(stored);
+    expect(game.choosing()).toBe(false);
     expect(game.droppedSave()).toBe(false);
   });
 
-  it('drops a stored game that does not fit, says so, and forgets it after a turn', async () => {
-    const { game, storage } = await start({ version: SAVE_VERSION, turn: 5, population: {} });
+  it('drops a stored game that does not fit, and says so until a game starts', async () => {
+    const { game } = await start({
+      version: SAVE_VERSION,
+      turn: 5,
+      country: 'FRA',
+      population: {},
+    });
 
-    expect(game.state()?.turn).toBe(1);
+    expect(game.state()).toBeUndefined();
+    expect(game.choosing()).toBe(true);
     expect(game.droppedSave()).toBe(true);
-    expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD)));
 
-    game.endTurn();
+    game.start('FRA');
     expect(game.droppedSave()).toBe(false);
   });
 
@@ -69,6 +84,7 @@ describe('GameStore', () => {
     const game = TestBed.inject(GameStore);
     await loadTestWorld();
 
+    game.start('FRA');
     game.endTurn();
     game.endTurn();
     await TestBed.inject(ApplicationRef).whenStable();
@@ -76,8 +92,9 @@ describe('GameStore', () => {
     expect(writes).toEqual([1, 2, 3]);
   });
 
-  it('saves every turn and every new game', async () => {
+  it('saves every turn, and keeps the save while a new game waits for its country', async () => {
     const { game, storage } = await start();
+    game.start('FRA');
 
     game.endTurn();
     await TestBed.inject(ApplicationRef).whenStable();
@@ -85,7 +102,12 @@ describe('GameStore', () => {
 
     game.newGame();
     await TestBed.inject(ApplicationRef).whenStable();
-    expect(game.state()?.turn).toBe(1);
-    expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD)));
+    expect(game.state()).toBeUndefined();
+    expect(game.choosing()).toBe(true);
+    expect((storage.saved as { turn: number }).turn).toBe(2);
+
+    game.start('DEU');
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD, 'DEU')));
   });
 });

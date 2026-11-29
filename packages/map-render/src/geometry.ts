@@ -33,6 +33,14 @@ export interface RegionShape {
   readonly bbox: Box;
 }
 
+/** What the screen shows: its centre in world units, the zoom in pixels a unit, the screen in pixels. */
+export interface View {
+  readonly centre: Point;
+  readonly scale: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 export type BorderKind = 'coast' | 'region' | 'country';
 
 /** Projected metres to world units. */
@@ -170,6 +178,20 @@ export function interiorPoint(shape: RegionShape): Point {
     }
   }
   return best;
+}
+
+/** The view centred on the box, zoomed out only as far as the box needs to fit with `margin` pixels. */
+export function viewCentredOn(box: Box, view: View, margin: number): View {
+  const { scale, width, height } = view;
+  const fit = Math.min(
+    (width - 2 * margin) / (box.maxX - box.minX),
+    (height - 2 * margin) / (box.maxY - box.minY),
+  );
+  return {
+    ...view,
+    centre: { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 },
+    scale: Math.min(scale, fit),
+  };
 }
 
 /** How wide and how tall a label centred on a point inside the region can be along its axes. */

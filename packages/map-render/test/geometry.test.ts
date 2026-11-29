@@ -9,6 +9,7 @@ import {
   hitTest,
   interiorPoint,
   roomAround,
+  viewCentredOn,
 } from '../src/geometry.ts';
 import type { RegionShape } from '../src/geometry.ts';
 import { twoSquares } from './fixture.ts';
@@ -159,5 +160,29 @@ describe('roomAround', () => {
     ]);
 
     expect(roomAround(ring, { x: 3, y: 5 })).toEqual({ width: 2, height: 10 });
+  });
+});
+
+describe('viewCentredOn', () => {
+  // A 100 × 50 px screen showing world units 0..10 × 0..5.
+  const view = { centre: { x: 5, y: 2.5 }, scale: 10, width: 100, height: 50 };
+
+  it('centres the view on the box, at the same zoom when the box fits', () => {
+    expect(viewCentredOn({ minX: 2, minY: 1, maxX: 4, maxY: 3 }, view, 5)).toEqual({
+      ...view,
+      centre: { x: 3, y: 2 },
+    });
+    expect(viewCentredOn({ minX: 20, minY: 10, maxX: 24, maxY: 12 }, view, 5)).toEqual({
+      ...view,
+      centre: { x: 22, y: 11 },
+    });
+  });
+
+  it('zooms out as far as the box needs to fit, margins included', () => {
+    expect(viewCentredOn({ minX: 0, minY: 0, maxX: 45, maxY: 10 }, view, 5)).toEqual({
+      ...view,
+      centre: { x: 22.5, y: 5 },
+      scale: 2,
+    });
   });
 });

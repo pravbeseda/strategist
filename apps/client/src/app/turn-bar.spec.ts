@@ -3,7 +3,8 @@ import { TranslocoService } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
-import { loadTestWorld, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import { SelectionStore } from './selection';
+import { playTestGame, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 import { TurnBar } from './turn-bar';
 
 async function render() {
@@ -11,33 +12,53 @@ async function render() {
     imports: [TurnBar, TEST_TRANSLOCO],
     providers: TEST_DEVICE,
   });
-  await loadTestWorld();
+  await playTestGame();
   const fixture = TestBed.createComponent(TurnBar);
   await fixture.whenStable();
   return fixture;
 }
 
 describe('TurnBar', () => {
+  const button = (element: HTMLElement, text: string) =>
+    [...element.querySelectorAll('button')].find((candidate) =>
+      candidate.textContent.includes(text),
+    );
+
   it('shows the turn and moves the game on', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Turn 1');
 
-    element.querySelector('button')?.click();
+    button(element, en.turn.next)?.click();
     await fixture.whenStable();
 
     expect(element.textContent).toContain('Turn 2');
   });
 
+  it("shows the player's country as a swatch of its colour that highlights it on the map", async () => {
+    const fixture = await render();
+    const country = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.country');
+    expect(country?.getAttribute('aria-label')).toBe('Your country: France');
+    expect(country?.querySelector<HTMLElement>('.swatch')?.style.background).toBe(
+      'rgb(127, 168, 209)',
+    );
+
+    country?.click();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(SelectionStore).countryShown()).toBe(true);
+    expect(country?.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('speaks the chosen language', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('button')?.textContent).toContain(en.turn.next);
+    expect(button(element, en.turn.next)).toBeDefined();
 
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
 
     expect(element.textContent).toContain('Ход 1');
-    expect(element.querySelector('button')?.textContent).toContain('Следующий ход');
+    expect(button(element, 'Следующий ход')).toBeDefined();
   });
 });

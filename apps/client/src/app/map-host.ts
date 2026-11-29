@@ -16,6 +16,8 @@ import {
 import { createMapView, DARK_THEME, LIGHT_THEME } from '@strategist/map-render';
 import type { MapView, Point } from '@strategist/map-render';
 
+import { CountryChoice } from './country-choice';
+import { GameStore } from './game';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
 import { WorldStore } from './world';
@@ -60,6 +62,8 @@ declare global {
 export class MapHost {
   private readonly world = inject(WorldStore);
   private readonly selection = inject(SelectionStore);
+  private readonly game = inject(GameStore);
+  private readonly choice = inject(CountryChoice);
   private readonly preferences = inject(Preferences);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly createMapView = inject(CREATE_MAP_VIEW);
@@ -80,6 +84,22 @@ export class MapHost {
       [...army]
         .filter(([, soldiers]) => soldiers > 0)
         .map(([region, soldiers]) => [region, format.format(soldiers)]),
+    );
+  });
+  /**
+   * The regions of the country chosen for a new game, or of the player's own country when the turn
+   * bar highlights it; the rest of the map dims.
+   */
+  private readonly focus = computed(() => {
+    const country = this.game.choosing()
+      ? this.choice.country()
+      : this.selection.countryShown()
+        ? this.game.country()?.id
+        : undefined;
+    const ownership = this.world.loaded()?.world.ownership;
+    if (country === undefined || !ownership) return undefined;
+    return new Set(
+      [...ownership].filter(([, owner]) => owner === country).map(([region]) => region),
     );
   });
 
@@ -109,7 +129,8 @@ export class MapHost {
       }).then(
         (view) => {
           view.onSelect((region) => {
-            this.selection.pick(region);
+            if (this.game.choosing()) this.choice.pickRegion(region);
+            else this.selection.pick(region);
           });
           this.view.set(view);
           if (isDevMode()) {
@@ -141,7 +162,16 @@ export class MapHost {
       this.view()?.setMarkers(this.markers());
     });
     effect(() => {
-      this.view()?.setSelection(this.selection.selected());
+      this.view()?.setSelection(this.game.choosing() ? undefined : this.selection.selected());
+    });
+    effect(() => {
+      this.view()?.setFocus(this.focus());
+    });
+    // Centre the map on the focus, except a country tapped while choosing: it is on screen already.
+    effect(() => {
+      const regions = this.focus();
+      const tapped = this.game.choosing() && !this.choice.pickedAtRandom();
+      if (regions && !tapped) this.view()?.showRegions(regions);
     });
 
     inject(DestroyRef).onDestroy(() => {

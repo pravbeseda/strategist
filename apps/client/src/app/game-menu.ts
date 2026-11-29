@@ -3,6 +3,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { GameStore } from './game';
+import { Preferences } from './preferences';
 
 /** The ☰ menu in the top-left corner: game actions, for now a new game. */
 @Component({
@@ -21,6 +22,9 @@ import { GameStore } from './game';
     </button>
     @if (open()) {
       <div id="game-menu" class="items">
+        @if (game.country(); as country) {
+          <p class="country">{{ country.names[preferences.language()] }}</p>
+        }
         <button type="button" [disabled]="!game.state()" (click)="askNewGame()">
           {{ 'menu.newGame' | transloco }}
         </button>
@@ -62,6 +66,12 @@ import { GameStore } from './game';
       flex-direction: column;
       overflow: hidden;
     }
+    .country {
+      margin: 0;
+      padding: 10px 16px 6px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
     .items button:disabled {
       color: var(--muted);
       cursor: default;
@@ -85,6 +95,7 @@ import { GameStore } from './game';
 })
 export class GameMenu {
   protected readonly game = inject(GameStore);
+  protected readonly preferences = inject(Preferences);
   protected readonly open = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly confirm = viewChild.required(ConfirmDialog);

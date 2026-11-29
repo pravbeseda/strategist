@@ -7,15 +7,14 @@ import { GameStore } from './game';
 import { Preferences } from './preferences';
 import { RegionPanel } from './region-panel';
 import { SelectionStore } from './selection';
-import { loadTestWorld, MemoryGameStorage, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import { playTestGame, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
-async function render(saved?: unknown) {
+async function render() {
   TestBed.configureTestingModule({
     imports: [RegionPanel, TEST_TRANSLOCO],
     providers: TEST_DEVICE,
   });
-  TestBed.inject(MemoryGameStorage).saved = saved;
-  await loadTestWorld();
+  await playTestGame();
   const fixture = TestBed.createComponent(RegionPanel);
   await fixture.whenStable();
   return fixture;
@@ -29,12 +28,6 @@ describe('RegionPanel', () => {
     const fixture = await render();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(en.panel.hint);
-  });
-
-  it('says in place of the hint that a stored game did not fit', async () => {
-    const fixture = await render({ version: 0 });
-
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(en.panel.saveDropped);
   });
 
   it('hides itself once a picked region is picked again', async () => {

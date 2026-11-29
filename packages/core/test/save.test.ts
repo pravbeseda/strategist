@@ -20,11 +20,16 @@ const world = loadWorld(
   },
 );
 
-const save = { version: SAVE_VERSION, turn: 3, population: { brittany: 3.5e6, bavaria: 1.3e7 } };
+const save = {
+  version: SAVE_VERSION,
+  turn: 3,
+  country: 'FRA',
+  population: { brittany: 3.5e6, bavaria: 1.3e7 },
+};
 
 describe('toSave and fromSave', () => {
   it('round-trip a game through JSON', () => {
-    const state = endTurn(endTurn(newGame(world)));
+    const state = endTurn(endTurn(newGame(world, 'DEU')));
 
     const stored: unknown = JSON.parse(JSON.stringify(toSave(state)));
 
@@ -47,7 +52,10 @@ describe('toSave and fromSave', () => {
       { ...save, population: { ...save.population, bavaria: Number.MAX_VALUE } },
     ],
     ['a fractional turn', { ...save, turn: 1.5 }],
-    ['no population', { version: SAVE_VERSION, turn: 3 }],
+    ['no population', { version: SAVE_VERSION, turn: 3, country: 'FRA' }],
+    ['no country', { version: SAVE_VERSION, turn: 3, population: save.population }],
+    ['a country not in the scenario', { ...save, country: 'ATL' }],
+    ['a country that is not a string', { ...save, country: 7 }],
     ['not an object', 'turn 3'],
     ['nothing', null],
   ])('reject a save with %s', (_, saved) => {

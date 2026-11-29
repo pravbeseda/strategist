@@ -1,41 +1,23 @@
 import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+
+import {
+  expectCanvas,
+  onScreen,
+  openMap,
+  pick,
+  playCzechoslovakia,
+  visibleMarkers,
+} from './map-page.ts';
 
 const map = JSON.parse(
   readFileSync(new URL('../../../data/maps/europe/map.json', import.meta.url), 'utf8'),
 ) as { regions: unknown[] };
 
-interface Point {
-  x: number;
-  y: number;
-}
-
-declare global {
-  interface Window {
-    strategistMap?: {
-      regionScreenPoint(region: string): Point | undefined;
-      hoveredRegion(): string | undefined;
-      visibleMarkers(): string[];
-    };
-  }
-}
-
-async function pick(page: Page, region: string, isMobile: boolean): Promise<void> {
-  const point = await page.evaluate((id) => window.strategistMap?.regionScreenPoint(id), region);
-  if (!point) throw new Error(`region ${region} has no point on screen`);
-  if (isMobile) await page.touchscreen.tap(point.x, point.y);
-  else await page.mouse.click(point.x, point.y);
-}
-
-async function visibleMarkers(page: Page): Promise<string[]> {
-  return page.evaluate(() => window.strategistMap?.visibleMarkers() ?? []);
-}
-
-test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
+test.beforeEach(async ({ page, isMobile }) => {
+  await openMap(page);
+  await playCzechoslovakia(page, isMobile);
 });
 
 test('draws every region and selects the one under a click or tap', async ({ page, isMobile }) => {
@@ -78,6 +60,62 @@ test('shows the armies of regions with room once the map is zoomed in', async ({
   // Bohemia now has room for its plate; the Faroe Islands, much smaller, still have not.
   await expect.poll(() => visibleMarkers(page)).toContain('bohemia');
   expect(await visibleMarkers(page)).not.toContain('faroe-islands');
+});
+
+test("highlights the player's country from the turn bar, wherever the map is", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the wheel zooms with a mouse only, and Playwright has no pinch');
+  const country = page.locator('app-turn-bar .country');
+  const czechoslovakia = [
+    'bohemia',
+    'moravia',
+    'czech-silesia',
+    'western-slovakia',
+    'eastern-slovakia',
+  ];
+  const lisbon = await page.evaluate(() => window.strategistMap?.regionScreenPoint('lisbon'));
+  if (!lisbon) throw new Error('Lisbon has no point on screen');
+  await page.mouse.move(lisbon.x, lisbon.y);
+  for (let step = 0; step < 5; step++) await page.mouse.wheel(0, -300);
+  expect(await onScreen(page, czechoslovakia)).toBe(false);
+
+  await country.click();
+
+  await expect(country).toHaveAttribute('aria-pressed', 'true');
+  expect(await onScreen(page, czechoslovakia)).toBe(true);
+
+  await pick(page, 'bohemia', isMobile);
+  await expect(country).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('draws the map again once the browser restores its lost graphics', async ({ page }) => {
+  const before = await page.locator('app-map-host canvas').screenshot();
+
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('app-map-host canvas');
+        const gl = canvas?.getContext('webgl2') ?? canvas?.getContext('webgl');
+        const loss = gl?.getExtension('WEBGL_lose_context');
+        if (!canvas || !loss) throw new Error('the map has no WebGL context to lose');
+        const restore = () => {
+          loss.restoreContext();
+        };
+        canvas.addEventListener('webglcontextlost', () => setTimeout(restore), { once: true });
+        canvas.addEventListener(
+          'webglcontextrestored',
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
+        loss.loseContext();
+      }),
+  );
+
+  await expectCanvas(page, before);
 });
 
 test('switches the language and the theme', async ({ page, isMobile }) => {
@@ -161,7 +199,7 @@ test('resumes the saved game after a reload', async ({ page }) => {
   await expect(turnBar).toContainText('Turn 2');
 });
 
-test('starts a new game from the menu once confirmed', async ({ page }) => {
+test('starts a new game from the menu once confirmed', async ({ page, isMobile }) => {
   const turnBar = page.locator('app-turn-bar');
   await turnBar.getByRole('button', { name: 'Next turn' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a new game?' });
@@ -175,7 +213,10 @@ test('starts a new game from the menu once confirmed', async ({ page }) => {
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'New game' }).click();
   await dialog.getByRole('button', { name: 'Start new game' }).click();
-  await expect(turnBar).toContainText('Turn 1');
+  await expect(page.locator('app-country-picker')).toContainText('Choose your country');
+  await expect(turnBar).toBeHidden();
+
+  await playCzechoslovakia(page, isMobile);
 });
 
 test('hovers no region under the controls above the map', async ({ page, isMobile }) => {

@@ -1,6 +1,8 @@
 import { DOCUMENT, Component, computed, effect, inject, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
+import { CountryPicker } from './country-picker';
+import { GameStore } from './game';
 import { GameMenu } from './game-menu';
 import { MapHost } from './map-host';
 import { Preferences } from './preferences';
@@ -11,7 +13,7 @@ import { WorldStore } from './world';
 
 @Component({
   selector: 'app-root',
-  imports: [GameMenu, MapHost, RegionPanel, SettingsBar, TranslocoPipe, TurnBar],
+  imports: [CountryPicker, GameMenu, MapHost, RegionPanel, SettingsBar, TranslocoPipe, TurnBar],
   template: `
     <app-map-host (failed)="mapFailed.set(true)" />
     <app-game-menu class="menu" />
@@ -19,6 +21,8 @@ import { WorldStore } from './world';
     <div class="bottom">
       @if (status(); as status) {
         <p class="status" role="status">{{ status | transloco }}</p>
+      } @else if (game.choosing()) {
+        <app-country-picker class="panel" />
       } @else {
         <app-region-panel class="panel" />
         <app-turn-bar class="turn" />
@@ -72,6 +76,7 @@ import { WorldStore } from './world';
 })
 export class App {
   private readonly world = inject(WorldStore);
+  protected readonly game = inject(GameStore);
   protected readonly mapFailed = signal(false);
   /** The translation key of the message shown instead of the region panel, if any. */
   protected readonly status = computed(() => {
