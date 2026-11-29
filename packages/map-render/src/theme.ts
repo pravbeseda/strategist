@@ -12,6 +12,8 @@ export interface MapTheme {
   readonly selection: string;
   /** Laid over the regions outside the focus. */
   readonly dim: string;
+  /** Order arrows. */
+  readonly arrow: string;
   /** The plate of an army marker, its outline and its number. */
   readonly marker: string;
   readonly markerBorder: string;
@@ -28,6 +30,7 @@ export const LIGHT_THEME: MapTheme = {
   hover: '#ffffff',
   selection: '#1a1a1a',
   dim: '#e9e6df',
+  arrow: '#1a1a1a',
   marker: '#ffffff',
   markerBorder: '#3a3a3a',
   markerText: '#1a1a1a',
@@ -43,6 +46,7 @@ export const DARK_THEME: MapTheme = {
   hover: '#ffffff',
   selection: '#ffffff',
   dim: '#0c1117',
+  arrow: '#f2f2f2',
   marker: '#1f262e',
   markerBorder: '#0a0a0a',
   markerText: '#e8e6e1',

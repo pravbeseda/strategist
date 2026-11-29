@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  arrowBetween,
   borderLines,
   classifyBorder,
   decodeRegions,
@@ -184,5 +185,18 @@ describe('viewCentredOn', () => {
       centre: { x: 22.5, y: 5 },
       scale: 2,
     });
+  });
+});
+
+describe('arrowBetween', () => {
+  it('runs from one point towards the other, short of both, ending in a head', () => {
+    const arrow = arrowBetween({ x: 0, y: 0 }, { x: 10, y: 0 }, 1, 2);
+
+    expect(arrow).toEqual({ shaft: [1, 0, 7, 0], head: [9, 0, 7, -1, 7, 1] });
+  });
+
+  it('gives up the gaps first when the points are close', () => {
+    expect(arrowBetween({ x: 0, y: 0 }, { x: 0, y: 3 }, 1, 2)?.shaft).toEqual([0, 0.5, 0, 0.5]);
+    expect(arrowBetween({ x: 0, y: 0 }, { x: 0, y: 0 }, 1, 2)).toBeUndefined();
   });
 });
