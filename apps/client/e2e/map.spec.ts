@@ -17,6 +17,7 @@ declare global {
     strategistMap?: {
       regionScreenPoint(region: string): Point | undefined;
       hoveredRegion(): string | undefined;
+      visibleMarkers(): string[];
     };
   }
 }
@@ -26,6 +27,10 @@ async function pick(page: Page, region: string, isMobile: boolean): Promise<void
   if (!point) throw new Error(`region ${region} has no point on screen`);
   if (isMobile) await page.touchscreen.tap(point.x, point.y);
   else await page.mouse.click(point.x, point.y);
+}
+
+async function visibleMarkers(page: Page): Promise<string[]> {
+  return page.evaluate(() => window.strategistMap?.visibleMarkers() ?? []);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -45,6 +50,34 @@ test('draws every region and selects the one under a click or tap', async ({ pag
   await expect(page.locator('app-region-panel')).toContainText('Bohemia');
   await expect(page.locator('app-region-panel')).toContainText('Czechoslovakia');
   await expect(page.locator('app-region-panel .army')).toHaveText(/^Army: [\d,]+$/);
+});
+
+test("shows no armies in the starting overview but the selected region's", async ({
+  page,
+  isMobile,
+}) => {
+  expect(await visibleMarkers(page)).toEqual([]);
+
+  await pick(page, 'alsace', isMobile);
+
+  await expect(page.locator('app-region-panel')).toContainText('Alsace');
+  expect(await visibleMarkers(page)).toEqual(['alsace']);
+});
+
+test('shows the armies of regions with room once the map is zoomed in', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the wheel zooms with a mouse only, and Playwright has no pinch');
+  const point = await page.evaluate(() => window.strategistMap?.regionScreenPoint('bohemia'));
+  if (!point) throw new Error('Bohemia has no point on screen');
+
+  await page.mouse.move(point.x, point.y);
+  for (let step = 0; step < 5; step++) await page.mouse.wheel(0, -300);
+
+  // Bohemia now has room for its plate; the Faroe Islands, much smaller, still have not.
+  await expect.poll(() => visibleMarkers(page)).toContain('bohemia');
+  expect(await visibleMarkers(page)).not.toContain('faroe-islands');
 });
 
 test('switches the language and the theme', async ({ page, isMobile }) => {
@@ -85,6 +118,14 @@ test('hides the region panel when the selected region is picked again', async ({
   await pick(page, 'bohemia', isMobile);
 
   await expect(panel).toBeHidden();
+});
+
+test.describe('on a wide screen', () => {
+  test.use({ viewport: { width: 3000, height: 1200 } });
+
+  test('starts with the overview, without armies', async ({ page }) => {
+    expect(await visibleMarkers(page)).toEqual([]);
+  });
 });
 
 test.describe('on a narrow phone', () => {

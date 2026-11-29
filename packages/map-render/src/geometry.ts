@@ -11,6 +11,11 @@ export interface Point {
   readonly y: number;
 }
 
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface Box {
   readonly minX: number;
   readonly minY: number;
@@ -134,21 +139,64 @@ export function hitTest(
   return nearest;
 }
 
-/** A point inside the region's largest polygon: the middle of the widest span along its middle row. */
+/** Rows across a region's box on which `interiorPoint` looks for room. */
+const SEARCH_ROWS = 8;
+
+/**
+ * The point inside the region with the most room for a label about twice as wide as it is tall: of
+ * the middles of the spans on a few rows across the region, each centred on its column too.
+ */
 export function interiorPoint(shape: RegionShape): Point {
-  const largest = shape.polygons.reduce((best, polygon) =>
-    Math.abs(ringArea(polygon[0] ?? [])) > Math.abs(ringArea(best[0] ?? [])) ? polygon : best,
-  );
-  const box = boundingBox([largest]);
-  const y = (box.minY + box.maxY) / 2;
-  const crossings = largest.flatMap((ring) => rowCrossings(ring, y)).sort((a, b) => a - b);
-  let best = { from: (box.minX + box.maxX) / 2, to: (box.minX + box.maxX) / 2 };
-  for (let i = 0; i + 1 < crossings.length; i += 2) {
-    const from = crossings[i] ?? 0;
-    const to = crossings[i + 1] ?? 0;
-    if (to - from > best.to - best.from) best = { from, to };
+  const rings = shape.polygons.flat();
+  const { minX, minY, maxX, maxY } = shape.bbox;
+  let best = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+  let bestScore = -Infinity;
+  for (let row = 0; row < SEARCH_ROWS; row++) {
+    const y = minY + ((row + 0.5) / SEARCH_ROWS) * (maxY - minY);
+    const spans = rings.flatMap((ring) => crossings(ring, y, 'row')).sort((a, b) => a - b);
+    for (let i = 0; i + 1 < spans.length; i += 2) {
+      const x = ((spans[i] ?? 0) + (spans[i + 1] ?? 0)) / 2;
+      const column = nearestEdges(
+        rings.flatMap((ring) => crossings(ring, x, 'column')),
+        y,
+      );
+      const candidate = { x, y: (column.before + column.after) / 2 };
+      const room = roomAround(shape, candidate);
+      const score = Math.min(room.width / 2, room.height);
+      if (score > bestScore) {
+        best = candidate;
+        bestScore = score;
+      }
+    }
   }
-  return { x: (best.from + best.to) / 2, y };
+  return best;
+}
+
+/** How wide and how tall a label centred on a point inside the region can be along its axes. */
+export function roomAround(shape: RegionShape, { x, y }: Point): Size {
+  const rings = shape.polygons.flat();
+  const span = (edges: number[], at: number) => {
+    const { before, after } = nearestEdges(edges, at);
+    return 2 * Math.min(at - before, after - at);
+  };
+  return {
+    width: span(
+      rings.flatMap((ring) => crossings(ring, y, 'row')),
+      x,
+    ),
+    height: span(
+      rings.flatMap((ring) => crossings(ring, x, 'column')),
+      y,
+    ),
+  };
+}
+
+/** The outline crossings on a line closest to `at` on either side of it. */
+function nearestEdges(edges: readonly number[], at: number): { before: number; after: number } {
+  return {
+    before: Math.max(...edges.filter((edge) => edge <= at)),
+    after: Math.min(...edges.filter((edge) => edge >= at)),
+  };
 }
 
 function boundingBox(polygons: readonly (readonly (readonly number[])[])[]): Box {
@@ -182,22 +230,25 @@ function boxContains(box: Box, { x, y }: Point, margin: number): boolean {
 function polygonContains(polygon: readonly (readonly number[])[], point: Point): boolean {
   return polygon.reduce(
     (inside, ring) =>
-      rowCrossings(ring, point.y).filter((x) => x > point.x).length % 2 === 1 ? !inside : inside,
+      crossings(ring, point.y, 'row').filter((x) => x > point.x).length % 2 === 1
+        ? !inside
+        : inside,
     false,
   );
 }
 
-/** The x coordinates where the ring's edges cross the row `y`. */
-function rowCrossings(ring: readonly number[], y: number): number[] {
-  const crossings: number[] = [];
+/** Where the ring's edges cross the row `y = at` (their x), or the column `x = at` (their y). */
+function crossings(ring: readonly number[], at: number, line: 'row' | 'column'): number[] {
+  const [along, across] = line === 'row' ? [0, 1] : [1, 0];
+  const found: number[] = [];
   for (let i = 0; i + 3 < ring.length; i += 2) {
-    const x1 = ring[i] ?? 0;
-    const y1 = ring[i + 1] ?? 0;
-    const x2 = ring[i + 2] ?? 0;
-    const y2 = ring[i + 3] ?? 0;
-    if (y1 > y !== y2 > y) crossings.push(x1 + ((y - y1) / (y2 - y1)) * (x2 - x1));
+    const a1 = ring[i + along] ?? 0;
+    const b1 = ring[i + across] ?? 0;
+    const a2 = ring[i + 2 + along] ?? 0;
+    const b2 = ring[i + 2 + across] ?? 0;
+    if (b1 > at !== b2 > at) found.push(a1 + ((at - b1) / (b2 - b1)) * (a2 - a1));
   }
-  return crossings;
+  return found;
 }
 
 function ringDistance(ring: readonly number[], { x, y }: Point): number {
@@ -215,12 +266,4 @@ function ringDistance(ring: readonly number[], { x, y }: Point): number {
     distance = Math.min(distance, Math.hypot(x - (x1 + t * dx), y - (y1 + t * dy)));
   }
   return distance;
-}
-
-function ringArea(ring: readonly number[]): number {
-  let area = 0;
-  for (let i = 0; i + 3 < ring.length; i += 2) {
-    area += (ring[i] ?? 0) * (ring[i + 3] ?? 0) - (ring[i + 2] ?? 0) * (ring[i + 1] ?? 0);
-  }
-  return area / 2;
 }
