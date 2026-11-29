@@ -30,9 +30,15 @@ export class WorldValidationError extends Error {
 export function loadWorld(map: unknown, scenario: unknown): World {
   const issues: string[] = [];
 
-  const mapRecord = readObject(map, 'map', ['regions'], issues);
+  const mapRecord = readObject(map, 'map', ['regions', 'neighbours'], issues);
   const regions =
     mapRecord && parseEntries(mapRecord.regions, 'map.regions', 'region', parseRegion, issues);
+  const neighboursRecord =
+    mapRecord && readObject(mapRecord.neighbours, 'map.neighbours', undefined, issues);
+  const neighbours =
+    regions && neighboursRecord
+      ? parseNeighbours(neighboursRecord, regions.ids, issues)
+      : new Map<RegionId, ReadonlySet<RegionId>>();
 
   const scenarioRecord = readObject(
     scenario,
@@ -87,7 +93,14 @@ export function loadWorld(map: unknown, scenario: unknown): World {
       : new Map<RegionId, number>();
 
   if (issues.length > 0 || !regions || !countries) throw new WorldValidationError(issues);
-  return { regions: regions.items, countries: countries.items, ownership, population, army };
+  return {
+    regions: regions.items,
+    countries: countries.items,
+    ownership,
+    population,
+    army,
+    neighbours,
+  };
 }
 
 type Issues = string[];
@@ -173,6 +186,58 @@ function parseRegionRecord<T>(
       issues.push(`${path}: region "${regionId}" has no ${noun}`);
   }
   return values;
+}
+
+/** Reads the neighbours of every region, each a region on the map that lists it back. */
+function parseNeighbours(
+  record: Readonly<Record<string, unknown>>,
+  regionIds: ReadonlySet<RegionId>,
+  issues: Issues,
+): Map<RegionId, ReadonlySet<RegionId>> {
+  const neighbours = parseRegionRecord(
+    record,
+    'map.neighbours',
+    regionIds,
+    'neighbours',
+    (value, path) => readNeighbourList(value, path, regionIds, issues),
+    issues,
+  );
+  for (const [region, adjacent] of neighbours) {
+    for (const other of adjacent) {
+      if (neighbours.get(other)?.has(region) === false) {
+        issues.push(
+          `map.neighbours.${other}: "${region}" lists it as a neighbour, but it does not list "${region}"`,
+        );
+      }
+    }
+  }
+  return neighbours;
+}
+
+function readNeighbourList(
+  value: unknown,
+  path: string,
+  regionIds: ReadonlySet<RegionId>,
+  issues: Issues,
+): Set<RegionId> | undefined {
+  if (!Array.isArray(value)) {
+    issues.push(`${path}: expected an array of region ids`);
+    return undefined;
+  }
+  const region = path.slice(path.lastIndexOf('.') + 1);
+  const adjacent = new Set<RegionId>();
+  for (const other of value as readonly unknown[]) {
+    if (typeof other !== 'string' || !regionIds.has(other)) {
+      issues.push(`${path}: ${JSON.stringify(other)} is not a region on the map`);
+    } else if (other === region) {
+      issues.push(`${path}: a region is not its own neighbour`);
+    } else if (adjacent.has(other)) {
+      issues.push(`${path}: "${other}" is listed twice`);
+    } else {
+      adjacent.add(other);
+    }
+  }
+  return adjacent;
 }
 
 function readOwner(

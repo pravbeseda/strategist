@@ -189,14 +189,20 @@ for (const object of Object.values(topology.objects)) {
   for (const geometry of object.geometries) delete geometry.properties;
 }
 
-const neighbours = countryNeighbours(
-  regionNeighbours(topology.objects.regions?.geometries ?? []),
-  ownership,
+const regionAdjacency = regionNeighbours(topology.objects.regions?.geometries ?? []);
+const { colours, issues: colourIssues } = colourCountries(
+  [...countryIds],
+  countryNeighbours(regionAdjacency, ownership),
+  PALETTE,
 );
-const { colours, issues: colourIssues } = colourCountries([...countryIds], neighbours, PALETTE);
 failOn(colourIssues);
 
-const map: MapData = { regions: REGIONS.map(({ id, names }) => ({ id, names })) };
+const map: MapData = {
+  regions: REGIONS.map(({ id, names }) => ({ id, names })),
+  neighbours: Object.fromEntries(
+    REGIONS.map(({ id }) => [id, [...(regionAdjacency.get(id) ?? [])].sort()]),
+  ),
+};
 const population = Object.fromEntries(
   REGIONS.map(({ id }) => [id, must(regionPopulation[id], `a population for ${id}`)]),
 );

@@ -8,6 +8,7 @@ const map: MapData = {
     { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
     { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
   ],
+  neighbours: { brittany: ['bavaria'], bavaria: ['brittany'] },
 };
 
 const scenario: Scenario = {
@@ -39,6 +40,7 @@ describe('loadWorld', () => {
     expect(world.ownership.get('bavaria')).toBe('DEU');
     expect(world.population.get('bavaria')).toBe(13_100_000);
     expect(world.army.get('bavaria')).toBe(52_400);
+    expect(world.neighbours.get('bavaria')).toEqual(new Set(['brittany']));
     expect([world.regions.size, world.countries.size, world.ownership.size]).toEqual([2, 2, 2]);
   });
 
@@ -49,7 +51,7 @@ describe('loadWorld', () => {
   });
 
   it('rejects duplicate region ids', () => {
-    const duplicated = { regions: [...map.regions, map.regions[0]] };
+    const duplicated = { ...map, regions: [...map.regions, map.regions[0]] };
 
     expect(issuesOf(duplicated, scenario)).toEqual([
       'map.regions[2].id: duplicate region id "brittany"',
@@ -140,13 +142,16 @@ describe('loadWorld', () => {
     const [first, second] = map.regions;
     const regions = [{ ...first, names: { ...first?.names, [locale]: '' } }, second];
 
-    expect(issuesOf({ regions }, scenario)).toEqual([
+    expect(issuesOf({ ...map, regions }, scenario)).toEqual([
       `map.regions[0].names.${locale}: expected a non-empty string`,
     ]);
   });
 
   it('rejects malformed ids and colours', () => {
-    const badMap = { regions: [{ ...map.regions[0], id: 'Brittany' }, map.regions[1]] };
+    const badMap = {
+      regions: [{ ...map.regions[0], id: 'Brittany' }, map.regions[1]],
+      neighbours: { Brittany: ['bavaria'], bavaria: ['Brittany'] },
+    };
     const badScenario = {
       ...scenario,
       countries: [{ ...scenario.countries[0], id: 'fra', color: 'red' }, scenario.countries[1]],
@@ -164,14 +169,19 @@ describe('loadWorld', () => {
 
   it('rejects input of the wrong shape', () => {
     expect(issuesOf(null, scenario)).toEqual(['map: expected an object']);
-    expect(issuesOf({ regions: 'all' }, scenario)).toEqual(['map.regions: expected an array']);
+    expect(issuesOf({ ...map, regions: 'all' }, scenario)).toEqual([
+      'map.regions: expected an array',
+    ]);
+    expect(issuesOf({ ...map, neighbours: [] }, scenario)).toEqual([
+      'map.neighbours: expected an object',
+    ]);
     expect(issuesOf(map, { ...scenario, ownership: [] })).toEqual([
       'scenario.ownership: expected an object',
     ]);
   });
 
   it('rejects unknown keys', () => {
-    const extraKey = { regions: [{ ...map.regions[0], area: 27208 }, map.regions[1]] };
+    const extraKey = { ...map, regions: [{ ...map.regions[0], area: 27208 }, map.regions[1]] };
 
     expect(issuesOf(extraKey, scenario)).toEqual(['map.regions[0]: unexpected key "area"']);
   });
@@ -180,9 +190,39 @@ describe('loadWorld', () => {
     const regions = [{ ...map.regions[0], names: { en: '', ru: 'Бретань' } }, map.regions[1]];
     const ownership = { ...scenario.ownership, bavaria: 'AUT' };
 
-    expect(issuesOf({ regions }, { ...scenario, ownership })).toEqual([
+    expect(issuesOf({ ...map, regions }, { ...scenario, ownership })).toEqual([
       'map.regions[0].names.en: expected a non-empty string',
       'scenario.ownership.bavaria: owner "AUT" is not a scenario country',
+    ]);
+  });
+
+  it('rejects a region without neighbours and neighbours of a region not on the map', () => {
+    const neighbours = { brittany: ['bavaria'], atlantis: [] };
+
+    expect(issuesOf({ ...map, neighbours }, scenario)).toEqual([
+      'map.neighbours.atlantis: region is not on the map',
+      'map.neighbours: region "bavaria" has no neighbours',
+    ]);
+  });
+
+  it('rejects a neighbour that is not on the map, the region itself, or one listed twice', () => {
+    const neighbours = {
+      brittany: ['bavaria', 'atlantis', 'brittany', 'bavaria'],
+      bavaria: ['brittany'],
+    };
+
+    expect(issuesOf({ ...map, neighbours }, scenario)).toEqual([
+      'map.neighbours.brittany: "atlantis" is not a region on the map',
+      'map.neighbours.brittany: a region is not its own neighbour',
+      'map.neighbours.brittany: "bavaria" is listed twice',
+    ]);
+  });
+
+  it('rejects a neighbour that does not list the region back', () => {
+    const neighbours = { brittany: ['bavaria'], bavaria: [] };
+
+    expect(issuesOf({ ...map, neighbours }, scenario)).toEqual([
+      'map.neighbours.bavaria: "brittany" lists it as a neighbour, but it does not list "brittany"',
     ]);
   });
 });

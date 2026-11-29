@@ -118,6 +118,34 @@ test('draws the map again once the browser restores its lost graphics', async ({
   await expectCanvas(page, before);
 });
 
+test('moves half of a garrison to a neighbour, which it joins at the end of the turn', async ({
+  page,
+  isMobile,
+}) => {
+  const panel = page.locator('app-region-panel');
+  const army = async () => Number((await panel.locator('.army').textContent())?.replace(/\D/g, ''));
+  const region = panel.locator('.region');
+  await pick(page, 'moravia', isMobile);
+  await expect(region).toHaveText('Moravia');
+  const moravia = await army();
+  await pick(page, 'bohemia', isMobile);
+  await expect(region).toHaveText('Bohemia');
+  const bohemia = await army();
+  const half = Math.ceil(bohemia / 2);
+
+  await panel.getByRole('button', { name: 'Move' }).click();
+  await pick(page, 'moravia', isMobile);
+  await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+
+  await expect(panel.locator('.order')).toContainText('→ Moravia');
+  expect(await army()).toBe(bohemia - half);
+
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await pick(page, 'moravia', isMobile);
+  await expect(region).toHaveText('Moravia');
+  expect(await army()).toBe(moravia + half);
+});
+
 test('switches the language and the theme', async ({ page, isMobile }) => {
   await pick(page, 'bohemia', isMobile);
 

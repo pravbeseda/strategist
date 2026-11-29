@@ -2,6 +2,7 @@ import type { CountryId, RegionId } from '@strategist/core';
 import { Viewport } from 'pixi-viewport';
 import {
   Application,
+  Color,
   Container,
   FederatedPointerEvent,
   Graphics,
@@ -21,6 +22,7 @@ import {
   viewCentredOn,
 } from './geometry.ts';
 import type { BorderKind, Point, RegionShape, Size, Topology } from './geometry.ts';
+import { layoutArrows } from './arrows.ts';
 import type { MapTheme } from './theme.ts';
 
 /** On-screen widths in CSS pixels, kept constant at every zoom level. */
@@ -35,6 +37,8 @@ const MAX_ZOOM = 40;
 const SHOW_MARGIN = 24;
 /** Marker plates, in CSS pixels. */
 const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4 };
+/** The width of an order arrow's outline, in CSS pixels. */
+const ARROW_OUTLINE = 1.5;
 /** Below this many times the starting zoom the map is an overview and shows no markers. */
 const MARKER_ZOOM = 2;
 
@@ -49,11 +53,19 @@ export interface MapViewInput {
 
 type Listener = (region: RegionId | undefined) => void;
 
+/** An arrow from one region to another, such as a detachment on the march, with a label. */
+export interface MapArrow {
+  readonly from: RegionId;
+  readonly to: RegionId;
+  readonly label: string;
+}
+
 export interface MapView {
   readonly regionCount: number;
   setFills(fills: ReadonlyMap<RegionId, string>): void;
   setOwnership(ownership: ReadonlyMap<RegionId, CountryId>): void;
   setMarkers(markers: ReadonlyMap<RegionId, string>): void;
+  setArrows(arrows: readonly MapArrow[]): void;
   setTheme(theme: MapTheme): void;
   setSelection(region: RegionId | undefined): void;
   /** Dims every region outside `regions`; `undefined` dims none. */
@@ -115,7 +127,9 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const lines = { coast: new Graphics(), region: new Graphics(), country: new Graphics() };
   const hoverLayer = new Graphics();
   const selectionLayer = new Graphics();
+  const arrowLayer = new Graphics();
   const markerLayer = new Container({ eventMode: 'none' });
+  const arrowLabelLayer = new Container({ eventMode: 'none' });
   layer.addChild(
     sea,
     background,
@@ -126,7 +140,11 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     lines.country,
     hoverLayer,
     selectionLayer,
+    // Arrows stop at the plates at their ends, so markers over them hide only an arc that crosses
+    // a third region: no garrison's number is ever covered.
+    arrowLayer,
     markerLayer,
+    arrowLabelLayer,
   );
 
   // The map renders only when it changes, so an idle map costs no frames: that spares a phone's
@@ -217,61 +235,138 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       return [shape.id, { point, room: roomAround(shape, point) }];
     }),
   );
-  let plates: { region: RegionId; plate: Container; size: Size; room: Size }[] = [];
+  let markerPlates: { region: RegionId; plate: Container; size: Size; room: Size }[] = [];
+  let arrows: readonly MapArrow[] = [];
   // Plates are set in the font the map's element inherits, as the controls around the map are.
-  const markerFont = getComputedStyle(container).fontFamily;
-  // Plates keep their on-screen size at every zoom. Past the overview they show once their region
-  // is larger than they are; the selected region's shows at any zoom.
-  const placeMarkers = () => {
+  const plateFont = getComputedStyle(container).fontFamily;
+  /** A label on a plate of the given colours, centred on its position, sized in CSS pixels. */
+  const makePlate = (label: string, colours: { fill: string; border: string; text: string }) => {
+    const text = new Text({
+      text: label,
+      anchor: 0.5,
+      style: {
+        fontFamily: plateFont,
+        fontSize: MARKER.fontSize,
+        fontWeight: '600',
+        fill: colours.text,
+      },
+    });
+    const size = {
+      width: Math.ceil(text.width) + 2 * MARKER.paddingX,
+      height: Math.ceil(text.height) + 2 * MARKER.paddingY,
+    };
+    const back = new Graphics()
+      .roundRect(-size.width / 2, -size.height / 2, size.width, size.height, MARKER.radius)
+      .fill(colours.fill)
+      .stroke({ width: 1, color: colours.border });
+    const plate = new Container();
+    plate.addChild(back, text);
+    return { plate, size };
+  };
+  // Plates keep their on-screen size at every zoom. Past the overview a marker shows once its
+  // region is larger than it is, and the selected region's at any zoom; the arrows decide where
+  // their own labels go, and whether they show.
+  const placePlates = () => {
     const zoom = scale();
     const overview = zoom < filled * MARKER_ZOOM;
-    for (const { region, plate, size, room } of plates) {
+    for (const { region, plate, size, room } of markerPlates) {
       plate.scale.set(1 / zoom);
       plate.visible =
         region === selected ||
         (!overview && room.width * zoom >= size.width && room.height * zoom >= size.height);
     }
+    for (const plate of arrowLabelLayer.children) plate.scale.set(1 / zoom);
     changed = true;
   };
   const drawMarkers = () => {
     for (const plate of markerLayer.removeChildren()) plate.destroy({ children: true });
-    plates = [];
+    markerPlates = [];
     for (const [region, label] of markers) {
       const anchor = anchors.get(region);
       if (!anchor) continue;
-      const text = new Text({
-        text: label,
-        anchor: 0.5,
-        style: {
-          fontFamily: markerFont,
-          fontSize: MARKER.fontSize,
-          fontWeight: '600',
-          fill: theme.markerText,
-        },
+      const { plate, size } = makePlate(label, {
+        fill: theme.marker,
+        border: theme.markerBorder,
+        text: theme.markerText,
       });
-      const size = {
-        width: Math.ceil(text.width) + 2 * MARKER.paddingX,
-        height: Math.ceil(text.height) + 2 * MARKER.paddingY,
-      };
-      const back = new Graphics()
-        .roundRect(-size.width / 2, -size.height / 2, size.width, size.height, MARKER.radius)
-        .fill(theme.marker)
-        .stroke({ width: 1, color: theme.markerBorder });
-      const plate = new Container();
       plate.position.set(anchor.point.x, anchor.point.y);
-      plate.addChild(back, text);
       markerLayer.addChild(plate);
-      plates.push({ region, plate, size, room: anchor.room });
+      markerPlates.push({ region, plate, size, room: anchor.room });
     }
-    placeMarkers();
+    placePlates();
+  };
+  // Arrows are laid out for the current zoom, between the garrison plates showing at it: arcs in
+  // a light shade of their country's colour that stop at those plates, their labels where they
+  // cover nothing, and no labels in the overview, where no markers show either.
+  const drawArrows = () => {
+    placePlates();
+    const zoom = scale();
+    const pixel = 1 / zoom;
+    arrowLayer.clear();
+    for (const plate of arrowLabelLayer.removeChildren()) plate.destroy({ children: true });
+    const showing = new Map(
+      markerPlates
+        .filter(({ plate }) => plate.visible)
+        .map(({ region, plate, size }) => [
+          region,
+          {
+            centre: { x: plate.x, y: plate.y },
+            size: { width: size.width * pixel, height: size.height * pixel },
+          },
+        ]),
+    );
+    const overview = zoom < filled * MARKER_ZOOM;
+    const drawn = arrows.flatMap((arrow) => {
+      const from = anchors.get(arrow.from)?.point;
+      const to = anchors.get(arrow.to)?.point;
+      if (!from || !to) return [];
+      const fill = lighten(fills.get(arrow.from) ?? theme.marker, theme.arrowTint);
+      const label = overview
+        ? undefined
+        : makePlate(arrow.label, { fill, border: theme.arrowOutline, text: theme.arrowText });
+      return [{ arrow, from, to, fill, label }];
+    });
+    const layouts = layoutArrows(
+      drawn.map(({ arrow, from, to, label }) => ({
+        from,
+        to,
+        fromPlate: showing.get(arrow.from),
+        toPlate: showing.get(arrow.to),
+        opposed: arrows.some((other) => other.from === arrow.to && other.to === arrow.from),
+        label: label && { width: label.size.width * pixel, height: label.size.height * pixel },
+      })),
+      [...showing.values()],
+      pixel,
+    );
+    layouts.forEach((layout, i) => {
+      const { fill, label } = drawn[i] ?? {};
+      arrowLayer
+        .poly(layout.body)
+        .fill(fill ?? theme.marker)
+        .stroke({ width: ARROW_OUTLINE * pixel, color: theme.arrowOutline, join: 'round' });
+      if (!label) return;
+      if (!layout.label) {
+        label.plate.destroy({ children: true });
+        return;
+      }
+      label.plate.position.set(layout.label.x, layout.label.y);
+      label.plate.scale.set(pixel);
+      arrowLabelLayer.addChild(label.plate);
+    });
+    changed = true;
+  };
+  // Everything drawn to a constant on-screen size follows the zoom once it settles.
+  const fitToZoom = () => {
+    drawLines();
+    drawOverlays();
+    drawArrows();
   };
   const drawAll = () => {
     app.renderer.background.color = theme.outside;
     drawFills();
     drawFocus();
-    drawLines();
-    drawOverlays();
     drawMarkers();
+    fitToZoom();
   };
 
   // The map starts filling the screen; zooming out stops once the whole map fits. Re-creating
@@ -289,15 +384,12 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   viewport.moveCenter(world.width / 2, world.height / 2);
   drawAll();
 
-  // Line widths follow the zoom once it settles, so they stay constant on screen.
+  // Line widths and arrows follow the zoom once it settles, so they stay constant on screen.
   let redraw: ReturnType<typeof setTimeout> | undefined;
   viewport.on('zoomed', () => {
-    placeMarkers();
+    placePlates();
     clearTimeout(redraw);
-    redraw = setTimeout(() => {
-      drawLines();
-      drawOverlays();
-    }, 120);
+    redraw = setTimeout(fitToZoom, 120);
   });
 
   viewport.on('clicked', (event) => {
@@ -332,9 +424,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     if (untouched) viewport.setZoom(filled);
     viewport.moveCenter(centre);
     // A zoom set inside the allowed range is not reported as `zoomed`, so redraw here.
-    drawLines();
-    drawOverlays();
-    placeMarkers();
+    fitToZoom();
   });
   resize.observe(container);
 
@@ -348,6 +438,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     setFills(next) {
       fills = next;
       drawFills();
+      drawArrows();
     },
     setOwnership(next) {
       ownership = next;
@@ -357,6 +448,12 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     setMarkers(next) {
       markers = next;
       drawMarkers();
+      // Arrows stop at the markers, so they follow them.
+      drawArrows();
+    },
+    setArrows(next) {
+      arrows = next;
+      drawArrows();
     },
     setTheme(next) {
       theme = next;
@@ -365,7 +462,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     setSelection(region) {
       selected = region;
       drawOverlays();
-      placeMarkers();
+      // The selected region's marker shows at any zoom, and arrows stop at the markers showing.
+      drawArrows();
     },
     setFocus(regions) {
       focus = regions;
@@ -394,9 +492,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       viewport.setZoom(next.scale, true);
       viewport.moveCenter(next.centre.x, next.centre.y);
       // Zooming from code is not reported as `zoomed`, so redraw here.
-      drawLines();
-      drawOverlays();
-      placeMarkers();
+      fitToZoom();
     },
     onHover: subscribe(hoverListeners),
     onSelect: subscribe(selectListeners),
@@ -408,7 +504,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       return { x: canvas.left + point.x, y: canvas.top + point.y };
     },
     visibleMarkers() {
-      return plates.filter(({ plate }) => plate.visible).map(({ region }) => region);
+      return markerPlates.filter(({ plate }) => plate.visible).map(({ region }) => region);
     },
     destroy() {
       clearTimeout(redraw);
@@ -442,4 +538,11 @@ function strokeLines(
     for (let i = 2; i + 1 < line.length; i += 2) target.lineTo(line[i] ?? 0, line[i + 1] ?? 0);
   }
   target.stroke({ width, color: colour, cap: 'round', join: 'round' });
+}
+
+/** A colour mixed with white by `share`, from 0 for the colour itself to 1 for white. */
+function lighten(colour: string, share: number): string {
+  const [red = 0, green = 0, blue = 0] = new Color(colour).toRgbArray();
+  const mix = (channel: number) => channel + (1 - channel) * share;
+  return new Color([mix(red), mix(green), mix(blue)]).toHex();
 }

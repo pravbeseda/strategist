@@ -1,8 +1,9 @@
-import type { GameState } from './game.ts';
+import { isOrderRoute } from './game.ts';
+import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -10,6 +11,8 @@ export interface SavedGame {
   readonly turn: number;
   readonly country: CountryId;
   readonly population: Readonly<Record<RegionId, number>>;
+  readonly army: Readonly<Record<RegionId, number>>;
+  readonly orders: readonly Order[];
 }
 
 export function toSave(state: GameState): SavedGame {
@@ -18,36 +21,75 @@ export function toSave(state: GameState): SavedGame {
     turn: state.turn,
     country: state.country,
     population: state.population,
+    army: state.army,
+    orders: state.orders,
   };
 }
 
 /**
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
- * a set of regions other than the world's, or values no game can have or keep. Saves come from outside the
- * code.
+ * a set of regions other than the world's, orders the rules forbid, or values no game can have or
+ * keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
-  const { turn, country, population } = saved;
+  const { turn, country } = saved;
   if (typeof turn !== 'number' || !Number.isSafeInteger(turn) || turn < 1) return undefined;
   if (typeof country !== 'string' || !world.countries.has(country)) return undefined;
-  if (!isRecord(population)) return undefined;
-  const regions = Object.keys(population);
-  const fits =
+  // Past the safe integers growth would soon overflow to Infinity, which JSON cannot store.
+  const population = readRegions(
+    world,
+    saved['population'],
+    (people) => people >= 0 && people <= Number.MAX_SAFE_INTEGER,
+  );
+  const army = readRegions(
+    world,
+    saved['army'],
+    (soldiers) => Number.isSafeInteger(soldiers) && soldiers >= 0,
+  );
+  const orders = readOrders(world, country, saved['orders']);
+  if (!population || !army || !orders) return undefined;
+  // Soldiers only move between regions, so a safe total keeps every later garrison safe too.
+  const soldiers =
+    Object.values(army).reduce((sum, garrison) => sum + garrison, 0) +
+    orders.reduce((sum, { size }) => sum + size, 0);
+  return Number.isSafeInteger(soldiers) ? { turn, country, population, army, orders } : undefined;
+}
+
+/** A number for exactly every region of the world, each passing `fits`. */
+function readRegions(
+  world: World,
+  value: unknown,
+  fits: (value: number) => boolean,
+): Readonly<Record<RegionId, number>> | undefined {
+  if (!isRecord(value)) return undefined;
+  const regions = Object.keys(value);
+  const valid =
     regions.length === world.regions.size &&
     regions.every((region) => {
-      const people = population[region];
-      return (
-        world.regions.has(region) &&
-        typeof people === 'number' &&
-        people >= 0 &&
-        // Past the safe integers growth would soon overflow to Infinity, which JSON cannot store.
-        people <= Number.MAX_SAFE_INTEGER
-      );
+      const number = value[region];
+      return world.regions.has(region) && typeof number === 'number' && fits(number);
     });
-  return fits
-    ? { turn, country, population: population as Readonly<Record<RegionId, number>> }
-    : undefined;
+  return valid ? (value as Readonly<Record<RegionId, number>>) : undefined;
+}
+
+/** Orders on routes the rules allow, each of a whole number of soldiers, one per route. */
+function readOrders(world: World, country: CountryId, value: unknown): Order[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const orders: Order[] = [];
+  const routes = new Set<string>();
+  for (const entry of value as readonly unknown[]) {
+    if (!isRecord(entry)) return undefined;
+    const { from, to, size } = entry;
+    if (typeof from !== 'string' || typeof to !== 'string') return undefined;
+    if (!isOrderRoute(world, country, from, to)) return undefined;
+    if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 1) return undefined;
+    const route = `${from}>${to}`;
+    if (routes.has(route)) return undefined;
+    routes.add(route);
+    orders.push({ from, to, size });
+  }
+  return orders;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>

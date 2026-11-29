@@ -7,7 +7,10 @@
   "panel": {
     "army": "Army: {{soldiers}}",
     "hint": "Select a region on the map",
-    "population": "Population: {{people}}"
+    "population": "Population: {{people}}",
+    "move": "Move",
+    "order": "→ {{region}}: {{soldiers}}",
+    "cancelOrder": "Call back the detachment to {{region}}"
   },
   "settings": {
     "language": "Language",
@@ -35,5 +38,12 @@
     "saveDropped": "Your saved game does not fit this version. Choose a country for a new one.",
     "random": "Random",
     "play": "Play"
+  },
+  "move": {
+    "hint": "Choose where to send soldiers",
+    "cancel": "Cancel",
+    "title": "Send soldiers to {{region}}",
+    "size": "{{soldiers}} of {{garrison}}",
+    "send": "Send"
   }
 }

@@ -51,6 +51,19 @@ describe('the committed Europe map and modern scenario', () => {
     expect(odd).toEqual([]);
   });
 
+  it('link regions across land borders only', async () => {
+    const world = loadWorld(
+      await readJson('maps', 'europe', 'map.json'),
+      await readJson('scenarios', 'europe-modern', 'scenario.json'),
+    );
+
+    expect(world.neighbours.get('bohemia')).toContain('moravia');
+    expect(world.neighbours.get('bohemia')).toContain('bavaria');
+    for (const island of ['sicily', 'sardinia', 'corsica', 'crete', 'cyprus']) {
+      expect(world.neighbours.get(island)).toEqual(new Set());
+    }
+  });
+
   it('have exactly one geometry for every region, keyed by region id', async () => {
     const world = loadWorld(
       await readJson('maps', 'europe', 'map.json'),

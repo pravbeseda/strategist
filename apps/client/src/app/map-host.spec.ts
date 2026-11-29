@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { loadWorld } from '@strategist/core';
-import type { MapView, MapViewInput, Topology } from '@strategist/map-render';
+import type { MapArrow, MapView, MapViewInput, Topology } from '@strategist/map-render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CountryChoice } from './country-choice';
 import { GameStore } from './game';
 import { CREATE_MAP_VIEW, MapHost } from './map-host';
+import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
 import { TEST_DEVICE, TEST_TRANSLOCO } from './testing';
@@ -18,6 +19,11 @@ const world = loadWorld(
       { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
       { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
     ],
+    neighbours: {
+      brittany: ['normandy'],
+      normandy: ['brittany', 'bavaria'],
+      bavaria: ['normandy'],
+    },
   },
   {
     countries: [
@@ -36,6 +42,7 @@ async function render() {
   let focus: ReadonlySet<string> | undefined;
   let selection: string | undefined;
   const shown: ReadonlySet<string>[] = [];
+  let arrows: readonly MapArrow[] = [];
   let tapped: (region: string | undefined) => void = () => undefined;
   const view = {
     regionCount: 3,
@@ -49,6 +56,9 @@ async function render() {
     },
     showRegions: (regions: ReadonlySet<string>) => {
       shown.push(regions);
+    },
+    setArrows: (next: readonly MapArrow[]) => {
+      arrows = next;
     },
     onSelect: (listener: (region: string | undefined) => void) => {
       tapped = listener;
@@ -80,6 +90,7 @@ async function render() {
     selection: () => selection,
     shown: () => shown.at(-1),
     showCount: () => shown.length,
+    arrows: () => arrows,
     tap: async (region: string | undefined) => {
       tapped(region);
       await fixture.whenStable();
@@ -143,6 +154,49 @@ describe('MapHost', () => {
     expect(showCount()).toBe(1);
 
     await tap('bavaria');
+    expect(focus()).toBeUndefined();
+  });
+
+  it("marks the game's garrisons and draws its orders as arrows", async () => {
+    const { fixture, markers, arrows } = await render();
+    const game = TestBed.inject(GameStore);
+    game.start('FRA');
+
+    game.order({ from: 'brittany', to: 'normandy', size: 6_800 });
+    await fixture.whenStable();
+
+    expect(markers()).toEqual(new Map([['brittany', compact('en', 6_800)]]));
+    expect(arrows()).toEqual([{ from: 'brittany', to: 'normandy', label: compact('en', 6_800) }]);
+  });
+
+  it('focuses the map on where a detachment may go, and takes a tap there as its target', async () => {
+    const { fixture, tap, focus } = await render();
+    const moving = TestBed.inject(MoveStore);
+    TestBed.inject(GameStore).start('FRA');
+    await fixture.whenStable();
+
+    moving.start('brittany');
+    await fixture.whenStable();
+    expect(focus()).toEqual(new Set(['brittany', 'normandy']));
+
+    await tap('normandy');
+    expect(moving.to()).toBe('normandy');
+
+    moving.start('brittany');
+    await tap('bavaria');
+    expect(moving.from()).toBeUndefined();
+    expect(TestBed.inject(SelectionStore).selected()).toBe('bavaria');
+  });
+
+  it('drops the focus of an unfinished move once a new game asks for a country', async () => {
+    const { fixture, focus } = await render();
+    const game = TestBed.inject(GameStore);
+    game.start('FRA');
+    TestBed.inject(MoveStore).start('brittany');
+
+    game.newGame();
+    await fixture.whenStable();
+
     expect(focus()).toBeUndefined();
   });
 

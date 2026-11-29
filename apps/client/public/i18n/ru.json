@@ -7,7 +7,10 @@
   "panel": {
     "army": "Гарнизон: {{soldiers}}",
     "hint": "Выберите регион на карте",
-    "population": "Население: {{people}}"
+    "population": "Население: {{people}}",
+    "move": "Двинуть",
+    "order": "→ {{region}}: {{soldiers}}",
+    "cancelOrder": "Вернуть отряд, идущий в регион {{region}}"
   },
   "settings": {
     "language": "Язык",
@@ -35,5 +38,12 @@
     "saveDropped": "Сохранённая игра не подходит к этой версии. Выберите страну для новой.",
     "random": "Случайная",
     "play": "Играть"
+  },
+  "move": {
+    "hint": "Выберите, куда отправить войска",
+    "cancel": "Отмена",
+    "title": "Отправить войска: {{region}}",
+    "size": "{{soldiers}} из {{garrison}}",
+    "send": "Отправить"
   }
 }

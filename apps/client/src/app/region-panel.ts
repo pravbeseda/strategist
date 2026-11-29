@@ -1,12 +1,17 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { orderTargets } from '@strategist/core';
 
 import { GameStore } from './game';
+import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
 import { WorldStore } from './world';
 
-/** The selected region and its country, in the player's language. */
+/**
+ * The selected region and its country, in the player's language; for a region of the player's,
+ * its orders and the `Move` that gives another.
+ */
 @Component({
   selector: 'app-region-panel',
   imports: [TranslocoPipe],
@@ -21,6 +26,29 @@ import { WorldStore } from './world';
       }
       @if (details.army; as soldiers) {
         <p class="army">{{ 'panel.army' | transloco: { soldiers } }}</p>
+      }
+      @for (order of details.orders; track order.to) {
+        <p class="order">
+          {{ 'panel.order' | transloco: { region: order.target, soldiers: order.soldiers } }}
+          <button
+            type="button"
+            class="call-back"
+            [attr.aria-label]="'panel.cancelOrder' | transloco: { region: order.target }"
+            (click)="game.cancelOrder(details.id, order.to)"
+          >
+            ✕
+          </button>
+        </p>
+      }
+      @if (details.moving) {
+        <p class="hint">{{ 'move.hint' | transloco }}</p>
+        <button type="button" class="action" (click)="move.cancel()">
+          {{ 'move.cancel' | transloco }}
+        </button>
+      } @else if (details.canMove) {
+        <button type="button" class="action move" (click)="move.start(details.id)">
+          {{ 'panel.move' | transloco }}
+        </button>
       }
     } @else if (!selection.picked()) {
       <p class="hint">{{ 'panel.hint' | transloco }}</p>
@@ -60,21 +88,60 @@ import { WorldStore } from './world';
       border: 1px solid var(--border);
     }
     .population,
-    .army {
+    .army,
+    .order {
       margin-top: 2px;
       font-variant-numeric: tabular-nums;
+    }
+    .order {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button {
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .call-back {
+      min-width: 32px;
+      min-height: 32px;
+      line-height: 1;
+    }
+    .action {
+      margin-top: 8px;
+      min-height: 40px;
+      padding: 0 14px;
+    }
+    .move {
+      border-color: transparent;
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     .hint {
       color: var(--muted);
     }
   `,
-  host: { 'aria-live': 'polite', '[hidden]': '!details() && selection.picked()' },
+  host: {
+    'aria-live': 'polite',
+    '[hidden]': '!details() && selection.picked()',
+    '(document:keydown.escape)': 'move.cancel()',
+  },
 })
 export class RegionPanel {
   private readonly world = inject(WorldStore);
   protected readonly selection = inject(SelectionStore);
   private readonly preferences = inject(Preferences);
-  private readonly game = inject(GameStore);
+  protected readonly game = inject(GameStore);
+  protected readonly move = inject(MoveStore);
 
   protected readonly details = computed(() => {
     const loaded = this.world.loaded();
@@ -87,12 +154,23 @@ export class RegionPanel {
     const language = this.preferences.language();
     const grouped = (count: number | undefined) =>
       count === undefined ? undefined : new Intl.NumberFormat(language).format(Math.round(count));
+    const state = this.game.state();
     return {
+      id,
       region: region.names[language],
       country: country.names[language],
       colour: country.color,
-      population: grouped(this.game.state()?.population[id]),
-      army: grouped(loaded.world.army.get(id)),
+      population: grouped(state?.population[id]),
+      army: grouped(state?.army[id]),
+      orders: (state?.orders ?? [])
+        .filter(({ from }) => from === id)
+        .map(({ to, size }) => ({
+          to,
+          target: loaded.world.regions.get(to)?.names[language] ?? to,
+          soldiers: grouped(size),
+        })),
+      canMove: state !== undefined && orderTargets(state, loaded.world, id).length > 0,
+      moving: this.move.from() === id,
     };
   });
 }

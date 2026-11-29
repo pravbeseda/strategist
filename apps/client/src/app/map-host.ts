@@ -18,6 +18,7 @@ import type { MapView, Point } from '@strategist/map-render';
 
 import { CountryChoice } from './country-choice';
 import { GameStore } from './game';
+import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
 import { WorldStore } from './world';
@@ -64,6 +65,7 @@ export class MapHost {
   private readonly selection = inject(SelectionStore);
   private readonly game = inject(GameStore);
   private readonly choice = inject(CountryChoice);
+  private readonly move = inject(MoveStore);
   private readonly preferences = inject(Preferences);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly createMapView = inject(CREATE_MAP_VIEW);
@@ -76,21 +78,39 @@ export class MapHost {
   private readonly mapTheme = computed(() =>
     this.preferences.theme() === 'dark' ? DARK_THEME : LIGHT_THEME,
   );
-  /** Every region's army, abbreviated: the panel shows the exact number. */
+  private readonly compact = computed(
+    () => new Intl.NumberFormat(this.preferences.language(), { notation: 'compact' }),
+  );
+  /** Every region's garrison, abbreviated: the panel shows the exact number. */
   private readonly markers = computed(() => {
-    const army = this.world.loaded()?.world.army ?? new Map<string, number>();
-    const format = new Intl.NumberFormat(this.preferences.language(), { notation: 'compact' });
+    // Before a game starts, the scenario's armies.
+    const army =
+      this.game.state()?.army ?? Object.fromEntries(this.world.loaded()?.world.army ?? []);
+    const format = this.compact();
     return new Map(
-      [...army]
+      Object.entries(army)
         .filter(([, soldiers]) => soldiers > 0)
         .map(([region, soldiers]) => [region, format.format(soldiers)]),
     );
   });
+  /** The detachments on the march, each an arrow labelled with its size. */
+  private readonly arrows = computed(() =>
+    (this.game.state()?.orders ?? []).map(({ from, to, size }) => ({
+      from,
+      to,
+      label: this.compact().format(size),
+    })),
+  );
   /**
-   * The regions of the country chosen for a new game, or of the player's own country when the turn
-   * bar highlights it; the rest of the map dims.
+   * The regions of the country chosen for a new game; in a game, the region a detachment leaves
+   * and the regions it may march to, or the player's own country when the turn bar highlights it.
+   * The rest of the map dims.
    */
   private readonly focus = computed(() => {
+    const from = this.move.from();
+    if (!this.game.choosing() && from !== undefined) {
+      return new Set([from, ...this.move.targets()]);
+    }
     const country = this.game.choosing()
       ? this.choice.country()
       : this.selection.countryShown()
@@ -130,7 +150,10 @@ export class MapHost {
         (view) => {
           view.onSelect((region) => {
             if (this.game.choosing()) this.choice.pickRegion(region);
-            else this.selection.pick(region);
+            // A pick beside the targets of a move ends the move and selects as usual.
+            else if (this.move.from() === undefined || !this.move.pick(region)) {
+              this.selection.pick(region);
+            }
           });
           this.view.set(view);
           if (isDevMode()) {
@@ -162,16 +185,22 @@ export class MapHost {
       this.view()?.setMarkers(this.markers());
     });
     effect(() => {
+      this.view()?.setArrows(this.arrows());
+    });
+    effect(() => {
       this.view()?.setSelection(this.game.choosing() ? undefined : this.selection.selected());
     });
     effect(() => {
       this.view()?.setFocus(this.focus());
     });
-    // Centre the map on the focus, except a country tapped while choosing: it is on screen already.
+    // Centre the map on a country chosen at random or shown from the turn bar; a tapped country and
+    // the targets of a move are on screen already.
     effect(() => {
       const regions = this.focus();
-      const tapped = this.game.choosing() && !this.choice.pickedAtRandom();
-      if (regions && !tapped) this.view()?.showRegions(regions);
+      const offScreen = this.game.choosing()
+        ? this.choice.pickedAtRandom()
+        : this.move.from() === undefined;
+      if (regions && offScreen) this.view()?.showRegions(regions);
     });
 
     inject(DestroyRef).onDestroy(() => {

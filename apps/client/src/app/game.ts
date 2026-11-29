@@ -7,8 +7,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { endTurn, fromSave, newGame, toSave } from '@strategist/core';
-import type { CountryId, GameState, World } from '@strategist/core';
+import { cancelOrder, endTurn, fromSave, giveOrder, newGame, toSave } from '@strategist/core';
+import type { CountryId, GameState, Order, RegionId, World } from '@strategist/core';
 
 import { GAME_STORAGE } from './game-storage';
 import { WorldStore } from './world';
@@ -56,6 +56,19 @@ export class GameStore {
   endTurn(): void {
     const state = this.game();
     if (state) this.play(endTurn(state));
+  }
+
+  /** Sends a detachment on the march; the order must follow the rules, as `orderTargets` gives them. */
+  order(order: Order): void {
+    const state = this.game();
+    const loaded = this.world.loaded();
+    if (state && loaded) this.play(giveOrder(state, loaded.world, order));
+  }
+
+  /** Calls the detachment on the route back to its garrison. */
+  cancelOrder(from: RegionId, to: RegionId): void {
+    const state = this.game();
+    if (state) this.play(cancelOrder(state, from, to));
   }
 
   /**

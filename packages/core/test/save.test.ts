@@ -1,22 +1,36 @@
 import { describe, expect, it } from 'vitest';
 
-import { endTurn, fromSave, loadWorld, newGame, SAVE_VERSION, toSave } from '../src/index.ts';
+import {
+  endTurn,
+  fromSave,
+  giveOrder,
+  loadWorld,
+  newGame,
+  SAVE_VERSION,
+  toSave,
+} from '../src/index.ts';
 
 const world = loadWorld(
   {
     regions: [
       { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
+      { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
       { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
     ],
+    neighbours: {
+      brittany: ['normandy'],
+      normandy: ['brittany', 'bavaria'],
+      bavaria: ['normandy'],
+    },
   },
   {
     countries: [
       { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
       { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
     ],
-    ownership: { brittany: 'FRA', bavaria: 'DEU' },
-    population: { brittany: 3_400_000, bavaria: 13_100_000 },
-    army: { brittany: 13_600, bavaria: 52_400 },
+    ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
+    population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000 },
+    army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },
   },
 );
 
@@ -24,12 +38,19 @@ const save = {
   version: SAVE_VERSION,
   turn: 3,
   country: 'FRA',
-  population: { brittany: 3.5e6, bavaria: 1.3e7 },
+  population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
+  army: { brittany: 6_800, normandy: 13_200, bavaria: 52_400 },
+  orders: [{ from: 'brittany', to: 'normandy', size: 6_800 }],
 };
+const order = save.orders[0];
 
 describe('toSave and fromSave', () => {
   it('round-trip a game through JSON', () => {
-    const state = endTurn(endTurn(newGame(world, 'DEU')));
+    const state = giveOrder(endTurn(endTurn(newGame(world, 'FRA'))), world, {
+      from: 'normandy',
+      to: 'brittany',
+      size: 200,
+    });
 
     const stored: unknown = JSON.parse(JSON.stringify(toSave(state)));
 
@@ -38,7 +59,7 @@ describe('toSave and fromSave', () => {
 
   it.each([
     ['another version', { ...save, version: SAVE_VERSION + 1 }],
-    ['a missing region', { ...save, population: { brittany: 3.5e6 } }],
+    ['a missing region', { ...save, population: { brittany: 3.5e6, normandy: 3.3e6 } }],
     ['an extra region', { ...save, population: { ...save.population, atlantis: 1 } }],
     ['a negative population', { ...save, population: { ...save.population, bavaria: -1 } }],
     [
@@ -52,8 +73,26 @@ describe('toSave and fromSave', () => {
       { ...save, population: { ...save.population, bavaria: Number.MAX_VALUE } },
     ],
     ['a fractional turn', { ...save, turn: 1.5 }],
-    ['no population', { version: SAVE_VERSION, turn: 3, country: 'FRA' }],
-    ['no country', { version: SAVE_VERSION, turn: 3, population: save.population }],
+    ['no population', { ...save, population: undefined }],
+    ['no armies', { ...save, army: undefined }],
+    ['a region without an army', { ...save, army: { brittany: 6_800, normandy: 13_200 } }],
+    ['a negative army', { ...save, army: { ...save.army, bavaria: -1 } }],
+    ['a fraction of a soldier', { ...save, army: { ...save.army, bavaria: 0.5 } }],
+    [
+      'more soldiers in all than the safe integers hold',
+      { ...save, army: { ...save.army, normandy: Number.MAX_SAFE_INTEGER } },
+    ],
+    ['no orders', { ...save, orders: undefined }],
+    ['an order of a region not on the map', { ...save, orders: [{ ...order, to: 'atlantis' }] }],
+    [
+      'an order across a foreign border',
+      { ...save, orders: [{ ...order, from: 'normandy', to: 'bavaria' }] },
+    ],
+    ['an order of no soldiers', { ...save, orders: [{ ...order, size: 0 }] }],
+    ['an order of a fractional size', { ...save, orders: [{ ...order, size: 1.5 }] }],
+    ['two orders on one route', { ...save, orders: [order, order] }],
+    ['an order that is not an object', { ...save, orders: ['brittany'] }],
+    ['no country', { ...save, country: undefined }],
     ['a country not in the scenario', { ...save, country: 'ATL' }],
     ['a country that is not a string', { ...save, country: 7 }],
     ['not an object', 'turn 3'],

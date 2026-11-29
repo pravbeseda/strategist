@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { GameStore } from './game';
+import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { RegionPanel } from './region-panel';
 import { SelectionStore } from './selection';
@@ -87,5 +88,60 @@ describe('RegionPanel', () => {
     const people = Math.round(game.state()?.population['brittany'] ?? 0);
     expect(people).toBeGreaterThan(3_400_000);
     expect(element.textContent).toContain(grouped('en', people));
+  });
+
+  const button = (element: HTMLElement, text: string) =>
+    [...element.querySelectorAll('button')].find(
+      (candidate) => candidate.textContent.trim() === text || candidate.ariaLabel === text,
+    );
+
+  it("offers to move soldiers from a region of the player's with somewhere to go", async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const selection = TestBed.inject(SelectionStore);
+
+    selection.pick('brittany');
+    await fixture.whenStable();
+    expect(button(element, en.panel.move)).toBeDefined();
+
+    selection.pick('bavaria');
+    await fixture.whenStable();
+    expect(button(element, en.panel.move)).toBeUndefined();
+  });
+
+  it('asks for a target while moving, until Cancel ends the move', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const moving = TestBed.inject(MoveStore);
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+
+    button(element, en.panel.move)?.click();
+    await fixture.whenStable();
+    expect(moving.from()).toBe('brittany');
+    expect(element.textContent).toContain(en.move.hint);
+
+    button(element, en.move.cancel)?.click();
+    await fixture.whenStable();
+    expect(moving.from()).toBeUndefined();
+  });
+
+  it("lists the region's orders, and calls a detachment back with its ✕", async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const game = TestBed.inject(GameStore);
+    TestBed.inject(SelectionStore).pick('brittany');
+    game.order({ from: 'brittany', to: 'normandy', size: 6_800 });
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 6_800)}`);
+    expect(element.querySelector('.order')?.textContent).toContain(
+      `→ Normandy: ${grouped('en', 6_800)}`,
+    );
+
+    button(element, 'Call back the detachment to Normandy')?.click();
+    await fixture.whenStable();
+
+    expect(game.state()?.orders).toEqual([]);
+    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 13_600)}`);
   });
 });

@@ -43,7 +43,10 @@ describe('CountryChoice', () => {
   it('chooses at random only among the countries that hold land', async () => {
     const countries = await choice();
     const landless = loadWorld(
-      { regions: [{ id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } }] },
+      {
+        regions: [{ id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } }],
+        neighbours: { brittany: [] },
+      },
       {
         countries: [
           { id: 'ATL', names: { en: 'Atlantis', ru: 'Атлантида' }, color: '#3a6ea5' },
