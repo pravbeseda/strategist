@@ -5,19 +5,23 @@ import { MapHost } from './map-host';
 import { Preferences } from './preferences';
 import { RegionPanel } from './region-panel';
 import { SettingsBar } from './settings-bar';
+import { TurnBar } from './turn-bar';
 import { WorldStore } from './world';
 
 @Component({
   selector: 'app-root',
-  imports: [MapHost, RegionPanel, SettingsBar, TranslocoPipe],
+  imports: [MapHost, RegionPanel, SettingsBar, TranslocoPipe, TurnBar],
   template: `
     <app-map-host (failed)="mapFailed.set(true)" />
     <app-settings-bar class="settings" />
-    @if (status(); as status) {
-      <p class="status" role="status">{{ status | transloco }}</p>
-    } @else {
-      <app-region-panel class="panel" />
-    }
+    <div class="bottom">
+      @if (status(); as status) {
+        <p class="status" role="status">{{ status | transloco }}</p>
+      } @else {
+        <app-region-panel class="panel" />
+        <app-turn-bar class="turn" />
+      }
+    </div>
   `,
   styles: `
     :host {
@@ -29,12 +33,26 @@ import { WorldStore } from './world';
       top: max(12px, env(safe-area-inset-top));
       right: max(12px, env(safe-area-inset-right));
     }
-    .panel,
-    .status {
+    /* Lets drags through to the map between the panels. */
+    .bottom {
       position: absolute;
       left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
       bottom: max(12px, env(safe-area-inset-bottom));
-      max-width: calc(100% - 24px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+    /* On a narrow screen the region panel moves up a row rather than squeezing its words. */
+    .bottom > * {
+      pointer-events: auto;
+      max-width: 100%;
+    }
+    .turn {
+      flex: none;
+      margin-left: auto;
     }
     .status {
       margin: 0;

@@ -55,3 +55,53 @@ test('switches the language and the theme', async ({ page, isMobile }) => {
   // The switch restyles the one map instead of creating another.
   await expect(page.locator('app-map-host canvas')).toHaveCount(1);
 });
+
+test('ends a turn and grows the population', async ({ page, isMobile }) => {
+  await pick(page, 'bohemia', isMobile);
+  const population = page.locator('app-region-panel .population');
+  const people = async () => Number((await population.textContent())?.replace(/\D/g, ''));
+  const before = await people();
+  const turnBar = page.locator('app-turn-bar');
+  await expect(turnBar).toContainText('Turn 1');
+
+  await turnBar.getByRole('button', { name: 'Next turn' }).click();
+
+  await expect(turnBar).toContainText('Turn 2');
+  expect(await people()).toBeGreaterThan(before);
+});
+
+test('hides the region panel when the selected region is picked again', async ({
+  page,
+  isMobile,
+}) => {
+  const panel = page.locator('app-region-panel');
+  await pick(page, 'bohemia', isMobile);
+  await expect(panel).toContainText('Bohemia');
+
+  await pick(page, 'bohemia', isMobile);
+
+  await expect(panel).toBeHidden();
+});
+
+test.describe('on a narrow phone', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test('keeps the region panel whole and clear of the turn bar', async ({ page, isMobile }) => {
+    await page.locator('[data-language="ru"]').click();
+    await pick(page, 'bohemia', isMobile);
+    const panel = page.locator('app-region-panel');
+    await expect(panel).toContainText('Чехословакия');
+
+    expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+    const [a, b] = await Promise.all([
+      panel.boundingBox(),
+      page.locator('app-turn-bar').boundingBox(),
+    ]);
+    if (!a || !b) throw new Error('the panels are not on screen');
+    const overlap =
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    expect(overlap).toBe(false);
+  });
+});

@@ -1,16 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@jsverse/transloco';
-import type { Topology } from '@strategist/map-render';
 import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../public/i18n/en.json';
-import ru from '../../public/i18n/ru.json';
 import { App } from './app';
 import { CREATE_MAP_VIEW } from './map-host';
-import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
-import { TEST_WORLD } from './testing';
+import { loadTestWorld, TEST_PREFERENCES, TEST_TRANSLOCO } from './testing';
 import { WorldStore } from './world';
 
 describe('App', () => {
@@ -18,24 +14,16 @@ describe('App', () => {
     const failure = new Error('WebGL is not available');
     const errorHandler = { handleError: vi.fn() };
     TestBed.configureTestingModule({
-      imports: [
-        App,
-        TranslocoTestingModule.forRoot({
-          langs: { en, ru },
-          translocoConfig: { availableLangs: ['en', 'ru'], defaultLang: 'en' },
-        }),
-      ],
+      imports: [App, TEST_TRANSLOCO],
       providers: [
         provideHttpClient(),
-        { provide: SYSTEM_PREFERENCES, useValue: { language: 'en-GB', prefersDark: false } },
-        { provide: PREFERENCE_STORAGE, useValue: { get: () => null, set: () => undefined } },
+        ...TEST_PREFERENCES,
         { provide: CREATE_MAP_VIEW, useValue: () => Promise.reject(failure) },
         { provide: ErrorHandler, useValue: errorHandler },
       ],
     });
-    const store = TestBed.inject(WorldStore);
-    vi.spyOn(store, 'load').mockResolvedValue();
-    store.loaded.set({ world: TEST_WORLD, topology: {} as Topology });
+    vi.spyOn(TestBed.inject(WorldStore), 'load').mockResolvedValue();
+    loadTestWorld();
 
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
