@@ -120,30 +120,34 @@ function layoutArrow(
         label: label && beside(centre, [left, scale(left, -1)], label, obstacles, pointer, pixel),
       };
     }
-    // Not even a pointer fits between them: a short arrow beside the pair, along the route.
+    // Not even a pointer fits between them: a short arrow beside the pair, along the route, on
+    // the side and at the distance where it covers the fewest plates; the nearer one wins a tie.
     const sides = opposed ? [left] : [left, scale(left, -1)];
-    const layouts = sides.map((side) => {
-      const reach = Math.max(
-        ...ends.map(
-          ({ size }) => (Math.abs(side.x) * size.width + Math.abs(side.y) * size.height) / 2,
-        ),
-      );
-      const centre = along(middle, side, reach + gap + (ARROW.headWidth / 2) * pixel);
-      const half = (ARROW.minLength * pixel) / 2;
-      const shaft = [along(centre, u, -half), along(centre, u, half)];
-      const body = blockArrow(
-        shaft,
-        ARROW.shaft * pixel,
-        ARROW.headWidth * pixel,
-        ARROW.headLength * pixel,
-      );
-      const clear = !vertices(body).some((point) =>
-        [...others, ...ends].some((plate) => covers(plate, point, 0)),
-      );
-      return { body, centre, side, shaft, clear };
-    });
-    const chosen = layouts.find(({ clear }) => clear) ?? layouts[0];
-    if (!chosen) return { body: flat(pointer) };
+    const candidates = [0, ARROW.headWidth].flatMap((further) =>
+      sides.map((side) => {
+        const reach = Math.max(
+          ...ends.map(
+            ({ size }) => (Math.abs(side.x) * size.width + Math.abs(side.y) * size.height) / 2,
+          ),
+        );
+        const centre = along(middle, side, reach + gap + (ARROW.headWidth / 2 + further) * pixel);
+        const half = (ARROW.minLength * pixel) / 2;
+        const shaft = [along(centre, u, -half), along(centre, u, half)];
+        const body = blockArrow(
+          shaft,
+          ARROW.shaft * pixel,
+          ARROW.headWidth * pixel,
+          ARROW.headLength * pixel,
+        );
+        const covered = vertices(body).filter((point) =>
+          [...others, ...ends].some((plate) => covers(plate, point, 0)),
+        ).length;
+        return { body, centre, side, shaft, covered };
+      }),
+    );
+    const chosen = candidates.reduce((best, candidate) =>
+      candidate.covered < best.covered ? candidate : best,
+    );
     return {
       body: chosen.body,
       label: label && beside(chosen.centre, [chosen.side], label, obstacles, chosen.shaft, pixel),

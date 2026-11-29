@@ -19,6 +19,12 @@ const vertices = (body: readonly number[]): Point[] =>
 const inside = (point: Point, { centre, size }: Plate, margin = 0) =>
   Math.abs(point.x - centre.x) < size.width / 2 + margin &&
   Math.abs(point.y - centre.y) < size.height / 2 + margin;
+/** Whether the arrow points down: a single vertex, its tip, lies lowest; a tail has two. */
+const pointsDown = (body: readonly number[]) => {
+  const ys = vertices(body).map(({ y }) => y);
+  const lowest = Math.max(...ys);
+  return ys.filter((y) => y > lowest - 0.01).length === 1;
+};
 /** Whether two plates, the second of `label`'s size at `at`, overlap. */
 const covers = (at: Point, other: Plate) =>
   Math.abs(at.x - other.centre.x) < (label.width + other.size.width) / 2 &&
@@ -85,10 +91,7 @@ describe('layoutArrows', () => {
     const [arrow] = layoutArrows([request({ to: { x: 0, y: 36 }, toPlate: plate(0, 36) })], [], 1);
 
     expect(arrow?.body).toHaveLength(6);
-    const tip = vertices(arrow?.body ?? []).reduce((best, point) =>
-      point.y > best.y ? point : best,
-    );
-    expect(tip.y).toBeGreaterThan(15);
+    expect(pointsDown(arrow?.body ?? [])).toBe(true);
   });
 
   it('stays at least 28 px long where no plates show', () => {
@@ -125,8 +128,21 @@ describe('layoutArrows', () => {
     const ys = points.map(({ y }) => y);
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(27);
     // It points down the route, as the order goes.
-    const tip = points.reduce((best, point) => (point.y > best.y ? point : best));
-    expect(tip.y).toBeGreaterThan(9);
+    expect(pointsDown(arrow?.body ?? [])).toBe(true);
+  });
+
+  it('stands that arrow where it covers the fewest other garrisons when both sides are taken', () => {
+    // Left of the route down is +x: a large plate there, a small one close on the other side.
+    const others = [plate(30, 9, 40, 40), plate(-28, 9, 10, 10)];
+
+    const [arrow] = layoutArrows(
+      [request({ to: { x: 0, y: 18 }, toPlate: plate(0, 18) })],
+      others,
+      1,
+    );
+
+    const points = vertices(arrow?.body ?? []);
+    expect(points.some((point) => others.some((other) => inside(point, other)))).toBe(false);
   });
 
   it("keeps a long arc's label off another garrison, beside the arc instead", () => {
