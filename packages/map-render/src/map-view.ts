@@ -188,7 +188,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   });
   viewport.on('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return;
-    const region = hitTest(shapes, layer.toLocal(event.global), 0);
+    // PixiJS follows the pointer across the whole page; over the controls above the map, the map
+    // is not under it.
+    const overMap = event.nativeEvent.target === app.canvas;
+    const region = overMap ? hitTest(shapes, layer.toLocal(event.global), 0) : undefined;
     if (region === hovered) return;
     hovered = region;
     drawOverlays();
