@@ -120,6 +120,14 @@ test('hides the region panel when the selected region is picked again', async ({
   await expect(panel).toBeHidden();
 });
 
+test.describe('on a wide screen', () => {
+  test.use({ viewport: { width: 3000, height: 1200 } });
+
+  test('starts with the overview, without armies', async ({ page }) => {
+    expect(await visibleMarkers(page)).toEqual([]);
+  });
+});
+
 test.describe('on a narrow phone', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
