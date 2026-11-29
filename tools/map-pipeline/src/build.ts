@@ -15,6 +15,7 @@ import { colourCountries, countryNeighbours, regionNeighbours } from './colours.
 import type { TopoRegion } from './colours.ts';
 import type { Feature, FeatureCollection } from './geojson.ts';
 import { buildPatches } from './patches.ts';
+import { distributePopulation } from './population.ts';
 import { assignUnits, resolveOwners } from './regions.ts';
 import { splitUnits } from './select-units.ts';
 import type { UnitProperties } from './select-units.ts';
@@ -27,6 +28,8 @@ const SCENARIO_DIR = join(ROOT, 'data', 'scenarios', 'europe-modern');
 const CACHE_DIR = join(import.meta.dirname, '..', '.cache');
 /** Vertices closer than this (in projected metres) are simplified away. */
 const SIMPLIFY_INTERVAL = 1500;
+/** The part of each country's people spread over its land by area rather than over its cities. */
+const RURAL_SHARE = 0.3;
 const PALETTE = [
   '#d9a066',
   '#9cbf7f',
@@ -63,33 +66,50 @@ const must = <T>(value: T | undefined, what: string): T => {
 };
 const frameBbox = [FRAME.west, FRAME.south, FRAME.east, FRAME.north].join(',');
 
-const [provinces, countries, disputedAreas] = await Promise.all([
+const [provinces, countries, disputedAreas, places] = await Promise.all([
   read(SOURCES.provinces),
   read(SOURCES.countries),
   read(SOURCES.disputedAreas),
+  read(SOURCES.places),
 ]);
 const patches = buildPatches(PATCHES, { countries, disputedAreas });
 failOn(patches.issues);
 
 // Pass 1: project, cut the patches out of whatever they overlap, and clip everything to the frame.
+// Unit areas are taken in the equal-area projection before the clip (whole countries) and after it
+// (the land on the map); every populated place learns the unit it lies in.
 const clipped = await mapshaper.applyCommands(
   [
-    '-i provinces.json patches.json combine-files',
+    '-i provinces.json patches.json places.json combine-files',
     `-proj ${PROJECTION} target=*`,
     '-erase target=provinces source=patches',
     '-merge-layers target=provinces,patches name=units force',
-    `-clip bbox=${frameBbox} target=units`,
     '-filter-fields adm1_code,adm0_a3,name,region target=units',
-    '-o format=geojson units.json',
+    '-each "area=this.area" target=units',
+    '-o target=units format=json whole-units.json',
+    `-clip bbox=${frameBbox} target=units`,
+    '-each "area=this.area" target=units',
+    '-join target=places source=units fields=adm1_code',
+    '-filter-fields ADM0_A3,POP_MAX,adm1_code target=places',
+    '-o target=units format=geojson units.json',
+    '-o target=places format=json places.json',
   ].join(' '),
   {
     'provinces.json': provinces,
     'patches.json': collection(patches.units),
+    'places.json': places,
   },
 );
+type AreaUnitProperties = UnitProperties & { readonly area: number };
 const units = (
-  JSON.parse(text(clipped['units.json'])) as FeatureCollection<UnitProperties>
+  JSON.parse(text(clipped['units.json'])) as FeatureCollection<AreaUnitProperties>
 ).features.filter((unit) => unit.geometry !== null);
+const wholeUnits = JSON.parse(text(clipped['whole-units.json'])) as AreaUnitProperties[];
+const placeRows = JSON.parse(text(clipped['places.json'])) as {
+  ADM0_A3: string;
+  POP_MAX: number | null;
+  adm1_code: string | null;
+}[];
 
 const { playable, background, issues: splitIssues } = splitUnits(units, NON_PLAYABLE);
 const { assignment, issues: assignIssues } = assignUnits(
@@ -112,6 +132,38 @@ failOn([
     .map((id) => `country ${id} owns regions but is not in the country table`),
   ...[...countryIds].filter((id) => !owners.has(id)).map((id) => `country ${id} owns no region`),
 ]);
+
+// Natural Earth gives population totals per country only; spread them over the regions.
+const landCountries = new Set(playable.map((unit) => unit.properties.adm0_a3));
+const countryArea = new Map<string, number>();
+for (const unit of wholeUnits) {
+  countryArea.set(unit.adm0_a3, (countryArea.get(unit.adm0_a3) ?? 0) + unit.area);
+}
+const countryTotals = new Map(
+  countries.features.flatMap(({ properties }) => {
+    const code = properties.ADM0_A3;
+    const people = properties.POP_EST;
+    const area = typeof code === 'string' ? countryArea.get(code) : undefined;
+    return typeof code === 'string' && landCountries.has(code) && typeof people === 'number' && area
+      ? [[code, { population: people, area }] as const]
+      : [];
+  }),
+);
+const { population: regionPopulation, issues: populationIssues } = distributePopulation({
+  countries: countryTotals,
+  places: placeRows.map((place) => ({
+    country: place.ADM0_A3,
+    population: Math.max(place.POP_MAX ?? 0, 0),
+    region: place.adm1_code === null ? undefined : assignment.get(place.adm1_code),
+  })),
+  land: playable.map(({ properties }) => ({
+    country: properties.adm0_a3,
+    region: must(assignment.get(properties.adm1_code), `a region for ${properties.adm1_code}`),
+    area: properties.area,
+  })),
+  ruralShare: RURAL_SHARE,
+});
+failOn(populationIssues);
 
 // Pass 2: dissolve the units into regions, simplify, and write the topology plus a GeoJSON copy for the preview.
 const regionUnits = playable.map((unit) => ({
@@ -150,6 +202,9 @@ const scenario: Scenario = {
     color: must(colours[country.id], `a colour for ${country.id}`),
   })),
   ownership,
+  population: Object.fromEntries(
+    REGIONS.map(({ id }) => [id, must(regionPopulation[id], `a population for ${id}`)]),
+  ),
 };
 loadWorld(map, scenario);
 const topologyIds = new Set(

@@ -25,6 +25,18 @@ describe('the committed Europe map and modern scenario', () => {
     expect(world.regions.size).toBeGreaterThan(0);
   });
 
+  it('give every region a positive whole population', async () => {
+    const world = loadWorld(
+      await readJson('maps', 'europe', 'map.json'),
+      await readJson('scenarios', 'europe-modern', 'scenario.json'),
+    );
+
+    const odd = [...world.population].filter(
+      ([, people]) => !Number.isInteger(people) || people <= 0,
+    );
+    expect(odd).toEqual([]);
+  });
+
   it('have exactly one geometry for every region, keyed by region id', async () => {
     const world = loadWorld(
       await readJson('maps', 'europe', 'map.json'),

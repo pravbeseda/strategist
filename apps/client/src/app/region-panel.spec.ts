@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { loadWorld } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -8,16 +7,9 @@ import ru from '../../public/i18n/ru.json';
 import { PREFERENCE_STORAGE, Preferences, SYSTEM_PREFERENCES } from './preferences';
 import { RegionPanel } from './region-panel';
 import { SelectionStore } from './selection';
+import { TEST_WORLD } from './testing';
 import { WorldStore } from './world';
 import type { Topology } from '@strategist/map-render';
-
-const world = loadWorld(
-  { regions: [{ id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } }] },
-  {
-    countries: [{ id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' }],
-    ownership: { brittany: 'FRA' },
-  },
-);
 
 async function render() {
   TestBed.configureTestingModule({
@@ -33,7 +25,7 @@ async function render() {
       { provide: PREFERENCE_STORAGE, useValue: { get: () => null, set: () => undefined } },
     ],
   });
-  TestBed.inject(WorldStore).loaded.set({ world, topology: {} as Topology });
+  TestBed.inject(WorldStore).loaded.set({ world: TEST_WORLD, topology: {} as Topology });
   const fixture = TestBed.createComponent(RegionPanel);
   await fixture.whenStable();
   return fixture;

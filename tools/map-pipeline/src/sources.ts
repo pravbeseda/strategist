@@ -24,6 +24,10 @@ export const SOURCES = {
     file: 'ne_10m_admin_0_disputed_areas.geojson',
     sha256: '9cafef8b7dfb6b164dc58f218f981f4ace9f716f6c03795d4c62d1ac9f3d50f5',
   },
+  places: {
+    file: 'ne_10m_populated_places.geojson',
+    sha256: '9b8e3de09048ef00dfc70357dbb9fa324493f214b5e0ae4daf1aa79a8d10116b',
+  },
 } as const satisfies Record<string, Source>;
 
 export type Download = (url: string) => Promise<Uint8Array>;

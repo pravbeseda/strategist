@@ -31,10 +31,13 @@ export interface MapData {
 export interface Scenario {
   readonly countries: readonly Country[];
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
+  /** People living in each region at the start. */
+  readonly population: Readonly<Record<RegionId, number>>;
 }
 
 export interface World {
   readonly regions: ReadonlyMap<RegionId, Region>;
   readonly countries: ReadonlyMap<CountryId, Country>;
   readonly ownership: ReadonlyMap<RegionId, CountryId>;
+  readonly population: ReadonlyMap<RegionId, number>;
 }

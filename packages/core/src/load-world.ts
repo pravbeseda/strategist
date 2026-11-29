@@ -34,21 +34,47 @@ export function loadWorld(map: unknown, scenario: unknown): World {
   const regions =
     mapRecord && parseEntries(mapRecord.regions, 'map.regions', 'region', parseRegion, issues);
 
-  const scenarioRecord = readObject(scenario, 'scenario', ['countries', 'ownership'], issues);
+  const scenarioRecord = readObject(
+    scenario,
+    'scenario',
+    ['countries', 'ownership', 'population'],
+    issues,
+  );
   const countries =
     scenarioRecord &&
     parseEntries(scenarioRecord.countries, 'scenario.countries', 'country', parseCountry, issues);
   const ownershipRecord =
     scenarioRecord && readObject(scenarioRecord.ownership, 'scenario.ownership', undefined, issues);
+  const populationRecord =
+    scenarioRecord &&
+    readObject(scenarioRecord.population, 'scenario.population', undefined, issues);
 
   // Cross-checks only make sense once both inputs have a readable structure.
   const ownership =
     regions && countries && ownershipRecord
-      ? parseOwnership(ownershipRecord, regions.ids, countries.ids, issues)
+      ? parseRegionRecord(
+          ownershipRecord,
+          'scenario.ownership',
+          regions.ids,
+          'owner',
+          (owner, path) => readOwner(owner, path, countries.ids, issues),
+          issues,
+        )
       : new Map<RegionId, CountryId>();
+  const population =
+    regions && populationRecord
+      ? parseRegionRecord(
+          populationRecord,
+          'scenario.population',
+          regions.ids,
+          'population',
+          (people, path) => readPopulation(people, path, issues),
+          issues,
+        )
+      : new Map<RegionId, number>();
 
   if (issues.length > 0 || !regions || !countries) throw new WorldValidationError(issues);
-  return { regions: regions.items, countries: countries.items, ownership };
+  return { regions: regions.items, countries: countries.items, ownership, population };
 }
 
 type Issues = string[];
@@ -110,30 +136,52 @@ function parseCountry(value: unknown, path: string, issues: Issues): Draft<Count
   return { id, item };
 }
 
-function parseOwnership(
+/** Reads a scenario record that must hold a value for every region on the map and for no other key. */
+function parseRegionRecord<T>(
   record: Readonly<Record<string, unknown>>,
+  path: string,
   regionIds: ReadonlySet<RegionId>,
-  countryIds: ReadonlySet<CountryId>,
+  noun: string,
+  readValue: (value: unknown, path: string) => T | undefined,
   issues: Issues,
-): Map<RegionId, CountryId> {
-  const ownership = new Map<RegionId, CountryId>();
-  for (const [regionId, owner] of Object.entries(record)) {
-    const path = `scenario.ownership.${regionId}`;
+): Map<RegionId, T> {
+  const values = new Map<RegionId, T>();
+  for (const [regionId, value] of Object.entries(record)) {
+    const valuePath = `${path}.${regionId}`;
     if (!regionIds.has(regionId)) {
-      issues.push(`${path}: region is not on the map`);
-    } else if (typeof owner !== 'string' || !countryIds.has(owner)) {
-      issues.push(`${path}: owner ${JSON.stringify(owner)} is not a scenario country`);
-    } else {
-      ownership.set(regionId, owner);
+      issues.push(`${valuePath}: region is not on the map`);
+      continue;
     }
+    const parsed = readValue(value, valuePath);
+    if (parsed !== undefined) values.set(regionId, parsed);
   }
   for (const regionId of regionIds) {
-    if (!Object.hasOwn(record, regionId)) {
-      issues.push(`scenario.ownership: region "${regionId}" has no owner`);
-    }
+    if (!Object.hasOwn(record, regionId))
+      issues.push(`${path}: region "${regionId}" has no ${noun}`);
   }
-  return ownership;
+  return values;
 }
+
+function readOwner(
+  value: unknown,
+  path: string,
+  countryIds: ReadonlySet<CountryId>,
+  issues: Issues,
+): CountryId | undefined {
+  if (typeof value === 'string' && countryIds.has(value)) return value;
+  issues.push(`${path}: owner ${JSON.stringify(value)} is not a scenario country`);
+  return undefined;
+}
+
+function readPopulation(value: unknown, path: string, issues: Issues): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value;
+  issues.push(`${path}: expected a finite non-negative number, got ${describe(value)}`);
+  return undefined;
+}
+
+/** JSON for strings and objects, but `Infinity` rather than JSON's `null`. */
+const describe = (value: unknown): string =>
+  typeof value === 'number' ? String(value) : JSON.stringify(value);
 
 function readObject(
   value: unknown,
