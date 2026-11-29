@@ -3,15 +3,15 @@ import { TranslocoService } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
-import { loadTestWorld, TEST_PREFERENCES, TEST_TRANSLOCO } from './testing';
+import { loadTestWorld, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 import { TurnBar } from './turn-bar';
 
 async function render() {
   TestBed.configureTestingModule({
     imports: [TurnBar, TEST_TRANSLOCO],
-    providers: TEST_PREFERENCES,
+    providers: TEST_DEVICE,
   });
-  loadTestWorld();
+  await loadTestWorld();
   const fixture = TestBed.createComponent(TurnBar);
   await fixture.whenStable();
   return fixture;

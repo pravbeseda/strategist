@@ -109,6 +109,33 @@ test.describe('on a narrow phone', () => {
   });
 });
 
+test('resumes the saved game after a reload', async ({ page }) => {
+  const turnBar = page.locator('app-turn-bar');
+  await turnBar.getByRole('button', { name: 'Next turn' }).click();
+  await expect(turnBar).toContainText('Turn 2');
+
+  await page.reload();
+
+  await expect(turnBar).toContainText('Turn 2');
+});
+
+test('starts a new game from the menu once confirmed', async ({ page }) => {
+  const turnBar = page.locator('app-turn-bar');
+  await turnBar.getByRole('button', { name: 'Next turn' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Start a new game?' });
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(turnBar).toContainText('Turn 2');
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await dialog.getByRole('button', { name: 'Start new game' }).click();
+  await expect(turnBar).toContainText('Turn 1');
+});
+
 test('hovers no region under the controls above the map', async ({ page, isMobile }) => {
   test.skip(isMobile, 'touch has no hover');
   const hovered = () => page.evaluate(() => window.strategistMap?.hoveredRegion());

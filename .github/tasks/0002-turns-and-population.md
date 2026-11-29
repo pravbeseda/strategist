@@ -8,7 +8,9 @@ Add the first game mechanic: turns. Every region has a population; ending a turn
 
 **In:** region populations in the scenario data, the turn loop in the core, the turn bar and the population line in the client.
 
-**Out:** a player and their country, player orders, saving a game, per-country growth, randomness, map modes (e.g. population density colouring).
+**In (step 2.3, added by the owner after step 2.2):** autosave and a new game from a menu.
+
+**Out:** a player and their country, player orders, per-country growth, randomness, map modes (e.g. population density colouring).
 
 ## Design decisions
 
@@ -21,7 +23,9 @@ Add the first game mechanic: turns. Every region has a population; ending a turn
 
 - **Growth: one rate for every region, 0.5 % a year.** `shortcut: one rate for all; once the growth formula exists, rates are computed per country from the first turn.` The constant lives in the core next to the turn logic.
 - **No player yet.** Ending a turn advances the whole world; the player arrives with the first orders.
-- **No saving.** Every start is a new game at turn 1. The core state is plain data (records, arrays, numbers), and a test round-trips it through JSON, so it stays serializable for saving and multiplayer later.
+- **Saving (step 2.3; the plan first said "no saving").** The game saves itself after every turn and every new game, and a start resumes the saved game. The core owns the save format: `{ version, turn, population }`, checked on load like any input from outside: the version, the turn (a whole number from 1, within the safe integers), and a non-negative population of at most `Number.MAX_SAFE_INTEGER` for exactly the regions of the current map. The upper bounds keep values that JSON can store and a turn can still grow; a play reaches neither, so a save edited beyond them is simply dropped. A save that does not fit (an older format, a regenerated map) is dropped: a new game starts, and the hint line says so until the player's first action. No migrations while the format changes every step. The core state is plain data, and a test round-trips it through JSON.
+- **Storage behind a service.** `GAME_STORAGE` is an asynchronous `load` / `save` of plain data, `localStorage` by default (`shortcut:` iOS may evict WebView storage, as with preferences). Capacitor Preferences, files or a server replace it without touching the game code.
+- **The game menu.** A ☰ button in the top-left corner opens a menu; its only item for now is New game, which asks for confirmation in an in-app `<dialog>` (styled like the panels, translated, modal with focus kept and Esc to cancel) rather than the system `confirm()`. The language and theme switchers stay in the top right.
 - **No RNG yet:** growth is deterministic. The seeded RNG arrives with the first random mechanic.
 - **Core API** (pure, in `packages/core`): `newGame(world) → GameState` and `endTurn(state) → GameState`. `GameState` holds the turn number and `population: Record<RegionId, number>`. Populations are stored unrounded and rounded for display only.
 - **Client:** a game store (signals) holds the `GameState`; the turn bar sits in the bottom-right corner (the region panel keeps the bottom left, the switchers the top right) and respects the safe area. Where both do not fit in one row, the region panel moves up above the turn bar. Picking the selected region again clears the selection and hides the region panel; its hint shows only until the player's first pick. The panel adds the region's population as a whole number with the active language's digit grouping (`Intl.NumberFormat`, e.g. `5,513,908` / `5 513 908`). Compact notation (`5.5M`) was dropped before step 2.2: a turn adds about 0.125 %, which it would hide for dozens of turns. A per-turn change can join it with the demography model.
@@ -54,6 +58,12 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 - Client: the game store, the turn bar (the turn number and a `Next turn` / `Следующий ход` button), the population line in the region panel.
 - Done when: the tests below pass, CI is green on every platform, and the owner has played a few turns on the web.
 
+### Step 2.3 — Saving and a new game
+
+- Core: the save format and its checks.
+- Client: `GAME_STORAGE`, the game store resuming, saving and starting a new game, the menu, the confirmation dialog, the dropped-save notice.
+- Done when: the tests below pass, CI is green on every platform, and the owner has reloaded a game and started a new one on the web.
+
 ## Testing plan
 
 - **[2.1] Pipeline (unit):** on a synthetic fixture, the urban part follows the places, the rural part follows the area, places and land outside the frame drop out, and a region without places still gets its rural share.
@@ -62,6 +72,9 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 - **[2.2] Core (unit):** `newGame` starts at turn 1 with the scenario's populations; `endTurn` adds one to the turn and grows every region by the per-turn rate; `TURNS_PER_YEAR` turns grow a region by the annual rate; the state survives `JSON.parse(JSON.stringify(state))` unchanged.
 - **[2.2] Client (component):** the turn bar shows the turn number in both languages and advances it; the panel shows the selected region's population, updates it after a turn and hides once the selection is cleared; picking the selected region again clears it.
 - **[2.2] Smoke, web (Playwright):** select Bohemia, read its population, end a turn, and expect the turn number to move on and the population to grow; pick Bohemia again and expect the panel to hide; on a 320 px screen in Russian, the region panel neither overflows nor overlaps the turn bar.
+- **[2.3] Core (unit):** a game round-trips through its save; a save of another version, with a missing or extra region, a negative population or one past the safe integers, or a turn that is not a safe whole number from 1 does not load.
+- **[2.3] Client (component):** the game store starts and saves a new game when nothing is stored, resumes a stored one, drops one that does not fit (and says so until the next turn), saves every turn and every new game; the menu's New game asks first, and only the confirmation restarts the game.
+- **[2.3] Smoke, web (Playwright):** end a turn, reload, and expect turn 2; start a new game from the menu, confirm, and expect turn 1.
 
 ## Risks
 

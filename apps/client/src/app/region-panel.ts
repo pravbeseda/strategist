@@ -20,7 +20,9 @@ import { WorldStore } from './world';
         <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
       }
     } @else if (!selection.picked()) {
-      <p class="hint">{{ 'panel.hint' | transloco }}</p>
+      <p class="hint">
+        {{ (game.droppedSave() ? 'panel.saveDropped' : 'panel.hint') | transloco }}
+      </p>
     }
   `,
   styles: `
@@ -70,7 +72,7 @@ export class RegionPanel {
   private readonly world = inject(WorldStore);
   protected readonly selection = inject(SelectionStore);
   private readonly preferences = inject(Preferences);
-  private readonly game = inject(GameStore);
+  protected readonly game = inject(GameStore);
 
   protected readonly details = computed(() => {
     const loaded = this.world.loaded();
