@@ -17,6 +17,7 @@ import {
   frameOf,
   hitTest,
   arrowBetween,
+  besideArrow,
   interiorPoint,
   roomAround,
   viewCentredOn,
@@ -36,8 +37,11 @@ const MAX_ZOOM = 40;
 const SHOW_MARGIN = 24;
 /** Marker plates, in CSS pixels. */
 const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4 };
-/** Order arrows, in CSS pixels: the shaft's width, the head's length, and the room left at each end. */
-const ARROW = { width: 3, head: 12, gap: 14 };
+/**
+ * Order arrows, in CSS pixels: the shaft's width, the head's length, the room left at each end,
+ * and the room between the shaft and its label.
+ */
+const ARROW = { width: 3, head: 12, gap: 14, labelGap: 3 };
 /** Below this many times the starting zoom the map is an overview and shows no markers. */
 const MARKER_ZOOM = 2;
 
@@ -139,8 +143,9 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     lines.country,
     hoverLayer,
     selectionLayer,
-    arrowLayer,
     markerLayer,
+    // Arrows lie over the markers: on a short route the markers would hide them.
+    arrowLayer,
     arrowLabelLayer,
   );
 
@@ -236,8 +241,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   let arrows: readonly MapArrow[] = [];
   // Plates are set in the font the map's element inherits, as the controls around the map are.
   const plateFont = getComputedStyle(container).fontFamily;
-  /** A label on a plate, centred on its position, sized in CSS pixels. */
-  const makePlate = (label: string) => {
+  /** A label on a plate, centred on its position, sized in CSS pixels; `inverted` for arrows. */
+  const makePlate = (label: string, inverted = false) => {
     const text = new Text({
       text: label,
       anchor: 0.5,
@@ -245,7 +250,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         fontFamily: plateFont,
         fontSize: MARKER.fontSize,
         fontWeight: '600',
-        fill: theme.markerText,
+        fill: inverted ? theme.marker : theme.markerText,
       },
     });
     const size = {
@@ -254,8 +259,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     };
     const back = new Graphics()
       .roundRect(-size.width / 2, -size.height / 2, size.width, size.height, MARKER.radius)
-      .fill(theme.marker)
-      .stroke({ width: 1, color: theme.markerBorder });
+      .fill(inverted ? theme.arrow : theme.marker)
+      .stroke({ width: 1, color: inverted ? theme.arrow : theme.markerBorder });
     const plate = new Container();
     plate.addChild(back, text);
     return { plate, size };
@@ -303,8 +308,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         .stroke({ width: ARROW.width / zoom, color: theme.arrow, cap: 'round' })
         .poly(arrow.head)
         .fill(theme.arrow);
-      const { plate } = makePlate(label);
-      plate.position.set((start.x + end.x) / 2, (start.y + end.y) / 2);
+      // The label sits beside the shaft, in the arrow's colour, so that it reads as the arrow's.
+      const { plate, size } = makePlate(label, true);
+      const beside = besideArrow(start, end, (size.height / 2 + ARROW.labelGap) / zoom);
+      plate.position.set(beside.x, beside.y);
       arrowLabelLayer.addChild(plate);
     }
     placePlates();

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   arrowBetween,
+  besideArrow,
   borderLines,
   classifyBorder,
   decodeRegions,
@@ -198,5 +199,17 @@ describe('arrowBetween', () => {
   it('gives up the gaps first when the points are close', () => {
     expect(arrowBetween({ x: 0, y: 0 }, { x: 0, y: 3 }, 1, 2)?.shaft).toEqual([0, 0.5, 0, 0.5]);
     expect(arrowBetween({ x: 0, y: 0 }, { x: 0, y: 0 }, 1, 2)).toBeUndefined();
+  });
+});
+
+describe('besideArrow', () => {
+  it('puts a label beside the middle of an arrow, on its upper side', () => {
+    expect(besideArrow({ x: 0, y: 0 }, { x: 10, y: 0 }, 2)).toEqual({ x: 5, y: -2 });
+    expect(besideArrow({ x: 10, y: 0 }, { x: 0, y: 0 }, 2)).toEqual({ x: 5, y: -2 });
+  });
+
+  it('puts it to the right of an upright arrow', () => {
+    expect(besideArrow({ x: 0, y: 0 }, { x: 0, y: 10 }, 2)).toEqual({ x: 2, y: 5 });
+    expect(besideArrow({ x: 0, y: 10 }, { x: 0, y: 0 }, 2)).toEqual({ x: 2, y: 5 });
   });
 });

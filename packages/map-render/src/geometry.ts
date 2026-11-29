@@ -211,6 +211,18 @@ export function arrowBetween(
   };
 }
 
+/** A point `distance` from the middle of an arrow, across it: above it, or right of an upright one. */
+export function besideArrow(from: Point, to: Point, distance: number): Point {
+  const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  let nx = -(to.y - from.y) / length;
+  let ny = (to.x - from.x) / length;
+  if (ny > 0 || (ny === 0 && nx < 0)) {
+    nx = -nx;
+    ny = -ny;
+  }
+  return { x: (from.x + to.x) / 2 + nx * distance, y: (from.y + to.y) / 2 + ny * distance };
+}
+
 /** The view centred on the box, zoomed out only as far as the box needs to fit with `margin` pixels. */
 export function viewCentredOn(box: Box, view: View, margin: number): View {
   const { scale, width, height } = view;
