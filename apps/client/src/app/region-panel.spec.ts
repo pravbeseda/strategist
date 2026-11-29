@@ -29,11 +29,24 @@ describe('RegionPanel', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(en.panel.hint);
   });
 
+  it('hides itself once a picked region is picked again', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const selection = TestBed.inject(SelectionStore);
+
+    selection.pick('brittany');
+    selection.pick('brittany');
+    await fixture.whenStable();
+
+    expect(element.hidden).toBe(true);
+    expect(element.textContent).not.toContain(en.panel.hint);
+  });
+
   it('shows the selected region, its country and its population in the chosen language', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
-    TestBed.inject(SelectionStore).selected.set('brittany');
+    TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
     expect(element.textContent).toContain('Brittany');
     expect(element.textContent).toContain('France');
@@ -49,7 +62,7 @@ describe('RegionPanel', () => {
   it('updates the population after a turn', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
-    TestBed.inject(SelectionStore).selected.set('brittany');
+    TestBed.inject(SelectionStore).pick('brittany');
     const game = TestBed.inject(GameStore);
 
     game.endTurn();

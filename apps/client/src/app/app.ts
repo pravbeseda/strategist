@@ -40,13 +40,15 @@ import { WorldStore } from './world';
       right: max(12px, env(safe-area-inset-right));
       bottom: max(12px, env(safe-area-inset-bottom));
       display: flex;
+      flex-wrap: wrap;
       align-items: flex-end;
       gap: 8px;
       pointer-events: none;
     }
+    /* On a narrow screen the region panel moves up a row rather than squeezing its words. */
     .bottom > * {
       pointer-events: auto;
-      min-width: 0;
+      max-width: 100%;
     }
     .turn {
       flex: none;

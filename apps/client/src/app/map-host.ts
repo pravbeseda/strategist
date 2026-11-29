@@ -94,7 +94,7 @@ export class MapHost {
       }).then(
         (view) => {
           view.onSelect((region) => {
-            this.selection.selected.set(region);
+            this.selection.pick(region);
           });
           this.view.set(view);
           if (isDevMode()) {

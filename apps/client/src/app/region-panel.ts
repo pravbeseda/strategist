@@ -19,7 +19,7 @@ import { WorldStore } from './world';
       @if (details.population; as people) {
         <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
       }
-    } @else {
+    } @else if (!selection.picked()) {
       <p class="hint">{{ 'panel.hint' | transloco }}</p>
     }
   `,
@@ -32,6 +32,9 @@ import { WorldStore } from './world';
       border: 1px solid var(--border);
       color: var(--text);
       box-shadow: var(--shadow);
+    }
+    :host([hidden]) {
+      display: none;
     }
     p {
       margin: 0;
@@ -61,11 +64,11 @@ import { WorldStore } from './world';
       color: var(--muted);
     }
   `,
-  host: { 'aria-live': 'polite' },
+  host: { 'aria-live': 'polite', '[hidden]': '!details() && selection.picked()' },
 })
 export class RegionPanel {
   private readonly world = inject(WorldStore);
-  private readonly selection = inject(SelectionStore);
+  protected readonly selection = inject(SelectionStore);
   private readonly preferences = inject(Preferences);
   private readonly game = inject(GameStore);
 
