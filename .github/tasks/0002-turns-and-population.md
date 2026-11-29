@@ -46,7 +46,7 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 ## Testing plan
 
 - **[2.1] Pipeline (unit):** on a synthetic fixture, the urban part follows the places, the rural part follows the area, places and land outside the frame drop out, and a region without places still gets its rural share.
-- **[2.1] Pipeline (contract, on the committed output):** every region has a finite, positive population; each country's in-frame sum does not exceed its Natural Earth total; `loadWorld` accepts the output.
+- **[2.1] Pipeline (contract, on the committed output):** every region has a positive whole population, and `loadWorld` accepts the output. CI has no Natural Earth data, so the unit tests cover the shares against the country totals.
 - **[2.1] Core (unit):** `loadWorld` rejects a missing, negative or non-finite population and an invalid start date.
 - **[2.2] Core (unit):** `newGame` starts at the scenario's date with its populations; `endTurn` moves Q4 to Q1 of the next year and grows every region by the quarterly rate; four turns grow a region by the annual rate; the state survives `JSON.parse(JSON.stringify(state))` unchanged.
 - **[2.2] Client (component):** the turn bar shows the date in both languages and advances it; the panel shows the selected region's population and updates it after a turn.
