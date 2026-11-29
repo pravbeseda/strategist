@@ -14,7 +14,10 @@ interface Point {
 
 declare global {
   interface Window {
-    strategistMap?: { regionScreenPoint(region: string): Point | undefined };
+    strategistMap?: {
+      regionScreenPoint(region: string): Point | undefined;
+      hoveredRegion(): string | undefined;
+    };
   }
 }
 
@@ -104,4 +107,20 @@ test.describe('on a narrow phone', () => {
       a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
     expect(overlap).toBe(false);
   });
+});
+
+test('hovers no region under the controls above the map', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'touch has no hover');
+  const hovered = () => page.evaluate(() => window.strategistMap?.hoveredRegion());
+  const point = await page.evaluate(() => window.strategistMap?.regionScreenPoint('bohemia'));
+  if (!point) throw new Error('Bohemia is not on screen');
+  await page.mouse.move(point.x, point.y);
+  await expect.poll(hovered).toBe('bohemia');
+
+  // The language switch in the top-right corner lies over land.
+  const button = await page.locator('[data-language="en"]').boundingBox();
+  if (!button) throw new Error('the language switch is not on screen');
+  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+
+  await expect.poll(hovered).toBeUndefined();
 });
