@@ -20,9 +20,8 @@ const SELECTION_WIDTH = 2.5;
 /** How far from a region a tap still selects it, in CSS pixels. */
 const TAP_TOLERANCE = 12;
 const MAX_ZOOM = 40;
-/** Marker plates, in CSS pixels, set in the page's font. */
+/** Marker plates, in CSS pixels. */
 const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4 };
-const MARKER_FONT = ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'];
 
 export interface MapViewInput {
   readonly topology: Topology;
@@ -167,6 +166,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     }),
   );
   let plates: { region: RegionId; plate: Container; size: Size; room: Size }[] = [];
+  // Plates are set in the font the map's element inherits, as the controls around the map are.
+  const markerFont = getComputedStyle(container).fontFamily;
   // Plates keep their on-screen size at every zoom, and show once their region is larger than they are.
   const placeMarkers = () => {
     const zoom = scale();
@@ -187,7 +188,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         text: label,
         anchor: 0.5,
         style: {
-          fontFamily: MARKER_FONT,
+          fontFamily: markerFont,
           fontSize: MARKER.fontSize,
           fontWeight: '600',
           fill: theme.markerText,
