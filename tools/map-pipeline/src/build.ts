@@ -202,8 +202,6 @@ const scenario: Scenario = {
     color: must(colours[country.id], `a colour for ${country.id}`),
   })),
   ownership,
-  // Natural Earth's population estimates are for 2019.
-  start: { year: 2020, quarter: 1 },
   population: Object.fromEntries(
     REGIONS.map(({ id }) => [id, must(regionPopulation[id], `a population for ${id}`)]),
   ),

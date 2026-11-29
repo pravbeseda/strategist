@@ -16,7 +16,6 @@ const scenario: Scenario = {
     { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
   ],
   ownership: { brittany: 'FRA', bavaria: 'DEU' },
-  start: { year: 2020, quarter: 1 },
   population: { brittany: 3_400_000, bavaria: 13_100_000 },
 };
 
@@ -37,7 +36,6 @@ describe('loadWorld', () => {
     expect(world.regions.get('brittany')?.names.ru).toBe('Бретань');
     expect(world.countries.get('DEU')?.color).toBe('#c9a227');
     expect(world.ownership.get('bavaria')).toBe('DEU');
-    expect(world.start).toEqual({ year: 2020, quarter: 1 });
     expect(world.population.get('bavaria')).toBe(13_100_000);
     expect([world.regions.size, world.countries.size, world.ownership.size]).toEqual([2, 2, 2]);
   });
@@ -111,16 +109,6 @@ describe('loadWorld', () => {
     expect(issuesOf(map, { ...scenario, population: { ...population, bavaria: 'many' } })).toEqual([
       'scenario.population.brittany: expected a finite non-negative number, got -1',
       'scenario.population.bavaria: expected a finite non-negative number, got "many"',
-    ]);
-  });
-
-  it('rejects an invalid start date', () => {
-    expect(issuesOf(map, { ...scenario, start: { year: 2020.5, quarter: 5 } })).toEqual([
-      'scenario.start.year: expected an integer, got 2020.5',
-      'scenario.start.quarter: expected 1, 2, 3 or 4, got 5',
-    ]);
-    expect(issuesOf(map, { ...scenario, start: '2020' })).toEqual([
-      'scenario.start: expected an object',
     ]);
   });
 

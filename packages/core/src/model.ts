@@ -22,14 +22,6 @@ export interface Country {
   readonly color: string;
 }
 
-export type Quarter = 1 | 2 | 3 | 4;
-
-/** A point in game time; one turn is one quarter. */
-export interface GameDate {
-  readonly year: number;
-  readonly quarter: Quarter;
-}
-
 /** The content of a map's `map.json`. */
 export interface MapData {
   readonly regions: readonly Region[];
@@ -39,7 +31,6 @@ export interface MapData {
 export interface Scenario {
   readonly countries: readonly Country[];
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
-  readonly start: GameDate;
   /** People living in each region at the start. */
   readonly population: Readonly<Record<RegionId, number>>;
 }
@@ -48,6 +39,5 @@ export interface World {
   readonly regions: ReadonlyMap<RegionId, Region>;
   readonly countries: ReadonlyMap<CountryId, Country>;
   readonly ownership: ReadonlyMap<RegionId, CountryId>;
-  readonly start: GameDate;
   readonly population: ReadonlyMap<RegionId, number>;
 }

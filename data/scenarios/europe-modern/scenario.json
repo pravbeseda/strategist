@@ -688,10 +688,6 @@
     "ile-de-france": "FRA",
     "burgundy": "FRA"
   },
-  "start": {
-    "year": 2020,
-    "quarter": 1
-  },
   "population": {
     "south-east-england": 17611943,
     "east-anglia": 3769482,

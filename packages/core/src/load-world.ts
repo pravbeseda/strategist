@@ -2,10 +2,8 @@ import { SUPPORTED_LOCALES } from './model.ts';
 import type {
   Country,
   CountryId,
-  GameDate,
   Locale,
   LocalizedNames,
-  Quarter,
   Region,
   RegionId,
   World,
@@ -39,7 +37,7 @@ export function loadWorld(map: unknown, scenario: unknown): World {
   const scenarioRecord = readObject(
     scenario,
     'scenario',
-    ['countries', 'ownership', 'start', 'population'],
+    ['countries', 'ownership', 'population'],
     issues,
   );
   const countries =
@@ -47,7 +45,6 @@ export function loadWorld(map: unknown, scenario: unknown): World {
     parseEntries(scenarioRecord.countries, 'scenario.countries', 'country', parseCountry, issues);
   const ownershipRecord =
     scenarioRecord && readObject(scenarioRecord.ownership, 'scenario.ownership', undefined, issues);
-  const start = scenarioRecord && parseStart(scenarioRecord.start, issues);
   const populationRecord =
     scenarioRecord &&
     readObject(scenarioRecord.population, 'scenario.population', undefined, issues);
@@ -76,8 +73,8 @@ export function loadWorld(map: unknown, scenario: unknown): World {
         )
       : new Map<RegionId, number>();
 
-  if (issues.length > 0 || !regions || !countries || !start) throw new WorldValidationError(issues);
-  return { regions: regions.items, countries: countries.items, ownership, start, population };
+  if (issues.length > 0 || !regions || !countries) throw new WorldValidationError(issues);
+  return { regions: regions.items, countries: countries.items, ownership, population };
 }
 
 type Issues = string[];
@@ -181,21 +178,6 @@ function readPopulation(value: unknown, path: string, issues: Issues): number | 
   issues.push(`${path}: expected a finite non-negative number, got ${describe(value)}`);
   return undefined;
 }
-
-function parseStart(value: unknown, issues: Issues): GameDate | undefined {
-  const record = readObject(value, 'scenario.start', ['year', 'quarter'], issues);
-  if (!record) return undefined;
-  const { year, quarter } = record;
-  const isYear = typeof year === 'number' && Number.isInteger(year);
-  if (!isYear) issues.push(`scenario.start.year: expected an integer, got ${describe(year)}`);
-  if (!isQuarter(quarter)) {
-    issues.push(`scenario.start.quarter: expected 1, 2, 3 or 4, got ${describe(quarter)}`);
-  }
-  return isYear && isQuarter(quarter) ? { year, quarter } : undefined;
-}
-
-const isQuarter = (value: unknown): value is Quarter =>
-  value === 1 || value === 2 || value === 3 || value === 4;
 
 /** JSON for strings and objects, but `Infinity` rather than JSON's `null`. */
 const describe = (value: unknown): string =>
