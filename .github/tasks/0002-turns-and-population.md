@@ -26,6 +26,17 @@ Add the first game mechanic: turns. Every region has a population; ending a turn
 - **Core API** (pure, in `packages/core`): `newGame(world) → GameState` and `endTurn(state) → GameState`. `GameState` holds the turn number and `population: Record<RegionId, number>`. Populations are stored unrounded and rounded for display only.
 - **Client:** a game store (signals) holds the `GameState`; the turn bar sits in the bottom-right corner (the region panel keeps the bottom left, the switchers the top right) and respects the safe area. The panel adds the region's population in the active language's compact notation (`Intl.NumberFormat`, e.g. `1.2M` / `1,2 млн`).
 
+## Beyond this plan: the demography model
+
+Agreed with the owner as the direction for a later plan; none of it is built here.
+
+- **The starting map is an equilibrium.** Each region gets a capacity, the people it can house, feed and employ at its current development, computed from its starting population with one global headroom (e.g. +50 %), and a base attractiveness computed so that nobody moves at the start. Real settlement (climate, cities, history) is kept without per-region data, for any scenario that gives populations.
+- **Natural growth slows near capacity:** `growth = base rate × (1 − population / capacity)`.
+- **Migration follows attractiveness, not density:** the calibrated base plus game factors (jobs, wages, services, taxes, war) minus crowding, between neighbouring regions, and across borders only where policy allows. Migration by density would level the map.
+- **Capacity moves with the game:** development, infrastructure and health raise it; war and ruin lower it.
+- **Visible region properties later:** climate, terrain, coast and rivers may become modifiers on top of the calibrated base once the game needs to explain why a region attracts people.
+- **Clipped countries:** land beyond the frame does not exist in the game; an abstract rest of the world for emigration can come later, with no flow by default.
+
 ## Implementation steps
 
 Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, then the owner merges. This plan is committed in the first pull request.
