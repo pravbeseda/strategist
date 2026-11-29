@@ -44,6 +44,7 @@ test('draws every region and selects the one under a click or tap', async ({ pag
 
   await expect(page.locator('app-region-panel')).toContainText('Bohemia');
   await expect(page.locator('app-region-panel')).toContainText('Czechoslovakia');
+  await expect(page.locator('app-region-panel .army')).toHaveText(/^Army: [\d,]+$/);
 });
 
 test('switches the language and the theme', async ({ page, isMobile }) => {

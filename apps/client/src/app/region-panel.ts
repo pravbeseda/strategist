@@ -19,6 +19,9 @@ import { WorldStore } from './world';
       @if (details.population; as people) {
         <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
       }
+      @if (details.army; as soldiers) {
+        <p class="army">{{ 'panel.army' | transloco: { soldiers } }}</p>
+      }
     } @else if (!selection.picked()) {
       <p class="hint">
         {{ (game.droppedSave() ? 'panel.saveDropped' : 'panel.hint') | transloco }}
@@ -58,7 +61,8 @@ import { WorldStore } from './world';
       border-radius: 2px;
       border: 1px solid var(--border);
     }
-    .population {
+    .population,
+    .army {
       margin-top: 2px;
       font-variant-numeric: tabular-nums;
     }
@@ -83,15 +87,14 @@ export class RegionPanel {
     const country = owner === undefined ? undefined : loaded.world.countries.get(owner);
     if (!region || !country) return undefined;
     const language = this.preferences.language();
-    const people = this.game.state()?.population[id];
+    const grouped = (count: number | undefined) =>
+      count === undefined ? undefined : new Intl.NumberFormat(language).format(Math.round(count));
     return {
       region: region.names[language],
       country: country.names[language],
       colour: country.color,
-      population:
-        people === undefined
-          ? undefined
-          : new Intl.NumberFormat(language).format(Math.round(people)),
+      population: grouped(this.game.state()?.population[id]),
+      army: grouped(loaded.world.army.get(id)),
     };
   });
 }

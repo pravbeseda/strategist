@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslocoService } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -64,6 +65,21 @@ describe('RegionPanel', () => {
     expect(element.textContent).toContain('Бретань');
     expect(element.textContent).toContain('Франция');
     expect(element.textContent).toContain(grouped('ru', 3_400_000));
+  });
+
+  it("shows the selected region's army in the chosen language", async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 13_600)}`);
+
+    // Without the app shell, the language and the translations switch separately.
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe(`Гарнизон: ${grouped('ru', 13_600)}`);
   });
 
   it('updates the population after a turn', async () => {
