@@ -17,6 +17,8 @@ import type { MapTheme } from './theme.ts';
 /** On-screen widths in CSS pixels, kept constant at every zoom level. */
 const LINE_WIDTH: Record<BorderKind, number> = { coast: 0.8, region: 0.7, country: 1.8 };
 const SELECTION_WIDTH = 2.5;
+/** How far the regions outside the focus fade towards the theme's dim colour. */
+const DIM_ALPHA = 0.6;
 /** How far from a region a tap still selects it, in CSS pixels. */
 const TAP_TOLERANCE = 12;
 const MAX_ZOOM = 40;
@@ -43,6 +45,8 @@ export interface MapView {
   setMarkers(markers: ReadonlyMap<RegionId, string>): void;
   setTheme(theme: MapTheme): void;
   setSelection(region: RegionId | undefined): void;
+  /** Dims every region outside `regions`; `undefined` dims none. */
+  setFocus(regions: ReadonlySet<RegionId> | undefined): void;
   onHover(listener: Listener): () => void;
   onSelect(listener: Listener): () => void;
   /** A point inside the region, in page coordinates — for tests that click on a region. */
@@ -91,6 +95,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const sea = new Graphics();
   const background = new Graphics();
   const regionFills = new Graphics();
+  const dimLayer = new Graphics();
   const lines = { coast: new Graphics(), region: new Graphics(), country: new Graphics() };
   const hoverLayer = new Graphics();
   const selectionLayer = new Graphics();
@@ -99,6 +104,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     sea,
     background,
     regionFills,
+    dimLayer,
     lines.coast,
     lines.region,
     lines.country,
@@ -109,6 +115,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
 
   let hovered: RegionId | undefined;
   let selected: RegionId | undefined;
+  let focus: ReadonlySet<RegionId> | undefined;
   const hoverListeners = new Set<Listener>();
   const selectListeners = new Set<Listener>();
   const shapeOf = (id: RegionId | undefined) => shapes.find((shape) => shape.id === id);
@@ -121,6 +128,13 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       fillShape(regionFills, shape, fills.get(shape.id) ?? theme.background);
     background.clear();
     for (const shape of backgroundShapes) fillShape(background, shape, theme.background);
+  };
+  const drawFocus = () => {
+    dimLayer.clear();
+    if (!focus) return;
+    for (const shape of shapes) {
+      if (!focus.has(shape.id)) fillShape(dimLayer, shape, { color: theme.dim, alpha: DIM_ALPHA });
+    }
   };
   // Where the frame clipped land, its outline is a cut, not a coast.
   const linesOf = (next: ReadonlyMap<RegionId, CountryId>) => {
@@ -217,6 +231,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const drawAll = () => {
     app.renderer.background.color = theme.outside;
     drawFills();
+    drawFocus();
     drawLines();
     drawOverlays();
     drawMarkers();
@@ -312,6 +327,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       selected = region;
       drawOverlays();
       placeMarkers();
+    },
+    setFocus(regions) {
+      focus = regions;
+      drawFocus();
     },
     onHover: subscribe(hoverListeners),
     onSelect: subscribe(selectListeners),
