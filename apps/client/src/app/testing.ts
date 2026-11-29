@@ -13,23 +13,28 @@ import type { GameStorage } from './game-storage';
 import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
 import { WorldStore } from './world';
 
-/** A world of two regions and two countries for component tests. */
+/** A world of three regions and two countries for component tests: two of France's are neighbours. */
 export const TEST_WORLD = loadWorld(
   {
     regions: [
       { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
+      { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
       { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
     ],
-    neighbours: { brittany: ['bavaria'], bavaria: ['brittany'] },
+    neighbours: {
+      brittany: ['normandy'],
+      normandy: ['brittany', 'bavaria'],
+      bavaria: ['normandy'],
+    },
   },
   {
     countries: [
       { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' },
       { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
     ],
-    ownership: { brittany: 'FRA', bavaria: 'DEU' },
-    population: { brittany: 3_400_000, bavaria: 13_100_000 },
-    army: { brittany: 13_600, bavaria: 52_400 },
+    ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
+    population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000 },
+    army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },
   },
 );
 

@@ -3,6 +3,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { CountryChoice } from './country-choice';
 import { GameStore } from './game';
+import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
 import { WorldStore } from './world';
@@ -96,6 +97,7 @@ export class CountryPicker {
   protected readonly game = inject(GameStore);
   protected readonly choice = inject(CountryChoice);
   private readonly selection = inject(SelectionStore);
+  private readonly move = inject(MoveStore);
 
   protected readonly country = computed(() => {
     const id = this.choice.country();
@@ -108,6 +110,8 @@ export class CountryPicker {
     if (country === undefined) return;
     this.game.start(country);
     this.choice.clear();
+    // The new game starts without the last game's selection or an order in the making.
     this.selection.pick(undefined);
+    this.move.cancel();
   }
 }

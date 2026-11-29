@@ -41,8 +41,8 @@ describe('GameStore', () => {
     const stored = {
       turn: 5,
       country: 'FRA',
-      population: { brittany: 3.5e6, bavaria: 1.3e7 },
-      army: { brittany: 13_600, bavaria: 52_400 },
+      population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
+      army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },
       orders: [],
     };
     const { game } = await start({ version: SAVE_VERSION, ...stored });
@@ -115,5 +115,21 @@ describe('GameStore', () => {
     game.start('DEU');
     await TestBed.inject(ApplicationRef).whenStable();
     expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD, 'DEU')));
+  });
+
+  it('saves an order and its calling back', async () => {
+    const { game, storage } = await start();
+    const order = { from: 'brittany', to: 'normandy', size: 6_800 };
+    game.start('FRA');
+
+    game.order(order);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(game.state()?.army['brittany']).toBe(6_800);
+    expect((storage.saved as { orders: unknown }).orders).toEqual([order]);
+
+    game.cancelOrder('brittany', 'normandy');
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(game.state()?.army['brittany']).toBe(13_600);
+    expect((storage.saved as { orders: unknown }).orders).toEqual([]);
   });
 });
