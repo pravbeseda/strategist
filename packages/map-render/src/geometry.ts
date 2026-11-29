@@ -180,20 +180,9 @@ export function interiorPoint(shape: RegionShape): Point {
   return best;
 }
 
-/**
- * The view that shows the whole box with `margin` pixels around it: the given one when it already
- * does, else one centred on the box and zoomed out only as far as the box needs.
- */
-export function viewShowing(box: Box, view: View, margin: number): View {
-  const { centre, scale, width, height } = view;
-  const reachX = (width / 2 - margin) / scale;
-  const reachY = (height / 2 - margin) / scale;
-  const shown =
-    box.minX >= centre.x - reachX &&
-    box.maxX <= centre.x + reachX &&
-    box.minY >= centre.y - reachY &&
-    box.maxY <= centre.y + reachY;
-  if (shown) return view;
+/** The view centred on the box, zoomed out only as far as the box needs to fit with `margin` pixels. */
+export function viewCentredOn(box: Box, view: View, margin: number): View {
+  const { scale, width, height } = view;
   const fit = Math.min(
     (width - 2 * margin) / (box.maxX - box.minX),
     (height - 2 * margin) / (box.maxY - box.minY),

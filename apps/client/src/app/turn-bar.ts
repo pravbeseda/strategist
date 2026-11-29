@@ -3,8 +3,12 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { GameStore } from './game';
 import { Preferences } from './preferences';
+import { SelectionStore } from './selection';
 
-/** The player's country, the turn number and the button that ends the turn. */
+/**
+ * The player's country, which highlights it on the map, the turn number and the button that ends
+ * the turn.
+ */
 @Component({
   selector: 'app-turn-bar',
   imports: [TranslocoPipe],
@@ -12,13 +16,16 @@ import { Preferences } from './preferences';
     @if (game.state(); as state) {
       @if (game.country(); as country) {
         @let name = country.names[preferences.language()];
-        <span
-          class="swatch"
-          role="img"
-          [style.background]="country.color"
+        <button
+          type="button"
+          class="country"
           [attr.aria-label]="'turn.country' | transloco: { country: name }"
+          [attr.aria-pressed]="selection.countryShown()"
           [title]="name"
-        ></span>
+          (click)="selection.toggleCountry()"
+        >
+          <span class="swatch" [style.background]="country.color"></span>
+        </button>
       }
       <span class="turn" aria-live="polite">{{
         'turn.number' | transloco: { turn: state.turn }
@@ -37,16 +44,23 @@ import { Preferences } from './preferences';
       box-shadow: var(--shadow);
       color: var(--text);
     }
+    .country {
+      display: flex;
+      align-items: center;
+      padding: 0 8px 0 14px;
+      background: transparent;
+    }
+    .country[aria-pressed='true'] {
+      background: var(--border);
+    }
     .swatch {
-      flex: none;
       width: 12px;
       height: 12px;
-      margin-left: 14px;
       border-radius: 2px;
       border: 1px solid var(--border);
     }
-    .swatch + .turn {
-      padding-left: 8px;
+    .country + .turn {
+      padding-left: 0;
     }
     .turn {
       padding: 0 14px;
@@ -73,4 +87,5 @@ import { Preferences } from './preferences';
 export class TurnBar {
   protected readonly game = inject(GameStore);
   protected readonly preferences = inject(Preferences);
+  protected readonly selection = inject(SelectionStore);
 }

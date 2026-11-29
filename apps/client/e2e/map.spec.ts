@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 
-import { openMap, pick, playCzechoslovakia, visibleMarkers } from './map-page.ts';
+import { onScreen, openMap, pick, playCzechoslovakia, visibleMarkers } from './map-page.ts';
 
 const map = JSON.parse(
   readFileSync(new URL('../../../data/maps/europe/map.json', import.meta.url), 'utf8'),
@@ -53,6 +53,34 @@ test('shows the armies of regions with room once the map is zoomed in', async ({
   // Bohemia now has room for its plate; the Faroe Islands, much smaller, still have not.
   await expect.poll(() => visibleMarkers(page)).toContain('bohemia');
   expect(await visibleMarkers(page)).not.toContain('faroe-islands');
+});
+
+test("highlights the player's country from the turn bar, wherever the map is", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the wheel zooms with a mouse only, and Playwright has no pinch');
+  const country = page.locator('app-turn-bar .country');
+  const czechoslovakia = [
+    'bohemia',
+    'moravia',
+    'czech-silesia',
+    'western-slovakia',
+    'eastern-slovakia',
+  ];
+  const lisbon = await page.evaluate(() => window.strategistMap?.regionScreenPoint('lisbon'));
+  if (!lisbon) throw new Error('Lisbon has no point on screen');
+  await page.mouse.move(lisbon.x, lisbon.y);
+  for (let step = 0; step < 5; step++) await page.mouse.wheel(0, -300);
+  expect(await onScreen(page, czechoslovakia)).toBe(false);
+
+  await country.click();
+
+  await expect(country).toHaveAttribute('aria-pressed', 'true');
+  expect(await onScreen(page, czechoslovakia)).toBe(true);
+
+  await pick(page, 'bohemia', isMobile);
+  await expect(country).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('switches the language and the theme', async ({ page, isMobile }) => {

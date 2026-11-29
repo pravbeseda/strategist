@@ -10,7 +10,7 @@ import {
   hitTest,
   interiorPoint,
   roomAround,
-  viewShowing,
+  viewCentredOn,
 } from './geometry.ts';
 import type { BorderKind, Point, RegionShape, Size, Topology } from './geometry.ts';
 import type { MapTheme } from './theme.ts';
@@ -23,7 +23,7 @@ const DIM_ALPHA = 0.6;
 /** How far from a region a tap still selects it, in CSS pixels. */
 const TAP_TOLERANCE = 12;
 const MAX_ZOOM = 40;
-/** The room `showRegions` leaves between the regions and the screen's edges, in CSS pixels. */
+/** The least room `showRegions` leaves between the regions and the screen's edges, in CSS pixels. */
 const SHOW_MARGIN = 24;
 /** Marker plates, in CSS pixels. */
 const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4 };
@@ -50,7 +50,7 @@ export interface MapView {
   setSelection(region: RegionId | undefined): void;
   /** Dims every region outside `regions`; `undefined` dims none. */
   setFocus(regions: ReadonlySet<RegionId> | undefined): void;
-  /** Moves the view so that all the regions are on screen, zooming out only as far as they need. */
+  /** Centres the view on the regions, zooming out only as far as they need to fit on screen. */
   showRegions(regions: ReadonlySet<RegionId>): void;
   onHover(listener: Listener): () => void;
   onSelect(listener: Listener): () => void;
@@ -347,7 +347,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         maxX: Math.max(...boxes.map(({ maxX }) => maxX)) - frame.minX,
         maxY: Math.max(...boxes.map(({ maxY }) => maxY)) - frame.minY,
       };
-      const next = viewShowing(
+      const next = viewCentredOn(
         box,
         {
           centre: viewport.center,

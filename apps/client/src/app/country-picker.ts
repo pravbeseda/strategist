@@ -4,6 +4,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { CountryChoice } from './country-choice';
 import { GameStore } from './game';
 import { Preferences } from './preferences';
+import { SelectionStore } from './selection';
 import { WorldStore } from './world';
 
 /** Asks the player for a country to govern, chosen on the map or at random, and starts the game. */
@@ -94,6 +95,7 @@ export class CountryPicker {
   private readonly preferences = inject(Preferences);
   protected readonly game = inject(GameStore);
   protected readonly choice = inject(CountryChoice);
+  private readonly selection = inject(SelectionStore);
 
   protected readonly country = computed(() => {
     const id = this.choice.country();
@@ -106,5 +108,6 @@ export class CountryPicker {
     if (country === undefined) return;
     this.game.start(country);
     this.choice.clear();
+    this.selection.pick(undefined);
   }
 }

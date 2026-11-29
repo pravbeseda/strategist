@@ -39,4 +39,20 @@ describe('SelectionStore', () => {
     selection.pick('brittany');
     expect(selection.picked()).toBe(true);
   });
+
+  it("highlights the player's own country until asked again or a region is picked", () => {
+    const selection = store();
+    selection.pick('brittany');
+
+    selection.toggleCountry();
+    expect(selection.countryShown()).toBe(true);
+    expect(selection.selected()).toBe('brittany');
+
+    selection.toggleCountry();
+    expect(selection.countryShown()).toBe(false);
+
+    selection.toggleCountry();
+    selection.pick('bavaria');
+    expect(selection.countryShown()).toBe(false);
+  });
 });

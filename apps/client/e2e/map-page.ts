@@ -39,3 +39,21 @@ export async function playCzechoslovakia(page: Page, isMobile: boolean): Promise
 export async function visibleMarkers(page: Page): Promise<string[]> {
   return page.evaluate(() => window.strategistMap?.visibleMarkers() ?? []);
 }
+
+/** Whether every one of the regions has its interior point on screen. */
+export async function onScreen(page: Page, regions: readonly string[]): Promise<boolean> {
+  return page.evaluate(
+    (ids) =>
+      ids.every((id) => {
+        const point = window.strategistMap?.regionScreenPoint(id);
+        return (
+          point !== undefined &&
+          point.x >= 0 &&
+          point.y >= 0 &&
+          point.x <= window.innerWidth &&
+          point.y <= window.innerHeight
+        );
+      }),
+    regions,
+  );
+}

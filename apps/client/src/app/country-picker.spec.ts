@@ -6,6 +6,7 @@ import en from '../../public/i18n/en.json';
 import { CountryChoice } from './country-choice';
 import { CountryPicker } from './country-picker';
 import { GameStore } from './game';
+import { SelectionStore } from './selection';
 import { loadTestWorld, MemoryGameStorage, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
 async function render(saved?: unknown) {
@@ -49,6 +50,7 @@ describe('CountryPicker', () => {
   it('shows the chosen country and starts the game as it with Play', async () => {
     const { fixture, element, button } = await render();
 
+    TestBed.inject(SelectionStore).pick('brittany');
     TestBed.inject(CountryChoice).pickRegion('bavaria');
     await fixture.whenStable();
     expect(element.textContent).toContain('Germany');
@@ -58,6 +60,8 @@ describe('CountryPicker', () => {
 
     expect(TestBed.inject(GameStore).state()?.country).toBe('DEU');
     expect(TestBed.inject(CountryChoice).country()).toBeUndefined();
+    // The new game starts without the last game's selection.
+    expect(TestBed.inject(SelectionStore).selected()).toBeUndefined();
   });
 
   it('chooses a country at random', async () => {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openMap, pick } from './map-page.ts';
+import { onScreen, openMap, pick } from './map-page.ts';
 
 test.beforeEach(async ({ page }) => {
   await openMap(page);
@@ -44,21 +44,6 @@ test('plays a country chosen at random', async ({ page }) => {
 
 test('brings a country chosen at random on screen', async ({ page }) => {
   const portugal = ['northern-portugal', 'beira', 'lisbon', 'alentejo'];
-  const onScreen = (regions: string[]) =>
-    page.evaluate(
-      (ids) =>
-        ids.every((id) => {
-          const point = window.strategistMap?.regionScreenPoint(id);
-          return (
-            point !== undefined &&
-            point.x >= 0 &&
-            point.y >= 0 &&
-            point.x <= window.innerWidth &&
-            point.y <= window.innerHeight
-          );
-        }),
-      regions,
-    );
   // Portugal is the 41st of the scenario's 51 countries; on a phone it starts off screen.
   await page.evaluate(() => {
     Math.random = () => 40.5 / 51;
@@ -67,5 +52,5 @@ test('brings a country chosen at random on screen', async ({ page }) => {
   await page.locator('app-country-picker').getByRole('button', { name: 'Random' }).click();
 
   await expect(page.locator('app-country-picker')).toContainText('Portugal');
-  expect(await onScreen(portugal)).toBe(true);
+  expect(await onScreen(page, portugal)).toBe(true);
 });

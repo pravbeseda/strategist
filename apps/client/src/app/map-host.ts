@@ -86,9 +86,16 @@ export class MapHost {
         .map(([region, soldiers]) => [region, format.format(soldiers)]),
     );
   });
-  /** While the player chooses a country, the regions of the one chosen; the rest of the map dims. */
+  /**
+   * The regions of the country chosen for a new game, or of the player's own country when the turn
+   * bar highlights it; the rest of the map dims.
+   */
   private readonly focus = computed(() => {
-    const country = this.game.choosing() ? this.choice.country() : undefined;
+    const country = this.game.choosing()
+      ? this.choice.country()
+      : this.selection.countryShown()
+        ? this.game.country()?.id
+        : undefined;
     const ownership = this.world.loaded()?.world.ownership;
     if (country === undefined || !ownership) return undefined;
     return new Set(
@@ -160,10 +167,11 @@ export class MapHost {
     effect(() => {
       this.view()?.setFocus(this.focus());
     });
-    // A country picked on the map is on screen already; one chosen at random may not be.
+    // Centre the map on the focus, except a country tapped while choosing: it is on screen already.
     effect(() => {
       const regions = this.focus();
-      if (regions && this.choice.pickedAtRandom()) this.view()?.showRegions(regions);
+      const tapped = this.game.choosing() && !this.choice.pickedAtRandom();
+      if (regions && !tapped) this.view()?.showRegions(regions);
     });
 
     inject(DestroyRef).onDestroy(() => {
