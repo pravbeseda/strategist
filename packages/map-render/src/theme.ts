@@ -10,6 +10,10 @@ export interface MapTheme {
   readonly countryBorder: string;
   readonly hover: string;
   readonly selection: string;
+  /** The plate of an army marker, its outline and its number. */
+  readonly marker: string;
+  readonly markerBorder: string;
+  readonly markerText: string;
 }
 
 export const LIGHT_THEME: MapTheme = {
@@ -21,6 +25,9 @@ export const LIGHT_THEME: MapTheme = {
   countryBorder: '#3a3a3a',
   hover: '#ffffff',
   selection: '#1a1a1a',
+  marker: '#ffffff',
+  markerBorder: '#3a3a3a',
+  markerText: '#1a1a1a',
 };
 
 export const DARK_THEME: MapTheme = {
@@ -32,4 +39,7 @@ export const DARK_THEME: MapTheme = {
   countryBorder: '#0a0a0a',
   hover: '#ffffff',
   selection: '#ffffff',
+  marker: '#1f262e',
+  markerBorder: '#0a0a0a',
+  markerText: '#e8e6e1',
 };

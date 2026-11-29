@@ -17,6 +17,7 @@ declare global {
     strategistMap?: {
       regionScreenPoint(region: string): Point | undefined;
       hoveredRegion(): string | undefined;
+      visibleMarkers(): string[];
     };
   }
 }
@@ -45,6 +46,18 @@ test('draws every region and selects the one under a click or tap', async ({ pag
   await expect(page.locator('app-region-panel')).toContainText('Bohemia');
   await expect(page.locator('app-region-panel')).toContainText('Czechoslovakia');
   await expect(page.locator('app-region-panel .army')).toHaveText(/^Army: [\d,]+$/);
+});
+
+test('shows the army of a region once it has room for its marker', async ({ page, isMobile }) => {
+  const markers = () => page.evaluate(() => window.strategistMap?.visibleMarkers() ?? []);
+  // In the starting view Bohemia has room for its marker; Alsace, much smaller, has not.
+  expect(await markers()).toContain('bohemia');
+  expect(await markers()).not.toContain('alsace');
+
+  await pick(page, 'alsace', isMobile);
+
+  await expect(page.locator('app-region-panel')).toContainText('Alsace');
+  expect(await markers()).toContain('alsace');
 });
 
 test('switches the language and the theme', async ({ page, isMobile }) => {

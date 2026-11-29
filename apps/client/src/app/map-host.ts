@@ -31,6 +31,7 @@ declare global {
     strategistMap?: {
       regionScreenPoint(region: string): Point | undefined;
       hoveredRegion(): string | undefined;
+      visibleMarkers(): string[];
     };
   }
 }
@@ -71,6 +72,16 @@ export class MapHost {
   private readonly mapTheme = computed(() =>
     this.preferences.theme() === 'dark' ? DARK_THEME : LIGHT_THEME,
   );
+  /** Every region's army, abbreviated: the panel shows the exact number. */
+  private readonly markers = computed(() => {
+    const army = this.world.loaded()?.world.army ?? new Map<string, number>();
+    const format = new Intl.NumberFormat(this.preferences.language(), { notation: 'compact' });
+    return new Map(
+      [...army]
+        .filter(([, soldiers]) => soldiers > 0)
+        .map(([region, soldiers]) => [region, format.format(soldiers)]),
+    );
+  });
 
   constructor() {
     const rendered = signal(false);
@@ -92,7 +103,8 @@ export class MapHost {
         topology,
         ownership: world.ownership,
         fills,
-        // Untracked: a theme switch during start-up must not create a second view.
+        // Untracked: a theme or language switch during start-up must not create a second view.
+        markers: untracked(this.markers),
         theme: untracked(this.mapTheme),
       }).then(
         (view) => {
@@ -108,6 +120,7 @@ export class MapHost {
             window.strategistMap = {
               regionScreenPoint: (region) => view.regionScreenPoint(region),
               hoveredRegion: () => hovered,
+              visibleMarkers: () => view.visibleMarkers(),
             };
           }
           requestAnimationFrame(() => {
@@ -123,6 +136,9 @@ export class MapHost {
 
     effect(() => {
       this.view()?.setTheme(this.mapTheme());
+    });
+    effect(() => {
+      this.view()?.setMarkers(this.markers());
     });
     effect(() => {
       this.view()?.setSelection(this.selection.selected());
