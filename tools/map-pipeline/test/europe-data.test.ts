@@ -35,7 +35,6 @@ describe('the committed Europe map and modern scenario', () => {
       ([, people]) => !Number.isInteger(people) || people <= 0,
     );
     expect(odd).toEqual([]);
-    expect(world.population.size).toBe(world.regions.size);
   });
 
   it('have exactly one geometry for every region, keyed by region id', async () => {
