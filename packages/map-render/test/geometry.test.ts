@@ -8,6 +8,7 @@ import {
   frameOf,
   hitTest,
   interiorPoint,
+  roomAround,
 } from '../src/geometry.ts';
 import type { RegionShape } from '../src/geometry.ts';
 import { twoSquares } from './fixture.ts';
@@ -115,5 +116,48 @@ describe('interiorPoint', () => {
     };
 
     expect(hitTest([lShape], interiorPoint(lShape), 0)).toBe('l');
+  });
+
+  it('picks the roomiest part of the region, which need not lie on its box middle row', () => {
+    const flag: RegionShape = {
+      id: 'flag',
+      // A thin pole from the top down to a thick bar at the bottom; the middle row crosses the pole.
+      polygons: [[[0, 0, 1, 0, 1, 8, 12, 8, 12, 12, 0, 12, 0, 0]]],
+      bbox: { minX: 0, minY: 0, maxX: 12, maxY: 12 },
+    };
+
+    expect(interiorPoint(flag)).toEqual({ x: 6, y: 10 });
+  });
+});
+
+describe('roomAround', () => {
+  const shape = (polygons: number[][][]): RegionShape => ({
+    id: 'shape',
+    polygons,
+    bbox: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+  });
+
+  it('spans the region through the point in both directions, centred on it', () => {
+    const wide = shape([[[0, 0, 4, 0, 4, 2, 0, 2, 0, 0]]]);
+
+    expect(roomAround(wide, { x: 2, y: 1 })).toEqual({ width: 4, height: 2 });
+    expect(roomAround(wide, { x: 1, y: 1 })).toEqual({ width: 2, height: 2 });
+  });
+
+  it('measures only the arm of an L that holds the point', () => {
+    const lShape = shape([[[0, 0, 3, 0, 3, 1, 1, 1, 1, 3, 0, 3, 0, 0]]]);
+
+    expect(roomAround(lShape, { x: 0.5, y: 1.5 })).toEqual({ width: 1, height: 3 });
+  });
+
+  it('stops at a hole, which belongs to a neighbour', () => {
+    const ring = shape([
+      [
+        [0, 0, 10, 0, 10, 10, 0, 10, 0, 0],
+        [4, 4, 6, 4, 6, 6, 4, 6, 4, 4],
+      ],
+    ]);
+
+    expect(roomAround(ring, { x: 3, y: 5 })).toEqual({ width: 2, height: 10 });
   });
 });
