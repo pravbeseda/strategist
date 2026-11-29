@@ -1,0 +1,299 @@
+import type { Point, Size } from './geometry.ts';
+
+/** A plate on the map — a garrison's or a label's — centred on a point, in map units. */
+export interface Plate {
+  readonly centre: Point;
+  readonly size: Size;
+}
+
+/** An order arrow to lay out between two region points, in map units. */
+export interface ArrowRequest {
+  readonly from: Point;
+  readonly to: Point;
+  /** The garrison plates showing at either end, which the arrow must not cover. */
+  readonly fromPlate?: Plate | undefined;
+  readonly toPlate?: Plate | undefined;
+  /** Whether an order runs the other way between the same two regions. */
+  readonly opposed: boolean;
+  /** The size of the arrow's label, when it should have one. */
+  readonly label?: Size | undefined;
+}
+
+export interface ArrowLayout {
+  /** The arrow's outline as a flat polygon, `[x0, y0, x1, y1, …]`. */
+  readonly body: number[];
+  /** Where the label goes, when there is room for it that covers nothing. */
+  readonly label?: Point | undefined;
+}
+
+/** In screen pixels. */
+const ARROW = {
+  shaft: 10,
+  headWidth: 24,
+  headLength: 16,
+  /** An arrow is never shorter on screen, so that a small country's order shows. */
+  minLength: 28,
+  /** A cut arc shorter than this gives way to a pointer between the plates. */
+  minArc: 30,
+  /** Room kept between an arrow and the plates at its ends. */
+  plateGap: 3,
+  /** The arc's bend: a share of the route, between these bounds. */
+  bend: { share: 0.22, min: 16, max: 34 },
+  /** Opposite pointers between the same plates move this far apart. */
+  pointerShift: 5,
+  /** Room a label needs on the arc beyond its own length and the head. */
+  labelRoom: 40,
+  labelGap: 8,
+};
+const SAMPLES = 64;
+
+/**
+ * Lays out order arrows as arcs from the edge of the plate at one end to the edge of the plate at
+ * the other, so that they cover no garrison's number, with their labels where they cover nothing.
+ * `pixel` is the map units of one screen pixel.
+ */
+export function layoutArrows(
+  requests: readonly ArrowRequest[],
+  plates: readonly Plate[],
+  pixel: number,
+): ArrowLayout[] {
+  const labels: Plate[] = [];
+  return requests.map((request) => {
+    const layout = layoutArrow(request, plates, labels, pixel);
+    if (layout.label && request.label) labels.push({ centre: layout.label, size: request.label });
+    return layout;
+  });
+}
+
+function layoutArrow(
+  request: ArrowRequest,
+  plates: readonly Plate[],
+  labels: readonly Plate[],
+  pixel: number,
+): ArrowLayout {
+  const { from, to, fromPlate, toPlate, opposed, label } = request;
+  const length = distance(from, to) || pixel;
+  const u = { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
+  // Left of the direction of travel, on a screen whose y points down.
+  const left = { x: u.y, y: -u.x };
+  const middle = midpoint(from, to);
+  const gap = ARROW.plateGap * pixel;
+  const others = plates.filter((plate) => plate !== fromPlate && plate !== toPlate);
+  const ends = [fromPlate, toPlate].filter((plate) => plate !== undefined);
+
+  // Without a plate to cut it at an end, the arc keeps its minimum length, centred on the route.
+  const half = Math.max(length / 2, (ARROW.minLength * pixel) / 2);
+  const start = fromPlate ? from : along(middle, u, -half);
+  const end = toPlate ? to : along(middle, u, half);
+  const bend =
+    pixel * Math.max(ARROW.bend.min, Math.min((ARROW.bend.share * length) / pixel, ARROW.bend.max));
+  const arcTo = (side: number) =>
+    cutBetween(arc(start, along(middle, left, side * bend * 2), end), fromPlate, toPlate, gap);
+  // Opposite orders keep to the left of their own direction, so that they part; a lone one bends
+  // to whichever side crosses fewer other garrisons.
+  const leftArc = arcTo(1);
+  const rightArc = arcTo(-1);
+  const path =
+    opposed || crossings(leftArc, others, gap) <= crossings(rightArc, others, gap)
+      ? leftArc
+      : rightArc;
+  const obstacles = [...others, ...ends, ...labels];
+
+  if (pathLength(path) < ARROW.minArc * pixel && ends.length > 0) {
+    // The plates leave no room for an arc: a pointer through the gap between them.
+    const line = cutBetween(arc(from, middle, to), fromPlate, toPlate, gap);
+    const shift = opposed ? ARROW.pointerShift * pixel : 0;
+    const base = along(line[0] ?? from, left, shift);
+    const tip = along(line[line.length - 1] ?? to, left, shift);
+    const width =
+      Math.min(ARROW.headWidth / 2, Math.max(8, (distance(base, tip) / pixel) * 1.2)) * pixel;
+    const body = [tip, along(base, left, width / 2), along(base, left, -width / 2)];
+    const centre = midpoint(base, tip);
+    return {
+      body: flat(body),
+      label: label && beside(centre, [left, scale(left, -1)], label, obstacles, body, pixel),
+    };
+  }
+
+  const body = blockArrow(
+    path,
+    ARROW.shaft * pixel,
+    ARROW.headWidth * pixel,
+    ARROW.headLength * pixel,
+  );
+  if (!label) return { body };
+  const total = pathLength(path);
+  const head = ARROW.headLength * pixel;
+  // On the arc where it has room to spare; else beside it, at a few points along it, tried
+  // outwards from its bend, then sideways, then up or down.
+  if (total >= label.width + head + ARROW.labelRoom * pixel) {
+    return { body, label: pointAt(path, (total - head) / 2) };
+  }
+  const chordMiddle = midpoint(path[0] ?? from, path[path.length - 1] ?? to);
+  for (const share of [0.5, 0.35, 0.65]) {
+    const at = pointAt(path, (total - head) * share);
+    const out = { x: at.x - chordMiddle.x, y: at.y - chordMiddle.y };
+    const outLength = Math.hypot(out.x, out.y);
+    const outwards = outLength > pixel ? scale(out, 1 / outLength) : left;
+    const spot = beside(
+      at,
+      [outwards, { x: Math.sign(outwards.x) || 1, y: 0 }, { x: 0, y: Math.sign(outwards.y) || -1 }],
+      label,
+      obstacles,
+      path,
+      pixel,
+    );
+    if (spot) return { body, label: spot };
+  }
+  return { body };
+}
+
+/** The first spot next to `at`, along one of `directions`, where a label covers nothing. */
+function beside(
+  at: Point,
+  directions: readonly Point[],
+  label: Size,
+  plates: readonly Plate[],
+  shape: readonly Point[],
+  pixel: number,
+): Point | undefined {
+  const margin = ARROW.labelGap * pixel;
+  for (const direction of directions) {
+    const reach =
+      (Math.abs(direction.x) * label.width) / 2 + (Math.abs(direction.y) * label.height) / 2;
+    const spot = along(at, direction, reach + margin);
+    const covered =
+      plates.some(
+        ({ centre, size }) =>
+          Math.abs(spot.x - centre.x) < (label.width + size.width) / 2 + ARROW.plateGap * pixel &&
+          Math.abs(spot.y - centre.y) < (label.height + size.height) / 2 + ARROW.plateGap * pixel,
+      ) ||
+      shape.some(
+        (point) =>
+          Math.abs(spot.x - point.x) < label.width / 2 + margin - pixel &&
+          Math.abs(spot.y - point.y) < label.height / 2 + margin - pixel,
+      );
+    if (!covered) return spot;
+  }
+  return undefined;
+}
+
+/** A quadratic Bézier curve through `control`, sampled from `start` to `end`. */
+function arc(start: Point, control: Point, end: Point): Point[] {
+  return Array.from({ length: SAMPLES + 1 }, (_, i) => {
+    const t = i / SAMPLES;
+    const a = (1 - t) ** 2;
+    const b = 2 * (1 - t) * t;
+    const c = t ** 2;
+    return {
+      x: a * start.x + b * control.x + c * end.x,
+      y: a * start.y + b * control.y + c * end.y,
+    };
+  });
+}
+
+/** The part of `path` after it leaves `first` and before it enters `last`, `gap` around each. */
+function cutBetween(
+  path: readonly Point[],
+  first: Plate | undefined,
+  last: Plate | undefined,
+  gap: number,
+): Point[] {
+  let from = 0;
+  while (from < path.length - 2 && covers(first, path[from], gap)) from++;
+  let to = path.length - 1;
+  while (to > from + 1 && covers(last, path[to], gap)) to--;
+  return path.slice(from, to + 1);
+}
+
+function crossings(path: readonly Point[], plates: readonly Plate[], gap: number): number {
+  return plates.filter((plate) => path.some((point) => covers(plate, point, gap))).length;
+}
+
+function covers(plate: Plate | undefined, point: Point | undefined, gap: number): boolean {
+  return (
+    plate !== undefined &&
+    point !== undefined &&
+    Math.abs(point.x - plate.centre.x) <= plate.size.width / 2 + gap &&
+    Math.abs(point.y - plate.centre.y) <= plate.size.height / 2 + gap
+  );
+}
+
+/**
+ * An arrow along `path` as one outline: a shaft, then a head that takes at most half the length
+ * and runs from its base to the end of the path, so that it points at the target even where the
+ * path still bends within the head's length.
+ */
+function blockArrow(
+  path: readonly Point[],
+  shaft: number,
+  headWidth: number,
+  head: number,
+): number[] {
+  const total = pathLength(path);
+  const headLength = Math.min(head, total / 2);
+  const halfShaft = Math.min(shaft, headLength * 0.9) / 2;
+  const leftSide: Point[] = [];
+  const rightSide: Point[] = [];
+  let walked = 0;
+  let base = path[0] ?? { x: 0, y: 0 };
+  for (let i = 0; i + 1 < path.length; i++) {
+    const a = path[i] ?? base;
+    const b = path[i + 1] ?? a;
+    const step = distance(a, b);
+    if (step === 0) continue;
+    const normal = { x: -(b.y - a.y) / step, y: (b.x - a.x) / step };
+    leftSide.push(along(a, normal, halfShaft));
+    rightSide.push(along(a, normal, -halfShaft));
+    if (walked + step >= total - headLength) {
+      base = along(
+        a,
+        { x: (b.x - a.x) / step, y: (b.y - a.y) / step },
+        total - headLength - walked,
+      );
+      leftSide.push(along(base, normal, halfShaft));
+      rightSide.push(along(base, normal, -halfShaft));
+      break;
+    }
+    walked += step;
+  }
+  const tip = path[path.length - 1] ?? base;
+  const chord = distance(base, tip) || 1;
+  const normal = { x: -(tip.y - base.y) / chord, y: (tip.x - base.x) / chord };
+  const halfHead = Math.min(headWidth, headLength * 1.3) / 2;
+  return flat([
+    ...leftSide,
+    along(base, normal, halfHead),
+    tip,
+    along(base, normal, -halfHead),
+    ...rightSide.reverse(),
+  ]);
+}
+
+function pathLength(path: readonly Point[]): number {
+  let total = 0;
+  for (let i = 0; i + 1 < path.length; i++)
+    total += distance(path[i] ?? origin, path[i + 1] ?? origin);
+  return total;
+}
+
+/** The point `walk` along the path from its start. */
+function pointAt(path: readonly Point[], walk: number): Point {
+  let walked = 0;
+  for (let i = 0; i + 1 < path.length; i++) {
+    const step = distance(path[i] ?? origin, path[i + 1] ?? origin);
+    if (walked + step >= walk) return path[i + 1] ?? origin;
+    walked += step;
+  }
+  return path[path.length - 1] ?? origin;
+}
+
+const origin = { x: 0, y: 0 };
+const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
+const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const along = (point: Point, direction: Point, by: number) => ({
+  x: point.x + direction.x * by,
+  y: point.y + direction.y * by,
+});
+const scale = (point: Point, by: number) => ({ x: point.x * by, y: point.y * by });
+const flat = (points: readonly Point[]) => points.flatMap(({ x, y }) => [x, y]);

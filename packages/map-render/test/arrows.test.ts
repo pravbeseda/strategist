@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+
+import { layoutArrows } from '../src/arrows.ts';
+import type { ArrowRequest, Plate } from '../src/arrows.ts';
+import type { Point } from '../src/geometry.ts';
+
+const plate = (x: number, y: number, width = 30, height = 18): Plate => ({
+  centre: { x, y },
+  size: { width, height },
+});
+const label = { width: 30, height: 18 };
+
+/** The polygon's vertices. */
+const vertices = (body: readonly number[]): Point[] =>
+  Array.from({ length: body.length / 2 }, (_, i) => ({
+    x: body[2 * i] ?? 0,
+    y: body[2 * i + 1] ?? 0,
+  }));
+const inside = (point: Point, { centre, size }: Plate, margin = 0) =>
+  Math.abs(point.x - centre.x) < size.width / 2 + margin &&
+  Math.abs(point.y - centre.y) < size.height / 2 + margin;
+/** Whether two plates, the second of `label`'s size at `at`, overlap. */
+const covers = (at: Point, other: Plate) =>
+  Math.abs(at.x - other.centre.x) < (label.width + other.size.width) / 2 &&
+  Math.abs(at.y - other.centre.y) < (label.height + other.size.height) / 2;
+
+describe('layoutArrows', () => {
+  const from = { x: 0, y: 0 };
+  const to = { x: 200, y: 0 };
+  const request = (extra: Partial<ArrowRequest> = {}): ArrowRequest => ({
+    from,
+    to,
+    fromPlate: plate(0, 0),
+    toPlate: plate(200, 0),
+    opposed: false,
+    ...extra,
+  });
+
+  it('runs from the edge of one plate to the edge of the other, its head at the target', () => {
+    const [arrow] = layoutArrows([request()], [], 1);
+    const points = vertices(arrow?.body ?? []);
+
+    expect(points.some((point) => inside(point, plate(0, 0)))).toBe(false);
+    expect(points.some((point) => inside(point, plate(200, 0)))).toBe(false);
+    // The tip ends just short of the target's plate, within a few pixels of its edge.
+    const tip = points.reduce((best, point) => (point.x > best.x ? point : best));
+    expect(inside(tip, plate(200, 0), 6)).toBe(true);
+  });
+
+  it('bends away from the plates of other garrisons', () => {
+    // An arc bends to the left of its direction by default: here, up the screen.
+    const above = plate(100, -40, 60, 30);
+
+    const [arrow] = layoutArrows([request()], [above], 1);
+
+    expect(vertices(arrow?.body ?? []).some((point) => inside(point, above))).toBe(false);
+    expect(Math.min(...vertices(arrow?.body ?? []).map(({ y }) => y))).toBeGreaterThan(-12);
+  });
+
+  it('parts opposite orders to either side of the route', () => {
+    const [there, back] = layoutArrows(
+      [
+        request({ opposed: true }),
+        request({
+          from: to,
+          to: from,
+          fromPlate: plate(200, 0),
+          toPlate: plate(0, 0),
+          opposed: true,
+        }),
+      ],
+      [],
+      1,
+    );
+    const middleY = (body: readonly number[]) => {
+      const ys = vertices(body).map(({ y }) => y);
+      return (Math.min(...ys) + Math.max(...ys)) / 2;
+    };
+
+    expect(middleY(there?.body ?? [])).toBeLessThan(0);
+    expect(middleY(back?.body ?? [])).toBeGreaterThan(0);
+  });
+
+  it('points through the gap where the plates leave no room for an arc', () => {
+    const [arrow] = layoutArrows([request({ to: { x: 0, y: 30 }, toPlate: plate(0, 30) })], [], 1);
+
+    expect(arrow?.body).toHaveLength(6);
+    const tip = vertices(arrow?.body ?? []).reduce((best, point) =>
+      point.y > best.y ? point : best,
+    );
+    expect(tip.y).toBeGreaterThan(15);
+  });
+
+  it('stays at least 28 px long where no plates show', () => {
+    const [arrow] = layoutArrows([{ from, to: { x: 4, y: 0 }, opposed: false }], [], 0.5);
+    const xs = vertices(arrow?.body ?? []).map(({ x }) => x);
+
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(28 * 0.5 - 0.01);
+  });
+
+  it('puts the label on a long arc, beside a short one, and nowhere when all is taken', () => {
+    const [long] = layoutArrows([request({ label })], [], 1);
+    expect(long?.label?.x).toBeGreaterThan(60);
+    expect(long?.label?.x).toBeLessThan(140);
+
+    const short = request({ to: { x: 0, y: 70 }, toPlate: plate(0, 70), label });
+    const [beside] = layoutArrows([short], [], 1);
+    const spot = beside?.label;
+    expect(spot).toBeDefined();
+    expect(spot && (covers(spot, plate(0, 0)) || covers(spot, plate(0, 70)))).toBe(false);
+
+    const crowd = [-60, -30, 0, 30, 60].flatMap((dx) =>
+      [-30, 0, 30, 60, 90, 120].map((y) => plate(dx, y, 30, 30)),
+    );
+    expect(layoutArrows([short], crowd, 1)[0]?.label).toBeUndefined();
+  });
+});

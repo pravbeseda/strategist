@@ -180,50 +180,6 @@ export function interiorPoint(shape: RegionShape): Point {
   return best;
 }
 
-/**
- * The shaft and head of an arrow from one point to another, leaving `gap` free at both ends for
- * what stands there; close points give up the gaps first, and the head takes at most half the
- * length, so it points at the target however short the route. `undefined` for one point.
- */
-export function arrowBetween(
-  from: Point,
-  to: Point,
-  gap: number,
-  head: number,
-): { shaft: number[]; head: number[] } | undefined {
-  const length = Math.hypot(to.x - from.x, to.y - from.y);
-  if (length === 0) return undefined;
-  const ux = (to.x - from.x) / length;
-  const uy = (to.y - from.y) / length;
-  const headLength = Math.min(head, length / 2);
-  const room = Math.min(gap, (length - headLength) / 2);
-  const tip = { x: to.x - ux * room, y: to.y - uy * room };
-  const base = { x: tip.x - ux * headLength, y: tip.y - uy * headLength };
-  const half = headLength / 2;
-  return {
-    shaft: [from.x + ux * room, from.y + uy * room, base.x, base.y],
-    head: [
-      tip.x,
-      tip.y,
-      base.x + uy * half,
-      base.y - ux * half,
-      base.x - uy * half,
-      base.y + ux * half,
-    ],
-  };
-}
-
-/**
- * A point `distance` from the middle of an arrow, on its left as it points, so that the labels of
- * opposite arrows between two points land on opposite sides.
- */
-export function besideArrow(from: Point, to: Point, distance: number): Point {
-  const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-  const nx = (to.y - from.y) / length;
-  const ny = -(to.x - from.x) / length;
-  return { x: (from.x + to.x) / 2 + nx * distance, y: (from.y + to.y) / 2 + ny * distance };
-}
-
 /** The view centred on the box, zoomed out only as far as the box needs to fit with `margin` pixels. */
 export function viewCentredOn(box: Box, view: View, margin: number): View {
   const { scale, width, height } = view;

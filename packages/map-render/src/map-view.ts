@@ -2,6 +2,7 @@ import type { CountryId, RegionId } from '@strategist/core';
 import { Viewport } from 'pixi-viewport';
 import {
   Application,
+  Color,
   Container,
   FederatedPointerEvent,
   Graphics,
@@ -16,13 +17,12 @@ import {
   dropFrameEdges,
   frameOf,
   hitTest,
-  arrowBetween,
-  besideArrow,
   interiorPoint,
   roomAround,
   viewCentredOn,
 } from './geometry.ts';
 import type { BorderKind, Point, RegionShape, Size, Topology } from './geometry.ts';
+import { layoutArrows } from './arrows.ts';
 import type { MapTheme } from './theme.ts';
 
 /** On-screen widths in CSS pixels, kept constant at every zoom level. */
@@ -37,11 +37,8 @@ const MAX_ZOOM = 40;
 const SHOW_MARGIN = 24;
 /** Marker plates, in CSS pixels. */
 const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4 };
-/**
- * Order arrows, in CSS pixels: the shaft's width, the head's length, the room left at each end,
- * and the room between the shaft and its label.
- */
-const ARROW = { width: 3, head: 12, gap: 14, labelGap: 3 };
+/** The width of an order arrow's outline, in CSS pixels. */
+const ARROW_OUTLINE = 1.5;
 /** Below this many times the starting zoom the map is an overview and shows no markers. */
 const MARKER_ZOOM = 2;
 
@@ -241,8 +238,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   let arrows: readonly MapArrow[] = [];
   // Plates are set in the font the map's element inherits, as the controls around the map are.
   const plateFont = getComputedStyle(container).fontFamily;
-  /** A label on a plate, centred on its position, sized in CSS pixels; `inverted` for arrows. */
-  const makePlate = (label: string, inverted = false) => {
+  /** A label on a plate of the given colours, centred on its position, sized in CSS pixels. */
+  const makePlate = (label: string, colours: { fill: string; border: string; text: string }) => {
     const text = new Text({
       text: label,
       anchor: 0.5,
@@ -250,7 +247,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         fontFamily: plateFont,
         fontSize: MARKER.fontSize,
         fontWeight: '600',
-        fill: inverted ? theme.marker : theme.markerText,
+        fill: colours.text,
       },
     });
     const size = {
@@ -259,8 +256,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     };
     const back = new Graphics()
       .roundRect(-size.width / 2, -size.height / 2, size.width, size.height, MARKER.radius)
-      .fill(inverted ? theme.arrow : theme.marker)
-      .stroke({ width: 1, color: inverted ? theme.arrow : theme.markerBorder });
+      .fill(colours.fill)
+      .stroke({ width: 1, color: colours.border });
     const plate = new Container();
     plate.addChild(back, text);
     return { plate, size };
@@ -285,36 +282,76 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     for (const [region, label] of markers) {
       const anchor = anchors.get(region);
       if (!anchor) continue;
-      const { plate, size } = makePlate(label);
+      const { plate, size } = makePlate(label, {
+        fill: theme.marker,
+        border: theme.markerBorder,
+        text: theme.markerText,
+      });
       plate.position.set(anchor.point.x, anchor.point.y);
       markerLayer.addChild(plate);
       markerPlates.push({ region, plate, size, room: anchor.room });
     }
     placePlates();
   };
-  // Shafts and heads are drawn in map units for the current zoom, like the borders.
+  // Arrows are laid out for the current zoom, between the garrison plates showing at it: arcs in
+  // a light shade of their country's colour that stop at those plates, their labels where they
+  // cover nothing, and no labels in the overview, where no markers show either.
   const drawArrows = () => {
+    placePlates();
     const zoom = scale();
+    const pixel = 1 / zoom;
     arrowLayer.clear();
     for (const plate of arrowLabelLayer.removeChildren()) plate.destroy({ children: true });
-    for (const { from, to, label } of arrows) {
-      const start = anchors.get(from)?.point;
-      const end = anchors.get(to)?.point;
-      const arrow = start && end && arrowBetween(start, end, ARROW.gap / zoom, ARROW.head / zoom);
-      if (!start || !end || !arrow) continue;
+    const showing = new Map(
+      markerPlates
+        .filter(({ plate }) => plate.visible)
+        .map(({ region, plate, size }) => [
+          region,
+          {
+            centre: { x: plate.x, y: plate.y },
+            size: { width: size.width * pixel, height: size.height * pixel },
+          },
+        ]),
+    );
+    const overview = zoom < filled * MARKER_ZOOM;
+    const drawn = arrows.flatMap((arrow) => {
+      const from = anchors.get(arrow.from)?.point;
+      const to = anchors.get(arrow.to)?.point;
+      if (!from || !to) return [];
+      const fill = lighten(fills.get(arrow.from) ?? theme.marker, theme.arrowTint);
+      const label = overview
+        ? undefined
+        : makePlate(arrow.label, { fill, border: theme.arrowOutline, text: theme.arrowText });
+      return [{ arrow, from, to, fill, label }];
+    });
+    const layouts = layoutArrows(
+      drawn.map(({ arrow, from, to, label }) => ({
+        from,
+        to,
+        fromPlate: showing.get(arrow.from),
+        toPlate: showing.get(arrow.to),
+        opposed: arrows.some((other) => other.from === arrow.to && other.to === arrow.from),
+        label: label && { width: label.size.width * pixel, height: label.size.height * pixel },
+      })),
+      [...showing.values()],
+      pixel,
+    );
+    layouts.forEach((layout, i) => {
+      const { fill, label } = drawn[i] ?? {};
       arrowLayer
-        .moveTo(arrow.shaft[0] ?? 0, arrow.shaft[1] ?? 0)
-        .lineTo(arrow.shaft[2] ?? 0, arrow.shaft[3] ?? 0)
-        .stroke({ width: ARROW.width / zoom, color: theme.arrow, cap: 'round' })
-        .poly(arrow.head)
-        .fill(theme.arrow);
-      // The label sits beside the shaft, in the arrow's colour, so that it reads as the arrow's.
-      const { plate, size } = makePlate(label, true);
-      const beside = besideArrow(start, end, (size.height / 2 + ARROW.labelGap) / zoom);
-      plate.position.set(beside.x, beside.y);
-      arrowLabelLayer.addChild(plate);
-    }
-    placePlates();
+        .poly(layout.body)
+        .fill(fill ?? theme.marker)
+        .stroke({ width: ARROW_OUTLINE * pixel, color: theme.arrowOutline, join: 'round' });
+      if (!label) return;
+      if (!layout.label) {
+        label.plate.destroy({ children: true });
+        return;
+      }
+      label.plate.position.set(layout.label.x, layout.label.y);
+      label.plate.scale.set(pixel);
+      arrowLabelLayer.addChild(label.plate);
+    });
+    changed = true;
   };
   // Everything drawn to a constant on-screen size follows the zoom once it settles.
   const fitToZoom = () => {
@@ -399,6 +436,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     setFills(next) {
       fills = next;
       drawFills();
+      drawArrows();
     },
     setOwnership(next) {
       ownership = next;
@@ -420,7 +458,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     setSelection(region) {
       selected = region;
       drawOverlays();
-      placePlates();
+      // The selected region's marker shows at any zoom, and arrows stop at the markers showing.
+      drawArrows();
     },
     setFocus(regions) {
       focus = regions;
@@ -495,4 +534,11 @@ function strokeLines(
     for (let i = 2; i + 1 < line.length; i += 2) target.lineTo(line[i] ?? 0, line[i + 1] ?? 0);
   }
   target.stroke({ width, color: colour, cap: 'round', join: 'round' });
+}
+
+/** A colour mixed with white by `share`, from 0 for the colour itself to 1 for white. */
+function lighten(colour: string, share: number): string {
+  const [red = 0, green = 0, blue = 0] = new Color(colour).toRgbArray();
+  const mix = (channel: number) => channel + (1 - channel) * share;
+  return new Color([mix(red), mix(green), mix(blue)]).toHex();
 }
