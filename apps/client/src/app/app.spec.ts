@@ -2,7 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { loadWorld } from '@strategist/core';
 import type { Topology } from '@strategist/map-render';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,15 +10,8 @@ import ru from '../../public/i18n/ru.json';
 import { App } from './app';
 import { CREATE_MAP_VIEW } from './map-host';
 import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
+import { TEST_WORLD } from './testing';
 import { WorldStore } from './world';
-
-const world = loadWorld(
-  { regions: [{ id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } }] },
-  {
-    countries: [{ id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' }],
-    ownership: { brittany: 'FRA' },
-  },
-);
 
 describe('App', () => {
   it('tells the player when the map renderer cannot start', async () => {
@@ -43,7 +35,7 @@ describe('App', () => {
     });
     const store = TestBed.inject(WorldStore);
     vi.spyOn(store, 'load').mockResolvedValue();
-    store.loaded.set({ world, topology: {} as Topology });
+    store.loaded.set({ world: TEST_WORLD, topology: {} as Topology });
 
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();

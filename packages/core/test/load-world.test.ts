@@ -16,6 +16,8 @@ const scenario: Scenario = {
     { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
   ],
   ownership: { brittany: 'FRA', bavaria: 'DEU' },
+  start: { year: 2020, quarter: 1 },
+  population: { brittany: 3_400_000, bavaria: 13_100_000 },
 };
 
 function issuesOf(mapInput: unknown, scenarioInput: unknown): readonly string[] {
@@ -35,6 +37,8 @@ describe('loadWorld', () => {
     expect(world.regions.get('brittany')?.names.ru).toBe('Бретань');
     expect(world.countries.get('DEU')?.color).toBe('#c9a227');
     expect(world.ownership.get('bavaria')).toBe('DEU');
+    expect(world.start).toEqual({ year: 2020, quarter: 1 });
+    expect(world.population.get('bavaria')).toBe(13_100_000);
     expect([world.regions.size, world.countries.size, world.ownership.size]).toEqual([2, 2, 2]);
   });
 
@@ -80,6 +84,46 @@ describe('loadWorld', () => {
     ]);
   });
 
+  it('rejects a region without a population', () => {
+    const missing = { ...scenario, population: { brittany: 3_400_000 } };
+
+    expect(issuesOf(map, missing)).toEqual([
+      'scenario.population: region "bavaria" has no population',
+    ]);
+  });
+
+  it('rejects a population of a region that is not on the map', () => {
+    const extra = { ...scenario, population: { ...scenario.population, atlantis: 1 } };
+
+    expect(issuesOf(map, extra)).toEqual([
+      'scenario.population.atlantis: region is not on the map',
+    ]);
+  });
+
+  it('rejects a population that is not a finite non-negative number', () => {
+    const population = { brittany: -1, bavaria: Number.POSITIVE_INFINITY };
+    const wrong = { ...scenario, population };
+
+    expect(issuesOf(map, wrong)).toEqual([
+      'scenario.population.brittany: expected a finite non-negative number, got -1',
+      'scenario.population.bavaria: expected a finite non-negative number, got Infinity',
+    ]);
+    expect(issuesOf(map, { ...scenario, population: { ...population, bavaria: 'many' } })).toEqual([
+      'scenario.population.brittany: expected a finite non-negative number, got -1',
+      'scenario.population.bavaria: expected a finite non-negative number, got "many"',
+    ]);
+  });
+
+  it('rejects an invalid start date', () => {
+    expect(issuesOf(map, { ...scenario, start: { year: 2020.5, quarter: 5 } })).toEqual([
+      'scenario.start.year: expected an integer, got 2020.5',
+      'scenario.start.quarter: expected 1, 2, 3 or 4, got 5',
+    ]);
+    expect(issuesOf(map, { ...scenario, start: '2020' })).toEqual([
+      'scenario.start: expected an object',
+    ]);
+  });
+
   it.each(SUPPORTED_LOCALES)('rejects a name missing in the "%s" locale', (locale) => {
     const [first, second] = map.regions;
     const regions = [{ ...first, names: { ...first?.names, [locale]: '' } }, second];
@@ -92,8 +136,10 @@ describe('loadWorld', () => {
   it('rejects malformed ids and colours', () => {
     const badMap = { regions: [{ ...map.regions[0], id: 'Brittany' }, map.regions[1]] };
     const badScenario = {
+      ...scenario,
       countries: [{ ...scenario.countries[0], id: 'fra', color: 'red' }, scenario.countries[1]],
       ownership: { Brittany: 'fra', bavaria: 'DEU' },
+      population: { Brittany: 3_400_000, bavaria: 13_100_000 },
     };
 
     expect(issuesOf(badMap, badScenario)).toEqual([
@@ -106,7 +152,7 @@ describe('loadWorld', () => {
   it('rejects input of the wrong shape', () => {
     expect(issuesOf(null, scenario)).toEqual(['map: expected an object']);
     expect(issuesOf({ regions: 'all' }, scenario)).toEqual(['map.regions: expected an array']);
-    expect(issuesOf(map, { countries: scenario.countries, ownership: [] })).toEqual([
+    expect(issuesOf(map, { ...scenario, ownership: [] })).toEqual([
       'scenario.ownership: expected an object',
     ]);
   });
