@@ -1,6 +1,14 @@
 import type { CountryId, RegionId } from '@strategist/core';
 import { Viewport } from 'pixi-viewport';
-import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js';
+import {
+  Application,
+  Container,
+  FederatedPointerEvent,
+  Graphics,
+  Text,
+  Ticker,
+  UPDATE_PRIORITY,
+} from 'pixi.js';
 
 import {
   borderLines,
@@ -77,7 +85,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const app = new Application();
   await app.init({
     background: theme.outside,
-    resizeTo: container,
+    width: container.clientWidth,
+    height: container.clientHeight,
+    // Frames are drawn on change only, below; the resize observer sizes the canvas.
+    autoStart: false,
     antialias: true,
     autoDensity: true,
     resolution: window.devicePixelRatio,
@@ -118,6 +129,17 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     markerLayer,
   );
 
+  // The map renders only when it changes, so an idle map costs no frames: that spares a phone's
+  // battery and the software renderer on CI. The viewport marks itself dirty when it moves.
+  let changed = true;
+  const renderIfChanged = () => {
+    if (!changed && !viewport.dirty) return;
+    app.render();
+    changed = false;
+    viewport.dirty = false;
+  };
+  Ticker.shared.add(renderIfChanged, undefined, UPDATE_PRIORITY.LOW);
+
   let hovered: RegionId | undefined;
   let selected: RegionId | undefined;
   let focus: ReadonlySet<RegionId> | undefined;
@@ -133,6 +155,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       fillShape(regionFills, shape, fills.get(shape.id) ?? theme.background);
     background.clear();
     for (const shape of backgroundShapes) fillShape(background, shape, theme.background);
+    changed = true;
   };
   const drawFocus = () => {
     dimLayer.clear();
@@ -140,6 +163,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     for (const shape of shapes) {
       if (!focus.has(shape.id)) fillShape(dimLayer, shape, { color: theme.dim, alpha: DIM_ALPHA });
     }
+    changed = true;
   };
   // Where the frame clipped land, its outline is a cut, not a coast.
   const linesOf = (next: ReadonlyMap<RegionId, CountryId>) => {
@@ -156,6 +180,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     for (const kind of ['coast', 'region', 'country'] as const) {
       strokeLines(lines[kind], borders[kind], LINE_WIDTH[kind] / scale(), colours[kind]);
     }
+    changed = true;
   };
   const drawHighlight = (
     target: Graphics,
@@ -177,6 +202,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const drawOverlays = () => {
     drawHighlight(hoverLayer, hovered, theme.hover, 0.3, false);
     drawHighlight(selectionLayer, selected, theme.selection, 0.15, true);
+    changed = true;
   };
 
   // A marker sits at its region's interior point; the room around that point decides when it fits.
@@ -200,6 +226,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         region === selected ||
         (!overview && room.width * zoom >= size.width && room.height * zoom >= size.height);
     }
+    changed = true;
   };
   const drawMarkers = () => {
     for (const plate of markerLayer.removeChildren()) plate.destroy({ children: true });
@@ -290,6 +317,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   // When the screen turns, a map the player has not zoomed fills the new screen again; a zoom
   // the player chose is kept.
   const resize = new ResizeObserver(() => {
+    // Resizing clears the canvas; the redraws below render it again.
+    app.renderer.resize(container.clientWidth, container.clientHeight);
     // Resizing keeps the top-left corner in place; the player expects the centre to stay.
     const centre = viewport.center;
     const untouched = Math.abs(scale() - filled) <= filled * 1e-3;
@@ -379,6 +408,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     destroy() {
       clearTimeout(redraw);
       resize.disconnect();
+      Ticker.shared.remove(renderIfChanged);
       app.destroy(true, { children: true });
     },
   };

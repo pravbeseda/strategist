@@ -1,6 +1,17 @@
+import { readFileSync } from 'node:fs';
+
 import { expect, test } from '@playwright/test';
 
 import { onScreen, openMap, pick } from './map-page.ts';
+
+const scenario = JSON.parse(
+  readFileSync(
+    new URL('../../../data/scenarios/europe-modern/scenario.json', import.meta.url),
+    'utf8',
+  ),
+) as { ownership: Record<string, string> };
+/** The countries Random chooses among, in its order. */
+const owners = [...new Set(Object.values(scenario.ownership))];
 
 test.beforeEach(async ({ page }) => {
   await openMap(page);
@@ -44,10 +55,13 @@ test('plays a country chosen at random', async ({ page }) => {
 
 test('brings a country chosen at random on screen', async ({ page }) => {
   const portugal = ['northern-portugal', 'beira', 'lisbon', 'alentejo'];
-  // Portugal is the 41st of the scenario's 51 countries; on a phone it starts off screen.
-  await page.evaluate(() => {
-    Math.random = () => 40.5 / 51;
-  });
+  // On a phone Portugal starts off screen.
+  await page.evaluate(
+    (chance) => {
+      Math.random = () => chance;
+    },
+    (owners.indexOf('PRT') + 0.5) / owners.length,
+  );
 
   await page.locator('app-country-picker').getByRole('button', { name: 'Random' }).click();
 

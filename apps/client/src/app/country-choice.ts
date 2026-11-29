@@ -22,11 +22,13 @@ export class CountryChoice {
     this.chosen.set(owner === undefined ? undefined : { country: owner, atRandom: false });
   }
 
-  /** Chooses one of the countries with equal chances, never the one already chosen. */
+  /**
+   * Chooses one of the countries that hold land, as a pick on the map can, with equal chances and
+   * never the one already chosen.
+   */
   pickRandom(): void {
-    const countries = [...(this.world.loaded()?.world.countries.keys() ?? [])].filter(
-      (country) => country !== this.country(),
-    );
+    const owners = new Set(this.world.loaded()?.world.ownership.values());
+    const countries = [...owners].filter((country) => country !== this.country());
     const country = countries[Math.floor(Math.random() * countries.length)];
     if (country !== undefined) this.chosen.set({ country, atRandom: true });
   }
