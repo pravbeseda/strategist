@@ -1,35 +1,26 @@
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
-import ru from '../../public/i18n/ru.json';
-import { PREFERENCE_STORAGE, Preferences, SYSTEM_PREFERENCES } from './preferences';
+import { GameStore } from './game';
+import { Preferences } from './preferences';
 import { RegionPanel } from './region-panel';
 import { SelectionStore } from './selection';
-import { TEST_WORLD } from './testing';
-import { WorldStore } from './world';
-import type { Topology } from '@strategist/map-render';
+import { loadTestWorld, TEST_PREFERENCES, TEST_TRANSLOCO } from './testing';
 
 async function render() {
   TestBed.configureTestingModule({
-    imports: [
-      RegionPanel,
-      TranslocoTestingModule.forRoot({
-        langs: { en, ru },
-        translocoConfig: { availableLangs: ['en', 'ru'], defaultLang: 'en' },
-      }),
-    ],
-    providers: [
-      { provide: SYSTEM_PREFERENCES, useValue: { language: 'en-GB', prefersDark: false } },
-      { provide: PREFERENCE_STORAGE, useValue: { get: () => null, set: () => undefined } },
-    ],
+    imports: [RegionPanel, TEST_TRANSLOCO],
+    providers: TEST_PREFERENCES,
   });
-  TestBed.inject(WorldStore).loaded.set({ world: TEST_WORLD, topology: {} as Topology });
+  loadTestWorld();
   const fixture = TestBed.createComponent(RegionPanel);
   await fixture.whenStable();
   return fixture;
 }
+
+const grouped = (language: string, people: number) =>
+  new Intl.NumberFormat(language).format(people);
 
 describe('RegionPanel', () => {
   it('asks to pick a region while nothing is selected', async () => {
@@ -38,7 +29,7 @@ describe('RegionPanel', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(en.panel.hint);
   });
 
-  it('shows the selected region and its country in the chosen language', async () => {
+  it('shows the selected region, its country and its population in the chosen language', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
@@ -46,10 +37,26 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
     expect(element.textContent).toContain('Brittany');
     expect(element.textContent).toContain('France');
+    expect(element.textContent).toContain(grouped('en', 3_400_000));
 
     TestBed.inject(Preferences).setLanguage('ru');
     await fixture.whenStable();
     expect(element.textContent).toContain('Бретань');
     expect(element.textContent).toContain('Франция');
+    expect(element.textContent).toContain(grouped('ru', 3_400_000));
+  });
+
+  it('updates the population after a turn', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    TestBed.inject(SelectionStore).selected.set('brittany');
+    const game = TestBed.inject(GameStore);
+
+    game.endTurn();
+    await fixture.whenStable();
+
+    const people = Math.round(game.state()?.population['brittany'] ?? 0);
+    expect(people).toBeGreaterThan(3_400_000);
+    expect(element.textContent).toContain(grouped('en', people));
   });
 });

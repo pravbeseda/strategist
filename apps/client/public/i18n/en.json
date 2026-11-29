@@ -5,12 +5,17 @@
     "mapUnavailable": "The map cannot be shown on this device."
   },
   "panel": {
-    "hint": "Select a region on the map"
+    "hint": "Select a region on the map",
+    "population": "Population: {{people}}"
   },
   "settings": {
     "language": "Language",
     "theme": "Theme",
     "light": "Light theme",
     "dark": "Dark theme"
+  },
+  "turn": {
+    "number": "Turn {{turn}}",
+    "next": "Next turn"
   }
 }

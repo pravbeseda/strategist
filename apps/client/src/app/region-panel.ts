@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
+import { GameStore } from './game';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
 import { WorldStore } from './world';
@@ -15,6 +16,9 @@ import { WorldStore } from './world';
       <p class="country">
         <span class="swatch" [style.background]="details.colour"></span>{{ details.country }}
       </p>
+      @if (details.population; as people) {
+        <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
+      }
     } @else {
       <p class="hint">{{ 'panel.hint' | transloco }}</p>
     }
@@ -49,6 +53,10 @@ import { WorldStore } from './world';
       border-radius: 2px;
       border: 1px solid var(--border);
     }
+    .population {
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
     .hint {
       color: var(--muted);
     }
@@ -59,6 +67,7 @@ export class RegionPanel {
   private readonly world = inject(WorldStore);
   private readonly selection = inject(SelectionStore);
   private readonly preferences = inject(Preferences);
+  private readonly game = inject(GameStore);
 
   protected readonly details = computed(() => {
     const loaded = this.world.loaded();
@@ -69,10 +78,15 @@ export class RegionPanel {
     const country = owner === undefined ? undefined : loaded.world.countries.get(owner);
     if (!region || !country) return undefined;
     const language = this.preferences.language();
+    const people = this.game.state()?.population[id];
     return {
       region: region.names[language],
       country: country.names[language],
       colour: country.color,
+      population:
+        people === undefined
+          ? undefined
+          : new Intl.NumberFormat(language).format(Math.round(people)),
     };
   });
 }

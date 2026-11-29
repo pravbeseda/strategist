@@ -55,3 +55,17 @@ test('switches the language and the theme', async ({ page, isMobile }) => {
   // The switch restyles the one map instead of creating another.
   await expect(page.locator('app-map-host canvas')).toHaveCount(1);
 });
+
+test('ends a turn and grows the population', async ({ page, isMobile }) => {
+  await pick(page, 'bohemia', isMobile);
+  const population = page.locator('app-region-panel .population');
+  const people = async () => Number((await population.textContent())?.replace(/\D/g, ''));
+  const before = await people();
+  const turnBar = page.locator('app-turn-bar');
+  await expect(turnBar).toContainText('Turn 1');
+
+  await turnBar.getByRole('button', { name: 'Next turn' }).click();
+
+  await expect(turnBar).toContainText('Turn 2');
+  expect(await people()).toBeGreaterThan(before);
+});
