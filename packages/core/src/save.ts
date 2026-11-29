@@ -17,12 +17,13 @@ export function toSave(state: GameState): SavedGame {
 
 /**
  * The game a stored save holds, or `undefined` when it does not fit: another version, or another
- * set of regions than the world's, or values no game can have. Saves come from outside the code.
+ * set of regions than the world's, or values no game can have or keep. Saves come from outside the
+ * code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
   const { turn, population } = saved;
-  if (typeof turn !== 'number' || !Number.isInteger(turn) || turn < 1) return undefined;
+  if (typeof turn !== 'number' || !Number.isSafeInteger(turn) || turn < 1) return undefined;
   if (!isRecord(population)) return undefined;
   const regions = Object.keys(population);
   const fits =
@@ -32,8 +33,9 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
       return (
         world.regions.has(region) &&
         typeof people === 'number' &&
-        Number.isFinite(people) &&
-        people >= 0
+        people >= 0 &&
+        // Past the safe integers growth would soon overflow to Infinity, which JSON cannot store.
+        people <= Number.MAX_SAFE_INTEGER
       );
     });
   return fits ? { turn, population: population as Readonly<Record<RegionId, number>> } : undefined;

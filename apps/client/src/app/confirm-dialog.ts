@@ -75,7 +75,10 @@ export class ConfirmDialog {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   open(): void {
-    this.dialog().nativeElement.showModal();
+    const dialog = this.dialog().nativeElement;
+    // An Escape keeps the last answer in WebKit, as the specification says; clear it per question.
+    dialog.returnValue = '';
+    dialog.showModal();
   }
 
   protected closed(returnValue: string): void {

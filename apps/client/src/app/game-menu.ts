@@ -21,7 +21,9 @@ import { GameStore } from './game';
     </button>
     @if (open()) {
       <div id="game-menu" class="items">
-        <button type="button" (click)="askNewGame()">{{ 'menu.newGame' | transloco }}</button>
+        <button type="button" [disabled]="!game.state()" (click)="askNewGame()">
+          {{ 'menu.newGame' | transloco }}
+        </button>
       </div>
     }
     <app-confirm-dialog
@@ -59,6 +61,10 @@ import { GameStore } from './game';
       display: flex;
       flex-direction: column;
       overflow: hidden;
+    }
+    .items button:disabled {
+      color: var(--muted);
+      cursor: default;
     }
     .items button {
       padding: 0 16px;

@@ -1,8 +1,10 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { newGame, SAVE_VERSION, toSave } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { GameStore } from './game';
+import { GAME_STORAGE } from './game-storage';
 import { loadTestWorld, MemoryGameStorage, TEST_DEVICE, TEST_WORLD } from './testing';
 
 async function start(saved?: unknown) {
@@ -45,13 +47,44 @@ describe('GameStore', () => {
     expect(game.droppedSave()).toBe(false);
   });
 
+  it('keeps the saves in order when the storage is slow', async () => {
+    const writes: number[] = [];
+    TestBed.configureTestingModule({ providers: TEST_DEVICE });
+    TestBed.overrideProvider(GAME_STORAGE, {
+      useValue: {
+        load: () => Promise.resolve(undefined),
+        // The second turn's save is the slowest.
+        save: ({ turn }: { turn: number }) =>
+          new Promise<void>((resolve) =>
+            setTimeout(
+              () => {
+                writes.push(turn);
+                resolve();
+              },
+              turn === 2 ? 20 : 0,
+            ),
+          ),
+      },
+    });
+    const game = TestBed.inject(GameStore);
+    await loadTestWorld();
+
+    game.endTurn();
+    game.endTurn();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(writes).toEqual([1, 2, 3]);
+  });
+
   it('saves every turn and every new game', async () => {
     const { game, storage } = await start();
 
     game.endTurn();
+    await TestBed.inject(ApplicationRef).whenStable();
     expect((storage.saved as { turn: number }).turn).toBe(2);
 
     game.newGame();
+    await TestBed.inject(ApplicationRef).whenStable();
     expect(game.state()?.turn).toBe(1);
     expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD)));
   });

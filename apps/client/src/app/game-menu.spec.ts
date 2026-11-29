@@ -6,13 +6,15 @@ import { GameMenu } from './game-menu';
 import { GameStore } from './game';
 import { loadTestWorld, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
-async function render() {
+async function render({ started = true } = {}) {
   stubDialogs();
   TestBed.configureTestingModule({ imports: [GameMenu, TEST_TRANSLOCO], providers: TEST_DEVICE });
-  await loadTestWorld();
   const game = TestBed.inject(GameStore);
-  game.endTurn();
-  game.endTurn();
+  if (started) {
+    await loadTestWorld();
+    game.endTurn();
+    game.endTurn();
+  }
   const fixture = TestBed.createComponent(GameMenu);
   await fixture.whenStable();
   const element = fixture.nativeElement as HTMLElement;
@@ -23,6 +25,7 @@ async function render() {
     if (!button) throw new Error(`no button "${text}"`);
     button.click();
     await fixture.whenStable();
+    return button;
   };
   return { element, game, click, dialog: () => element.querySelector('dialog') };
 }
@@ -46,6 +49,30 @@ describe('GameMenu', () => {
 
     await click(en.newGame.cancel);
     expect(dialog()?.open).toBe(false);
+    expect(game.state()?.turn).toBe(3);
+  });
+
+  it('offers a new game only once the game has started', async () => {
+    const { click } = await render({ started: false });
+
+    await click(en.menu.open);
+    const newGame = await click(en.menu.newGame);
+
+    expect(newGame.disabled).toBe(true);
+  });
+
+  it('keeps the game on Escape after an earlier new game was confirmed', async () => {
+    const { game, click, dialog } = await render();
+    await click(en.menu.open);
+    await click(en.menu.newGame);
+    await click(en.newGame.confirm);
+    game.endTurn();
+    game.endTurn();
+
+    await click(en.menu.open);
+    await click(en.menu.newGame);
+    dialog()?.close();
+
     expect(game.state()?.turn).toBe(3);
   });
 

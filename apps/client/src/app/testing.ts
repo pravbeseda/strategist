@@ -59,14 +59,17 @@ export async function loadTestWorld(): Promise<void> {
   await TestBed.inject(ApplicationRef).whenStable();
 }
 
-/** jsdom has no `<dialog>` behaviour; this stands in for just enough of it. */
+/**
+ * jsdom has no `<dialog>` behaviour; this stands in for just enough of it. As the specification
+ * says, and as WebKit does, `close()` without a value (an Escape) keeps the last `returnValue`.
+ */
 export function stubDialogs(): void {
   const dialog = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
   dialog.showModal ??= function (this: HTMLDialogElement) {
     this.open = true;
   };
   dialog.close ??= function (this: HTMLDialogElement, returnValue?: string) {
-    this.returnValue = returnValue ?? '';
+    if (returnValue !== undefined) this.returnValue = returnValue;
     this.open = false;
     this.dispatchEvent(new Event('close'));
   };

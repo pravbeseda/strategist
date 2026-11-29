@@ -40,6 +40,11 @@ describe('toSave and fromSave', () => {
       { ...save, population: { ...save.population, bavaria: null } },
     ],
     ['turn 0', { ...save, turn: 0 }],
+    ['a turn past the safe integers', { ...save, turn: Number.MAX_SAFE_INTEGER + 1 }],
+    [
+      'a population past the safe integers',
+      { ...save, population: { ...save.population, bavaria: Number.MAX_VALUE } },
+    ],
     ['a fractional turn', { ...save, turn: 1.5 }],
     ['no population', { version: SAVE_VERSION, turn: 3 }],
     ['not an object', 'turn 3'],
