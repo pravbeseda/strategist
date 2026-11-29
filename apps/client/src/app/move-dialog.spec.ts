@@ -42,7 +42,9 @@ describe('MoveDialog', () => {
     });
 
     expect(dialog()?.open).toBe(true);
-    expect(dialog()?.textContent).toContain('Normandy');
+    const title = document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '');
+    expect(title?.textContent).toBe('Send soldiers to Normandy');
+    expect(document.activeElement?.textContent.trim()).toBe(en.move.send);
     expect([slider()?.min, slider()?.max, slider()?.value]).toEqual(['1', '13599', '6800']);
   });
 

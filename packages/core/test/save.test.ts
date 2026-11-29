@@ -78,6 +78,10 @@ describe('toSave and fromSave', () => {
     ['a region without an army', { ...save, army: { brittany: 6_800, normandy: 13_200 } }],
     ['a negative army', { ...save, army: { ...save.army, bavaria: -1 } }],
     ['a fraction of a soldier', { ...save, army: { ...save.army, bavaria: 0.5 } }],
+    [
+      'more soldiers in all than the safe integers hold',
+      { ...save, army: { ...save.army, normandy: Number.MAX_SAFE_INTEGER } },
+    ],
     ['no orders', { ...save, orders: undefined }],
     ['an order of a region not on the map', { ...save, orders: [{ ...order, to: 'atlantis' }] }],
     [

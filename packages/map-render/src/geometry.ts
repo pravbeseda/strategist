@@ -182,7 +182,8 @@ export function interiorPoint(shape: RegionShape): Point {
 
 /**
  * The shaft and head of an arrow from one point to another, leaving `gap` free at both ends for
- * what stands there; close points give up the gaps first. `undefined` when the points coincide.
+ * what stands there; close points give up the gaps first, and the head takes at most half the
+ * length, so it points at the target however short the route. `undefined` for one point.
  */
 export function arrowBetween(
   from: Point,
@@ -194,10 +195,11 @@ export function arrowBetween(
   if (length === 0) return undefined;
   const ux = (to.x - from.x) / length;
   const uy = (to.y - from.y) / length;
-  const room = Math.max(0, Math.min(gap, (length - head) / 2));
+  const headLength = Math.min(head, length / 2);
+  const room = Math.min(gap, (length - headLength) / 2);
   const tip = { x: to.x - ux * room, y: to.y - uy * room };
-  const base = { x: tip.x - ux * head, y: tip.y - uy * head };
-  const half = head / 2;
+  const base = { x: tip.x - ux * headLength, y: tip.y - uy * headLength };
+  const half = headLength / 2;
   return {
     shaft: [from.x + ux * room, from.y + uy * room, base.x, base.y],
     head: [
@@ -211,15 +213,14 @@ export function arrowBetween(
   };
 }
 
-/** A point `distance` from the middle of an arrow, across it: above it, or right of an upright one. */
+/**
+ * A point `distance` from the middle of an arrow, on its left as it points, so that the labels of
+ * opposite arrows between two points land on opposite sides.
+ */
 export function besideArrow(from: Point, to: Point, distance: number): Point {
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-  let nx = -(to.y - from.y) / length;
-  let ny = (to.x - from.x) / length;
-  if (ny > 0 || (ny === 0 && nx < 0)) {
-    nx = -nx;
-    ny = -ny;
-  }
+  const nx = (to.y - from.y) / length;
+  const ny = -(to.x - from.x) / length;
   return { x: (from.x + to.x) / 2 + nx * distance, y: (from.y + to.y) / 2 + ny * distance };
 }
 

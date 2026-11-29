@@ -197,19 +197,25 @@ describe('arrowBetween', () => {
   });
 
   it('gives up the gaps first when the points are close', () => {
-    expect(arrowBetween({ x: 0, y: 0 }, { x: 0, y: 3 }, 1, 2)?.shaft).toEqual([0, 0.5, 0, 0.5]);
+    expect(arrowBetween({ x: 0, y: 0 }, { x: 0, y: 4 }, 1.5, 2)?.shaft).toEqual([0, 1, 0, 1]);
     expect(arrowBetween({ x: 0, y: 0 }, { x: 0, y: 0 }, 1, 2)).toBeUndefined();
+  });
+
+  it('still points at the target when the points are closer than a head', () => {
+    const arrow = arrowBetween({ x: 0, y: 0 }, { x: 1, y: 0 }, 1, 2);
+
+    expect(arrow).toEqual({ shaft: [0.25, 0, 0.25, 0], head: [0.75, 0, 0.25, -0.25, 0.25, 0.25] });
   });
 });
 
 describe('besideArrow', () => {
-  it('puts a label beside the middle of an arrow, on its upper side', () => {
+  it('puts a label beside the middle of an arrow, on its left as it points', () => {
     expect(besideArrow({ x: 0, y: 0 }, { x: 10, y: 0 }, 2)).toEqual({ x: 5, y: -2 });
-    expect(besideArrow({ x: 10, y: 0 }, { x: 0, y: 0 }, 2)).toEqual({ x: 5, y: -2 });
+    expect(besideArrow({ x: 0, y: 0 }, { x: 0, y: 10 }, 2)).toEqual({ x: 2, y: 5 });
   });
 
-  it('puts it to the right of an upright arrow', () => {
-    expect(besideArrow({ x: 0, y: 0 }, { x: 0, y: 10 }, 2)).toEqual({ x: 2, y: 5 });
-    expect(besideArrow({ x: 0, y: 10 }, { x: 0, y: 0 }, 2)).toEqual({ x: 2, y: 5 });
+  it('puts the labels of opposite arrows on opposite sides', () => {
+    expect(besideArrow({ x: 10, y: 0 }, { x: 0, y: 0 }, 2)).toEqual({ x: 5, y: 2 });
+    expect(besideArrow({ x: 0, y: 10 }, { x: 0, y: 0 }, 2)).toEqual({ x: -2, y: 5 });
   });
 });

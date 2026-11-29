@@ -48,7 +48,12 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     (soldiers) => Number.isSafeInteger(soldiers) && soldiers >= 0,
   );
   const orders = readOrders(world, country, saved['orders']);
-  return population && army && orders ? { turn, country, population, army, orders } : undefined;
+  if (!population || !army || !orders) return undefined;
+  // Soldiers only move between regions, so a safe total keeps every later garrison safe too.
+  const soldiers =
+    Object.values(army).reduce((sum, garrison) => sum + garrison, 0) +
+    orders.reduce((sum, { size }) => sum + size, 0);
+  return Number.isSafeInteger(soldiers) ? { turn, country, population, army, orders } : undefined;
 }
 
 /** A number for exactly every region of the world, each passing `fits`. */

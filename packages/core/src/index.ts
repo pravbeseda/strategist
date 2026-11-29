@@ -3,7 +3,6 @@ export {
   cancelOrder,
   endTurn,
   giveOrder,
-  isOrderRoute,
   newGame,
   orderTargets,
   TURNS_PER_YEAR,

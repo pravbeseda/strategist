@@ -1,4 +1,14 @@
-import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { GameStore } from './game';
@@ -11,9 +21,9 @@ import { WorldStore } from './world';
   selector: 'app-move-dialog',
   imports: [TranslocoPipe],
   template: `
-    <dialog #dialog (close)="closed(dialog.returnValue)">
+    <dialog #dialog aria-labelledby="move-title" (close)="closed(dialog.returnValue)">
       @if (details(); as details) {
-        <h2>{{ 'move.title' | transloco: { region: details.target } }}</h2>
+        <h2 id="move-title">{{ 'move.title' | transloco: { region: details.target } }}</h2>
         <label class="size">
           <input
             type="range"
@@ -31,7 +41,7 @@ import { WorldStore } from './world';
           <button type="button" (click)="dialog.close('cancel')">
             {{ 'move.cancel' | transloco }}
           </button>
-          <button type="button" class="confirm" autofocus (click)="dialog.close('send')">
+          <button #send type="button" class="confirm" (click)="dialog.close('send')">
             {{ 'move.send' | transloco }}
           </button>
         </div>
@@ -59,6 +69,8 @@ export class MoveDialog {
   private readonly world = inject(WorldStore);
   private readonly preferences = inject(Preferences);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly sendButton = viewChild<ElementRef<HTMLButtonElement>>('send');
+  private readonly injector = inject(Injector);
 
   protected readonly size = signal(1);
   protected readonly details = computed(() => {
@@ -80,6 +92,8 @@ export class MoveDialog {
       // An Escape keeps the last answer in WebKit, as the specification says; clear it per order.
       dialog.returnValue = '';
       dialog.showModal();
+      // The content renders after the dialog opens, too late for `autofocus`.
+      afterNextRender(() => this.sendButton()?.nativeElement.focus(), { injector: this.injector });
     });
   }
 

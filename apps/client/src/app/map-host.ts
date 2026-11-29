@@ -78,7 +78,6 @@ export class MapHost {
   private readonly mapTheme = computed(() =>
     this.preferences.theme() === 'dark' ? DARK_THEME : LIGHT_THEME,
   );
-  /** Every region's army, abbreviated: the panel shows the exact number. */
   private readonly compact = computed(
     () => new Intl.NumberFormat(this.preferences.language(), { notation: 'compact' }),
   );
