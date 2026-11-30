@@ -4,7 +4,6 @@ import { newGame, toSave } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
-import { SelectionStore } from './selection';
 import {
   loadTestWorld,
   MemoryGameStorage,
@@ -42,21 +41,6 @@ describe('TurnBar', () => {
     await fixture.whenStable();
 
     expect(element.textContent).toContain('Turn 2');
-  });
-
-  it("shows the player's country as a swatch of its colour that highlights it on the map", async () => {
-    const fixture = await render();
-    const country = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.country');
-    expect(country?.getAttribute('aria-label')).toBe('Your country: France');
-    expect(country?.querySelector<HTMLElement>('.swatch')?.style.background).toBe(
-      'rgb(127, 168, 209)',
-    );
-
-    country?.click();
-    await fixture.whenStable();
-
-    expect(TestBed.inject(SelectionStore).countryShown()).toBe(true);
-    expect(country?.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('speaks the chosen language', async () => {

@@ -10,6 +10,13 @@ export const TURNS_PER_YEAR = 4;
 // the first turn.
 export const ANNUAL_GROWTH = 0.005;
 
+const TURN_GROWTH = (1 + ANNUAL_GROWTH) ** (1 / TURNS_PER_YEAR);
+
+/** The people a turn adds to a population. */
+export function growthPerTurn(population: number): number {
+  return population * (TURN_GROWTH - 1);
+}
+
 /** A fight for `region` between the detachment of `attacker` and the garrison of `defender`. */
 export interface Battle {
   readonly region: RegionId;
@@ -96,7 +103,6 @@ export function endTurn(state: GameState, world: World): Turn {
     slice.items.forEach(run);
   }
 
-  const growth = (1 + ANNUAL_GROWTH) ** (1 / TURNS_PER_YEAR);
   return {
     state: {
       ...state,
@@ -105,7 +111,7 @@ export function endTurn(state: GameState, world: World): Turn {
       seed,
       ownership,
       population: Object.fromEntries(
-        Object.entries(state.population).map(([region, people]) => [region, people * growth]),
+        Object.entries(state.population).map(([region, people]) => [region, people * TURN_GROWTH]),
       ),
       army,
       orders: [],

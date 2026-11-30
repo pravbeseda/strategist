@@ -1,0 +1,103 @@
+import { Component, ElementRef, inject, viewChild } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { SUPPORTED_LOCALES } from '@strategist/core';
+
+import { Preferences } from './preferences';
+import type { Theme } from './preferences';
+
+/** The settings, opened from the menu: the language and the theme switchers; Esc closes it. */
+@Component({
+  selector: 'app-settings-dialog',
+  imports: [TranslocoPipe],
+  template: `
+    <dialog #dialog aria-labelledby="settings-title">
+      <h2 id="settings-title">{{ 'settings.title' | transloco }}</h2>
+      <div class="setting">
+        <span id="settings-language">{{ 'settings.language' | transloco }}</span>
+        <div class="group" role="group" aria-labelledby="settings-language">
+          @for (language of languages; track language) {
+            <button
+              type="button"
+              [attr.data-language]="language"
+              [attr.aria-pressed]="preferences.language() === language"
+              (click)="preferences.setLanguage(language)"
+            >
+              {{ language.toUpperCase() }}
+            </button>
+          }
+        </div>
+      </div>
+      <div class="setting">
+        <span id="settings-theme">{{ 'settings.theme' | transloco }}</span>
+        <div class="group" role="group" aria-labelledby="settings-theme">
+          @for (theme of themes; track theme.id) {
+            <button
+              type="button"
+              [attr.data-theme-choice]="theme.id"
+              [attr.aria-pressed]="preferences.theme() === theme.id"
+              [attr.aria-label]="theme.label | transloco"
+              [attr.title]="theme.label | transloco"
+              (click)="preferences.setTheme(theme.id)"
+            >
+              {{ theme.icon }}
+            </button>
+          }
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" autofocus (click)="dialog.close()">
+          {{ 'settings.close' | transloco }}
+        </button>
+      </div>
+    </dialog>
+  `,
+  styleUrl: './dialog.css',
+  styles: `
+    dialog h2 {
+      margin-bottom: 12px;
+    }
+    .setting {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    .group {
+      display: flex;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .group button {
+      min-width: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      color: var(--muted);
+    }
+    .group button[aria-pressed='true'] {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+    .group button:focus-visible {
+      outline-offset: -2px;
+    }
+    .actions {
+      margin-top: 16px;
+    }
+  `,
+})
+export class SettingsDialog {
+  protected readonly preferences = inject(Preferences);
+  protected readonly languages = SUPPORTED_LOCALES;
+  protected readonly themes: readonly { id: Theme; icon: string; label: string }[] = [
+    { id: 'light', icon: '☀', label: 'settings.light' },
+    { id: 'dark', icon: '☾', label: 'settings.dark' },
+  ];
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  open(): void {
+    this.dialog().nativeElement.showModal();
+  }
+}

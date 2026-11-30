@@ -6,6 +6,7 @@ import {
   expectCanvas,
   onScreen,
   openMap,
+  openSettings,
   pick,
   playCzechoslovakia,
   visibleMarkers,
@@ -62,12 +63,13 @@ test('shows the armies of regions with room once the map is zoomed in', async ({
   expect(await visibleMarkers(page)).not.toContain('faroe-islands');
 });
 
-test("highlights the player's country from the turn bar, wherever the map is", async ({
+test("highlights the player's country from the menu, wherever the map is", async ({
   page,
   isMobile,
 }) => {
   test.skip(isMobile, 'the wheel zooms with a mouse only, and Playwright has no pinch');
-  const country = page.locator('app-turn-bar .country');
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const showCountry = page.getByRole('button', { name: 'My country on the map' });
   const czechoslovakia = [
     'bohemia',
     'moravia',
@@ -81,13 +83,38 @@ test("highlights the player's country from the turn bar, wherever the map is", a
   for (let step = 0; step < 5; step++) await page.mouse.wheel(0, -300);
   expect(await onScreen(page, czechoslovakia)).toBe(false);
 
-  await country.click();
+  await menu.click();
+  await showCountry.click();
 
-  await expect(country).toHaveAttribute('aria-pressed', 'true');
+  await expect(showCountry).toBeHidden();
   expect(await onScreen(page, czechoslovakia)).toBe(true);
+  await menu.click();
+  await expect(showCountry).toHaveAttribute('aria-pressed', 'true');
+  await menu.click();
 
   await pick(page, 'bohemia', isMobile);
-  await expect(country).toHaveAttribute('aria-pressed', 'false');
+  await menu.click();
+  await expect(showCountry).toHaveAttribute('aria-pressed', 'false');
+});
+
+test("lists the country's soldiers by region in the army card", async ({ page, isMobile }) => {
+  const card = page.locator('app-country-bar .details');
+  await pick(page, 'bohemia', isMobile);
+  const garrison = (await page.locator('app-region-panel .army').textContent())?.replace(
+    'Army: ',
+    '',
+  );
+
+  await page
+    .locator('app-country-bar')
+    .getByRole('button', { name: /^Army: / })
+    .click();
+
+  await expect(card.locator('.region')).toHaveCount(5);
+  await expect(card.locator('.region', { hasText: 'Bohemia' })).toContainText(garrison ?? '-');
+
+  await pick(page, 'moravia', isMobile);
+  await expect(card).toBeHidden();
 });
 
 test('draws the map again once the browser restores its lost graphics', async ({ page }) => {
@@ -200,7 +227,7 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
   await nextTurn.click();
   await expect(report).toContainText('Attack on Saxony repelled');
-  // The open ☰ menu lies over the report, its items within reach.
+  // The open menu lies over the report, its items within reach.
   const menu = page.locator('app-game-menu');
   await menu.getByRole('button', { name: 'Menu' }).click();
   await menu.getByRole('button', { name: 'New game' }).click({ trial: true });
@@ -215,17 +242,21 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(report).toContainText('Bohemia lost to Germany');
 });
 
-test('switches the language and the theme', async ({ page, isMobile }) => {
+test('switches the language and the theme in the settings', async ({ page, isMobile }) => {
   await pick(page, 'bohemia', isMobile);
+  const settings = await openSettings(page);
 
-  await page.locator('[data-language="ru"]').click();
+  await settings.locator('[data-language="ru"]').click();
   await expect(page.locator('app-region-panel')).toContainText('Богемия');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
 
-  await page.locator('[data-theme-choice="dark"]').click();
+  await settings.locator('[data-theme-choice="dark"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   // The switch restyles the one map instead of creating another.
   await expect(page.locator('app-map-host canvas')).toHaveCount(1);
+
+  await settings.getByRole('button', { name: 'Закрыть' }).click();
+  await expect(settings).toBeHidden();
 });
 
 test('ends a turn and grows the population', async ({ page, isMobile }) => {
@@ -267,7 +298,9 @@ test.describe('on a narrow phone', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
   test('keeps the region panel whole and clear of the turn bar', async ({ page, isMobile }) => {
-    await page.locator('[data-language="ru"]').click();
+    const settings = await openSettings(page);
+    await settings.locator('[data-language="ru"]').click();
+    await settings.getByRole('button', { name: 'Закрыть' }).click();
     await pick(page, 'bohemia', isMobile);
     const panel = page.locator('app-region-panel');
     await expect(panel).toContainText('Чехословакия');
@@ -283,6 +316,23 @@ test.describe('on a narrow phone', () => {
     const overlap =
       a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
     expect(overlap).toBe(false);
+  });
+
+  test('keeps the country bar and its card 12 px clear of the screen edges', async ({ page }) => {
+    const settings = await openSettings(page);
+    await settings.locator('[data-language="ru"]').click();
+    await settings.getByRole('button', { name: 'Закрыть' }).click();
+    const bar = page.locator('app-country-bar');
+
+    await bar.getByRole('button', { name: /^Население: / }).click();
+
+    const card = bar.locator('.details');
+    await expect(card).toContainText('По регионам');
+    for (const box of await Promise.all([bar.locator('.bar').boundingBox(), card.boundingBox()])) {
+      if (!box) throw new Error('the bar or its card is not on screen');
+      expect(box.x).toBeGreaterThanOrEqual(12);
+      expect(box.x + box.width).toBeLessThanOrEqual(320 - 12);
+    }
   });
 
   test('keeps the turn report 12 px clear of the screen edges', async ({ page, isMobile }) => {
@@ -340,10 +390,10 @@ test('hovers no region under the controls above the map', async ({ page, isMobil
   await page.mouse.move(point.x, point.y);
   await expect.poll(hovered).toBe('bohemia');
 
-  // The language switch in the top-right corner lies over land.
-  const button = await page.locator('[data-language="en"]').boundingBox();
-  if (!button) throw new Error('the language switch is not on screen');
-  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+  // The turn bar in the bottom-right corner lies over land.
+  const bar = await page.locator('app-turn-bar').boundingBox();
+  if (!bar) throw new Error('the turn bar is not on screen');
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
 
   await expect.poll(hovered).toBeUndefined();
 });
