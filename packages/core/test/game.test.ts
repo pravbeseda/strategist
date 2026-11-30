@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ANNUAL_GROWTH,
+  availableSoldiers,
   cancelOrder,
   endTurn,
   giveOrder,
   loadWorld,
   newGame,
+  orderedOut,
   orderTargets,
   TURNS_PER_YEAR,
 } from '../src/index.ts';
@@ -169,11 +171,19 @@ describe('battles in endTurn', () => {
     expect(next.army.bavaria).toBe(0);
   });
 
-  it('makes every detachment sent into a region fight as one', () => {
+  it('lets a second attack fight what the first left', () => {
     const next = endTurn(attack(attack(armed(30_000), 'normandy', 30_000), 'alsace', 30_000));
 
     expect(next.ownership.bavaria).toBe('FRA');
     expect(next.army.bavaria).toBe(7_600);
+  });
+
+  it('turns an attack on a region an earlier order captured into a reinforcement', () => {
+    const next = endTurn(attack(attack(armed(60_000), 'normandy', 60_000), 'alsace', 30_000));
+
+    expect(next.ownership.bavaria).toBe('FRA');
+    expect(next.army.bavaria).toBe(37_600);
+    expect(next.army.alsace).toBe(0);
   });
 
   it('lets a captured region send orders from the next turn', () => {
@@ -196,25 +206,57 @@ describe('orderTargets', () => {
     expect(orderTargets(start, world, 'corsica')).toEqual([]);
     expect(orderTargets(start, world, 'bavaria')).toEqual([]);
   });
+
+  it('lists none once the whole garrison is ordered out', () => {
+    const ordered = giveOrder(start, world, { from: 'brittany', to: 'normandy', size: 13_600 });
+
+    expect(orderTargets(ordered, world, 'brittany')).toEqual([]);
+  });
+});
+
+describe('orderedOut and availableSoldiers', () => {
+  it("counts the soldiers of a region's orders", () => {
+    const start = newGame(world, 'FRA');
+    const ordered = giveOrder(start, world, { from: 'brittany', to: 'normandy', size: 6_800 });
+
+    expect(orderedOut(ordered, 'brittany')).toBe(6_800);
+    expect(orderedOut(ordered, 'normandy')).toBe(0);
+  });
+
+  it('leaves the rest of the garrison available for further orders', () => {
+    const start = newGame(world, 'FRA');
+    const ordered = giveOrder(start, world, { from: 'brittany', to: 'normandy', size: 6_800 });
+
+    expect(availableSoldiers(ordered, 'brittany')).toBe(6_800);
+    expect(availableSoldiers(ordered, 'normandy')).toBe(0);
+  });
 });
 
 describe('giveOrder', () => {
   const start = newGame(world, 'FRA');
   const order = { from: 'brittany', to: 'normandy', size: 6_800 };
 
-  it('takes the detachment from the garrison at once and sends it on the march', () => {
+  it('keeps the detachment in its garrison until the turn ends', () => {
     const next = giveOrder(start, world, order);
 
-    expect(next.army.brittany).toBe(6_800);
+    expect(next.army.brittany).toBe(13_600);
     expect(next.orders).toEqual([order]);
-    expect(start.army.brittany).toBe(13_600);
   });
 
-  it('merges a detachment into the one already marching to the same target', () => {
-    const next = giveOrder(giveOrder(start, world, order), world, { ...order, size: 100 });
+  it('merges a detachment into the order on the same route, in its place in the queue', () => {
+    const attack = { from: 'alsace', to: 'bavaria', size: 1_000 };
+    const queued = giveOrder(giveOrder(start, world, order), world, attack);
 
-    expect(next.army.brittany).toBe(6_700);
-    expect(next.orders).toEqual([{ ...order, size: 6_900 }]);
+    const next = giveOrder(queued, world, { ...order, size: 100 });
+
+    expect(next.army.brittany).toBe(13_600);
+    expect(next.orders).toEqual([{ ...order, size: 6_900 }, attack]);
+  });
+
+  it('refuses more soldiers than the garrison less its orders', () => {
+    const ordered = giveOrder(start, world, order);
+
+    expect(() => giveOrder(ordered, world, { ...order, size: 6_801 })).toThrow(RangeError);
   });
 
   it.each([
@@ -230,7 +272,7 @@ describe('giveOrder', () => {
 });
 
 describe('cancelOrder', () => {
-  it('returns the detachment to its garrison', () => {
+  it('drops the order', () => {
     const start = newGame(world, 'FRA');
     const ordered = giveOrder(start, world, { from: 'brittany', to: 'normandy', size: 6_800 });
 

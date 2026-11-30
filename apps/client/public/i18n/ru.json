@@ -9,7 +9,8 @@
     "hint": "Выберите регион на карте",
     "population": "Население: {{people}}",
     "move": "Двинуть",
-    "order": "→ {{region}}: {{soldiers}}",
+    "orderedOut": "В приказах: {{soldiers}}",
+    "order": "{{position}}. → {{region}}: {{soldiers}}",
     "cancelOrder": "Вернуть отряд, идущий в регион {{region}}"
   },
   "settings": {
@@ -45,7 +46,7 @@
     "title": "Отправить войска: {{region}}",
     "attack": "Атаковать: {{region}}",
     "defenders": "Защитники: {{soldiers}}",
-    "size": "{{soldiers}} из {{garrison}}",
+    "size": "{{soldiers}} из {{available}}",
     "send": "Отправить"
   }
 }

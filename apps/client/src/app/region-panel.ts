@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { orderTargets } from '@strategist/core';
+import { orderedOut, orderTargets } from '@strategist/core';
 
 import { GameStore } from './game';
 import { MoveStore } from './move';
@@ -27,9 +27,16 @@ import { WorldStore } from './world';
       @if (details.army; as soldiers) {
         <p class="army">{{ 'panel.army' | transloco: { soldiers } }}</p>
       }
+      @if (details.orderedOut; as soldiers) {
+        <p class="ordered-out">{{ 'panel.orderedOut' | transloco: { soldiers } }}</p>
+      }
       @for (order of details.orders; track order.to) {
         <p class="order">
-          {{ 'panel.order' | transloco: { region: order.target, soldiers: order.soldiers } }}
+          {{
+            'panel.order'
+              | transloco
+                : { position: order.position, region: order.target, soldiers: order.soldiers }
+          }}
           <button
             type="button"
             class="call-back"
@@ -89,6 +96,7 @@ import { WorldStore } from './world';
     }
     .population,
     .army,
+    .ordered-out,
     .order {
       margin-top: 2px;
       font-variant-numeric: tabular-nums;
@@ -155,6 +163,7 @@ export class RegionPanel {
     const grouped = (count: number | undefined) =>
       count === undefined ? undefined : new Intl.NumberFormat(language).format(Math.round(count));
     const state = this.game.state();
+    const ordered = state ? orderedOut(state, id) : 0;
     return {
       id,
       region: region.names[language],
@@ -162,13 +171,20 @@ export class RegionPanel {
       colour: country.color,
       population: grouped(state?.population[id]),
       army: grouped(state?.army[id]),
-      orders: (state?.orders ?? [])
-        .filter(({ from }) => from === id)
-        .map(({ to, size }) => ({
-          to,
-          target: loaded.world.regions.get(to)?.names[language] ?? to,
-          soldiers: grouped(size),
-        })),
+      orderedOut: ordered > 0 ? grouped(ordered) : undefined,
+      // Numbered by their place in the whole queue, which is the order they run in.
+      orders: (state?.orders ?? []).flatMap(({ from, to, size }, index) =>
+        from === id
+          ? [
+              {
+                to,
+                position: index + 1,
+                target: loaded.world.regions.get(to)?.names[language] ?? to,
+                soldiers: grouped(size),
+              },
+            ]
+          : [],
+      ),
       canMove: state !== undefined && orderTargets(state, loaded.world, id).length > 0,
       moving: this.move.from() === id,
     };

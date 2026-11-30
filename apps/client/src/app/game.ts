@@ -69,14 +69,14 @@ export class GameStore {
     if (state) this.play(endTurn(state));
   }
 
-  /** Sends a detachment on the march; the order must follow the rules, as `orderTargets` gives them. */
+  /** Queues a detachment; the order must follow the rules, as `orderTargets` gives them. */
   order(order: Order): void {
     const state = this.game();
     const loaded = this.world.loaded();
     if (state && loaded) this.play(giveOrder(state, loaded.world, order));
   }
 
-  /** Calls the detachment on the route back to its garrison. */
+  /** Drops the order on the route. */
   cancelOrder(from: RegionId, to: RegionId): void {
     const state = this.game();
     if (state) this.play(cancelOrder(state, from, to));

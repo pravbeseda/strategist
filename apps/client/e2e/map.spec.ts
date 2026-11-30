@@ -118,7 +118,7 @@ test('draws the map again once the browser restores its lost graphics', async ({
   await expectCanvas(page, before);
 });
 
-test('moves half of a garrison to a neighbour, which it joins at the end of the turn', async ({
+test('queues half of a garrison for a neighbour, which it joins at the end of the turn', async ({
   page,
   isMobile,
 }) => {
@@ -137,10 +137,15 @@ test('moves half of a garrison to a neighbour, which it joins at the end of the 
   await pick(page, 'moravia', isMobile);
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
 
-  await expect(panel.locator('.order')).toContainText('→ Moravia');
-  expect(await army()).toBe(bohemia - half);
+  await expect(panel.locator('.order')).toContainText('1. → Moravia');
+  await expect(panel.locator('.ordered-out')).toHaveText(
+    `Ordered out: ${half.toLocaleString('en')}`,
+  );
+  expect(await army()).toBe(bohemia);
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await expect(panel.locator('.ordered-out')).toHaveCount(0);
+  expect(await army()).toBe(bohemia - half);
   await pick(page, 'moravia', isMobile);
   await expect(region).toHaveText('Moravia');
   expect(await army()).toBe(moravia + half);

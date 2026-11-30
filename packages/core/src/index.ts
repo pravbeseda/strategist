@@ -1,9 +1,11 @@
 export {
   ANNUAL_GROWTH,
+  availableSoldiers,
   cancelOrder,
   endTurn,
   giveOrder,
   newGame,
+  orderedOut,
   orderTargets,
   TURNS_PER_YEAR,
 } from './game.ts';

@@ -125,12 +125,10 @@ describe('GameStore', () => {
 
     game.order(order);
     await TestBed.inject(ApplicationRef).whenStable();
-    expect(game.state()?.army['brittany']).toBe(6_800);
     expect((storage.saved as { orders: unknown }).orders).toEqual([order]);
 
     game.cancelOrder('brittany', 'normandy');
     await TestBed.inject(ApplicationRef).whenStable();
-    expect(game.state()?.army['brittany']).toBe(13_600);
     expect((storage.saved as { orders: unknown }).orders).toEqual([]);
   });
 });
