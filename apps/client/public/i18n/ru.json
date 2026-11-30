@@ -8,7 +8,7 @@
     "army": "Гарнизон: {{soldiers}}",
     "hint": "Выберите регион на карте",
     "population": "Население: {{people}}",
-    "move": "Двинуть",
+    "move": "Отправить",
     "orderedOut": "В приказах: {{soldiers}}",
     "order": "{{position}}. → {{region}}: {{soldiers}}",
     "cancelOrder": "Вернуть отряд, идущий в регион {{region}}",
