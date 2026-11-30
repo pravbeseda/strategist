@@ -176,7 +176,8 @@ describe('MapHost', () => {
     game.order({ from: 'brittany', to: 'normandy', size: 6_800 });
     await fixture.whenStable();
 
-    expect(markers()).toEqual(new Map([['brittany', compact('en', 6_800)]]));
+    // The detachment stays in its garrison until the turn ends.
+    expect(markers()).toEqual(new Map([['brittany', compact('en', 13_600)]]));
     expect(arrows()).toEqual([{ from: 'brittany', to: 'normandy', label: compact('en', 6_800) }]);
   });
 

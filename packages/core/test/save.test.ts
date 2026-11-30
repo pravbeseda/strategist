@@ -121,6 +121,7 @@ describe('toSave and fromSave', () => {
       { ...save, orders: [{ ...order, from: 'brittany', to: 'bavaria' }] },
     ],
     ['an order of no soldiers', { ...save, orders: [{ ...order, size: 0 }] }],
+    ['orders above their garrison', { ...save, orders: [{ ...order, size: 6_801 }] }],
     ['an order of a fractional size', { ...save, orders: [{ ...order, size: 1.5 }] }],
     ['two orders on one route', { ...save, orders: [order, order] }],
     ['an order that is not an object', { ...save, orders: ['brittany'] }],

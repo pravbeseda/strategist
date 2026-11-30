@@ -9,7 +9,8 @@
     "hint": "Select a region on the map",
     "population": "Population: {{people}}",
     "move": "Move",
-    "order": "→ {{region}}: {{soldiers}}",
+    "orderedOut": "Ordered out: {{soldiers}}",
+    "order": "{{position}}. → {{region}}: {{soldiers}}",
     "cancelOrder": "Call back the detachment to {{region}}"
   },
   "settings": {
@@ -45,7 +46,7 @@
     "title": "Send soldiers to {{region}}",
     "attack": "Attack {{region}}",
     "defenders": "Defenders: {{soldiers}}",
-    "size": "{{soldiers}} of {{garrison}}",
+    "size": "{{soldiers}} of {{available}}",
     "send": "Send"
   }
 }

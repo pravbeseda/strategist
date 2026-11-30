@@ -1,9 +1,9 @@
-import { isOrderRoute } from './game.ts';
+import { isOrderRoute, orderedOut } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -55,12 +55,10 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     (soldiers) => typeof soldiers === 'number' && Number.isSafeInteger(soldiers) && soldiers >= 0,
   );
   if (!ownership || !population || !army) return undefined;
-  const orders = readOrders(world, { country, ownership }, saved['orders']);
+  const orders = readOrders(world, { country, ownership, army }, saved['orders']);
   if (!orders) return undefined;
   // Soldiers only move between regions or fall, so a safe total keeps every later garrison safe.
-  const soldiers =
-    Object.values(army).reduce((sum, garrison) => sum + garrison, 0) +
-    orders.reduce((sum, { size }) => sum + size, 0);
+  const soldiers = Object.values(army).reduce((sum, garrison) => sum + garrison, 0);
   return Number.isSafeInteger(soldiers)
     ? { turn, country, ownership, population, army, orders }
     : undefined;
@@ -80,10 +78,13 @@ function readRegions<T>(
   return valid ? (value as Readonly<Record<RegionId, T>>) : undefined;
 }
 
-/** Orders on routes the rules allow, each of a whole number of soldiers, one per route. */
+/**
+ * Orders on routes the rules allow, each of a whole number of soldiers, one per route, and no more
+ * of them out of a region than its garrison holds.
+ */
 function readOrders(
   world: World,
-  state: Pick<GameState, 'country' | 'ownership'>,
+  state: Pick<GameState, 'country' | 'ownership' | 'army'>,
   value: unknown,
 ): Order[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -100,7 +101,8 @@ function readOrders(
     routes.add(route);
     orders.push({ from, to, size });
   }
-  return orders;
+  const fit = orders.every(({ from }) => orderedOut({ orders }, from) <= (state.army[from] ?? 0));
+  return fit ? orders : undefined;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>

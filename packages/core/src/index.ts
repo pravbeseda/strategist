@@ -4,6 +4,7 @@ export {
   endTurn,
   giveOrder,
   newGame,
+  orderedOut,
   orderTargets,
   TURNS_PER_YEAR,
 } from './game.ts';

@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { orderedOut } from '@strategist/core';
 
 import { GameStore } from './game';
 import { MoveStore } from './move';
@@ -17,8 +18,8 @@ import { Preferences } from './preferences';
 import { WorldStore } from './world';
 
 /**
- * Sizes the detachment of a move order with a slider, half the garrison at first, and sends it;
- * into a foreign region, as an attack on the garrison it shows.
+ * Sizes the detachment of a move order with a slider, up to the soldiers not yet ordered out and
+ * half of them at first, and sends it; into a foreign region, as an attack on the garrison it shows.
  */
 @Component({
   selector: 'app-move-dialog',
@@ -36,13 +37,13 @@ import { WorldStore } from './world';
           <input
             type="range"
             min="1"
-            [max]="details.garrison"
+            [max]="details.available"
             [value]="size()"
             (input)="resize($event)"
           />
           <span>{{
             'move.size'
-              | transloco: { soldiers: grouped(size()), garrison: grouped(details.garrison) }
+              | transloco: { soldiers: grouped(size()), available: grouped(details.available) }
           }}</span>
         </label>
         <div class="actions">
@@ -89,14 +90,13 @@ export class MoveDialog {
     const from = this.move.from();
     const to = this.move.to();
     const state = this.game.state();
-    const garrison = from === undefined ? undefined : state?.army[from];
     const target = to === undefined ? undefined : this.world.loaded()?.world.regions.get(to);
-    if (!state || garrison === undefined || !target) return undefined;
+    if (!state || from === undefined || !target) return undefined;
     const foreign = state.ownership[target.id] !== state.country;
     return {
       title: foreign ? 'move.attack' : 'move.title',
       target: target.names[this.preferences.language()],
-      garrison,
+      available: (state.army[from] ?? 0) - orderedOut(state, from),
       defenders: foreign ? (state.army[target.id] ?? 0) : undefined,
     };
   });
@@ -107,7 +107,7 @@ export class MoveDialog {
       const details = this.details();
       const dialog = this.dialog().nativeElement;
       if (!details || dialog.open) return;
-      this.size.set(Math.ceil(details.garrison / 2));
+      this.size.set(Math.ceil(details.available / 2));
       // An Escape keeps the last answer in WebKit, as the specification says; clear it per order.
       dialog.returnValue = '';
       dialog.showModal();

@@ -162,15 +162,33 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     game.order({ from: 'brittany', to: 'normandy', size: 6_800 });
     await fixture.whenStable();
-    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 6_800)}`);
+    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 13_600)}`);
+    expect(element.querySelector('.ordered-out')?.textContent).toBe(
+      `Ordered out: ${grouped('en', 6_800)}`,
+    );
     expect(element.querySelector('.order')?.textContent).toContain(
-      `→ Normandy: ${grouped('en', 6_800)}`,
+      `1. → Normandy: ${grouped('en', 6_800)}`,
     );
 
     button(element, 'Call back the detachment to Normandy')?.click();
     await fixture.whenStable();
 
     expect(game.state()?.orders).toEqual([]);
-    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 13_600)}`);
+    expect(element.querySelector('.ordered-out')).toBeNull();
+  });
+
+  it('numbers the orders by their place in the queue', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const game = TestBed.inject(GameStore);
+    game.order({ from: 'brittany', to: 'normandy', size: 100 });
+    game.order({ from: 'normandy', to: 'brittany', size: 200 });
+
+    TestBed.inject(SelectionStore).pick('normandy');
+    await fixture.whenStable();
+
+    expect(element.querySelector('.order')?.textContent).toContain(
+      `2. → Brittany: ${grouped('en', 200)}`,
+    );
   });
 });
