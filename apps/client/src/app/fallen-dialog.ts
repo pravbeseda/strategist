@@ -4,7 +4,10 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { GameStore } from './game';
 import { Preferences } from './preferences';
 
-/** Tells the player their country has fallen, once it has lost every region, and offers a new game. */
+/**
+ * Tells the player their country has fallen, once it has lost every region and the player has
+ * closed the report of the turn that lost it, and offers a new game.
+ */
 @Component({
   selector: 'app-fallen-dialog',
   imports: [TranslocoPipe],
@@ -33,7 +36,8 @@ export class FallenDialog {
   constructor() {
     effect(() => {
       const dialog = this.dialog().nativeElement;
-      if (this.game.defeated() && !dialog.open) dialog.showModal();
+      const read = this.game.report().length === 0;
+      if (this.game.defeated() && read && !dialog.open) dialog.showModal();
     });
   }
 

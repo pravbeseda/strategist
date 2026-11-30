@@ -35,12 +35,12 @@ interface CountryOrder extends Order {
 /**
  * Plays the turn and moves the game one turn on. The player's queue and those the AI plans for
  * every country at war run slice by slice: the first order of each, in an order the seed decides,
- * then the second, and so on. An order is skipped once its region belongs to another country, and
- * takes what is left of the garrison when fewer soldiers stand there than it was given. It goes to
- * its target as it stands by then: into a region of its own country it joins the garrison; into
- * another it fights, each side losing as many soldiers as the smaller one has, and captures the
- * region if any of the detachment are left. A battle with the player starts a war; countries at war
- * fight only the player.
+ * then the second, and so on. An order is skipped once its region has changed hands during the
+ * turn, even when won back, and takes what is left of the garrison when fewer soldiers stand there
+ * than it was given. It goes to its target as it stands by then: into a region of its own country
+ * it joins the garrison; into another it fights, each side losing as many soldiers as the smaller
+ * one has, and captures the region if any of the detachment are left. A battle with the player
+ * starts a war; countries at war fight only the player.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const queues = [
@@ -53,10 +53,12 @@ export function endTurn(state: GameState, world: World): Turn {
   const ownership = { ...state.ownership };
   const wars = [...state.wars];
   const battles: Battle[] = [];
+  // Whoever took or retook a region this turn did not start it there, so it sends no more orders.
+  const changedHands = new Set<RegionId>();
 
   const run = ({ country, from, to, size: ordered }: CountryOrder) => {
     const holder = ownership[to];
-    if (ownership[from] !== country || holder === undefined) return;
+    if (changedHands.has(from) || holder === undefined) return;
     if (holder !== country && country !== state.country && holder !== state.country) return;
     const size = Math.min(ordered, army[from] ?? 0);
     if (size < 1) return;
@@ -67,7 +69,10 @@ export function endTurn(state: GameState, world: World): Turn {
       return;
     }
     army[to] = Math.abs(size - garrison);
-    if (size > garrison) ownership[to] = country;
+    if (size > garrison) {
+      ownership[to] = country;
+      changedHands.add(to);
+    }
     battles.push({
       region: to,
       attacker: country,

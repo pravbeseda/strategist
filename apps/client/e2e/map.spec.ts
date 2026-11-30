@@ -200,6 +200,11 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
   await nextTurn.click();
   await expect(report).toContainText('Attack on Saxony repelled');
+  // The open ☰ menu lies over the report, its items within reach.
+  const menu = page.locator('app-game-menu');
+  await menu.getByRole('button', { name: 'Menu' }).click();
+  await menu.getByRole('button', { name: 'New game' }).click({ trial: true });
+  await menu.getByRole('button', { name: 'Menu' }).click();
   await report.getByRole('button', { name: 'Close the report' }).click();
   await expect(report).toBeHidden();
   await pick(page, 'saxony', isMobile);

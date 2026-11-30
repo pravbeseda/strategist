@@ -58,4 +58,32 @@ describe('FallenDialog', () => {
 
     expect(dialog()?.open).toBe(false);
   });
+
+  it('waits until the player has closed the report of the turn that lost the country', async () => {
+    stubDialogs();
+    TestBed.configureTestingModule({
+      imports: [FallenDialog, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...fresh,
+      wars: ['DEU'],
+      ownership: { brittany: 'DEU', normandy: 'FRA', bavaria: 'DEU' },
+      army: { ...fresh.army, normandy: 100 },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(FallenDialog);
+    const dialog = () => (fixture.nativeElement as HTMLElement).querySelector('dialog');
+    const game = TestBed.inject(GameStore);
+
+    game.endTurn();
+    await fixture.whenStable();
+    expect(game.defeated()).toBe(true);
+    expect(dialog()?.open).toBe(false);
+
+    game.closeReport();
+    await fixture.whenStable();
+    expect(dialog()?.open).toBe(true);
+  });
 });

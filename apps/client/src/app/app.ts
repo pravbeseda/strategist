@@ -51,8 +51,10 @@ import { WorldStore } from './world';
       position: fixed;
       inset: 0;
     }
+    /* Over the turn report, so that its open items stay within reach. */
     .menu {
       position: absolute;
+      z-index: 1;
       top: max(12px, env(safe-area-inset-top));
       left: max(12px, env(safe-area-inset-left));
     }
@@ -61,7 +63,7 @@ import { WorldStore } from './world';
       top: max(12px, env(safe-area-inset-top));
       right: max(12px, env(safe-area-inset-right));
     }
-    /* Below the menu and the settings, so that it covers neither on a narrow screen. */
+    /* Below the menu and the settings buttons, so that it covers neither on a narrow screen. */
     .report {
       position: absolute;
       top: calc(max(12px, env(safe-area-inset-top)) + 52px);

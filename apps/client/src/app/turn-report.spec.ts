@@ -65,13 +65,22 @@ describe('TurnReport', () => {
     ]);
   });
 
-  it('closes with its ✕ and with Escape', async () => {
+  it('closes with its ✕, and with Escape while it holds the focus', async () => {
     const { element, closed } = await render([battle({})]);
+    const close = element.querySelector<HTMLButtonElement>('button.close');
 
-    element.querySelector<HTMLButtonElement>('button.close')?.click();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    close?.click();
+    close?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
     expect(closed()).toBe(2);
+  });
+
+  it('stays open for an Escape meant for something else', async () => {
+    const { closed } = await render([battle({})]);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(closed()).toBe(0);
   });
 
   it('stays hidden after a turn without battles', async () => {

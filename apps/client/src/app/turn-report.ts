@@ -79,7 +79,8 @@ import { WorldStore } from './world';
   host: {
     role: 'status',
     '[hidden]': '!battles().length',
-    '(document:keydown.escape)': 'closed.emit()',
+    // Only while the card holds the focus: an Escape meant for a dialog or the menu leaves it open.
+    '(keydown.escape)': 'closed.emit()',
   },
 })
 export class TurnReport {

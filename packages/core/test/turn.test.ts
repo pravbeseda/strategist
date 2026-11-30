@@ -216,7 +216,9 @@ describe('the queue in endTurn', () => {
     expect(lost?.state.army.alsace).toBe(5_000);
   });
 
-  it('takes what is left of a garrison, and fights for a region lost earlier in the turn', () => {
+  describe('with Alsace reinforced from Lorraine, then emptied into it', () => {
+    // Lorraine sends 8,000 into Alsace in the slice where Baden attacks it with 15,000; Alsace then
+    // sends 10,000 back.
     const reinforced = order(
       order(onTheRhine({ saarland: 0, lorraine: 9_000 }, ['DEU']), 'lorraine', 'alsace', 8_000),
       'alsace',
@@ -225,28 +227,37 @@ describe('the queue in endTurn', () => {
     );
     const outcomes = everySeed(reinforced);
 
-    for (const { state } of outcomes) {
-      expect(state.ownership.alsace).toBe('FRA');
-      expect([state.army.alsace, state.army.lorraine]).toEqual([0, 4_000]);
-    }
-    expect(outcomes.map(({ battles }) => battles)).toContainEqual<Battle[]>([
-      {
-        region: 'alsace',
-        attacker: 'DEU',
-        defender: 'FRA',
-        attackers: 15_000,
-        defenders: 10_000,
-        captured: true,
-      },
-      {
-        region: 'alsace',
-        attacker: 'FRA',
-        defender: 'DEU',
-        attackers: 8_000,
-        defenders: 5_000,
-        captured: true,
-      },
-    ]);
+    it('takes what is left of a garrison thinned earlier in the turn', () => {
+      const held = outcomes.find(({ battles }) => battles.length === 1);
+
+      expect(held?.battles[0]?.captured).toBe(false);
+      expect([held?.state.army.alsace, held?.state.army.lorraine]).toEqual([0, 4_000]);
+    });
+
+    it('fights for a region lost earlier in the turn, and sends nothing more from it', () => {
+      const retaken = outcomes.find(({ battles }) => battles.length === 2);
+
+      expect(retaken?.battles).toEqual<Battle[]>([
+        {
+          region: 'alsace',
+          attacker: 'DEU',
+          defender: 'FRA',
+          attackers: 15_000,
+          defenders: 10_000,
+          captured: true,
+        },
+        {
+          region: 'alsace',
+          attacker: 'FRA',
+          defender: 'DEU',
+          attackers: 8_000,
+          defenders: 5_000,
+          captured: true,
+        },
+      ]);
+      expect(retaken?.state.ownership.alsace).toBe('FRA');
+      expect([retaken?.state.army.alsace, retaken?.state.army.lorraine]).toEqual([3_000, 1_000]);
+    });
   });
 
   describe('with two countries at war', () => {
