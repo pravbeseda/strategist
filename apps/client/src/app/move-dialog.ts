@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { orderedOut } from '@strategist/core';
+import { availableSoldiers } from '@strategist/core';
 
 import { GameStore } from './game';
 import { MoveStore } from './move';
@@ -96,7 +96,7 @@ export class MoveDialog {
     return {
       title: foreign ? 'move.attack' : 'move.title',
       target: target.names[this.preferences.language()],
-      available: (state.army[from] ?? 0) - orderedOut(state, from),
+      available: availableSoldiers(state, from),
       defenders: foreign ? (state.army[target.id] ?? 0) : undefined,
     };
   });

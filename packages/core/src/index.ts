@@ -1,5 +1,6 @@
 export {
   ANNUAL_GROWTH,
+  availableSoldiers,
   cancelOrder,
   endTurn,
   giveOrder,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ANNUAL_GROWTH,
+  availableSoldiers,
   cancelOrder,
   endTurn,
   giveOrder,
@@ -213,13 +214,21 @@ describe('orderTargets', () => {
   });
 });
 
-describe('orderedOut', () => {
+describe('orderedOut and availableSoldiers', () => {
   it("counts the soldiers of a region's orders", () => {
     const start = newGame(world, 'FRA');
     const ordered = giveOrder(start, world, { from: 'brittany', to: 'normandy', size: 6_800 });
 
     expect(orderedOut(ordered, 'brittany')).toBe(6_800);
     expect(orderedOut(ordered, 'normandy')).toBe(0);
+  });
+
+  it('leaves the rest of the garrison available for further orders', () => {
+    const start = newGame(world, 'FRA');
+    const ordered = giveOrder(start, world, { from: 'brittany', to: 'normandy', size: 6_800 });
+
+    expect(availableSoldiers(ordered, 'brittany')).toBe(6_800);
+    expect(availableSoldiers(ordered, 'normandy')).toBe(0);
   });
 });
 

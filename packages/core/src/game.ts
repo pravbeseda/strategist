@@ -94,9 +94,14 @@ export function orderedOut(state: Pick<GameState, 'orders'>, region: RegionId): 
   return state.orders.reduce((sum, { from, size }) => (from === region ? sum + size : sum), 0);
 }
 
+/** The soldiers of `region` its orders leave free: the most a further order from it may take. */
+export function availableSoldiers(state: GameState, region: RegionId): number {
+  return (state.army[region] ?? 0) - orderedOut(state, region);
+}
+
 /** The regions a detachment of the player's can march to from `from` this turn. */
 export function orderTargets(state: GameState, world: World, from: RegionId): RegionId[] {
-  if ((state.army[from] ?? 0) - orderedOut(state, from) < 1) return [];
+  if (availableSoldiers(state, from) < 1) return [];
   return [...(world.neighbours.get(from) ?? [])].filter((to) =>
     isOrderRoute(world, state, from, to),
   );
@@ -109,7 +114,7 @@ export function orderTargets(state: GameState, world: World, from: RegionId): Re
  */
 export function giveOrder(state: GameState, world: World, order: Order): GameState {
   const { from, to, size } = order;
-  const available = (state.army[from] ?? 0) - orderedOut(state, from);
+  const available = availableSoldiers(state, from);
   if (!isOrderRoute(world, state, from, to)) {
     throw new RangeError(`No march from "${from}" to "${to}" for ${state.country}`);
   }
