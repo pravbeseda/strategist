@@ -31,6 +31,7 @@ import { WorldStore } from './world';
   styles: `
     :host {
       display: block;
+      box-sizing: border-box;
       padding: 8px 8px 10px 14px;
       border-radius: 10px;
       background: var(--surface);

@@ -284,6 +284,22 @@ test.describe('on a narrow phone', () => {
       a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
     expect(overlap).toBe(false);
   });
+
+  test('keeps the turn report 12 px clear of the screen edges', async ({ page, isMobile }) => {
+    const panel = page.locator('app-region-panel');
+    await pick(page, 'bohemia', isMobile);
+    await panel.getByRole('button', { name: 'Move' }).click();
+    await pick(page, 'saxony', isMobile);
+    await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+    await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+
+    const card = page.locator('app-turn-report');
+    await expect(card).toContainText('Attack on Saxony repelled');
+    const report = await card.boundingBox();
+    if (!report) throw new Error('the report is not on screen');
+    expect(report.x).toBeGreaterThanOrEqual(12);
+    expect(report.x + report.width).toBeLessThanOrEqual(320 - 12);
+  });
 });
 
 test('resumes the saved game after a reload', async ({ page }) => {
