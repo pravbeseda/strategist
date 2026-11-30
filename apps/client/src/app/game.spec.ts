@@ -41,6 +41,7 @@ describe('GameStore', () => {
     const stored = {
       turn: 5,
       country: 'FRA',
+      ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
       population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
       army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },
       orders: [],

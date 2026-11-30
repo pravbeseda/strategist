@@ -19,12 +19,14 @@ const world = loadWorld(
       { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
       { id: 'corsica', names: { en: 'Corsica', ru: 'Корсика' } },
       { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
+      { id: 'alsace', names: { en: 'Alsace', ru: 'Эльзас' } },
     ],
     neighbours: {
       brittany: ['normandy'],
       normandy: ['brittany', 'bavaria'],
       corsica: [],
-      bavaria: ['normandy'],
+      bavaria: ['normandy', 'alsace'],
+      alsace: ['bavaria'],
     },
   },
   {
@@ -32,9 +34,21 @@ const world = loadWorld(
       { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
       { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
     ],
-    ownership: { brittany: 'FRA', normandy: 'FRA', corsica: 'FRA', bavaria: 'DEU' },
-    population: { brittany: 3_400_000, normandy: 3_300_000, corsica: 340_000, bavaria: 13_100_000 },
-    army: { brittany: 13_600, normandy: 0, corsica: 1_400, bavaria: 52_400 },
+    ownership: {
+      brittany: 'FRA',
+      normandy: 'FRA',
+      corsica: 'FRA',
+      bavaria: 'DEU',
+      alsace: 'FRA',
+    },
+    population: {
+      brittany: 3_400_000,
+      normandy: 3_300_000,
+      corsica: 340_000,
+      bavaria: 13_100_000,
+      alsace: 1_900_000,
+    },
+    army: { brittany: 13_600, normandy: 0, corsica: 1_400, bavaria: 52_400, alsace: 30_000 },
   },
 );
 
@@ -42,17 +56,25 @@ const turns = (state: GameState, count: number): GameState =>
   Array.from({ length: count }).reduce<GameState>((next) => endTurn(next), state);
 
 describe('newGame', () => {
-  it("starts at turn 1 with the player's country, the scenario's people and armies, no orders", () => {
+  it("starts at turn 1 with the player's country and the scenario's map, people and armies", () => {
     expect(newGame(world, 'DEU')).toEqual({
       turn: 1,
       country: 'DEU',
+      ownership: {
+        brittany: 'FRA',
+        normandy: 'FRA',
+        corsica: 'FRA',
+        bavaria: 'DEU',
+        alsace: 'FRA',
+      },
       population: {
         brittany: 3_400_000,
         normandy: 3_300_000,
         corsica: 340_000,
         bavaria: 13_100_000,
+        alsace: 1_900_000,
       },
-      army: { brittany: 13_600, normandy: 0, corsica: 1_400, bavaria: 52_400 },
+      army: { brittany: 13_600, normandy: 0, corsica: 1_400, bavaria: 52_400, alsace: 30_000 },
       orders: [],
     });
   });
@@ -98,6 +120,7 @@ describe('endTurn', () => {
       normandy: 5_000,
       corsica: 1_400,
       bavaria: 52_400,
+      alsace: 30_000,
     });
     expect(next.orders).toEqual([]);
   });
@@ -114,11 +137,58 @@ describe('endTurn', () => {
   });
 });
 
+describe('battles in endTurn', () => {
+  /** France with `normandy` soldiers in Normandy, next to Bavaria's 52,400. */
+  const armed = (normandy: number): GameState => {
+    const start = newGame(world, 'FRA');
+    return { ...start, army: { ...start.army, normandy } };
+  };
+  const attack = (state: GameState, from: string, size: number): GameState =>
+    giveOrder(state, world, { from, to: 'bavaria', size });
+
+  it('captures a region with more attackers than defenders, the survivors its garrison', () => {
+    const next = endTurn(attack(armed(60_000), 'normandy', 60_000));
+
+    expect(next.ownership.bavaria).toBe('FRA');
+    expect(next.army.bavaria).toBe(7_600);
+    expect(next.army.normandy).toBe(0);
+    expect(next.population.bavaria).toBe(endTurn(armed(0)).population.bavaria);
+  });
+
+  it('leaves the defenders the difference when the attackers are fewer', () => {
+    const next = endTurn(attack(armed(20_000), 'normandy', 20_000));
+
+    expect(next.ownership.bavaria).toBe('DEU');
+    expect(next.army.bavaria).toBe(32_400);
+  });
+
+  it('leaves a region with its owner, empty, after a tie', () => {
+    const next = endTurn(attack(armed(52_400), 'normandy', 52_400));
+
+    expect(next.ownership.bavaria).toBe('DEU');
+    expect(next.army.bavaria).toBe(0);
+  });
+
+  it('makes every detachment sent into a region fight as one', () => {
+    const next = endTurn(attack(attack(armed(30_000), 'normandy', 30_000), 'alsace', 30_000));
+
+    expect(next.ownership.bavaria).toBe('FRA');
+    expect(next.army.bavaria).toBe(7_600);
+  });
+
+  it('lets a captured region send orders from the next turn', () => {
+    const next = endTurn(attack(armed(60_000), 'normandy', 60_000));
+
+    expect(orderTargets(next, world, 'bavaria')).toEqual(['normandy', 'alsace']);
+  });
+});
+
 describe('orderTargets', () => {
   const start = newGame(world, 'FRA');
 
-  it("lists the player's own regions next to a region of theirs with soldiers in it", () => {
+  it("lists every neighbour of a region of the player's with soldiers in it, foreign ones too", () => {
     expect(orderTargets(start, world, 'brittany')).toEqual(['normandy']);
+    expect(orderTargets(start, world, 'alsace')).toEqual(['bavaria']);
   });
 
   it('lists none from an empty garrison, an island, or a foreign region', () => {
@@ -148,8 +218,8 @@ describe('giveOrder', () => {
   });
 
   it.each([
-    ['a foreign target', { from: 'normandy', to: 'bavaria', size: 1 }],
     ['a region that is not a neighbour', { from: 'brittany', to: 'corsica', size: 1 }],
+    ['a foreign region beyond the neighbours', { from: 'brittany', to: 'bavaria', size: 1 }],
     ['a foreign region to march from', { from: 'bavaria', to: 'normandy', size: 1 }],
     ['no soldiers', { ...order, size: 0 }],
     ['more soldiers than the garrison', { ...order, size: 13_601 }],

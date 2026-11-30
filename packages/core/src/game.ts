@@ -7,7 +7,10 @@ export const TURNS_PER_YEAR = 4;
 // the first turn.
 export const ANNUAL_GROWTH = 0.005;
 
-/** A detachment on the march: it left `from` when ordered and joins `to` at the end of the turn. */
+/**
+ * A detachment on the march: it left `from` when ordered and reaches `to` at the end of the turn,
+ * to join its garrison or, in a foreign region, to fight it.
+ */
 export interface Order {
   readonly from: RegionId;
   readonly to: RegionId;
@@ -19,6 +22,8 @@ export interface GameState {
   readonly turn: number;
   /** The country the player governs. */
   readonly country: CountryId;
+  /** The owner of each region, changed by battles. */
+  readonly ownership: Readonly<Record<RegionId, CountryId>>;
   /** People in each region, unrounded. */
   readonly population: Readonly<Record<RegionId, number>>;
   /** Soldiers standing in each region; detachments on the march are in `orders`. */
@@ -31,19 +36,36 @@ export function newGame(world: World, country: CountryId): GameState {
   return {
     turn: 1,
     country,
+    ownership: Object.fromEntries(world.ownership),
     population: Object.fromEntries(world.population),
     army: Object.fromEntries(world.army),
     orders: [],
   };
 }
 
+/**
+ * Carries the orders out and moves the game one turn on. A detachment joins a garrison of its own
+ * country; all the detachments sent into a foreign region fight its garrison as one, each side
+ * losing as many soldiers as the smaller one has, and capture it if any of them are left.
+ */
 export function endTurn(state: GameState): GameState {
   const growth = (1 + ANNUAL_GROWTH) ** (1 / TURNS_PER_YEAR);
   const army = { ...state.army };
-  for (const { to, size } of state.orders) army[to] = (army[to] ?? 0) + size;
+  const ownership = { ...state.ownership };
+  const attackers = new Map<RegionId, number>();
+  for (const { to, size } of state.orders) {
+    if (ownership[to] === state.country) army[to] = (army[to] ?? 0) + size;
+    else attackers.set(to, (attackers.get(to) ?? 0) + size);
+  }
+  for (const [region, soldiers] of attackers) {
+    const defenders = army[region] ?? 0;
+    army[region] = Math.abs(soldiers - defenders);
+    if (soldiers > defenders) ownership[region] = state.country;
+  }
   return {
     ...state,
     turn: state.turn + 1,
+    ownership,
     population: Object.fromEntries(
       Object.entries(state.population).map(([region, people]) => [region, people * growth]),
     ),
@@ -52,25 +74,24 @@ export function endTurn(state: GameState): GameState {
   };
 }
 
-/** Whether a detachment of `country` may march from `from` to `to`: its own neighbouring regions. */
+/**
+ * Whether a detachment of the player's may march from `from` to `to`: from a region of theirs into
+ * a neighbouring one, theirs to move, foreign to attack.
+ */
 export function isOrderRoute(
   world: World,
-  country: CountryId,
+  state: Pick<GameState, 'country' | 'ownership'>,
   from: RegionId,
   to: RegionId,
 ): boolean {
-  return (
-    world.ownership.get(from) === country &&
-    world.ownership.get(to) === country &&
-    world.neighbours.get(from)?.has(to) === true
-  );
+  return state.ownership[from] === state.country && world.neighbours.get(from)?.has(to) === true;
 }
 
 /** The regions a detachment of the player's can march to from `from` this turn. */
 export function orderTargets(state: GameState, world: World, from: RegionId): RegionId[] {
   if ((state.army[from] ?? 0) < 1) return [];
   return [...(world.neighbours.get(from) ?? [])].filter((to) =>
-    isOrderRoute(world, state.country, from, to),
+    isOrderRoute(world, state, from, to),
   );
 }
 
@@ -81,7 +102,7 @@ export function orderTargets(state: GameState, world: World, from: RegionId): Re
 export function giveOrder(state: GameState, world: World, order: Order): GameState {
   const { from, to, size } = order;
   const garrison = state.army[from] ?? 0;
-  if (!isOrderRoute(world, state.country, from, to)) {
+  if (!isOrderRoute(world, state, from, to)) {
     throw new RangeError(`No march from "${from}" to "${to}" for ${state.country}`);
   }
   if (!Number.isSafeInteger(size) || size < 1 || size > garrison) {
