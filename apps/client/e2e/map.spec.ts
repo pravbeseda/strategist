@@ -185,6 +185,31 @@ test('captures a neighbour with more attackers than defenders, and keeps it afte
   await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
 });
 
+test('answers an attack with a war, and reports the battles of each turn', async ({
+  page,
+  isMobile,
+}) => {
+  const panel = page.locator('app-region-panel');
+  const report = page.locator('app-turn-report');
+  const nextTurn = page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' });
+  await pick(page, 'bohemia', isMobile);
+  await expect(panel.locator('.region')).toHaveText('Bohemia');
+
+  await panel.getByRole('button', { name: 'Move' }).click();
+  await pick(page, 'saxony', isMobile);
+  await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+  await nextTurn.click();
+  await expect(report).toContainText('Attack on Saxony repelled');
+  await report.getByRole('button', { name: 'Close the report' }).click();
+  await expect(report).toBeHidden();
+  await pick(page, 'saxony', isMobile);
+  await expect(panel.locator('.war')).toHaveText('At war');
+
+  // Bavaria answers with half its 42,628 against the 13,250 Bohemia has left.
+  await nextTurn.click();
+  await expect(report).toContainText('Bohemia lost to Germany');
+});
+
 test('switches the language and the theme', async ({ page, isMobile }) => {
   await pick(page, 'bohemia', isMobile);
 

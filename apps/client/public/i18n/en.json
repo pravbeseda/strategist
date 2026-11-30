@@ -11,7 +11,8 @@
     "move": "Move",
     "orderedOut": "Ordered out: {{soldiers}}",
     "order": "{{position}}. → {{region}}: {{soldiers}}",
-    "cancelOrder": "Call back the detachment to {{region}}"
+    "cancelOrder": "Call back the detachment to {{region}}",
+    "atWar": "At war"
   },
   "settings": {
     "language": "Language",
@@ -48,5 +49,18 @@
     "defenders": "Defenders: {{soldiers}}",
     "size": "{{soldiers}} of {{available}}",
     "send": "Send"
+  },
+  "report": {
+    "title": "Battles",
+    "close": "Close the report",
+    "captured": "{{region}} captured, {{soldiers}} left",
+    "repelled": "Attack on {{region}} repelled",
+    "lost": "{{region}} lost to {{country}}",
+    "held": "{{region}} held against {{country}}"
+  },
+  "fallen": {
+    "title": "{{country}} has fallen",
+    "text": "Every region is lost.",
+    "newGame": "New game"
   }
 }

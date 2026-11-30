@@ -1,10 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
+import { newGame, toSave } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { SelectionStore } from './selection';
-import { playTestGame, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import {
+  loadTestWorld,
+  MemoryGameStorage,
+  playTestGame,
+  TEST_DEVICE,
+  TEST_SEED,
+  TEST_TRANSLOCO,
+  TEST_WORLD,
+} from './testing';
 import { TurnBar } from './turn-bar';
 
 async function render() {
@@ -60,5 +69,19 @@ describe('TurnBar', () => {
 
     expect(element.textContent).toContain('Ход 1');
     expect(button(element, 'Следующий ход')).toBeDefined();
+  });
+
+  it('offers no next turn once the player has lost every region', async () => {
+    TestBed.configureTestingModule({ imports: [TurnBar, TEST_TRANSLOCO], providers: TEST_DEVICE });
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...fresh,
+      ownership: { brittany: 'DEU', normandy: 'DEU', bavaria: 'DEU' },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(TurnBar);
+    await fixture.whenStable();
+
+    expect(button(fixture.nativeElement as HTMLElement, en.turn.next)).toBeUndefined();
   });
 });

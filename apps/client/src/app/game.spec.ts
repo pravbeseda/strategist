@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GameStore } from './game';
 import { GAME_STORAGE } from './game-storage';
-import { loadTestWorld, MemoryGameStorage, TEST_DEVICE, TEST_WORLD } from './testing';
+import { loadTestWorld, MemoryGameStorage, TEST_DEVICE, TEST_SEED, TEST_WORLD } from './testing';
 
 async function start(saved?: unknown) {
   TestBed.configureTestingModule({ providers: TEST_DEVICE });
@@ -31,16 +31,18 @@ describe('GameStore', () => {
 
     game.start('DEU');
 
-    expect(game.state()).toEqual(newGame(TEST_WORLD, 'DEU'));
+    expect(game.state()).toEqual(newGame(TEST_WORLD, 'DEU', TEST_SEED));
     expect(game.choosing()).toBe(false);
     await TestBed.inject(ApplicationRef).whenStable();
-    expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD, 'DEU')));
+    expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD, 'DEU', TEST_SEED)));
   });
 
   it('resumes the stored game', async () => {
     const stored = {
       turn: 5,
       country: 'FRA',
+      wars: ['DEU'],
+      seed: 9,
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
       population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
       army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },
@@ -115,7 +117,7 @@ describe('GameStore', () => {
 
     game.start('DEU');
     await TestBed.inject(ApplicationRef).whenStable();
-    expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD, 'DEU')));
+    expect(storage.saved).toEqual(toSave(newGame(TEST_WORLD, 'DEU', TEST_SEED)));
   });
 
   it('saves an order and its calling back', async () => {
@@ -130,5 +132,41 @@ describe('GameStore', () => {
     game.cancelOrder('brittany', 'normandy');
     await TestBed.inject(ApplicationRef).whenStable();
     expect((storage.saved as { orders: unknown }).orders).toEqual([]);
+  });
+
+  it('reports the battles of the turn just ended, until closed or a new game asks for a country', async () => {
+    const { game } = await start();
+    game.start('FRA');
+    game.order({ from: 'normandy', to: 'bavaria', size: 13_200 });
+
+    game.endTurn();
+    expect(game.report()).toEqual([
+      {
+        region: 'bavaria',
+        attacker: 'FRA',
+        defender: 'DEU',
+        attackers: 13_200,
+        defenders: 52_400,
+        captured: false,
+      },
+    ]);
+    game.closeReport();
+    expect(game.report()).toEqual([]);
+
+    game.endTurn();
+    expect(game.report().map(({ attacker, region }) => [attacker, region])).toEqual([
+      ['DEU', 'normandy'],
+    ]);
+    game.newGame();
+    expect(game.report()).toEqual([]);
+  });
+
+  it('knows when the player has lost every region', async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const { game } = await start(
+      toSave({ ...fresh, ownership: { brittany: 'DEU', normandy: 'DEU', bavaria: 'DEU' } }),
+    );
+
+    expect(game.defeated()).toBe(true);
   });
 });

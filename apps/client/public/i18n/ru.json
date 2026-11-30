@@ -11,7 +11,8 @@
     "move": "Двинуть",
     "orderedOut": "В приказах: {{soldiers}}",
     "order": "{{position}}. → {{region}}: {{soldiers}}",
-    "cancelOrder": "Вернуть отряд, идущий в регион {{region}}"
+    "cancelOrder": "Вернуть отряд, идущий в регион {{region}}",
+    "atWar": "Война"
   },
   "settings": {
     "language": "Язык",
@@ -48,5 +49,18 @@
     "defenders": "Защитники: {{soldiers}}",
     "size": "{{soldiers}} из {{available}}",
     "send": "Отправить"
+  },
+  "report": {
+    "title": "Сражения",
+    "close": "Закрыть сводку",
+    "captured": "Регион {{region}} захвачен, осталось {{soldiers}}",
+    "repelled": "Атака на регион {{region}} отбита",
+    "lost": "Регион {{region}} потерян, противник: {{country}}",
+    "held": "Регион {{region}} удержан, противник: {{country}}"
+  },
+  "fallen": {
+    "title": "Страна пала: {{country}}",
+    "text": "Потеряны все регионы.",
+    "newGame": "Новая игра"
   }
 }

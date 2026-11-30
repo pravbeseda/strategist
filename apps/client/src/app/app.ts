@@ -2,6 +2,7 @@ import { DOCUMENT, Component, computed, effect, inject, signal } from '@angular/
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { CountryPicker } from './country-picker';
+import { FallenDialog } from './fallen-dialog';
 import { GameStore } from './game';
 import { GameMenu } from './game-menu';
 import { MapHost } from './map-host';
@@ -10,12 +11,14 @@ import { Preferences } from './preferences';
 import { RegionPanel } from './region-panel';
 import { SettingsBar } from './settings-bar';
 import { TurnBar } from './turn-bar';
+import { TurnReport } from './turn-report';
 import { WorldStore } from './world';
 
 @Component({
   selector: 'app-root',
   imports: [
     CountryPicker,
+    FallenDialog,
     GameMenu,
     MapHost,
     MoveDialog,
@@ -23,12 +26,15 @@ import { WorldStore } from './world';
     SettingsBar,
     TranslocoPipe,
     TurnBar,
+    TurnReport,
   ],
   template: `
     <app-map-host (failed)="mapFailed.set(true)" />
     <app-game-menu class="menu" />
     <app-settings-bar class="settings" />
     <app-move-dialog />
+    <app-fallen-dialog />
+    <app-turn-report class="report" [battles]="game.report()" (closed)="game.closeReport()" />
     <div class="bottom">
       @if (status(); as status) {
         <p class="status" role="status">{{ status | transloco }}</p>
@@ -54,6 +60,15 @@ import { WorldStore } from './world';
       position: absolute;
       top: max(12px, env(safe-area-inset-top));
       right: max(12px, env(safe-area-inset-right));
+    }
+    /* Below the menu and the settings, so that it covers neither on a narrow screen. */
+    .report {
+      position: absolute;
+      top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+      left: 0;
+      right: 0;
+      width: min(360px, calc(100% - 24px));
+      margin: 0 auto;
     }
     /* Lets drags through to the map between the panels. */
     .bottom {

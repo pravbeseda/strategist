@@ -14,6 +14,7 @@ import {
   MemoryGameStorage,
   playTestGame,
   TEST_DEVICE,
+  TEST_SEED,
   TEST_TRANSLOCO,
   TEST_WORLD,
 } from './testing';
@@ -122,7 +123,7 @@ describe('RegionPanel', () => {
       imports: [RegionPanel, TEST_TRANSLOCO],
       providers: TEST_DEVICE,
     });
-    const start = newGame(TEST_WORLD, 'FRA');
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...start,
       ownership: { ...start.ownership, bavaria: 'FRA' },
@@ -190,5 +191,21 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.order')?.textContent).toContain(
       `2. → Brittany: ${grouped('en', 200)}`,
     );
+  });
+
+  it('marks a country at war with the player', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const game = TestBed.inject(GameStore);
+    const selection = TestBed.inject(SelectionStore);
+    selection.pick('bavaria');
+    await fixture.whenStable();
+    expect(element.querySelector('.war')).toBeNull();
+
+    game.order({ from: 'normandy', to: 'bavaria', size: 13_200 });
+    game.endTurn();
+    await fixture.whenStable();
+
+    expect(element.querySelector('.war')?.textContent.trim()).toBe(en.panel.atWar);
   });
 });

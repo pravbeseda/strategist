@@ -1,15 +1,19 @@
 import { isOrderRoute, orderedOut } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
+import { isSeed } from './random.ts';
+import type { Seed } from './random.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
   readonly version: number;
   readonly turn: number;
   readonly country: CountryId;
+  readonly wars: readonly CountryId[];
+  readonly seed: Seed;
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
   readonly population: Readonly<Record<RegionId, number>>;
   readonly army: Readonly<Record<RegionId, number>>;
@@ -21,6 +25,8 @@ export function toSave(state: GameState): SavedGame {
     version: SAVE_VERSION,
     turn: state.turn,
     country: state.country,
+    wars: state.wars,
+    seed: state.seed,
     ownership: state.ownership,
     population: state.population,
     army: state.army,
@@ -30,14 +36,15 @@ export function toSave(state: GameState): SavedGame {
 
 /**
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
- * a set of regions other than the world's, orders its ownership forbids, or values no game can have
- * or keep. Saves come from outside the code.
+ * a set of regions other than the world's, wars with no one or with the player, orders its ownership
+ * forbids, or values no game can have or keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
-  const { turn, country } = saved;
+  const { turn, country, wars, seed } = saved;
   if (typeof turn !== 'number' || !Number.isSafeInteger(turn) || turn < 1) return undefined;
   if (typeof country !== 'string' || !world.countries.has(country)) return undefined;
+  if (!isSeed(seed) || !isWars(world, country, wars)) return undefined;
   const ownership = readRegions<CountryId>(
     world,
     saved['ownership'],
@@ -60,8 +67,20 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   // Soldiers only move between regions or fall, so a safe total keeps every later garrison safe.
   const soldiers = Object.values(army).reduce((sum, garrison) => sum + garrison, 0);
   return Number.isSafeInteger(soldiers)
-    ? { turn, country, ownership, population, army, orders }
+    ? { turn, country, wars, seed, ownership, population, army, orders }
     : undefined;
+}
+
+/** Countries of the world other than the player's, each once. */
+function isWars(world: World, country: CountryId, value: unknown): value is CountryId[] {
+  if (!Array.isArray(value)) return false;
+  const wars = value as readonly unknown[];
+  return (
+    new Set(wars).size === wars.length &&
+    wars.every(
+      (enemy) => typeof enemy === 'string' && enemy !== country && world.countries.has(enemy),
+    )
+  );
 }
 
 /** A value for exactly every region of the world, each passing `fits`. */

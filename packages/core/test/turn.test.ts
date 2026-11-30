@@ -1,0 +1,283 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  ANNUAL_GROWTH,
+  endTurn,
+  giveOrder,
+  isDefeated,
+  newGame,
+  orderTargets,
+  TURNS_PER_YEAR,
+} from '../src/index.ts';
+import type { Battle, CountryId, GameState, RegionId, Turn } from '../src/index.ts';
+import { france as world, rhine } from './worlds.ts';
+
+/** The state a turn of the France world ends in. */
+const play = (state: GameState): GameState => endTurn(state, world).state;
+
+const turns = (state: GameState, count: number): GameState =>
+  Array.from({ length: count }).reduce<GameState>((next) => play(next), state);
+
+describe('endTurn', () => {
+  it('moves the game one turn on and grows every region by the same rate', () => {
+    const next = play(newGame(world, 'FRA', 7));
+    const { brittany = 0, bavaria = 0 } = next.population;
+
+    expect(next.turn).toBe(2);
+    expect(next.country).toBe('FRA');
+    expect(brittany).toBeGreaterThan(3_400_000);
+    expect(bavaria / 13_100_000).toBeCloseTo(brittany / 3_400_000, 12);
+  });
+
+  it('grows a region by the annual rate over a year of turns', () => {
+    const year = turns(newGame(world, 'FRA', 7), TURNS_PER_YEAR);
+
+    expect(year.turn).toBe(1 + TURNS_PER_YEAR);
+    expect(year.population.bavaria).toBeCloseTo(13_100_000 * (1 + ANNUAL_GROWTH), 6);
+  });
+
+  it('leaves the state it was given unchanged', () => {
+    const start = newGame(world, 'FRA', 7);
+
+    play(start);
+
+    expect(start).toEqual(newGame(world, 'FRA', 7));
+  });
+
+  it('brings every detachment to its target and clears the orders', () => {
+    const ordered = giveOrder(newGame(world, 'FRA', 7), world, {
+      from: 'brittany',
+      to: 'normandy',
+      size: 5_000,
+    });
+
+    const next = play(ordered);
+
+    expect(next.army).toEqual({
+      brittany: 8_600,
+      normandy: 5_000,
+      corsica: 1_400,
+      bavaria: 52_400,
+      alsace: 30_000,
+    });
+    expect(next.orders).toEqual([]);
+  });
+
+  it('keeps the state plain data that survives JSON', () => {
+    const ordered = giveOrder(newGame(world, 'FRA', 7), world, {
+      from: 'brittany',
+      to: 'normandy',
+      size: 1,
+    });
+    const state = turns(ordered, 7);
+
+    expect(JSON.parse(JSON.stringify(state))).toEqual(state);
+  });
+});
+
+describe('battles in endTurn', () => {
+  /** France with `normandy` soldiers in Normandy, next to Bavaria's 52,400. */
+  const armed = (normandy: number): GameState => {
+    const start = newGame(world, 'FRA', 7);
+    return { ...start, army: { ...start.army, normandy } };
+  };
+  const attack = (state: GameState, from: string, size: number): GameState =>
+    giveOrder(state, world, { from, to: 'bavaria', size });
+
+  it('captures a region with more attackers than defenders, the survivors its garrison', () => {
+    const next = play(attack(armed(60_000), 'normandy', 60_000));
+
+    expect(next.ownership.bavaria).toBe('FRA');
+    expect(next.army.bavaria).toBe(7_600);
+    expect(next.army.normandy).toBe(0);
+    expect(next.population.bavaria).toBe(play(armed(0)).population.bavaria);
+  });
+
+  it('leaves the defenders the difference when the attackers are fewer', () => {
+    const next = play(attack(armed(20_000), 'normandy', 20_000));
+
+    expect(next.ownership.bavaria).toBe('DEU');
+    expect(next.army.bavaria).toBe(32_400);
+  });
+
+  it('leaves a region with its owner, empty, after a tie', () => {
+    const next = play(attack(armed(52_400), 'normandy', 52_400));
+
+    expect(next.ownership.bavaria).toBe('DEU');
+    expect(next.army.bavaria).toBe(0);
+  });
+
+  it('lets a second attack fight what the first left', () => {
+    const next = play(attack(attack(armed(30_000), 'normandy', 30_000), 'alsace', 30_000));
+
+    expect(next.ownership.bavaria).toBe('FRA');
+    expect(next.army.bavaria).toBe(7_600);
+  });
+
+  it('turns an attack on a region an earlier order captured into a reinforcement', () => {
+    const next = play(attack(attack(armed(60_000), 'normandy', 60_000), 'alsace', 30_000));
+
+    expect(next.ownership.bavaria).toBe('FRA');
+    expect(next.army.bavaria).toBe(37_600);
+    expect(next.army.alsace).toBe(0);
+  });
+
+  it('lets a captured region send orders from the next turn', () => {
+    const next = play(attack(armed(60_000), 'normandy', 60_000));
+
+    expect(orderTargets(next, world, 'bavaria')).toEqual(['normandy', 'alsace']);
+  });
+});
+
+/** A game of France on the Rhine, with `army` changed and at war with `wars`. */
+function onTheRhine(
+  army: Readonly<Record<RegionId, number>> = {},
+  wars: CountryId[] = [],
+): GameState {
+  const start = newGame(rhine, 'FRA', 7);
+  return { ...start, wars, army: { ...start.army, ...army } };
+}
+
+const order = (state: GameState, from: RegionId, to: RegionId, size: number): GameState =>
+  giveOrder(state, rhine, { from, to, size });
+
+/** The turn as each of 64 seeds plays it, so that every order of a small slice comes up. */
+const everySeed = (state: GameState): Turn[] =>
+  Array.from({ length: 64 }, (_, seed) => endTurn({ ...state, seed }, rhine));
+
+describe('war in endTurn', () => {
+  const repelled = order(onTheRhine(), 'alsace', 'baden', 5_000);
+
+  it('starts a war at a battle, a repelled attack too, and keeps it', () => {
+    const turn = endTurn(repelled, rhine);
+
+    expect(turn.state.wars).toEqual(['DEU']);
+    expect(turn.battles).toEqual<Battle[]>([
+      {
+        region: 'baden',
+        attacker: 'FRA',
+        defender: 'DEU',
+        attackers: 5_000,
+        defenders: 30_000,
+        captured: false,
+      },
+    ]);
+    expect(endTurn(turn.state, rhine).state.wars).toEqual(['DEU']);
+  });
+
+  it('leaves a country not at war where it stands', () => {
+    const turn = endTurn(onTheRhine(), rhine);
+
+    expect(turn.battles).toEqual([]);
+    expect(turn.state.army).toEqual(onTheRhine().army);
+  });
+
+  it('answers from the turn after, and can take every region of the player', () => {
+    const answer = endTurn(endTurn(repelled, rhine).state, rhine);
+
+    expect(answer.battles).toEqual<Battle[]>([
+      {
+        region: 'lorraine',
+        attacker: 'DEU',
+        defender: 'FRA',
+        attackers: 4_000,
+        defenders: 3_000,
+        captured: true,
+      },
+      {
+        region: 'alsace',
+        attacker: 'DEU',
+        defender: 'FRA',
+        attackers: 12_500,
+        defenders: 5_000,
+        captured: true,
+      },
+    ]);
+    expect(isDefeated(answer.state)).toBe(true);
+  });
+});
+
+describe('the queue in endTurn', () => {
+  // Baden sends 15,000 at Alsace's 10,000 in the slice where Alsace empties itself into Lorraine.
+  const emptying = order(onTheRhine({ saarland: 0 }, ['DEU']), 'alsace', 'lorraine', 10_000);
+
+  it('runs a slice in the order its seed gives, the same seed giving the same turn', () => {
+    const outcomes = everySeed(emptying).map(({ state }) => state.army.lorraine);
+
+    expect(endTurn(emptying, rhine)).toEqual(endTurn(emptying, rhine));
+    expect(endTurn(emptying, rhine).state.seed).not.toBe(emptying.seed);
+    expect(new Set(outcomes)).toEqual(new Set([13_000, 3_000]));
+  });
+
+  it('skips an order whose region was lost earlier in the turn', () => {
+    const lost = everySeed(emptying).find(({ state }) => state.army.lorraine === 3_000);
+
+    expect(lost?.state.ownership.alsace).toBe('DEU');
+    expect(lost?.state.army.alsace).toBe(5_000);
+  });
+
+  it('takes what is left of a garrison, and fights for a region lost earlier in the turn', () => {
+    const reinforced = order(
+      order(onTheRhine({ saarland: 0, lorraine: 9_000 }, ['DEU']), 'lorraine', 'alsace', 8_000),
+      'alsace',
+      'lorraine',
+      10_000,
+    );
+    const outcomes = everySeed(reinforced);
+
+    for (const { state } of outcomes) {
+      expect(state.ownership.alsace).toBe('FRA');
+      expect([state.army.alsace, state.army.lorraine]).toEqual([0, 4_000]);
+    }
+    expect(outcomes.map(({ battles }) => battles)).toContainEqual<Battle[]>([
+      {
+        region: 'alsace',
+        attacker: 'DEU',
+        defender: 'FRA',
+        attackers: 15_000,
+        defenders: 10_000,
+        captured: true,
+      },
+      {
+        region: 'alsace',
+        attacker: 'FRA',
+        defender: 'DEU',
+        attackers: 8_000,
+        defenders: 5_000,
+        captured: true,
+      },
+    ]);
+  });
+
+  describe('with two countries at war', () => {
+    // Baden sends 15,000 and Basel 12,000 at Alsace, which Lorraine reinforces with 20,000.
+    const besieged = order(
+      onTheRhine({ saarland: 0, lorraine: 20_000 }, ['CHE', 'DEU']),
+      'lorraine',
+      'alsace',
+      20_000,
+    );
+
+    it('lets them attack one region one after another', () => {
+      const held = (attacker: CountryId, attackers: number, defenders: number): Battle => ({
+        region: 'alsace',
+        attacker,
+        defender: 'FRA',
+        attackers,
+        defenders,
+        captured: false,
+      });
+
+      expect(everySeed(besieged).map(({ battles }) => battles)).toContainEqual([
+        held('DEU', 15_000, 30_000),
+        held('CHE', 12_000, 15_000),
+      ]);
+    });
+
+    it('keeps them from fighting anyone but the player', () => {
+      for (const { battles } of everySeed(besieged)) {
+        for (const { attacker, defender } of battles) expect([attacker, defender]).toContain('FRA');
+      }
+    });
+  });
+});

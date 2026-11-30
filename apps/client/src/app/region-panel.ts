@@ -20,6 +20,9 @@ import { WorldStore } from './world';
       <p class="region">{{ details.region }}</p>
       <p class="country">
         <span class="swatch" [style.background]="details.colour"></span>{{ details.country }}
+        @if (details.atWar) {
+          <span class="war">{{ 'panel.atWar' | transloco }}</span>
+        }
       </p>
       @if (details.population; as people) {
         <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
@@ -87,6 +90,14 @@ import { WorldStore } from './world';
       display: flex;
       align-items: center;
       gap: 6px;
+    }
+    .war {
+      padding: 0 6px;
+      border-radius: 4px;
+      background: var(--war);
+      color: var(--on-war);
+      font-size: 12px;
+      font-weight: 600;
     }
     .swatch {
       width: 10px;
@@ -169,6 +180,7 @@ export class RegionPanel {
       region: region.names[language],
       country: country.names[language],
       colour: country.color,
+      atWar: state?.wars.includes(country.id) === true,
       population: grouped(state?.population[id]),
       army: grouped(state?.army[id]),
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,
