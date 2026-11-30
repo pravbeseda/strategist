@@ -83,42 +83,46 @@ function layoutArrow(
   const others = plates.filter((plate) => plate !== fromPlate && plate !== toPlate);
   const ends = [fromPlate, toPlate].filter((plate) => plate !== undefined);
 
-  // Without a plate at either end, the arc keeps its minimum length, centred on the route. With a
-  // plate at one end only, the other end reaches far enough past that plate for an arc, past the
-  // other region's point if need be: no plate stands there.
+  // Without a plate to cut it at an end, the arc keeps its minimum length, centred on the route.
   const half = Math.max(length / 2, (ARROW.minLength * pixel) / 2);
-  const past = (plate: Plate) => reach(plate.size, u) + gap + ARROW.minArc * pixel;
-  const start = fromPlate
-    ? from
-    : toPlate
-      ? along(to, u, -Math.max(length, past(toPlate)))
-      : along(middle, u, -half);
-  const end = toPlate
-    ? to
-    : fromPlate
-      ? along(from, u, Math.max(length, past(fromPlate)))
-      : along(middle, u, half);
-  const bend =
-    pixel * Math.max(ARROW.bend.min, Math.min((ARROW.bend.share * length) / pixel, ARROW.bend.max));
-  const arcTo = (side: number) =>
-    cutBetween(arc(start, along(middle, left, side * bend * 2), end), fromPlate, toPlate, gap);
+  const start = fromPlate ? from : along(middle, u, -half);
+  const end = toPlate ? to : along(middle, u, half);
+  /** The arcs from `a` to `b` bent left and right of the route about `centre`, cut at the plates. */
+  const arcsBetween = (a: Point, b: Point, centre: Point, span: number) => {
+    const bend =
+      pixel * Math.max(ARROW.bend.min, Math.min((ARROW.bend.share * span) / pixel, ARROW.bend.max));
+    const side = (sign: number) =>
+      cutBetween(arc(a, along(centre, left, sign * bend * 2), b), fromPlate, toPlate, gap);
+    return [side(1), side(-1)] as const;
+  };
+  const short = (path: readonly Point[]) => pathLength(path) < ARROW.minArc * pixel;
+  // With a plate at one end only, the arc to the left can curl back over that plate.
+  const single = ends.length === 1 ? ends[0] : undefined;
   // Opposite orders keep to the left of their own direction, so that they part; a lone one bends
-  // to whichever side crosses fewer other garrisons, and between equals to the side that keeps
-  // more of it clear of the plates at its ends: with a plate at one end only, the other side can
-  // curl back over it.
-  const leftArc = arcTo(1);
-  const rightArc = arcTo(-1);
-  const leftCrossings = crossings(leftArc, others, gap);
-  const rightCrossings = crossings(rightArc, others, gap);
-  const path =
-    opposed ||
-    leftCrossings < rightCrossings ||
-    (leftCrossings === rightCrossings && pathLength(leftArc) >= pathLength(rightArc) - pixel)
-      ? leftArc
-      : rightArc;
+  // to whichever side crosses fewer other garrisons, the left between equals, unless the left is
+  // lost under the only plate and the right leaves room for an arc.
+  const choose = ([leftArc, rightArc]: readonly [Point[], Point[]]) => {
+    const leftCrossings = crossings(leftArc, others, gap);
+    const rightCrossings = crossings(rightArc, others, gap);
+    if (opposed || leftCrossings < rightCrossings) return leftArc;
+    if (rightCrossings < leftCrossings) return rightArc;
+    return single && short(leftArc) && !short(rightArc) ? rightArc : leftArc;
+  };
+  let path = choose(arcsBetween(start, end, middle, length));
+  const reachingPast = (plate: Plate) => {
+    const least = Math.max(length, edgeDistance(plate.size, u) + gap + ARROW.minArc * pixel);
+    // Further a step at a time for an arc kept to the left, which can still curl over the plate.
+    for (let step = 0; step < 4; step++) {
+      const span = least + step * ARROW.minArc * pixel;
+      const [a, b] = plate === fromPlate ? [from, along(from, u, span)] : [along(to, u, -span), to];
+      const reaching = choose(arcsBetween(a, b, midpoint(a, b), span));
+      if (!short(reaching)) return reaching;
+    }
+    return undefined;
+  };
   const obstacles = [...others, ...ends, ...labels];
 
-  if (pathLength(path) < ARROW.minArc * pixel && ends.length > 0) {
+  if (short(path) && ends.length > 0) {
     // The plates leave no room for an arc: a pointer through the gap between them.
     const line = cutBetween(arc(from, middle, to), fromPlate, toPlate, gap);
     const shift = opposed ? ARROW.pointerShift * pixel : 0;
@@ -137,6 +141,12 @@ function layoutArrow(
         label: label && beside(centre, [left, scale(left, -1)], label, obstacles, pointer, pixel),
       };
     }
+    // With a plate at one end only, nothing stands at the other: the arc reaches as far past the
+    // plate as an arc needs, past the other region's point if need be.
+    path = (single && reachingPast(single)) || path;
+  }
+
+  if (short(path) && ends.length > 0) {
     // Not even a pointer fits between them: a short arrow beside the pair, along the route, on
     // the side and at the distance where the fewest of its corners lie on plates; nearer wins a tie.
     const sides = opposed ? [left] : [left, scale(left, -1)];
@@ -365,7 +375,7 @@ function pointAt(path: readonly Point[], walk: number): Point {
  * How far a line from the middle of a plate of `size` runs in `direction`, a unit vector, before it
  * leaves the plate.
  */
-const reach = ({ width, height }: Size, direction: Point) =>
+const edgeDistance = ({ width, height }: Size, direction: Point) =>
   Math.min(
     direction.x ? width / 2 / Math.abs(direction.x) : Infinity,
     direction.y ? height / 2 / Math.abs(direction.y) : Infinity,
