@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { CountryBar } from './country-bar';
+import { ICONS } from './icons';
 import { Preferences } from './preferences';
 import {
   loadTestWorld,
@@ -65,6 +66,15 @@ describe('CountryBar', () => {
     expect(stat('population')?.getAttribute('aria-label')).toBe('Population: 6,700,000');
     expect(stat('army')?.textContent).toContain('27K');
     expect(stat('army')?.getAttribute('aria-label')).toBe('Army: 26,800');
+  });
+
+  it('draws the icon of each number', async () => {
+    const { stat } = await render();
+
+    expect(stat('population')?.querySelector('svg path')?.getAttribute('d')).toBe(
+      ICONS.population.path,
+    );
+    expect(stat('army')?.querySelector('svg path')?.getAttribute('d')).toBe(ICONS.army.path);
   });
 
   it('holds only the menu before a game', async () => {

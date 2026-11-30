@@ -4,15 +4,13 @@ import { ANNUAL_GROWTH, countryTotals, growthPerTurn } from '@strategist/core';
 
 import { GameStore } from './game';
 import { GameMenu } from './game-menu';
+import { ICONS } from './icons';
 import { Preferences } from './preferences';
 import { WorldStore } from './world';
 
 type Stat = 'population' | 'army';
 
-const STATS: readonly { key: Stat; icon: string }[] = [
-  { key: 'population', icon: '👥' },
-  { key: 'army', icon: '⚔️' },
-];
+const STATS: readonly Stat[] = ['population', 'army'];
 
 /**
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
@@ -37,7 +35,10 @@ const STATS: readonly { key: Stat; icon: string }[] = [
           aria-controls="country-details"
           (click)="toggle(stat.key)"
         >
-          <span class="icon" aria-hidden="true">{{ stat.icon }}</span>{{ stat.compact }}
+          <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
+            <path [attr.d]="stat.icon" />
+          </svg>
+          {{ stat.compact }}
         </button>
       }
     </div>
@@ -45,7 +46,9 @@ const STATS: readonly { key: Stat; icon: string }[] = [
       <section id="country-details" class="details" aria-labelledby="country-details-title">
         <div class="head">
           <h2 id="country-details-title">
-            <span aria-hidden="true">{{ details.icon }}</span>
+            <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
+              <path [attr.d]="details.icon" />
+            </svg>
             {{ 'country.' + details.key | transloco }}
           </h2>
           <span class="total">{{ details.whole }}</span>
@@ -101,7 +104,7 @@ const STATS: readonly { key: Stat; icon: string }[] = [
     .stat {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       min-height: 40px;
       padding: 0 12px;
       border: 0;
@@ -126,7 +129,10 @@ const STATS: readonly { key: Stat; icon: string }[] = [
       outline-offset: -2px;
     }
     .icon {
-      font-size: 14px;
+      flex: none;
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
     }
     .details {
       position: absolute;
@@ -152,6 +158,9 @@ const STATS: readonly { key: Stat; icon: string }[] = [
       gap: 8px;
     }
     h2 {
+      display: flex;
+      align-items: center;
+      gap: 6px;
       margin: 0;
       font-size: 15px;
     }
@@ -223,9 +232,9 @@ export class CountryBar {
     const totals = countryTotals(state, state.country);
     const compact = new Intl.NumberFormat(language, { notation: 'compact' });
     const whole = new Intl.NumberFormat(language);
-    return STATS.map(({ key, icon }) => ({
+    return STATS.map((key) => ({
       key,
-      icon,
+      icon: ICONS[key].path,
       count: totals[key],
       compact: compact.format(totals[key]),
       whole: whole.format(Math.round(totals[key])),

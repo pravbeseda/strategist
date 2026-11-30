@@ -38,6 +38,14 @@ describe('SettingsDialog', () => {
     expect(dialog()?.open).toBe(false);
   });
 
+  it('credits the authors of the icons', async () => {
+    const { element } = await render();
+
+    expect(element.querySelector('.credit')?.textContent.trim()).toBe(
+      'Icons: Delapouite, Skoll (game-icons.net), CC BY 3.0',
+    );
+  });
+
   it('switches the language', async () => {
     const { click } = await render();
 

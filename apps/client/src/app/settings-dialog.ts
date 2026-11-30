@@ -2,10 +2,14 @@ import { Component, ElementRef, inject, viewChild } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { SUPPORTED_LOCALES } from '@strategist/core';
 
+import { ICON_AUTHORS } from './icons';
 import { Preferences } from './preferences';
 import type { Theme } from './preferences';
 
-/** The settings, opened from the menu: the language and the theme switchers; Esc closes it. */
+/**
+ * The settings, opened from the menu: the language and the theme switchers, and the credit the
+ * icons' license asks for; Esc closes it.
+ */
 @Component({
   selector: 'app-settings-dialog',
   imports: [TranslocoPipe],
@@ -44,6 +48,7 @@ import type { Theme } from './preferences';
           }
         </div>
       </div>
+      <p class="credit">{{ 'settings.iconCredit' | transloco: { authors: iconAuthors } }}</p>
       <div class="actions">
         <button type="button" autofocus (click)="dialog.close()">
           {{ 'settings.close' | transloco }}
@@ -83,6 +88,10 @@ import type { Theme } from './preferences';
     .group button:focus-visible {
       outline-offset: -2px;
     }
+    .credit {
+      margin: 16px 0 0;
+      font-size: 12px;
+    }
     .actions {
       margin-top: 16px;
     }
@@ -91,6 +100,7 @@ import type { Theme } from './preferences';
 export class SettingsDialog {
   protected readonly preferences = inject(Preferences);
   protected readonly languages = SUPPORTED_LOCALES;
+  protected readonly iconAuthors = ICON_AUTHORS.join(', ');
   protected readonly themes: readonly { id: Theme; icon: string; label: string }[] = [
     { id: 'light', icon: '☀', label: 'settings.light' },
     { id: 'dark', icon: '☾', label: 'settings.dark' },
