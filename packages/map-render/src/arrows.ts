@@ -83,20 +83,37 @@ function layoutArrow(
   const others = plates.filter((plate) => plate !== fromPlate && plate !== toPlate);
   const ends = [fromPlate, toPlate].filter((plate) => plate !== undefined);
 
-  // Without a plate to cut it at an end, the arc keeps its minimum length, centred on the route.
+  // Without a plate at either end, the arc keeps its minimum length, centred on the route. With a
+  // plate at one end only, the other end reaches far enough past that plate for an arc, past the
+  // other region's point if need be: no plate stands there.
   const half = Math.max(length / 2, (ARROW.minLength * pixel) / 2);
-  const start = fromPlate ? from : along(middle, u, -half);
-  const end = toPlate ? to : along(middle, u, half);
+  const past = (plate: Plate) => reach(plate.size, u) + gap + ARROW.minArc * pixel;
+  const start = fromPlate
+    ? from
+    : toPlate
+      ? along(to, u, -Math.max(length, past(toPlate)))
+      : along(middle, u, -half);
+  const end = toPlate
+    ? to
+    : fromPlate
+      ? along(from, u, Math.max(length, past(fromPlate)))
+      : along(middle, u, half);
   const bend =
     pixel * Math.max(ARROW.bend.min, Math.min((ARROW.bend.share * length) / pixel, ARROW.bend.max));
   const arcTo = (side: number) =>
     cutBetween(arc(start, along(middle, left, side * bend * 2), end), fromPlate, toPlate, gap);
   // Opposite orders keep to the left of their own direction, so that they part; a lone one bends
-  // to whichever side crosses fewer other garrisons.
+  // to whichever side crosses fewer other garrisons, and between equals to the side that keeps
+  // more of it clear of the plates at its ends: with a plate at one end only, the other side can
+  // curl back over it.
   const leftArc = arcTo(1);
   const rightArc = arcTo(-1);
+  const leftCrossings = crossings(leftArc, others, gap);
+  const rightCrossings = crossings(rightArc, others, gap);
   const path =
-    opposed || crossings(leftArc, others, gap) <= crossings(rightArc, others, gap)
+    opposed ||
+    leftCrossings < rightCrossings ||
+    (leftCrossings === rightCrossings && pathLength(leftArc) >= pathLength(rightArc) - pixel)
       ? leftArc
       : rightArc;
   const obstacles = [...others, ...ends, ...labels];
@@ -344,6 +361,15 @@ function pointAt(path: readonly Point[], walk: number): Point {
   return path[path.length - 1] ?? origin;
 }
 
+/**
+ * How far a line from the middle of a plate of `size` runs in `direction`, a unit vector, before it
+ * leaves the plate.
+ */
+const reach = ({ width, height }: Size, direction: Point) =>
+  Math.min(
+    direction.x ? width / 2 / Math.abs(direction.x) : Infinity,
+    direction.y ? height / 2 / Math.abs(direction.y) : Infinity,
+  );
 const origin = { x: 0, y: 0 };
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
 const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
