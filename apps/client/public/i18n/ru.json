@@ -43,6 +43,8 @@
     "hint": "Выберите, куда отправить войска",
     "cancel": "Отмена",
     "title": "Отправить войска: {{region}}",
+    "attack": "Атаковать: {{region}}",
+    "defenders": "Защитники: {{soldiers}}",
     "size": "{{soldiers}} из {{garrison}}",
     "send": "Отправить"
   }

@@ -7,16 +7,19 @@ import { MoveDialog } from './move-dialog';
 import { MoveStore } from './move';
 import { playTestGame, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
-/** Opens the dialog for a detachment from Brittany, after `before` has shaped the garrison. */
-async function render(before: () => void = () => undefined) {
+/** Opens the dialog for a detachment on `route`, after `before` has shaped the garrison. */
+async function render(
+  before: () => void = () => undefined,
+  route = { from: 'brittany', to: 'normandy' },
+) {
   stubDialogs();
   TestBed.configureTestingModule({ imports: [MoveDialog, TEST_TRANSLOCO], providers: TEST_DEVICE });
   await playTestGame();
   before();
   const fixture = TestBed.createComponent(MoveDialog);
   const moving = TestBed.inject(MoveStore);
-  moving.start('brittany');
-  moving.pick('normandy');
+  moving.start(route.from);
+  moving.pick(route.to);
   await fixture.whenStable();
   const element = fixture.nativeElement as HTMLElement;
   const button = (text: string) => {
@@ -31,13 +34,14 @@ async function render(before: () => void = () => undefined) {
     moving,
     button,
     dialog: () => element.querySelector('dialog'),
+    defenders: () => element.querySelector('.defenders')?.textContent.trim(),
     slider: () => element.querySelector<HTMLInputElement>('input[type="range"]'),
   };
 }
 
 describe('MoveDialog', () => {
   it('opens on a chosen target with half the garrison, rounded up', async () => {
-    const { dialog, slider } = await render(() => {
+    const { dialog, slider, defenders } = await render(() => {
       TestBed.inject(GameStore).order({ from: 'brittany', to: 'normandy', size: 1 });
     });
 
@@ -46,6 +50,15 @@ describe('MoveDialog', () => {
     expect(title?.textContent).toBe('Send soldiers to Normandy');
     expect(document.activeElement?.textContent.trim()).toBe(en.move.send);
     expect([slider()?.min, slider()?.max, slider()?.value]).toEqual(['1', '13599', '6800']);
+    expect(defenders()).toBeUndefined();
+  });
+
+  it('reads Attack for a foreign target, and shows its defenders', async () => {
+    const { dialog, defenders } = await render(undefined, { from: 'normandy', to: 'bavaria' });
+
+    const title = document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '');
+    expect(title?.textContent).toBe('Attack Bavaria');
+    expect(defenders()).toBe(`Defenders: ${new Intl.NumberFormat('en').format(52_400)}`);
   });
 
   it('sends the size set on the slider', async () => {

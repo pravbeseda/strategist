@@ -3,13 +3,14 @@ import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
   readonly version: number;
   readonly turn: number;
   readonly country: CountryId;
+  readonly ownership: Readonly<Record<RegionId, CountryId>>;
   readonly population: Readonly<Record<RegionId, number>>;
   readonly army: Readonly<Record<RegionId, number>>;
   readonly orders: readonly Order[];
@@ -20,6 +21,7 @@ export function toSave(state: GameState): SavedGame {
     version: SAVE_VERSION,
     turn: state.turn,
     country: state.country,
+    ownership: state.ownership,
     population: state.population,
     army: state.army,
     orders: state.orders,
@@ -28,53 +30,62 @@ export function toSave(state: GameState): SavedGame {
 
 /**
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
- * a set of regions other than the world's, orders the rules forbid, or values no game can have or
- * keep. Saves come from outside the code.
+ * a set of regions other than the world's, orders its ownership forbids, or values no game can have
+ * or keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
   const { turn, country } = saved;
   if (typeof turn !== 'number' || !Number.isSafeInteger(turn) || turn < 1) return undefined;
   if (typeof country !== 'string' || !world.countries.has(country)) return undefined;
+  const ownership = readRegions<CountryId>(
+    world,
+    saved['ownership'],
+    (owner) => typeof owner === 'string' && world.countries.has(owner),
+  );
   // Past the safe integers growth would soon overflow to Infinity, which JSON cannot store.
-  const population = readRegions(
+  const population = readRegions<number>(
     world,
     saved['population'],
-    (people) => people >= 0 && people <= Number.MAX_SAFE_INTEGER,
+    (people) => typeof people === 'number' && people >= 0 && people <= Number.MAX_SAFE_INTEGER,
   );
-  const army = readRegions(
+  const army = readRegions<number>(
     world,
     saved['army'],
-    (soldiers) => Number.isSafeInteger(soldiers) && soldiers >= 0,
+    (soldiers) => typeof soldiers === 'number' && Number.isSafeInteger(soldiers) && soldiers >= 0,
   );
-  const orders = readOrders(world, country, saved['orders']);
-  if (!population || !army || !orders) return undefined;
-  // Soldiers only move between regions, so a safe total keeps every later garrison safe too.
+  if (!ownership || !population || !army) return undefined;
+  const orders = readOrders(world, { country, ownership }, saved['orders']);
+  if (!orders) return undefined;
+  // Soldiers only move between regions or fall, so a safe total keeps every later garrison safe.
   const soldiers =
     Object.values(army).reduce((sum, garrison) => sum + garrison, 0) +
     orders.reduce((sum, { size }) => sum + size, 0);
-  return Number.isSafeInteger(soldiers) ? { turn, country, population, army, orders } : undefined;
+  return Number.isSafeInteger(soldiers)
+    ? { turn, country, ownership, population, army, orders }
+    : undefined;
 }
 
-/** A number for exactly every region of the world, each passing `fits`. */
-function readRegions(
+/** A value for exactly every region of the world, each passing `fits`. */
+function readRegions<T>(
   world: World,
   value: unknown,
-  fits: (value: number) => boolean,
-): Readonly<Record<RegionId, number>> | undefined {
+  fits: (value: unknown) => boolean,
+): Readonly<Record<RegionId, T>> | undefined {
   if (!isRecord(value)) return undefined;
   const regions = Object.keys(value);
   const valid =
     regions.length === world.regions.size &&
-    regions.every((region) => {
-      const number = value[region];
-      return world.regions.has(region) && typeof number === 'number' && fits(number);
-    });
-  return valid ? (value as Readonly<Record<RegionId, number>>) : undefined;
+    regions.every((region) => world.regions.has(region) && fits(value[region]));
+  return valid ? (value as Readonly<Record<RegionId, T>>) : undefined;
 }
 
 /** Orders on routes the rules allow, each of a whole number of soldiers, one per route. */
-function readOrders(world: World, country: CountryId, value: unknown): Order[] | undefined {
+function readOrders(
+  world: World,
+  state: Pick<GameState, 'country' | 'ownership'>,
+  value: unknown,
+): Order[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const orders: Order[] = [];
   const routes = new Set<string>();
@@ -82,7 +93,7 @@ function readOrders(world: World, country: CountryId, value: unknown): Order[] |
     if (!isRecord(entry)) return undefined;
     const { from, to, size } = entry;
     if (typeof from !== 'string' || typeof to !== 'string') return undefined;
-    if (!isOrderRoute(world, country, from, to)) return undefined;
+    if (!isOrderRoute(world, state, from, to)) return undefined;
     if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 1) return undefined;
     const route = `${from}>${to}`;
     if (routes.has(route)) return undefined;

@@ -38,6 +38,7 @@ const save = {
   version: SAVE_VERSION,
   turn: 3,
   country: 'FRA',
+  ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
   army: { brittany: 6_800, normandy: 13_200, bavaria: 52_400 },
   orders: [{ from: 'brittany', to: 'normandy', size: 6_800 }],
@@ -55,6 +56,29 @@ describe('toSave and fromSave', () => {
     const stored: unknown = JSON.parse(JSON.stringify(toSave(state)));
 
     expect(fromSave(world, stored)).toEqual(state);
+  });
+
+  it('round-trip a captured region and an order from it', () => {
+    const start = newGame(world, 'FRA');
+    const strong = { ...start, army: { ...start.army, normandy: 60_000 } };
+    const captured = endTurn(
+      giveOrder(strong, world, { from: 'normandy', to: 'bavaria', size: 60_000 }),
+    );
+    const state = giveOrder(captured, world, { from: 'bavaria', to: 'normandy', size: 100 });
+
+    const stored: unknown = JSON.parse(JSON.stringify(toSave(state)));
+
+    expect(fromSave(world, stored)).toEqual(state);
+  });
+
+  it('load an order from a region the save gives the player', () => {
+    const saved = {
+      ...save,
+      ownership: { ...save.ownership, bavaria: 'FRA' },
+      orders: [{ from: 'bavaria', to: 'normandy', size: 1 }],
+    };
+
+    expect(fromSave(world, saved)?.orders).toEqual(saved.orders);
   });
 
   it.each([
@@ -84,9 +108,17 @@ describe('toSave and fromSave', () => {
     ],
     ['no orders', { ...save, orders: undefined }],
     ['an order of a region not on the map', { ...save, orders: [{ ...order, to: 'atlantis' }] }],
+    ['no ownership', { ...save, ownership: undefined }],
+    ['a region without an owner', { ...save, ownership: { brittany: 'FRA', normandy: 'FRA' } }],
+    ['an owner not in the scenario', { ...save, ownership: { ...save.ownership, bavaria: 'ATL' } }],
+    ['an order from a foreign region', { ...save, orders: [{ ...order, from: 'bavaria' }] }],
     [
-      'an order across a foreign border',
-      { ...save, orders: [{ ...order, from: 'normandy', to: 'bavaria' }] },
+      'an order from a region the save gives away',
+      { ...save, ownership: { ...save.ownership, brittany: 'DEU' } },
+    ],
+    [
+      'an order beyond the neighbours',
+      { ...save, orders: [{ ...order, from: 'brittany', to: 'bavaria' }] },
     ],
     ['an order of no soldiers', { ...save, orders: [{ ...order, size: 0 }] }],
     ['an order of a fractional size', { ...save, orders: [{ ...order, size: 1.5 }] }],
