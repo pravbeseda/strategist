@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { aiOrders, giveOrder, newGame } from '../src/index.ts';
 import type { GameState, RegionId } from '../src/index.ts';
-import { rhine } from './worlds.ts';
+import { depth, rhine } from './worlds.ts';
 
 /** France on the Rhine at war with Germany, with `army` changed. */
 function atWar(army: Readonly<Record<RegionId, number>> = {}): GameState {
@@ -48,5 +48,32 @@ describe('aiOrders', () => {
     });
 
     expect(aiOrders(ordered, rhine, 'DEU')).toEqual([]);
+  });
+});
+
+describe('aiOrders behind the front', () => {
+  const start = newGame(depth, 'FRA', 7);
+  const atWar: GameState = { ...start, wars: ['DEU'] };
+
+  it('brings half of each garrison behind the front a step nearer to it, after the attacks', () => {
+    expect(aiOrders(atWar, depth, 'DEU')).toEqual([
+      { from: 'baden', to: 'alsace', size: 15_000 },
+      { from: 'palatinate', to: 'baden', size: 500 },
+      { from: 'swabia', to: 'baden', size: 2 },
+      { from: 'franconia', to: 'palatinate', size: 4 },
+    ]);
+  });
+
+  it('leaves a region with no way to the front, or nobody in it, where it stands', () => {
+    const orders = aiOrders({ ...atWar, army: { ...atWar.army, palatinate: 0 } }, depth, 'DEU');
+
+    expect(orders.map(({ from }) => from)).not.toContain('heligoland');
+    expect(orders.map(({ from }) => from)).not.toContain('palatinate');
+  });
+
+  it('keeps the front where it is when it has nobody to attack', () => {
+    const orders = aiOrders({ ...atWar, army: { ...atWar.army, baden: 10 } }, depth, 'DEU');
+
+    expect(orders.map(({ from }) => from)).not.toContain('baden');
   });
 });
