@@ -8,7 +8,6 @@ import {
   frameOf,
   hitTest,
   interiorPoint,
-  pointClearOf,
   roomAround,
   viewCentredOn,
 } from '../src/geometry.ts';
@@ -129,35 +128,6 @@ describe('interiorPoint', () => {
     };
 
     expect(interiorPoint(flag)).toEqual({ x: 6, y: 10 });
-  });
-});
-
-describe('pointClearOf', () => {
-  const field: RegionShape = {
-    id: 'field',
-    polygons: [[[0, 0, 20, 0, 20, 10, 0, 10, 0, 0]]],
-    bbox: { minX: 0, minY: 0, maxX: 20, maxY: 10 },
-  };
-
-  it('finds the point of the region nearest to the given one that keeps clear of the box', () => {
-    const point = pointClearOf(field, { minX: -5, minY: -5, maxX: 12, maxY: 15 }, { x: 6, y: 5 });
-
-    expect(point && hitTest([field], point, 0)).toBe('field');
-    expect(point?.x).toBeGreaterThan(12);
-    expect(point?.x).toBeLessThan(15);
-  });
-
-  it('keeps the given point when the box leaves it clear', () => {
-    expect(pointClearOf(field, { minX: 15, minY: 0, maxX: 30, maxY: 10 }, { x: 6, y: 5 })).toEqual({
-      x: 6,
-      y: 5,
-    });
-  });
-
-  it('finds none when the box covers the whole region', () => {
-    const point = pointClearOf(field, { minX: -1, minY: -1, maxX: 21, maxY: 11 }, { x: 6, y: 5 });
-
-    expect(point).toBeUndefined();
   });
 });
 
