@@ -57,7 +57,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!ownership || !population || !army) return undefined;
   const orders = readOrders(world, { country, ownership }, saved['orders']);
   if (!orders) return undefined;
-  // Soldiers only move between regions, so a safe total keeps every later garrison safe too.
+  // Soldiers only move between regions or fall, so a safe total keeps every later garrison safe.
   const soldiers =
     Object.values(army).reduce((sum, garrison) => sum + garrison, 0) +
     orders.reduce((sum, { size }) => sum + size, 0);

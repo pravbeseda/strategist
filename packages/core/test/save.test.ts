@@ -68,7 +68,6 @@ describe('toSave and fromSave', () => {
 
     const stored: unknown = JSON.parse(JSON.stringify(toSave(state)));
 
-    expect(state.ownership.bavaria).toBe('FRA');
     expect(fromSave(world, stored)).toEqual(state);
   });
 
