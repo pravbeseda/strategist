@@ -180,6 +180,41 @@ export function interiorPoint(shape: RegionShape): Point {
   return best;
 }
 
+/** Rows across a region, and points along each span on them, where `pointClearOf` looks. */
+const CLEAR_ROWS = 24;
+const CLEAR_STEPS = 8;
+
+/**
+ * `near`, a point of the region, when it lies outside `box`; else the point of the region nearest
+ * to it that does, of points spread over the spans of rows across the region, or `undefined` when
+ * the box covers the whole region.
+ */
+export function pointClearOf(shape: RegionShape, box: Box, near: Point): Point | undefined {
+  const inBox = ({ x, y }: Point) =>
+    x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY;
+  if (!inBox(near)) return near;
+  const rings = shape.polygons.flat();
+  const { minY, maxY } = shape.bbox;
+  let best: Point | undefined;
+  let bestDistance = Infinity;
+  for (let row = 0; row < CLEAR_ROWS; row++) {
+    const y = minY + ((row + 0.5) / CLEAR_ROWS) * (maxY - minY);
+    const spans = rings.flatMap((ring) => crossings(ring, y, 'row')).sort((a, b) => a - b);
+    for (let i = 0; i + 1 < spans.length; i += 2) {
+      const [start = 0, end = 0] = [spans[i], spans[i + 1]];
+      for (let step = 1; step < CLEAR_STEPS; step++) {
+        const point = { x: start + ((end - start) * step) / CLEAR_STEPS, y };
+        const distance = Math.hypot(point.x - near.x, point.y - near.y);
+        if (!inBox(point) && distance < bestDistance) {
+          best = point;
+          bestDistance = distance;
+        }
+      }
+    }
+  }
+  return best;
+}
+
 /** The view centred on the box, zoomed out only as far as the box needs to fit with `margin` pixels. */
 export function viewCentredOn(box: Box, view: View, margin: number): View {
   const { scale, width, height } = view;

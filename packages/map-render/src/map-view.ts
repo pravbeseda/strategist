@@ -18,11 +18,13 @@ import {
   frameOf,
   hitTest,
   interiorPoint,
+  pointClearOf,
   roomAround,
   viewCentredOn,
 } from './geometry.ts';
 import type { BorderKind, Point, RegionShape, Size, Topology } from './geometry.ts';
 import { layoutArrows } from './arrows.ts';
+import type { Plate } from './arrows.ts';
 import type { MapTheme } from './theme.ts';
 
 /** On-screen widths in CSS pixels, kept constant at every zoom level. */
@@ -41,6 +43,8 @@ const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4 };
 const ARROW_OUTLINE = 1.5;
 /** Below this many times the starting zoom the map is an overview and shows no markers. */
 const MARKER_ZOOM = 2;
+/** Room an arrow's end keeps from the plate at its other end, in CSS pixels: its head and a gap. */
+const ARROW_END_ROOM = 20;
 
 export interface MapViewInput {
   readonly topology: Topology;
@@ -228,6 +232,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     changed = true;
   };
 
+  const shapesById = new Map(shapes.map((shape) => [shape.id, shape]));
   // A marker sits at its region's interior point; the room around that point decides when it fits.
   const anchors = new Map(
     shapes.map((shape) => {
@@ -326,10 +331,24 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         : makePlate(arrow.label, { fill, border: theme.arrowOutline, text: theme.arrowText });
       return [{ arrow, from, to, fill, label }];
     });
+    // An arrow ends in its regions: an end without a plate whose point lies under the plate at the
+    // other end moves to the nearest point of its region clear of it.
+    const clearOf = (region: RegionId, point: Point, plate: Plate | undefined) => {
+      const shape = shapesById.get(region);
+      if (!plate || !shape) return point;
+      const room = ARROW_END_ROOM * pixel;
+      const box = {
+        minX: plate.centre.x - plate.size.width / 2 - room,
+        minY: plate.centre.y - plate.size.height / 2 - room,
+        maxX: plate.centre.x + plate.size.width / 2 + room,
+        maxY: plate.centre.y + plate.size.height / 2 + room,
+      };
+      return pointClearOf(shape, box, point) ?? point;
+    };
     const layouts = layoutArrows(
       drawn.map(({ arrow, from, to, label }) => ({
-        from,
-        to,
+        from: showing.has(arrow.from) ? from : clearOf(arrow.from, from, showing.get(arrow.to)),
+        to: showing.has(arrow.to) ? to : clearOf(arrow.to, to, showing.get(arrow.from)),
         fromPlate: showing.get(arrow.from),
         toPlate: showing.get(arrow.to),
         opposed: arrows.some((other) => other.from === arrow.to && other.to === arrow.from),

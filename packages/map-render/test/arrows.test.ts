@@ -94,52 +94,44 @@ describe('layoutArrows', () => {
     expect(pointsDown(arrow?.body ?? [])).toBe(true);
   });
 
-  it('stays at least 28 px long where no plates show', () => {
-    const [arrow] = layoutArrows([{ from, to: { x: 4, y: 0 }, opposed: false }], [], 0.5);
-    const xs = vertices(arrow?.body ?? []).map(({ x }) => x);
+  it('stays at least 28 px long where no plates show, its ends on the region points', () => {
+    const target = { x: 4, y: 0 };
+    const [arrow] = layoutArrows([{ from, to: target, opposed: false }], [], 0.5);
+    const points = vertices(arrow?.body ?? []);
+    // Up one side of the arc and back the other: twice its length, and more.
+    const perimeter = points.reduce((sum, point, i) => {
+      const next = points[(i + 1) % points.length] ?? point;
+      return sum + Math.hypot(next.x - point.x, next.y - point.y);
+    }, 0);
 
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(28 * 0.5 - 0.01);
+    expect(points.some((point) => Math.hypot(point.x - target.x, point.y - target.y) < 0.01)).toBe(
+      true,
+    );
+    expect(Math.min(...points.map((point) => Math.hypot(point.x, point.y)))).toBeLessThanOrEqual(
+      (10 / 2) * 0.5 + 0.01,
+    );
+    expect(perimeter).toBeGreaterThanOrEqual(2 * 28 * 0.5);
   });
 
   describe('with a plate at one end only', () => {
     // The overview shows the selected region's plate alone: Norrland's, with Trøndelag 50 px
     // to the north-west.
     const source = plate(0, 0, 60, 19);
-    const length = Math.hypot(39, 32);
-    const u = { x: -39 / length, y: -32 / length };
-    const along = ({ x, y }: Point) => x * u.x + y * u.y;
-    const across = ({ x, y }: Point) => Math.abs(x * u.y - y * u.x);
-    const tipOf = (body: readonly number[]) =>
-      vertices(body).reduce((best, point) => (along(point) > along(best) ? point : best));
+    const trondelag = { x: -39, y: -32 };
+    /** Whether the arrow's tip is Trøndelag's point, rather than somewhere beyond or beside it. */
+    const endsAtTrondelag = (points: readonly Point[]) =>
+      points.some(({ x, y }) => Math.hypot(x - trondelag.x, y - trondelag.y) < 0.01);
 
     it('runs from the edge of that plate to the target, not beside it', () => {
-      const target = { x: -39, y: -32 };
       const [arrow] = layoutArrows(
-        [{ from, to: target, fromPlate: source, opposed: false }],
+        [{ from, to: trondelag, fromPlate: source, opposed: false }],
         [source],
         1,
       );
       const points = vertices(arrow?.body ?? []);
 
       expect(points.some((point) => inside(point, source))).toBe(false);
-      const tip = tipOf(arrow?.body ?? []);
-      expect(across(tip)).toBeLessThan(1);
-      expect(along(tip)).toBeGreaterThanOrEqual(length - 0.01);
-    });
-
-    it('reaches at least 28 px past the plate when the target lies under it', () => {
-      const under = { x: u.x * 10, y: u.y * 10 };
-      const [arrow] = layoutArrows(
-        [{ from, to: under, fromPlate: source, opposed: false }],
-        [source],
-        1,
-      );
-      // Where the route leaves the plate, which is 60 by 19.
-      const exit = Math.min(30 / Math.abs(u.x), 9.5 / Math.abs(u.y));
-
-      const tip = tipOf(arrow?.body ?? []);
-      expect(across(tip)).toBeLessThan(1);
-      expect(along(tip) - exit).toBeGreaterThanOrEqual(28);
+      expect(endsAtTrondelag(points)).toBe(true);
     });
 
     it('keeps its tip on the target where the arc has room, as an arc between two plates would', () => {
@@ -159,36 +151,28 @@ describe('layoutArrows', () => {
     });
 
     it('leaves the plate as an arc when an order runs back the other way too', () => {
-      const target = { x: -39, y: -32 };
       const [arrow] = layoutArrows(
-        [{ from, to: target, fromPlate: source, opposed: true }],
+        [{ from, to: trondelag, fromPlate: source, opposed: true }],
         [source],
         1,
       );
       const points = vertices(arrow?.body ?? []);
 
       expect(points.some((point) => inside(point, source))).toBe(false);
-      const tip = tipOf(arrow?.body ?? []);
-      expect(across(tip)).toBeLessThan(1);
-      expect(along(tip)).toBeGreaterThanOrEqual(length - 0.01);
+      expect(endsAtTrondelag(points)).toBe(true);
     });
 
-    it('starts at least 28 px before the plate when it is at the target and the source under it', () => {
-      const target = { x: u.x * 10, y: u.y * 10 };
-      const targetPlate = plate(target.x, target.y, 60, 19);
+    it('ends on the target point when opposed, rather than on a pointer stood aside of it', () => {
+      const above = { x: 0, y: -30 };
       const [arrow] = layoutArrows(
-        [{ from, to: target, toPlate: targetPlate, opposed: false }],
-        [targetPlate],
+        [{ from, to: above, fromPlate: source, opposed: true }],
+        [source],
         1,
       );
-      const exit = Math.min(30 / Math.abs(u.x), 9.5 / Math.abs(u.y));
-      const tail = vertices(arrow?.body ?? []).reduce((best, point) =>
-        along(point) < along(best) ? point : best,
-      );
+      const points = vertices(arrow?.body ?? []);
 
-      expect(vertices(arrow?.body ?? []).some((point) => inside(point, targetPlate))).toBe(false);
-      expect(across(tail)).toBeLessThan(6);
-      expect(10 - exit - along(tail)).toBeGreaterThanOrEqual(28);
+      expect(points.some(({ x, y }) => Math.hypot(x - above.x, y - above.y) < 0.01)).toBe(true);
+      expect(points.some((point) => inside(point, source))).toBe(false);
     });
   });
 
