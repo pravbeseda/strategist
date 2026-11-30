@@ -1,0 +1,81 @@
+import { loadWorld } from '../src/index.ts';
+
+/** France and Germany: Brittany and Normandy are neighbours, Corsica an island. */
+export const france = loadWorld(
+  {
+    regions: [
+      { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
+      { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
+      { id: 'corsica', names: { en: 'Corsica', ru: 'Корсика' } },
+      { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
+      { id: 'alsace', names: { en: 'Alsace', ru: 'Эльзас' } },
+    ],
+    neighbours: {
+      brittany: ['normandy'],
+      normandy: ['brittany', 'bavaria'],
+      corsica: [],
+      bavaria: ['normandy', 'alsace'],
+      alsace: ['bavaria'],
+    },
+  },
+  {
+    countries: [
+      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
+      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+    ],
+    ownership: {
+      brittany: 'FRA',
+      normandy: 'FRA',
+      corsica: 'FRA',
+      bavaria: 'DEU',
+      alsace: 'FRA',
+    },
+    population: {
+      brittany: 3_400_000,
+      normandy: 3_300_000,
+      corsica: 340_000,
+      bavaria: 13_100_000,
+      alsace: 1_900_000,
+    },
+    army: { brittany: 13_600, normandy: 0, corsica: 1_400, bavaria: 52_400, alsace: 30_000 },
+  },
+);
+
+/**
+ * France, Germany and Switzerland around the Rhine, every region touching Alsace: Saarland and
+ * Baden are German, Basel Swiss.
+ */
+export const rhine = loadWorld(
+  {
+    regions: [
+      { id: 'alsace', names: { en: 'Alsace', ru: 'Эльзас' } },
+      { id: 'lorraine', names: { en: 'Lorraine', ru: 'Лотарингия' } },
+      { id: 'saarland', names: { en: 'Saarland', ru: 'Саар' } },
+      { id: 'baden', names: { en: 'Baden', ru: 'Баден' } },
+      { id: 'basel', names: { en: 'Basel', ru: 'Базель' } },
+    ],
+    neighbours: {
+      alsace: ['lorraine', 'saarland', 'baden', 'basel'],
+      lorraine: ['alsace', 'saarland'],
+      saarland: ['lorraine', 'alsace', 'baden'],
+      baden: ['alsace', 'saarland', 'basel'],
+      basel: ['alsace', 'baden'],
+    },
+  },
+  {
+    countries: [
+      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
+      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+      { id: 'CHE', names: { en: 'Switzerland', ru: 'Швейцария' }, color: '#b3474b' },
+    ],
+    ownership: { alsace: 'FRA', lorraine: 'FRA', saarland: 'DEU', baden: 'DEU', basel: 'CHE' },
+    population: {
+      alsace: 1_900_000,
+      lorraine: 2_300_000,
+      saarland: 1_000_000,
+      baden: 2_800_000,
+      basel: 200_000,
+    },
+    army: { alsace: 10_000, lorraine: 3_000, saarland: 8_000, baden: 30_000, basel: 24_000 },
+  },
+);

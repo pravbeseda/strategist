@@ -38,6 +38,8 @@ const save = {
   version: SAVE_VERSION,
   turn: 3,
   country: 'FRA',
+  wars: ['DEU'],
+  seed: 42,
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
   army: { brittany: 6_800, normandy: 13_200, bavaria: 52_400 },
@@ -47,7 +49,8 @@ const order = save.orders[0];
 
 describe('toSave and fromSave', () => {
   it('round-trip a game through JSON', () => {
-    const state = giveOrder(endTurn(endTurn(newGame(world, 'FRA'))), world, {
+    const turns = endTurn(endTurn(newGame(world, 'FRA', 7), world).state, world).state;
+    const state = giveOrder(turns, world, {
       from: 'normandy',
       to: 'brittany',
       size: 200,
@@ -59,15 +62,17 @@ describe('toSave and fromSave', () => {
   });
 
   it('round-trip a captured region and an order from it', () => {
-    const start = newGame(world, 'FRA');
+    const start = newGame(world, 'FRA', 7);
     const strong = { ...start, army: { ...start.army, normandy: 60_000 } };
     const captured = endTurn(
       giveOrder(strong, world, { from: 'normandy', to: 'bavaria', size: 60_000 }),
-    );
+      world,
+    ).state;
     const state = giveOrder(captured, world, { from: 'bavaria', to: 'normandy', size: 100 });
 
     const stored: unknown = JSON.parse(JSON.stringify(toSave(state)));
 
+    expect(state.wars).toEqual(['DEU']);
     expect(fromSave(world, stored)).toEqual(state);
   });
 
@@ -134,6 +139,15 @@ describe('toSave and fromSave', () => {
       },
     ],
     ['an order that is not an object', { ...save, orders: ['brittany'] }],
+    ['no wars', { ...save, wars: undefined }],
+    ['wars that are not a list', { ...save, wars: 'DEU' }],
+    ['a war with a country not in the scenario', { ...save, wars: ['ATL'] }],
+    ["a war with the player's own country", { ...save, wars: ['FRA'] }],
+    ['a war listed twice', { ...save, wars: ['DEU', 'DEU'] }],
+    ['no seed', { ...save, seed: undefined }],
+    ['a negative seed', { ...save, seed: -1 }],
+    ['a fractional seed', { ...save, seed: 0.5 }],
+    ['a seed past 32 bits', { ...save, seed: 2 ** 32 }],
     ['no country', { ...save, country: undefined }],
     ['a country not in the scenario', { ...save, country: 'ATL' }],
     ['a country that is not a string', { ...save, country: 7 }],

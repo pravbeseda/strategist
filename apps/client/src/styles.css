@@ -7,6 +7,8 @@
   --border: rgb(0 0 0 / 12%);
   --accent: #2f6fb0;
   --on-accent: #ffffff;
+  --war: #b3261e;
+  --on-war: #ffffff;
   --shadow: 0 2px 8px rgb(0 0 0 / 12%);
   --hover: rgb(0 0 0 / 8%);
   --page: #e9e6df;
@@ -20,6 +22,8 @@
   --border: rgb(255 255 255 / 14%);
   --accent: #6aa6e8;
   --on-accent: #0d1520;
+  --war: #f2b8b5;
+  --on-war: #3c0b09;
   --shadow: 0 2px 8px rgb(0 0 0 / 45%);
   --hover: rgb(255 255 255 / 12%);
   --page: #0c1117;

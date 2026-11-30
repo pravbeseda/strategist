@@ -1,17 +1,31 @@
 import {
   ErrorHandler,
   Injectable,
+  InjectionToken,
   PendingTasks,
   computed,
   effect,
   inject,
   signal,
 } from '@angular/core';
-import { cancelOrder, endTurn, fromSave, giveOrder, newGame, toSave } from '@strategist/core';
-import type { CountryId, GameState, Order, RegionId, World } from '@strategist/core';
+import {
+  cancelOrder,
+  endTurn,
+  fromSave,
+  giveOrder,
+  isDefeated,
+  newGame,
+  toSave,
+} from '@strategist/core';
+import type { Battle, CountryId, GameState, Order, RegionId, Seed, World } from '@strategist/core';
 
 import { GAME_STORAGE } from './game-storage';
 import { WorldStore } from './world';
+
+/** Draws the seed of a new game; a token so that tests can play the same game every time. */
+export const DRAW_SEED = new InjectionToken<() => Seed>('draw seed', {
+  factory: () => () => Math.floor(Math.random() * 2 ** 32),
+});
 
 /**
  * The game in progress: resumed from storage when a world loads, started once the player has chosen
@@ -23,7 +37,9 @@ export class GameStore {
   private readonly storage = inject(GAME_STORAGE);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly errorHandler = inject(ErrorHandler);
+  private readonly drawSeed = inject(DRAW_SEED);
   private readonly game = signal<GameState | undefined>(undefined);
+  private readonly battles = signal<readonly Battle[]>([]);
   private readonly askingForCountry = signal(false);
   private readonly dropped = signal(false);
   /** The saves in flight, one after another, so that a slow storage cannot keep an older game. */
@@ -46,6 +62,13 @@ export class GameStore {
     // Only a battle changes the map, so an order or a turn without one keeps the renderer's borders.
     { equal: sameOwners },
   );
+  /** The battles of the turn just ended, until the player closes the report; not saved. */
+  readonly report = this.battles.asReadonly();
+  /** Whether the player has lost every region. */
+  readonly defeated = computed(() => {
+    const state = this.game();
+    return state !== undefined && isDefeated(state);
+  });
   /** Whether the player is choosing a country for a new game; there is no game meanwhile. */
   readonly choosing = this.askingForCountry.asReadonly();
   /** Whether a stored game did not fit; starting a game clears it. */
@@ -61,12 +84,20 @@ export class GameStore {
   /** Starts a game as the player of `country`. */
   start(country: CountryId): void {
     const loaded = this.world.loaded();
-    if (loaded) this.play(newGame(loaded.world, country));
+    if (loaded) this.play(newGame(loaded.world, country, this.drawSeed()));
   }
 
   endTurn(): void {
     const state = this.game();
-    if (state) this.play(endTurn(state));
+    const loaded = this.world.loaded();
+    if (!state || !loaded) return;
+    const turn = endTurn(state, loaded.world);
+    this.play(turn.state);
+    this.battles.set(turn.battles);
+  }
+
+  closeReport(): void {
+    this.battles.set([]);
   }
 
   /** Queues a detachment; the order must follow the rules, as `orderTargets` gives them. */
@@ -89,6 +120,7 @@ export class GameStore {
   newGame(): void {
     if (!this.game()) return;
     this.game.set(undefined);
+    this.battles.set([]);
     this.askingForCountry.set(true);
   }
 

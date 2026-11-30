@@ -6,8 +6,8 @@ import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
 
 /**
- * The player's country, which highlights it on the map, the turn number and the button that ends
- * the turn.
+ * The player's country, which highlights it on the map, the turn number and, while the country
+ * stands, the button that ends the turn.
  */
 @Component({
   selector: 'app-turn-bar',
@@ -30,7 +30,9 @@ import { SelectionStore } from './selection';
       <span class="turn" aria-live="polite">{{
         'turn.number' | transloco: { turn: state.turn }
       }}</span>
-      <button type="button" (click)="game.endTurn()">{{ 'turn.next' | transloco }}</button>
+      @if (!game.defeated()) {
+        <button type="button" (click)="game.endTurn()">{{ 'turn.next' | transloco }}</button>
+      }
     }
   `,
   styles: `

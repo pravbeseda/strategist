@@ -7,7 +7,7 @@ import type { Topology } from '@strategist/map-render';
 
 import en from '../../public/i18n/en.json';
 import ru from '../../public/i18n/ru.json';
-import { GameStore } from './game';
+import { DRAW_SEED, GameStore } from './game';
 import { GAME_STORAGE } from './game-storage';
 import type { GameStorage } from './game-storage';
 import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
@@ -59,8 +59,12 @@ export class MemoryGameStorage implements GameStorage {
   }
 }
 
+/** The seed every test game starts with, so that its turns come out the same. */
+export const TEST_SEED = 1;
+
 /** A device in British English with a light theme and nothing saved. */
 export const TEST_DEVICE: Provider[] = [
+  { provide: DRAW_SEED, useValue: () => TEST_SEED },
   { provide: SYSTEM_PREFERENCES, useValue: { language: 'en-GB', prefersDark: false } },
   { provide: PREFERENCE_STORAGE, useValue: { get: () => null, set: () => undefined } },
   MemoryGameStorage,
