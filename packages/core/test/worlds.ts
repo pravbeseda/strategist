@@ -79,3 +79,59 @@ export const rhine = loadWorld(
     army: { alsace: 10_000, lorraine: 3_000, saarland: 8_000, baden: 30_000, basel: 24_000 },
   },
 );
+
+/**
+ * Germany in depth behind Alsace, France's one region: Baden is the front, Palatinate and Swabia a
+ * step behind it, Franconia two steps behind either, and Heligoland cut off from them all.
+ */
+export const depth = loadWorld(
+  {
+    regions: [
+      { id: 'alsace', names: { en: 'Alsace', ru: 'Эльзас' } },
+      { id: 'baden', names: { en: 'Baden', ru: 'Баден' } },
+      { id: 'palatinate', names: { en: 'Palatinate', ru: 'Пфальц' } },
+      { id: 'swabia', names: { en: 'Swabia', ru: 'Швабия' } },
+      { id: 'franconia', names: { en: 'Franconia', ru: 'Франкония' } },
+      { id: 'heligoland', names: { en: 'Heligoland', ru: 'Гельголанд' } },
+    ],
+    neighbours: {
+      alsace: ['baden'],
+      baden: ['alsace', 'palatinate', 'swabia'],
+      palatinate: ['baden', 'franconia'],
+      swabia: ['baden', 'franconia'],
+      // Swabia first, so that the map's order, not this list's, picks between equals.
+      franconia: ['swabia', 'palatinate'],
+      heligoland: [],
+    },
+  },
+  {
+    countries: [
+      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
+      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+    ],
+    ownership: {
+      alsace: 'FRA',
+      baden: 'DEU',
+      palatinate: 'DEU',
+      swabia: 'DEU',
+      franconia: 'DEU',
+      heligoland: 'DEU',
+    },
+    population: {
+      alsace: 1_900_000,
+      baden: 2_800_000,
+      palatinate: 1_000_000,
+      swabia: 1_500_000,
+      franconia: 1_700_000,
+      heligoland: 1_000,
+    },
+    army: {
+      alsace: 10_000,
+      baden: 30_000,
+      palatinate: 1_000,
+      swabia: 3,
+      franconia: 7,
+      heligoland: 100,
+    },
+  },
+);
