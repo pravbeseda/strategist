@@ -148,7 +148,7 @@ export class RegionPanel {
     const id = this.selection.selected();
     if (!loaded || id === undefined) return undefined;
     const region = loaded.world.regions.get(id);
-    const owner = loaded.world.ownership.get(id);
+    const owner = this.game.ownership()?.get(id);
     const country = owner === undefined ? undefined : loaded.world.countries.get(owner);
     if (!region || !country) return undefined;
     const language = this.preferences.language();

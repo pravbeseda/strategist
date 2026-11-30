@@ -81,6 +81,16 @@ export class MapHost {
   private readonly compact = computed(
     () => new Intl.NumberFormat(this.preferences.language(), { notation: 'compact' }),
   );
+  /** Every region in its owner's colour. */
+  private readonly fills = computed(() => {
+    const countries = this.world.loaded()?.world.countries;
+    const fills = new Map<string, string>();
+    for (const [region, owner] of this.game.ownership() ?? []) {
+      const colour = countries?.get(owner)?.color;
+      if (colour) fills.set(region, colour);
+    }
+    return fills;
+  });
   /** Every region's garrison, abbreviated: the panel shows the exact number. */
   private readonly markers = computed(() => {
     // Before a game starts, the scenario's armies.
@@ -116,7 +126,7 @@ export class MapHost {
       : this.selection.countryShown()
         ? this.game.country()?.id
         : undefined;
-    const ownership = this.world.loaded()?.world.ownership;
+    const ownership = this.game.ownership();
     if (country === undefined || !ownership) return undefined;
     return new Set(
       [...ownership].filter(([, owner]) => owner === country).map(([region]) => region),
@@ -133,17 +143,12 @@ export class MapHost {
     effect(() => {
       const loaded = this.world.loaded();
       if (!rendered() || !loaded || this.view()) return;
-      const { world, topology } = loaded;
-      const fills = new Map<string, string>();
-      for (const [region, owner] of world.ownership) {
-        const colour = world.countries.get(owner)?.color;
-        if (colour) fills.set(region, colour);
-      }
       this.createMapView(this.element, {
-        topology,
-        ownership: world.ownership,
-        fills,
-        // Untracked: a theme or language switch during start-up must not create a second view.
+        topology: loaded.topology,
+        // Untracked: a change of the game, the theme or the language during start-up must not
+        // create a second view.
+        ownership: untracked(this.game.ownership) ?? loaded.world.ownership,
+        fills: untracked(this.fills),
         markers: untracked(this.markers),
         theme: untracked(this.mapTheme),
       }).then(
@@ -180,6 +185,13 @@ export class MapHost {
 
     effect(() => {
       this.view()?.setTheme(this.mapTheme());
+    });
+    effect(() => {
+      this.view()?.setFills(this.fills());
+    });
+    effect(() => {
+      const ownership = this.game.ownership();
+      if (ownership) this.view()?.setOwnership(ownership);
     });
     effect(() => {
       this.view()?.setMarkers(this.markers());

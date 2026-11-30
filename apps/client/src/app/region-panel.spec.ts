@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
+import { newGame, toSave } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -8,7 +9,14 @@ import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { RegionPanel } from './region-panel';
 import { SelectionStore } from './selection';
-import { playTestGame, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import {
+  loadTestWorld,
+  MemoryGameStorage,
+  playTestGame,
+  TEST_DEVICE,
+  TEST_TRANSLOCO,
+  TEST_WORLD,
+} from './testing';
 
 async function render() {
   TestBed.configureTestingModule({
@@ -107,6 +115,27 @@ describe('RegionPanel', () => {
     selection.pick('bavaria');
     await fixture.whenStable();
     expect(button(element, en.panel.move)).toBeUndefined();
+  });
+
+  it('shows the country a region belongs to in the game', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA');
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      ownership: { ...start.ownership, bavaria: 'FRA' },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+
+    expect(element.querySelector('.country')?.textContent.trim()).toBe('France');
+    expect(button(element, en.panel.move)).toBeDefined();
   });
 
   it('asks for a target while moving, until Cancel ends the move', async () => {

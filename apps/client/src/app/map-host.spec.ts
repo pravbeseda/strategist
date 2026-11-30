@@ -39,6 +39,8 @@ const world = loadWorld(
 /** Starts the host on a stand-in renderer that records what it is given, and can be tapped. */
 async function render() {
   const markers: ReadonlyMap<string, string>[] = [];
+  let fills: ReadonlyMap<string, string> = new Map();
+  let ownership: ReadonlyMap<string, string> = new Map();
   let focus: ReadonlySet<string> | undefined;
   let selection: string | undefined;
   const shown: ReadonlySet<string>[] = [];
@@ -46,6 +48,12 @@ async function render() {
   let tapped: (region: string | undefined) => void = () => undefined;
   const view = {
     regionCount: 3,
+    setFills: (next: ReadonlyMap<string, string>) => {
+      fills = next;
+    },
+    setOwnership: (next: ReadonlyMap<string, string>) => {
+      ownership = next;
+    },
     setMarkers: (next: ReadonlyMap<string, string>) => markers.push(next),
     setTheme: () => undefined,
     setSelection: (region: string | undefined) => {
@@ -74,6 +82,7 @@ async function render() {
       {
         provide: CREATE_MAP_VIEW,
         useValue: (_: HTMLElement, input: MapViewInput) => {
+          ({ fills, ownership } = input);
           markers.push(input.markers);
           return Promise.resolve(view);
         },
@@ -86,6 +95,8 @@ async function render() {
   return {
     fixture,
     markers: () => markers.at(-1),
+    fills: () => fills,
+    ownership: () => ownership,
     focus: () => focus,
     selection: () => selection,
     shown: () => shown.at(-1),
@@ -167,6 +178,27 @@ describe('MapHost', () => {
 
     expect(markers()).toEqual(new Map([['brittany', compact('en', 6_800)]]));
     expect(arrows()).toEqual([{ from: 'brittany', to: 'normandy', label: compact('en', 6_800) }]);
+  });
+
+  it("paints a captured region in the player's colour, and the scenario's again for a new game", async () => {
+    const { fixture, fills, ownership, focus } = await render();
+    const game = TestBed.inject(GameStore);
+    game.start('FRA');
+    game.order({ from: 'brittany', to: 'normandy', size: 13_600 });
+    game.endTurn();
+
+    game.order({ from: 'normandy', to: 'bavaria', size: 13_600 });
+    game.endTurn();
+    TestBed.inject(SelectionStore).toggleCountry();
+    await fixture.whenStable();
+    expect(fills().get('bavaria')).toBe('#7fa8d1');
+    expect(ownership().get('bavaria')).toBe('FRA');
+    expect(focus()).toEqual(new Set(['brittany', 'normandy', 'bavaria']));
+
+    game.newGame();
+    await fixture.whenStable();
+    expect(fills().get('bavaria')).toBe('#c9a227');
+    expect(ownership().get('bavaria')).toBe('DEU');
   });
 
   it('focuses the map on where a detachment may go, and takes a tap there as its target', async () => {

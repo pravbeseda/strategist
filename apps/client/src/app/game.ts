@@ -35,6 +35,17 @@ export class GameStore {
     const id = this.game()?.country;
     return id === undefined ? undefined : this.world.loaded()?.world.countries.get(id);
   });
+  /** The owner of every region: the game's, or the scenario's before a game starts. */
+  readonly ownership = computed(
+    () => {
+      const state = this.game();
+      return state
+        ? new Map(Object.entries(state.ownership))
+        : this.world.loaded()?.world.ownership;
+    },
+    // Only a battle changes the map, so an order or a turn without one keeps the renderer's borders.
+    { equal: sameOwners },
+  );
   /** Whether the player is choosing a country for a new game; there is no game meanwhile. */
   readonly choosing = this.askingForCountry.asReadonly();
   /** Whether a stored game did not fit; starting a game clears it. */
@@ -104,4 +115,13 @@ export class GameStore {
       });
     this.pendingTasks.run(() => this.saving);
   }
+}
+
+function sameOwners(
+  a: ReadonlyMap<RegionId, CountryId> | undefined,
+  b: ReadonlyMap<RegionId, CountryId> | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.size !== b.size) return false;
+  return [...a].every(([region, owner]) => b.get(region) === owner);
 }

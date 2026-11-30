@@ -43,6 +43,8 @@
     "hint": "Choose where to send soldiers",
     "cancel": "Cancel",
     "title": "Send soldiers to {{region}}",
+    "attack": "Attack {{region}}",
+    "defenders": "Defenders: {{soldiers}}",
     "size": "{{soldiers}} of {{garrison}}",
     "send": "Send"
   }

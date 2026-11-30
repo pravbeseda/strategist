@@ -16,14 +16,22 @@ import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { WorldStore } from './world';
 
-/** Sizes the detachment of a move order with a slider, half the garrison at first, and sends it. */
+/**
+ * Sizes the detachment of a move order with a slider, half the garrison at first, and sends it;
+ * into a foreign region, as an attack on the garrison it shows.
+ */
 @Component({
   selector: 'app-move-dialog',
   imports: [TranslocoPipe],
   template: `
     <dialog #dialog aria-labelledby="move-title" (close)="closed(dialog.returnValue)">
       @if (details(); as details) {
-        <h2 id="move-title">{{ 'move.title' | transloco: { region: details.target } }}</h2>
+        <h2 id="move-title">{{ details.title | transloco: { region: details.target } }}</h2>
+        @if (details.defenders !== undefined) {
+          <p class="defenders">
+            {{ 'move.defenders' | transloco: { soldiers: grouped(details.defenders) } }}
+          </p>
+        }
         <label class="size">
           <input
             type="range"
@@ -50,6 +58,10 @@ import { WorldStore } from './world';
   `,
   styleUrl: './dialog.css',
   styles: `
+    .defenders {
+      margin-bottom: 10px;
+      font-variant-numeric: tabular-nums;
+    }
     .size {
       display: flex;
       flex-direction: column;
@@ -76,10 +88,17 @@ export class MoveDialog {
   protected readonly details = computed(() => {
     const from = this.move.from();
     const to = this.move.to();
-    const garrison = from === undefined ? undefined : this.game.state()?.army[from];
+    const state = this.game.state();
+    const garrison = from === undefined ? undefined : state?.army[from];
     const target = to === undefined ? undefined : this.world.loaded()?.world.regions.get(to);
-    if (garrison === undefined || !target) return undefined;
-    return { target: target.names[this.preferences.language()], garrison };
+    if (!state || garrison === undefined || !target) return undefined;
+    const foreign = state.ownership[target.id] !== state.country;
+    return {
+      title: foreign ? 'move.attack' : 'move.title',
+      target: target.names[this.preferences.language()],
+      garrison,
+      defenders: foreign ? (state.army[target.id] ?? 0) : undefined,
+    };
   });
 
   constructor() {

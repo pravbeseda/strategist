@@ -146,6 +146,40 @@ test('moves half of a garrison to a neighbour, which it joins at the end of the 
   expect(await army()).toBe(moravia + half);
 });
 
+test('captures a neighbour with more attackers than defenders, and keeps it after a reload', async ({
+  page,
+  isMobile,
+}) => {
+  const panel = page.locator('app-region-panel');
+  const army = async () => Number((await panel.locator('.army').textContent())?.replace(/\D/g, ''));
+  const region = panel.locator('.region');
+  await pick(page, 'upper-austria', isMobile);
+  await expect(region).toHaveText('Upper Austria');
+  await expect(panel.locator('.country')).toHaveText('Austria');
+  const defenders = await army();
+  await pick(page, 'bohemia', isMobile);
+  await expect(region).toHaveText('Bohemia');
+  const half = Math.ceil((await army()) / 2);
+
+  await panel.getByRole('button', { name: 'Move' }).click();
+  await pick(page, 'upper-austria', isMobile);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toHaveText('Attack Upper Austria');
+  await expect(dialog).toContainText(`Defenders: ${defenders.toLocaleString('en')}`);
+  await dialog.getByRole('button', { name: 'Send' }).click();
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+
+  await pick(page, 'upper-austria', isMobile);
+  await expect(region).toHaveText('Upper Austria');
+  await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
+  expect(await army()).toBe(half - defenders);
+
+  await page.reload();
+  await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
+  await pick(page, 'upper-austria', isMobile);
+  await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
+});
+
 test('switches the language and the theme', async ({ page, isMobile }) => {
   await pick(page, 'bohemia', isMobile);
 
