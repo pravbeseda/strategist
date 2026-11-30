@@ -101,6 +101,123 @@ describe('layoutArrows', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(28 * 0.5 - 0.01);
   });
 
+  describe('with a plate at one end only', () => {
+    // The overview shows the selected region's plate alone: Norrland's, with Trøndelag 50 px
+    // to the north-west.
+    const source = plate(0, 0, 60, 19);
+    const length = Math.hypot(39, 32);
+    const u = { x: -39 / length, y: -32 / length };
+    const along = ({ x, y }: Point) => x * u.x + y * u.y;
+    const across = ({ x, y }: Point) => Math.abs(x * u.y - y * u.x);
+    const tipOf = (body: readonly number[]) =>
+      vertices(body).reduce((best, point) => (along(point) > along(best) ? point : best));
+
+    it('runs from the edge of that plate to the target, not beside it', () => {
+      const target = { x: -39, y: -32 };
+      const [arrow] = layoutArrows(
+        [{ from, to: target, fromPlate: source, opposed: false }],
+        [source],
+        1,
+      );
+      const points = vertices(arrow?.body ?? []);
+
+      expect(points.some((point) => inside(point, source))).toBe(false);
+      const tip = tipOf(arrow?.body ?? []);
+      expect(across(tip)).toBeLessThan(1);
+      expect(along(tip)).toBeGreaterThanOrEqual(length - 0.01);
+    });
+
+    it('reaches at least 28 px past the plate when the target lies under it', () => {
+      const under = { x: u.x * 10, y: u.y * 10 };
+      const [arrow] = layoutArrows(
+        [{ from, to: under, fromPlate: source, opposed: false }],
+        [source],
+        1,
+      );
+      // Where the route leaves the plate, which is 60 by 19.
+      const exit = Math.min(30 / Math.abs(u.x), 9.5 / Math.abs(u.y));
+
+      const tip = tipOf(arrow?.body ?? []);
+      expect(across(tip)).toBeLessThan(1);
+      expect(along(tip) - exit).toBeGreaterThanOrEqual(28);
+    });
+
+    it('keeps its tip on the target where the arc has room, as an arc between two plates would', () => {
+      // East, 37 px: the arc to the left clears the plate, so nothing about it changes.
+      const target = { x: 37, y: 0 };
+      const [arrow] = layoutArrows(
+        [{ from, to: target, fromPlate: source, opposed: false }],
+        [source],
+        1,
+      );
+      const tip = vertices(arrow?.body ?? []).reduce((best, point) =>
+        point.x > best.x ? point : best,
+      );
+
+      expect(tip.x).toBeCloseTo(37, 0);
+      expect(Math.abs(tip.y)).toBeLessThan(1);
+    });
+
+    it('leaves the plate as an arc when an order runs back the other way too', () => {
+      const target = { x: -39, y: -32 };
+      const [arrow] = layoutArrows(
+        [{ from, to: target, fromPlate: source, opposed: true }],
+        [source],
+        1,
+      );
+      const points = vertices(arrow?.body ?? []);
+
+      expect(points.some((point) => inside(point, source))).toBe(false);
+      const tip = tipOf(arrow?.body ?? []);
+      expect(across(tip)).toBeLessThan(1);
+      expect(along(tip)).toBeGreaterThanOrEqual(length - 0.01);
+    });
+
+    it('starts at least 28 px before the plate when it is at the target and the source under it', () => {
+      const target = { x: u.x * 10, y: u.y * 10 };
+      const targetPlate = plate(target.x, target.y, 60, 19);
+      const [arrow] = layoutArrows(
+        [{ from, to: target, toPlate: targetPlate, opposed: false }],
+        [targetPlate],
+        1,
+      );
+      const exit = Math.min(30 / Math.abs(u.x), 9.5 / Math.abs(u.y));
+      const tail = vertices(arrow?.body ?? []).reduce((best, point) =>
+        along(point) < along(best) ? point : best,
+      );
+
+      expect(vertices(arrow?.body ?? []).some((point) => inside(point, targetPlate))).toBe(false);
+      expect(across(tail)).toBeLessThan(6);
+      expect(10 - exit - along(tail)).toBeGreaterThanOrEqual(28);
+    });
+  });
+
+  it('bends an arc between two plates of different widths to the left when nothing crosses it', () => {
+    // 50 px apart at 40 degrees, a 40 px plate at the source and a 30 px one at the target.
+    const direction = { x: Math.cos(Math.PI / 4.5), y: Math.sin(Math.PI / 4.5) };
+    const target = { x: direction.x * 50, y: direction.y * 50 };
+    const [arrow] = layoutArrows(
+      [
+        {
+          from,
+          to: target,
+          fromPlate: plate(0, 0, 40, 19),
+          toPlate: plate(target.x, target.y, 30, 19),
+          opposed: false,
+        },
+      ],
+      [],
+      1,
+    );
+    const points = vertices(arrow?.body ?? []);
+    const leftOfRoute = points.reduce(
+      (sum, { x, y }) => sum + x * direction.y - y * direction.x,
+      0,
+    );
+
+    expect(leftOfRoute).toBeGreaterThan(0);
+  });
+
   it('puts the label on a long arc, beside a short one, and nowhere when all is taken', () => {
     const [long] = layoutArrows([request({ label })], [], 1);
     expect(long?.label?.x).toBeGreaterThan(60);
