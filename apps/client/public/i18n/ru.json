@@ -12,6 +12,9 @@
     "orderedOut": "В приказах: {{soldiers}}",
     "order": "{{position}}. → {{region}}: {{soldiers}}",
     "cancelOrder": "Вернуть отряд, идущий в регион {{region}}",
+    "recruit": "Набрать",
+    "recruiting": "Набор: {{soldiers}}",
+    "cancelRecruitment": "Отменить набор",
     "atWar": "Война"
   },
   "settings": {
@@ -37,10 +40,13 @@
     "armyUpkeep": "Содержание армии",
     "upkeepBase": "Солдат: {{soldiers}} × {{rate}}",
     "income": "Доход за ход",
+    "recruitment": "Набор",
+    "recruitBase": "Рекрутов: {{soldiers}} × {{price}}",
     "growth": "Прирост за ход",
     "growthRate": "{{rate}} в год",
     "upkeep": "Содержание за ход",
     "upkeepRate": "по {{coins}} на солдата",
+    "recruits": "Рекруты",
     "byRegion": "По регионам",
     "close": "Закрыть подробности"
   },
@@ -70,6 +76,14 @@
     "defenders": "Защитники: {{soldiers}}",
     "size": "{{soldiers}} из {{available}}",
     "send": "Отправить"
+  },
+  "recruit": {
+    "title": "Набор: {{region}}",
+    "price": "Цена солдата: {{coins}}",
+    "size": "{{soldiers}} из {{most}}",
+    "cost": "Стоимость: {{coins}}",
+    "cancel": "Отмена",
+    "confirm": "Набрать"
   },
   "report": {
     "title": "Сражения",

@@ -4,9 +4,12 @@ import {
   ANNUAL_GROWTH,
   budget,
   countryTotals,
+  freeTreasury,
   growthPerTurn,
+  RECRUIT_PRICE,
   SOLDIER_UPKEEP,
   TAX_PER_PERSON,
+  withRecruits,
 } from '@strategist/core';
 
 import { GameStore } from './game';
@@ -29,7 +32,8 @@ interface Line {
 
 /**
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
- * country's numbers in compact notation, each opening a card of its details.
+ * country's numbers in compact notation, each opening a card of its details. The treasury is what
+ * is left once the recruitment ordered is paid, and the budget counts the recruits.
  */
 @Component({
   selector: 'app-country-bar',
@@ -232,7 +236,7 @@ export class CountryBar {
     if (!state) return [];
     const language = this.preferences.language();
     const counts: Record<Stat, number> = {
-      treasury: state.countries[state.country]?.treasury ?? 0,
+      treasury: freeTreasury(state),
       ...countryTotals(state, state.country),
     };
     const compact = new Intl.NumberFormat(language, { notation: 'compact' });
@@ -256,7 +260,10 @@ export class CountryBar {
     const signed = new Intl.NumberFormat(language, { signDisplay: 'exceptZero' });
     const amount = (value: number) => signed.format(Math.round(value));
     const totals = countryTotals(state, state.country);
-    const { taxes, upkeep, income } = budget(state, state.country);
+    const recruited = withRecruits(state, state.recruits);
+    const next = countryTotals(recruited, state.country);
+    const { taxes, upkeep, income } = budget(recruited, state.country);
+    const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
     const lines: Record<Stat, Line[]> = {
       treasury: [
         {
@@ -265,7 +272,7 @@ export class CountryBar {
           note: {
             key: 'country.taxBase',
             params: {
-              people: whole.format(Math.round(totals.population)),
+              people: whole.format(Math.round(next.population)),
               rate: whole.format(TAX_PER_PERSON),
             },
           },
@@ -276,11 +283,24 @@ export class CountryBar {
           label: 'country.armyUpkeep',
           note: {
             key: 'country.upkeepBase',
-            params: { soldiers: whole.format(totals.army), rate: whole.format(SOLDIER_UPKEEP) },
+            params: { soldiers: whole.format(next.army), rate: whole.format(SOLDIER_UPKEEP) },
           },
           value: amount(-upkeep),
         },
         { key: 'income', label: 'country.income', value: amount(income) },
+        ...(recruits > 0
+          ? [
+              {
+                key: 'recruitment',
+                label: 'country.recruitment',
+                note: {
+                  key: 'country.recruitBase',
+                  params: { soldiers: whole.format(recruits), price: whole.format(RECRUIT_PRICE) },
+                },
+                value: amount(-recruits * RECRUIT_PRICE),
+              },
+            ]
+          : []),
       ],
       population: [
         {
@@ -299,6 +319,9 @@ export class CountryBar {
         },
       ],
       army: [
+        ...(recruits > 0
+          ? [{ key: 'recruits', label: 'country.recruits', value: amount(recruits) }]
+          : []),
         {
           key: 'upkeep',
           label: 'country.upkeep',

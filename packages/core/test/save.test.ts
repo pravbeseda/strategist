@@ -7,6 +7,7 @@ import {
   loadWorld,
   newGame,
   SAVE_VERSION,
+  setRecruitment,
   toSave,
 } from '../src/index.ts';
 
@@ -45,17 +46,24 @@ const save = {
   population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
   army: { brittany: 6_800, normandy: 13_200, bavaria: 52_400 },
   orders: [{ from: 'brittany', to: 'normandy', size: 6_800 }],
+  recruits: {},
 };
 const order = save.orders[0];
+/** The save with France holding `treasury` coins and recruiting `recruits`. */
+const recruiting = (treasury: number, recruits: unknown) => ({
+  ...save,
+  countries: { ...save.countries, FRA: { treasury } },
+  recruits,
+});
 
 describe('toSave and fromSave', () => {
   it('round-trip a game through JSON', () => {
     const turns = endTurn(endTurn(newGame(world, 'FRA', 7), world).state, world).state;
-    const state = giveOrder(turns, world, {
-      from: 'normandy',
-      to: 'brittany',
-      size: 200,
-    });
+    const state = setRecruitment(
+      giveOrder(turns, world, { from: 'normandy', to: 'brittany', size: 200 }),
+      'brittany',
+      1_000,
+    );
 
     const stored: unknown = JSON.parse(JSON.stringify(toSave(state)));
 
@@ -75,6 +83,12 @@ describe('toSave and fromSave', () => {
 
     expect(state.wars).toEqual(['DEU']);
     expect(fromSave(world, stored)).toEqual(state);
+  });
+
+  it("load a recruitment up to 1 % of a region's people that the treasury pays", () => {
+    const saved = recruiting(35_000_000, { brittany: 34_000, normandy: 1_000 });
+
+    expect(fromSave(world, saved)?.recruits).toEqual(saved.recruits);
   });
 
   it('load a treasury below 0', () => {
@@ -116,6 +130,13 @@ describe('toSave and fromSave', () => {
       'more soldiers in all than the safe integers hold',
       { ...save, army: { ...save.army, normandy: Number.MAX_SAFE_INTEGER } },
     ],
+    [
+      'more soldiers with the recruits than the safe integers hold',
+      {
+        ...recruiting(1e9, { brittany: 1 }),
+        army: { ...save.army, normandy: Number.MAX_SAFE_INTEGER - 6_800 - 52_400 },
+      },
+    ],
     ['no orders', { ...save, orders: undefined }],
     ['an order of a region not on the map', { ...save, orders: [{ ...order, to: 'atlantis' }] }],
     ['no ownership', { ...save, ownership: undefined }],
@@ -144,6 +165,18 @@ describe('toSave and fromSave', () => {
       },
     ],
     ['an order that is not an object', { ...save, orders: ['brittany'] }],
+    ['no recruitment', { ...save, recruits: undefined }],
+    ['a recruitment that is not an object', { ...save, recruits: [] }],
+    ['a recruitment in a foreign region', recruiting(1e9, { bavaria: 1 })],
+    ['a recruitment in a region not on the map', recruiting(1e9, { atlantis: 1 })],
+    ['a recruitment of no soldiers', recruiting(1e9, { brittany: 0 })],
+    ['a recruitment of a fraction of a soldier', recruiting(1e9, { brittany: 1.5 })],
+    ["a recruitment above 1 % of the region's people", recruiting(1e9, { brittany: 35_001 })],
+    [
+      'recruitment above what the treasury pays',
+      recruiting(35_000_000, { brittany: 34_000, normandy: 1_001 }),
+    ],
+    ['a recruitment with the treasury in debt', recruiting(-1, { brittany: 1 })],
     ['no wars', { ...save, wars: undefined }],
     ['wars that are not a list', { ...save, wars: 'DEU' }],
     ['a war with a country not in the scenario', { ...save, wars: ['ATL'] }],

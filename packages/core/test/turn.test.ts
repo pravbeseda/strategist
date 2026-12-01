@@ -9,7 +9,9 @@ import {
   isDefeated,
   newGame,
   orderTargets,
+  setRecruitment,
   TURNS_PER_YEAR,
+  withRecruits,
 } from '../src/index.ts';
 import type { Battle, CountryId, GameState, RegionId, Turn } from '../src/index.ts';
 import { france as world, rhine } from './worlds.ts';
@@ -169,6 +171,50 @@ describe('income in endTurn', () => {
     const armed = { ...start, countries: broke, army: { ...start.army, normandy: 1_000_000 } };
 
     expect(play(armed).countries.FRA?.treasury).toBe(8_940_000 - 10_450_000);
+  });
+});
+
+describe('recruitment in endTurn', () => {
+  const start = newGame(world, 'FRA', 7);
+  const rich = { ...start, countries: { ...start.countries, FRA: { treasury: 40_000_000 } } };
+
+  it('moves the recruits from the people into the garrison, pays for them and clears the order', () => {
+    const next = play(setRecruitment(rich, 'brittany', 30_000));
+    const recruited = withRecruits(rich, { brittany: 30_000 });
+
+    expect(next.army.brittany).toBe(43_600);
+    expect(next.population.brittany).toBeCloseTo(3_370_000 + growthPerTurn(3_370_000), 6);
+    expect(next.countries.FRA?.treasury).toBe(10_000_000 + budget(recruited, 'FRA').income);
+    expect(next.recruits).toEqual({});
+  });
+
+  it('brings the recruits in before the battles, while the AI plans from the garrisons as the turn began', () => {
+    const turn = endTurn(setRecruitment({ ...rich, wars: ['DEU'] }, 'normandy', 30_000), world);
+
+    expect(turn.battles).toEqual<Battle[]>([
+      {
+        region: 'normandy',
+        attacker: 'DEU',
+        defender: 'FRA',
+        attackers: 26_200,
+        defenders: 30_000,
+        captured: false,
+      },
+    ]);
+    expect(turn.state.army.normandy).toBe(3_800);
+  });
+
+  it('keeps the recruits out of the marches of their turn', () => {
+    const ordered = giveOrder(setRecruitment(rich, 'brittany', 5_000), world, {
+      from: 'brittany',
+      to: 'normandy',
+      size: 13_600,
+    });
+
+    const next = play(ordered);
+
+    expect(next.army.brittany).toBe(5_000);
+    expect(next.army.normandy).toBe(13_600);
   });
 });
 

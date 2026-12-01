@@ -1,16 +1,18 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { orderedOut, orderTargets } from '@strategist/core';
+import { orderedOut, orderTargets, recruitable } from '@strategist/core';
 
 import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
+import { RecruitStore } from './recruit';
 import { SelectionStore } from './selection';
 import { WorldStore } from './world';
 
 /**
  * The selected region and its country, in the player's language; for a region of the player's,
- * its orders and the `Move` that gives another.
+ * its orders and recruitment, the `Move` that gives another order and the `Recruit` that sets the
+ * recruitment.
  */
 @Component({
   selector: 'app-region-panel',
@@ -50,15 +52,37 @@ import { WorldStore } from './world';
           </button>
         </p>
       }
+      @if (details.recruiting; as soldiers) {
+        <p class="recruiting">
+          {{ 'panel.recruiting' | transloco: { soldiers } }}
+          <button
+            type="button"
+            class="call-back"
+            [attr.aria-label]="'panel.cancelRecruitment' | transloco"
+            (click)="game.recruit(details.id, 0)"
+          >
+            ✕
+          </button>
+        </p>
+      }
       @if (details.moving) {
         <p class="hint">{{ 'move.hint' | transloco }}</p>
         <button type="button" class="action" (click)="move.cancel()">
           {{ 'move.cancel' | transloco }}
         </button>
-      } @else if (details.canMove) {
-        <button type="button" class="action move" (click)="move.start(details.id)">
-          {{ 'panel.move' | transloco }}
-        </button>
+      } @else if (details.canMove || details.canRecruit) {
+        <div class="actions">
+          @if (details.canMove) {
+            <button type="button" class="action move" (click)="move.start(details.id)">
+              {{ 'panel.move' | transloco }}
+            </button>
+          }
+          @if (details.canRecruit) {
+            <button type="button" class="action" (click)="recruiting.start(details.id)">
+              {{ 'panel.recruit' | transloco }}
+            </button>
+          }
+        </div>
       }
     } @else if (!selection.picked()) {
       <p class="hint">{{ 'panel.hint' | transloco }}</p>
@@ -108,14 +132,20 @@ import { WorldStore } from './world';
     .population,
     .army,
     .ordered-out,
-    .order {
+    .order,
+    .recruiting {
       margin-top: 2px;
       font-variant-numeric: tabular-nums;
     }
-    .order {
+    .order,
+    .recruiting {
       display: flex;
       align-items: center;
       gap: 6px;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
     }
     button {
       border-radius: 8px;
@@ -161,6 +191,7 @@ export class RegionPanel {
   private readonly preferences = inject(Preferences);
   protected readonly game = inject(GameStore);
   protected readonly move = inject(MoveStore);
+  protected readonly recruiting = inject(RecruitStore);
 
   protected readonly details = computed(() => {
     const loaded = this.world.loaded();
@@ -199,6 +230,8 @@ export class RegionPanel {
       ),
       canMove: state !== undefined && orderTargets(state, loaded.world, id).length > 0,
       moving: this.move.from() === id,
+      recruiting: grouped(state?.recruits[id]),
+      canRecruit: state !== undefined && recruitable(state, id) > 0,
     };
   });
 }

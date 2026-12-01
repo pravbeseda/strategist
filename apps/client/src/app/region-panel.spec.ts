@@ -7,6 +7,7 @@ import en from '../../public/i18n/en.json';
 import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
+import { RecruitStore } from './recruit';
 import { RegionPanel } from './region-panel';
 import { SelectionStore } from './selection';
 import {
@@ -191,6 +192,46 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.order')?.textContent).toContain(
       `2. → Brittany: ${grouped('en', 200)}`,
     );
+  });
+
+  it("offers to recruit in a region of the player's while the treasury pays for a soldier", async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const selection = TestBed.inject(SelectionStore);
+
+    selection.pick('bavaria');
+    await fixture.whenStable();
+    expect(button(element, en.panel.recruit)).toBeUndefined();
+
+    // Brittany's recruitment takes the whole treasury, so Normandy has none left to recruit with.
+    TestBed.inject(GameStore).recruit('brittany', 6_432);
+    selection.pick('normandy');
+    await fixture.whenStable();
+    expect(button(element, en.panel.recruit)).toBeUndefined();
+    expect(button(element, en.panel.move)).toBeDefined();
+
+    selection.pick('brittany');
+    await fixture.whenStable();
+    button(element, en.panel.recruit)?.click();
+    expect(TestBed.inject(RecruitStore).region()).toBe('brittany');
+  });
+
+  it("shows the region's recruitment, and cancels it with its ✕", async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const game = TestBed.inject(GameStore);
+    TestBed.inject(SelectionStore).pick('brittany');
+    game.recruit('brittany', 1_000);
+    await fixture.whenStable();
+    expect(element.querySelector('.recruiting')?.textContent).toContain(
+      `Recruiting: ${grouped('en', 1_000)}`,
+    );
+
+    button(element, en.panel.cancelRecruitment)?.click();
+    await fixture.whenStable();
+
+    expect(game.state()?.recruits).toEqual({});
+    expect(element.querySelector('.recruiting')).toBeNull();
   });
 
   it('marks a country at war with the player', async () => {

@@ -19,6 +19,18 @@ p {
   margin: 0 0 16px;
   color: var(--muted);
 }
+/* A slider sizing a number of soldiers, with the count it gives. */
+.size {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.size input {
+  width: min(300px, calc(100vw - 72px));
+  accent-color: var(--accent);
+}
 .actions {
   display: flex;
   justify-content: flex-end;

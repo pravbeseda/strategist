@@ -2,7 +2,6 @@ import {
   Component,
   ElementRef,
   Injector,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -12,6 +11,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { availableSoldiers } from '@strategist/core';
 
+import { openModal } from './dialog';
 import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
@@ -63,17 +63,6 @@ import { WorldStore } from './world';
       margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
     }
-    .size {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-bottom: 16px;
-      font-variant-numeric: tabular-nums;
-    }
-    input {
-      width: min(300px, calc(100vw - 72px));
-      accent-color: var(--accent);
-    }
   `,
 })
 export class MoveDialog {
@@ -108,11 +97,10 @@ export class MoveDialog {
       const dialog = this.dialog().nativeElement;
       if (!details || dialog.open) return;
       this.size.set(Math.ceil(details.available / 2));
-      // An Escape keeps the last answer in WebKit, as the specification says; clear it per order.
-      dialog.returnValue = '';
-      dialog.showModal();
-      // The content renders after the dialog opens, too late for `autofocus`.
-      afterNextRender(() => this.sendButton()?.nativeElement.focus(), { injector: this.injector });
+      openModal(dialog, {
+        target: () => this.sendButton()?.nativeElement,
+        injector: this.injector,
+      });
     });
   }
 

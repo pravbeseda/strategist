@@ -8,6 +8,7 @@ import { GameStore } from './game';
 import { MapHost } from './map-host';
 import { MoveDialog } from './move-dialog';
 import { Preferences } from './preferences';
+import { RecruitDialog } from './recruit-dialog';
 import { RegionPanel } from './region-panel';
 import { TurnBar } from './turn-bar';
 import { TurnReport } from './turn-report';
@@ -21,6 +22,7 @@ import { WorldStore } from './world';
     FallenDialog,
     MapHost,
     MoveDialog,
+    RecruitDialog,
     RegionPanel,
     TranslocoPipe,
     TurnBar,
@@ -30,6 +32,7 @@ import { WorldStore } from './world';
     <app-map-host (failed)="mapFailed.set(true)" />
     <app-country-bar class="country-bar" />
     <app-move-dialog />
+    <app-recruit-dialog />
     <app-fallen-dialog />
     <app-turn-report class="report" [battles]="game.report()" (closed)="game.closeReport()" />
     <div class="bottom">

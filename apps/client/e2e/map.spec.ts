@@ -306,6 +306,36 @@ test('hides the region panel when the selected region is picked again', async ({
   await expect(panel).toBeHidden();
 });
 
+test('recruits soldiers in a region, who join its garrison at the end of the turn', async ({
+  page,
+  isMobile,
+}) => {
+  const panel = page.locator('app-region-panel');
+  const treasury = page.locator('app-country-bar').getByRole('button', { name: /^Treasury: / });
+  const count = (text: string | null) => Number(text?.replace(/[^\d-]/g, '') ?? NaN);
+  await pick(page, 'bohemia', isMobile);
+  await expect(panel.locator('.region')).toHaveText('Bohemia');
+  const garrison = count(await panel.locator('.army').textContent());
+  const coins = count(await treasury.getAttribute('aria-label'));
+
+  await panel.getByRole('button', { name: 'Recruit' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('slider').fill('5000');
+  await dialog.getByRole('button', { name: 'Recruit' }).click();
+
+  await expect(panel.locator('.recruiting')).toContainText(
+    `Recruiting: ${(5_000).toLocaleString('en')}`,
+  );
+  await expect(treasury).toHaveAttribute(
+    'aria-label',
+    `Treasury: ${(coins - 5_000_000).toLocaleString('en')}`,
+  );
+
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await expect(panel.locator('.recruiting')).toHaveCount(0);
+  expect(count(await panel.locator('.army').textContent())).toBe(garrison + 5_000);
+});
+
 test.describe('on a wide screen', () => {
   test.use({ viewport: { width: 3000, height: 1200 } });
 
@@ -317,13 +347,17 @@ test.describe('on a wide screen', () => {
 test.describe('on a narrow phone', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
-  test('keeps the region panel whole and clear of the turn bar', async ({ page, isMobile }) => {
+  test('keeps the region panel with its Move and Recruit whole and clear of the turn bar', async ({
+    page,
+    isMobile,
+  }) => {
     const settings = await openSettings(page);
     await settings.locator('[data-language="ru"]').click();
     await settings.getByRole('button', { name: 'Закрыть' }).click();
     await pick(page, 'bohemia', isMobile);
     const panel = page.locator('app-region-panel');
     await expect(panel).toContainText('Чехословакия');
+    await expect(panel.getByRole('button', { name: 'Набрать' })).toBeVisible();
 
     expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
       true,
@@ -333,6 +367,8 @@ test.describe('on a narrow phone', () => {
       page.locator('app-turn-bar').boundingBox(),
     ]);
     if (!a || !b) throw new Error('the panels are not on screen');
+    expect(a.x).toBeGreaterThanOrEqual(12);
+    expect(a.x + a.width).toBeLessThanOrEqual(320 - 12);
     const overlap =
       a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
     expect(overlap).toBe(false);
