@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ANNUAL_GROWTH,
+  budget,
   endTurn,
   giveOrder,
   growthPerTurn,
@@ -133,6 +134,41 @@ describe('battles in endTurn', () => {
     const next = play(attack(armed(60_000), 'normandy', 60_000));
 
     expect(orderTargets(next, world, 'bavaria')).toEqual(['normandy', 'alsace']);
+  });
+});
+
+describe('income in endTurn', () => {
+  const start = newGame(world, 'FRA', 7);
+  const broke = { FRA: { treasury: 0 }, DEU: { treasury: 0 } };
+
+  it("adds every country's income to its treasury, the countries at peace too", () => {
+    const next = play(start);
+
+    expect(next.countries).toEqual({
+      FRA: { treasury: 2 * budget(start, 'FRA').income },
+      DEU: { treasury: 2 * budget(start, 'DEU').income },
+    });
+    expect(play(next).countries.DEU?.treasury).toBe(
+      2 * budget(start, 'DEU').income + budget(next, 'DEU').income,
+    );
+  });
+
+  it('counts the regions and soldiers after the battles and the people before they grow', () => {
+    const armed = { ...start, countries: broke, army: { ...start.army, normandy: 60_000 } };
+
+    const next = play(giveOrder(armed, world, { from: 'normandy', to: 'bavaria', size: 60_000 }));
+
+    // Bavaria's 13,100,000 people pay France, and the 60,000 who took it cost the 7,600 left.
+    expect(next.countries).toEqual({
+      FRA: { treasury: 8_940_000 + 13_100_000 - (45_000 + 7_600) * 10 },
+      DEU: { treasury: 0 },
+    });
+  });
+
+  it('lets a treasury fall below 0', () => {
+    const armed = { ...start, countries: broke, army: { ...start.army, normandy: 1_000_000 } };
+
+    expect(play(armed).countries.FRA?.treasury).toBe(8_940_000 - 10_450_000);
   });
 });
 

@@ -1,6 +1,7 @@
 export { aiOrders } from './ai.ts';
 export {
   availableSoldiers,
+  budget,
   cancelOrder,
   countryTotals,
   giveOrder,
@@ -8,8 +9,10 @@ export {
   newGame,
   orderedOut,
   orderTargets,
+  SOLDIER_UPKEEP,
+  TAX_PER_PERSON,
 } from './game.ts';
-export type { GameState, Order } from './game.ts';
+export type { Budget, CountryState, GameState, Order } from './game.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
 export type { Seed } from './random.ts';
 export { fromSave, SAVE_VERSION, toSave } from './save.ts';

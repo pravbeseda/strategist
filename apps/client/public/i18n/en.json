@@ -29,10 +29,18 @@
   },
   "country": {
     "stat": "{{name}}: {{value}}",
+    "treasury": "Treasury",
     "population": "Population",
     "army": "Army",
+    "taxes": "Taxes",
+    "taxBase": "People: {{people}} × {{rate}}",
+    "armyUpkeep": "Army upkeep",
+    "upkeepBase": "Soldiers: {{soldiers}} × {{rate}}",
+    "income": "Income per turn",
     "growth": "Growth per turn",
     "growthRate": "{{rate}} a year",
+    "upkeep": "Upkeep per turn",
+    "upkeepRate": "{{coins}} a soldier",
     "byRegion": "By region",
     "close": "Close the details"
   },

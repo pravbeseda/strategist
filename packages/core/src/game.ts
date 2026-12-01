@@ -12,6 +12,12 @@ export interface Order {
   readonly size: number;
 }
 
+/** The values of a country that change during the game. */
+export interface CountryState {
+  /** Coins, unrounded; below 0 when the country is in debt. */
+  readonly treasury: number;
+}
+
 /** The game in progress: plain data, so that it can be saved and sent as it is. */
 export interface GameState {
   readonly turn: number;
@@ -21,6 +27,8 @@ export interface GameState {
   readonly wars: readonly CountryId[];
   /** Decides the order within each slice of the queues. */
   readonly seed: Seed;
+  /** Every country of the world, the player's too. */
+  readonly countries: Readonly<Record<CountryId, CountryState>>;
   /** The owner of each region, changed by battles. */
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
   /** People in each region, unrounded. */
@@ -31,15 +39,22 @@ export interface GameState {
   readonly orders: readonly Order[];
 }
 
+/** A game at its first turn, every treasury already holding that turn's income. */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
+  const regions = {
+    ownership: Object.fromEntries(world.ownership),
+    population: Object.fromEntries(world.population),
+    army: Object.fromEntries(world.army),
+  };
   return {
     turn: 1,
     country,
     wars: [],
     seed,
-    ownership: Object.fromEntries(world.ownership),
-    population: Object.fromEntries(world.population),
-    army: Object.fromEntries(world.army),
+    countries: Object.fromEntries(
+      [...world.countries.keys()].map((id) => [id, { treasury: budget(regions, id).income }]),
+    ),
+    ...regions,
     orders: [],
   };
 }
@@ -121,6 +136,32 @@ export function countryTotals(
     army += state.army[region] ?? 0;
   }
   return { population, army };
+}
+
+// shortcut: one tax and one upkeep for every country; per-country rates and a tax policy replace
+// them with the economy.
+/** Coins a person pays each turn. */
+export const TAX_PER_PERSON = 1;
+/** Coins a soldier costs each turn. */
+export const SOLDIER_UPKEEP = 10;
+
+/** What a country's people pay and its soldiers cost in a turn. */
+export interface Budget {
+  readonly taxes: number;
+  readonly upkeep: number;
+  /** The taxes less the upkeep, below 0 when the army costs more than the people pay. */
+  readonly income: number;
+}
+
+/** The budget of `country` over the regions it holds. */
+export function budget(
+  state: Pick<GameState, 'ownership' | 'population' | 'army'>,
+  country: CountryId,
+): Budget {
+  const { population, army } = countryTotals(state, country);
+  const taxes = population * TAX_PER_PERSON;
+  const upkeep = army * SOLDIER_UPKEEP;
+  return { taxes, upkeep, income: taxes - upkeep };
 }
 
 /** Whether the player has lost every region. */

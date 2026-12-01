@@ -13,12 +13,13 @@ import {
 import { france as world } from './worlds.ts';
 
 describe('newGame', () => {
-  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace", () => {
+  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, every treasury holding a turn's income", () => {
     expect(newGame(world, 'DEU', 7)).toEqual({
       turn: 1,
       country: 'DEU',
       wars: [],
       seed: 7,
+      countries: { FRA: { treasury: 8_490_000 }, DEU: { treasury: 12_576_000 } },
       ownership: {
         brittany: 'FRA',
         normandy: 'FRA',
