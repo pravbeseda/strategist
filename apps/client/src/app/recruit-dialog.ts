@@ -2,7 +2,6 @@ import {
   Component,
   ElementRef,
   Injector,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -12,6 +11,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { RECRUIT_PRICE, recruitable } from '@strategist/core';
 
+import { openModal } from './dialog';
 import { GameStore } from './game';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
@@ -94,11 +94,8 @@ export class RecruitDialog {
       const dialog = this.dialog().nativeElement;
       if (!details || dialog.open) return;
       this.size.set(details.ordered ?? Math.ceil(details.most / 2));
-      // An Escape keeps the last answer in WebKit, as the specification says; clear it each time.
-      dialog.returnValue = '';
-      dialog.showModal();
-      // The content renders after the dialog opens, too late for `autofocus`.
-      afterNextRender(() => this.confirmButton()?.nativeElement.focus(), {
+      openModal(dialog, {
+        target: () => this.confirmButton()?.nativeElement,
         injector: this.injector,
       });
     });

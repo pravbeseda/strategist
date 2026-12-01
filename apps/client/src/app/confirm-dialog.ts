@@ -1,5 +1,7 @@
 import { Component, ElementRef, input, output, viewChild } from '@angular/core';
 
+import { openModal } from './dialog';
+
 /** A modal question with a confirm and a cancel button; Esc cancels. */
 @Component({
   selector: 'app-confirm-dialog',
@@ -29,10 +31,7 @@ export class ConfirmDialog {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   open(): void {
-    const dialog = this.dialog().nativeElement;
-    // An Escape keeps the last answer in WebKit, as the specification says; clear it per question.
-    dialog.returnValue = '';
-    dialog.showModal();
+    openModal(this.dialog().nativeElement);
   }
 
   protected closed(returnValue: string): void {

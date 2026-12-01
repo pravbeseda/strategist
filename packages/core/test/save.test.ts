@@ -130,6 +130,13 @@ describe('toSave and fromSave', () => {
       'more soldiers in all than the safe integers hold',
       { ...save, army: { ...save.army, normandy: Number.MAX_SAFE_INTEGER } },
     ],
+    [
+      'more soldiers with the recruits than the safe integers hold',
+      {
+        ...recruiting(1e9, { brittany: 1 }),
+        army: { ...save.army, normandy: Number.MAX_SAFE_INTEGER - 6_800 - 52_400 },
+      },
+    ],
     ['no orders', { ...save, orders: undefined }],
     ['an order of a region not on the map', { ...save, orders: [{ ...order, to: 'atlantis' }] }],
     ['no ownership', { ...save, ownership: undefined }],

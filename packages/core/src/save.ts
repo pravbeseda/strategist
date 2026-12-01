@@ -71,8 +71,12 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   const orders = readOrders(world, { country, ownership, army }, saved['orders']);
   const recruits = readRecruits({ country, countries, ownership, population }, saved['recruits']);
   if (!orders || !recruits) return undefined;
-  // Soldiers only move between regions or fall, so a safe total keeps every later garrison safe.
-  const soldiers = Object.values(army).reduce((sum, garrison) => sum + garrison, 0);
+  // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
+  // safe total keeps each of its garrisons safe.
+  const soldiers = [...Object.values(army), ...Object.values(recruits)].reduce(
+    (sum, count) => sum + count,
+    0,
+  );
   return Number.isSafeInteger(soldiers)
     ? { turn, country, wars, seed, countries, ownership, population, army, orders, recruits }
     : undefined;
