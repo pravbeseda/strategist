@@ -253,7 +253,7 @@ export class CountryBar {
     if (!stat || !state || !loaded) return undefined;
     const language = this.preferences.language();
     const whole = new Intl.NumberFormat(language);
-    const signed = new Intl.NumberFormat(language, { signDisplay: 'always' });
+    const signed = new Intl.NumberFormat(language, { signDisplay: 'exceptZero' });
     const amount = (value: number) => signed.format(Math.round(value));
     const totals = countryTotals(state, state.country);
     const { taxes, upkeep, income } = budget(state, state.country);

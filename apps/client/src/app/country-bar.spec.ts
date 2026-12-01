@@ -148,6 +148,14 @@ describe('CountryBar', () => {
     ]);
   });
 
+  it('shows no sign on an upkeep of 0', async () => {
+    const { stat, click, lines } = await render({ army: { brittany: 0, normandy: 0 } });
+
+    await click(stat('army'));
+
+    expect(lines()).toEqual([['Upkeep per turn 10 a soldier', '0']]);
+  });
+
   it('closes the card on a second click, on ✕ and on Escape', async () => {
     const { fixture, stat, click, card } = await render();
 
