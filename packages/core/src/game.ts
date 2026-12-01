@@ -192,7 +192,7 @@ export function recruitable(
   if (state.ownership[region] !== state.country) return 0;
   const limit = Math.floor((state.population[region] ?? 0) * MOBILISATION_RATE);
   const paid = freeTreasury(state) + (state.recruits[region] ?? 0) * RECRUIT_PRICE;
-  return Math.max(0, Math.min(limit, Math.floor(paid / RECRUIT_PRICE)));
+  return Math.min(limit, Math.floor(paid / RECRUIT_PRICE));
 }
 
 /**

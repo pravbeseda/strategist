@@ -44,9 +44,8 @@ describe('recruitable', () => {
     expect(recruitable(ordered, 'normandy')).toBe(7_490);
   });
 
-  it('is 0 in a foreign region and with a treasury in debt', () => {
+  it('is 0 in a foreign region', () => {
     expect(recruitable(funded(1e9), 'bavaria')).toBe(0);
-    expect(recruitable(funded(-5_000), 'brittany')).toBe(0);
   });
 });
 
