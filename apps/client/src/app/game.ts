@@ -18,7 +18,7 @@ import {
   setRecruitment,
   toSave,
 } from '@strategist/core';
-import type { Battle, CountryId, GameState, Order, RegionId, Seed, World } from '@strategist/core';
+import type { CountryId, GameState, Order, RegionId, Seed, Turn, World } from '@strategist/core';
 
 import { GAME_STORAGE } from './game-storage';
 import { WorldStore } from './world';
@@ -27,6 +27,9 @@ import { WorldStore } from './world';
 export const DRAW_SEED = new InjectionToken<() => Seed>('draw seed', {
   factory: () => () => Math.floor(Math.random() * 2 ** 32),
 });
+
+/** What a turn tells the player: the battles fought and the soldiers who deserted. */
+export type Report = Omit<Turn, 'state'>;
 
 /**
  * The game in progress: resumed from storage when a world loads, started once the player has chosen
@@ -40,7 +43,7 @@ export class GameStore {
   private readonly errorHandler = inject(ErrorHandler);
   private readonly drawSeed = inject(DRAW_SEED);
   private readonly game = signal<GameState | undefined>(undefined);
-  private readonly battles = signal<readonly Battle[]>([]);
+  private readonly lastReport = signal<Report | undefined>(undefined);
   private readonly askingForCountry = signal(false);
   private readonly dropped = signal(false);
   /** The saves in flight, one after another, so that a slow storage cannot keep an older game. */
@@ -63,8 +66,8 @@ export class GameStore {
     // Only a battle changes the map, so an order or a turn without one keeps the renderer's borders.
     { equal: sameOwners },
   );
-  /** The battles of the turn just ended, until the player closes the report; not saved. */
-  readonly report = this.battles.asReadonly();
+  /** What the turn just ended has to tell, if anything, until the player closes it; not saved. */
+  readonly report = this.lastReport.asReadonly();
   /** Whether the player has lost every region. */
   readonly defeated = computed(() => {
     const state = this.game();
@@ -92,13 +95,13 @@ export class GameStore {
     const state = this.game();
     const loaded = this.world.loaded();
     if (!state || !loaded) return;
-    const turn = endTurn(state, loaded.world);
-    this.play(turn.state);
-    this.battles.set(turn.battles);
+    const { state: next, ...report } = endTurn(state, loaded.world);
+    this.play(next);
+    this.lastReport.set(report.battles.length > 0 || report.deserters > 0 ? report : undefined);
   }
 
   closeReport(): void {
-    this.battles.set([]);
+    this.lastReport.set(undefined);
   }
 
   /** Queues a detachment; the order must follow the rules, as `orderTargets` gives them. */
@@ -127,7 +130,7 @@ export class GameStore {
   newGame(): void {
     if (!this.game()) return;
     this.game.set(undefined);
-    this.battles.set([]);
+    this.lastReport.set(undefined);
     this.askingForCountry.set(true);
   }
 

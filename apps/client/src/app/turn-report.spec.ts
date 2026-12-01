@@ -17,12 +17,15 @@ const battle = (changes: Partial<Battle>): Battle => ({
   ...changes,
 });
 
-/** Shows `battles` to the player of France, and counts the times the report asks to close. */
-async function render(battles: readonly Battle[]) {
+/**
+ * Shows the player of France the report of `battles` and `deserters`, none with no battles given,
+ * and counts the times the report asks to close.
+ */
+async function render(battles?: readonly Battle[], deserters = 0) {
   TestBed.configureTestingModule({ imports: [TurnReport, TEST_TRANSLOCO], providers: TEST_DEVICE });
   await playTestGame();
   const fixture = TestBed.createComponent(TurnReport);
-  fixture.componentRef.setInput('battles', battles);
+  fixture.componentRef.setInput('report', battles && { battles, deserters });
   let closed = 0;
   fixture.componentInstance.closed.subscribe(() => closed++);
   await fixture.whenStable();
@@ -65,6 +68,29 @@ describe('TurnReport', () => {
     ]);
   });
 
+  it("tells how many of the player's soldiers deserted unpaid, after the battles", async () => {
+    const { fixture, element, lines } = await render([battle({})], 2_000);
+
+    expect(element.querySelector('h2')?.textContent).toBe('Turn report');
+    expect(lines()).toEqual([
+      'Attack on Bavaria repelled',
+      `Unpaid soldiers deserted: ${grouped('en', 2_000)}`,
+    ]);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(element.querySelector('h2')?.textContent).toBe('Итоги хода');
+    expect(lines()[1]).toBe(`Дезертировали без жалованья: ${grouped('ru', 2_000)}`);
+  });
+
+  it('shows the deserters of a turn without battles', async () => {
+    const { element, lines } = await render([], 2_000);
+
+    expect(element.hidden).toBe(false);
+    expect(lines()).toEqual([`Unpaid soldiers deserted: ${grouped('en', 2_000)}`]);
+  });
+
   it('closes with its ✕, and with Escape while it holds the focus', async () => {
     const { element, closed } = await render([battle({})]);
     const close = element.querySelector<HTMLButtonElement>('button.close');
@@ -83,8 +109,8 @@ describe('TurnReport', () => {
     expect(closed()).toBe(0);
   });
 
-  it('stays hidden after a turn without battles', async () => {
-    const { element } = await render([]);
+  it('stays hidden with nothing to report', async () => {
+    const { element } = await render();
 
     expect(element.hidden).toBe(true);
   });

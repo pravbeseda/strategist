@@ -43,7 +43,7 @@ describe('GameStore', () => {
       country: 'FRA',
       wars: ['DEU'],
       seed: 9,
-      countries: { FRA: { treasury: 12_345.6 }, DEU: { treasury: -78.9 } },
+      countries: { FRA: { treasury: 12_345.6 }, DEU: { treasury: 78.9 } },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
       population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
       army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },
@@ -142,25 +142,47 @@ describe('GameStore', () => {
     game.order({ from: 'normandy', to: 'bavaria', size: 13_200 });
 
     game.endTurn();
-    expect(game.report()).toEqual([
-      {
-        region: 'bavaria',
-        attacker: 'FRA',
-        defender: 'DEU',
-        attackers: 13_200,
-        defenders: 52_400,
-        captured: false,
-      },
-    ]);
+    expect(game.report()).toEqual({
+      battles: [
+        {
+          region: 'bavaria',
+          attacker: 'FRA',
+          defender: 'DEU',
+          attackers: 13_200,
+          defenders: 52_400,
+          captured: false,
+        },
+      ],
+      deserters: 0,
+    });
     game.closeReport();
-    expect(game.report()).toEqual([]);
+    expect(game.report()).toBeUndefined();
 
     game.endTurn();
-    expect(game.report().map(({ attacker, region }) => [attacker, region])).toEqual([
+    expect(game.report()?.battles.map(({ attacker, region }) => [attacker, region])).toEqual([
       ['DEU', 'normandy'],
     ]);
     game.newGame();
-    expect(game.report()).toEqual([]);
+    expect(game.report()).toBeUndefined();
+  });
+
+  it("reports the player's deserters, and nothing after a quiet turn", async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const { game } = await start(
+      toSave({
+        ...fresh,
+        countries: { ...fresh.countries, FRA: { treasury: 0 } },
+        army: { ...fresh.army, brittany: 1_000_000 },
+      }),
+    );
+
+    // 6,700,000 coins of taxes against 10,132,000 of upkeep: 343,200 soldiers go unpaid.
+    game.endTurn();
+    expect(game.report()).toEqual({ battles: [], deserters: 343_200 });
+
+    game.closeReport();
+    game.endTurn();
+    expect(game.report()).toBeUndefined();
   });
 
   it('knows when the player has lost every region', async () => {

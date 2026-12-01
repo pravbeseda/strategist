@@ -36,7 +36,7 @@ export class FallenDialog {
   constructor() {
     effect(() => {
       const dialog = this.dialog().nativeElement;
-      const read = this.game.report().length === 0;
+      const read = this.game.report() === undefined;
       if (this.game.defeated() && read && !dialog.open) dialog.showModal();
     });
   }

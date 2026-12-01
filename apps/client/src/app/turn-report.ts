@@ -1,12 +1,15 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { Battle } from '@strategist/core';
 
 import { GameStore } from './game';
+import type { Report } from './game';
 import { Preferences } from './preferences';
 import { WorldStore } from './world';
 
-/** The battles the player fought in the turn just ended, one line each, over the map. */
+/**
+ * What the turn just ended tells the player, over the map: the battles they fought, one line each,
+ * then how many of their soldiers deserted unpaid.
+ */
 @Component({
   selector: 'app-turn-report',
   imports: [TranslocoPipe],
@@ -53,7 +56,7 @@ import { WorldStore } from './world';
   `,
   host: {
     role: 'status',
-    '[hidden]': '!battles().length',
+    '[hidden]': '!report()',
     // Only while the card holds the focus: an Escape meant for a dialog or the menu leaves it open.
     '(keydown.escape)': 'closed.emit()',
   },
@@ -63,16 +66,18 @@ export class TurnReport {
   private readonly game = inject(GameStore);
   private readonly preferences = inject(Preferences);
 
-  readonly battles = input.required<readonly Battle[]>();
+  readonly report = input.required<Report | undefined>();
   readonly closed = output();
 
-  /** Each battle as a translation key and its values, told from the player's side. */
+  /** Each battle, then the deserters, as a translation key and its values, from the player's side. */
   protected readonly lines = computed(() => {
+    const report = this.report();
+    if (!report) return [];
     const world = this.world.loaded()?.world;
     const player = this.game.state()?.country;
     const language = this.preferences.language();
     const grouped = new Intl.NumberFormat(language);
-    return this.battles().map((battle) => {
+    const battles = report.battles.map((battle) => {
       const region = world?.regions.get(battle.region)?.names[language] ?? battle.region;
       if (battle.attacker === player) {
         return battle.captured
@@ -85,5 +90,11 @@ export class TurnReport {
       const country = world?.countries.get(battle.attacker)?.names[language] ?? battle.attacker;
       return { key: battle.captured ? 'report.lost' : 'report.held', params: { region, country } };
     });
+    return report.deserters > 0
+      ? [
+          ...battles,
+          { key: 'report.deserted', params: { soldiers: grouped.format(report.deserters) } },
+        ]
+      : battles;
   });
 }

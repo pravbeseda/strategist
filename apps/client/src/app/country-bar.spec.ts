@@ -102,12 +102,12 @@ describe('CountryBar', () => {
   });
 
   it('opens the treasury card with the taxes, the army upkeep and the income per turn', async () => {
-    const { stat, click, card, lines, rows } = await render({ treasury: -1_234.6 });
+    const { stat, click, card, lines, rows } = await render({ treasury: 1_234.6 });
 
     await click(stat('treasury'));
 
     expect(card()?.querySelector('h2')?.textContent).toContain(en.country.treasury);
-    expect(card()?.querySelector('.total')?.textContent.trim()).toBe('-1,235');
+    expect(card()?.querySelector('.total')?.textContent.trim()).toBe('1,235');
     expect(lines()).toEqual([
       ['Taxes People: 6,700,000 × 1', '+6,700,000'],
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
