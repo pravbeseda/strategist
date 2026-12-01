@@ -40,6 +40,7 @@ const save = {
   country: 'FRA',
   wars: ['DEU'],
   seed: 42,
+  countries: { FRA: { treasury: -1_234.5 }, DEU: { treasury: 98_765_432.1 } },
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
   army: { brittany: 6_800, normandy: 13_200, bavaria: 52_400 },
@@ -74,6 +75,10 @@ describe('toSave and fromSave', () => {
 
     expect(state.wars).toEqual(['DEU']);
     expect(fromSave(world, stored)).toEqual(state);
+  });
+
+  it('load a treasury below 0', () => {
+    expect(fromSave(world, save)?.countries).toEqual(save.countries);
   });
 
   it('load an order from a region the save gives the player', () => {
@@ -144,6 +149,30 @@ describe('toSave and fromSave', () => {
     ['a war with a country not in the scenario', { ...save, wars: ['ATL'] }],
     ["a war with the player's own country", { ...save, wars: ['FRA'] }],
     ['a war listed twice', { ...save, wars: ['DEU', 'DEU'] }],
+    ['no countries', { ...save, countries: undefined }],
+    ['a missing country', { ...save, countries: { FRA: { treasury: 0 } } }],
+    [
+      'the state of a country not in the scenario',
+      { ...save, countries: { ...save.countries, ATL: { treasury: 0 } } },
+    ],
+    [
+      'a country state that is not an object',
+      { ...save, countries: { ...save.countries, DEU: 0 } },
+    ],
+    ['a missing treasury', { ...save, countries: { ...save.countries, DEU: {} } }],
+    [
+      'a treasury that is not a number',
+      { ...save, countries: { ...save.countries, DEU: { treasury: '0' } } },
+    ],
+    ['a treasury of NaN', { ...save, countries: { ...save.countries, DEU: { treasury: NaN } } }],
+    [
+      'an infinite treasury',
+      { ...save, countries: { ...save.countries, DEU: { treasury: -Infinity } } },
+    ],
+    [
+      'a treasury past the safe integers',
+      { ...save, countries: { ...save.countries, DEU: { treasury: 2 ** 53 } } },
+    ],
     ['no seed', { ...save, seed: undefined }],
     ['a negative seed', { ...save, seed: -1 }],
     ['a fractional seed', { ...save, seed: 0.5 }],

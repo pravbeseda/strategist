@@ -1,11 +1,11 @@
 import { isOrderRoute, orderedOut } from './game.ts';
-import type { GameState, Order } from './game.ts';
+import type { CountryState, GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -14,6 +14,7 @@ export interface SavedGame {
   readonly country: CountryId;
   readonly wars: readonly CountryId[];
   readonly seed: Seed;
+  readonly countries: Readonly<Record<CountryId, CountryState>>;
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
   readonly population: Readonly<Record<RegionId, number>>;
   readonly army: Readonly<Record<RegionId, number>>;
@@ -27,6 +28,7 @@ export function toSave(state: GameState): SavedGame {
     country: state.country,
     wars: state.wars,
     seed: state.seed,
+    countries: state.countries,
     ownership: state.ownership,
     population: state.population,
     army: state.army,
@@ -36,8 +38,8 @@ export function toSave(state: GameState): SavedGame {
 
 /**
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
- * a set of regions other than the world's, wars with no one or with the player, orders its ownership
- * forbids, or values no game can have or keep. Saves come from outside the code.
+ * a set of countries or regions other than the world's, wars with no one or with the player, orders
+ * its ownership forbids, or values no game can have or keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -45,6 +47,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (typeof turn !== 'number' || !Number.isSafeInteger(turn) || turn < 1) return undefined;
   if (typeof country !== 'string' || !world.countries.has(country)) return undefined;
   if (!isSeed(seed) || !isWars(world, country, wars)) return undefined;
+  const countries = readCountries(world, saved['countries']);
   const ownership = readRegions<CountryId>(
     world,
     saved['ownership'],
@@ -61,13 +64,13 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     saved['army'],
     (soldiers) => typeof soldiers === 'number' && Number.isSafeInteger(soldiers) && soldiers >= 0,
   );
-  if (!ownership || !population || !army) return undefined;
+  if (!countries || !ownership || !population || !army) return undefined;
   const orders = readOrders(world, { country, ownership, army }, saved['orders']);
   if (!orders) return undefined;
   // Soldiers only move between regions or fall, so a safe total keeps every later garrison safe.
   const soldiers = Object.values(army).reduce((sum, garrison) => sum + garrison, 0);
   return Number.isSafeInteger(soldiers)
-    ? { turn, country, wars, seed, ownership, population, army, orders }
+    ? { turn, country, wars, seed, countries, ownership, population, army, orders }
     : undefined;
 }
 
@@ -81,6 +84,21 @@ function isWars(world: World, country: CountryId, value: unknown): value is Coun
       (enemy) => typeof enemy === 'string' && enemy !== country && world.countries.has(enemy),
     )
   );
+}
+
+/** A state for exactly every country of the world. */
+function readCountries(world: World, value: unknown): Record<CountryId, CountryState> | undefined {
+  if (!isRecord(value) || Object.keys(value).length !== world.countries.size) return undefined;
+  const countries: Record<CountryId, CountryState> = {};
+  for (const [country, state] of Object.entries(value)) {
+    if (!world.countries.has(country) || !isRecord(state)) return undefined;
+    const { treasury } = state;
+    // Past the safe integers a treasury could no longer count single coins.
+    const fits = typeof treasury === 'number' && Math.abs(treasury) <= Number.MAX_SAFE_INTEGER;
+    if (!fits) return undefined;
+    countries[country] = { treasury };
+  }
+  return countries;
 }
 
 /** A value for exactly every region of the world, each passing `fits`. */

@@ -12,6 +12,12 @@ export interface Order {
   readonly size: number;
 }
 
+/** The values of a country that change during the game. */
+export interface CountryState {
+  /** Coins, unrounded; below 0 when the country is in debt. */
+  readonly treasury: number;
+}
+
 /** The game in progress: plain data, so that it can be saved and sent as it is. */
 export interface GameState {
   readonly turn: number;
@@ -21,6 +27,8 @@ export interface GameState {
   readonly wars: readonly CountryId[];
   /** Decides the order within each slice of the queues. */
   readonly seed: Seed;
+  /** Every country of the world, the player's too. */
+  readonly countries: Readonly<Record<CountryId, CountryState>>;
   /** The owner of each region, changed by battles. */
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
   /** People in each region, unrounded. */
@@ -37,6 +45,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     country,
     wars: [],
     seed,
+    countries: Object.fromEntries([...world.countries.keys()].map((id) => [id, { treasury: 0 }])),
     ownership: Object.fromEntries(world.ownership),
     population: Object.fromEntries(world.population),
     army: Object.fromEntries(world.army),

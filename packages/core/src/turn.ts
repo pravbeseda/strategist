@@ -1,4 +1,5 @@
 import { aiOrders } from './ai.ts';
+import { budget } from './budget.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { shuffle } from './random.ts';
@@ -47,7 +48,8 @@ interface CountryOrder extends Order {
  * than it was given. It goes to its target as it stands by then: into a region of its own country
  * it joins the garrison; into another it fights, each side losing as many soldiers as the smaller
  * one has, and captures the region if any of the detachment are left. A battle with the player
- * starts a war; countries at war fight only the player.
+ * starts a war; countries at war fight only the player. Once the battles are over, every country
+ * adds to its treasury the income `budget` gives for the regions it holds, before the people grow.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const queues = [
@@ -103,12 +105,19 @@ export function endTurn(state: GameState, world: World): Turn {
     slice.items.forEach(run);
   }
 
+  const afterBattles = { ownership, population: state.population, army };
   return {
     state: {
       ...state,
       turn: state.turn + 1,
       wars,
       seed,
+      countries: Object.fromEntries(
+        Object.entries(state.countries).map(([country, values]) => [
+          country,
+          { ...values, treasury: values.treasury + budget(afterBattles, country).income },
+        ]),
+      ),
       ownership,
       population: Object.fromEntries(
         Object.entries(state.population).map(([region, people]) => [region, people * TURN_GROWTH]),
