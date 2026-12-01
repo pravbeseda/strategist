@@ -5,7 +5,7 @@ import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -102,7 +102,8 @@ function readCountries(world: World, value: unknown): Record<CountryId, CountryS
     if (!world.countries.has(country) || !isRecord(state)) return undefined;
     const { treasury } = state;
     // Past the safe integers a treasury could no longer count single coins.
-    const fits = typeof treasury === 'number' && Math.abs(treasury) <= Number.MAX_SAFE_INTEGER;
+    const fits =
+      typeof treasury === 'number' && treasury >= 0 && treasury <= Number.MAX_SAFE_INTEGER;
     if (!fits) return undefined;
     countries[country] = { treasury };
   }

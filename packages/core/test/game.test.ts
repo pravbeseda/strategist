@@ -10,7 +10,7 @@ import {
   orderedOut,
   orderTargets,
 } from '../src/index.ts';
-import { france as world } from './worlds.ts';
+import { france as world, rhine } from './worlds.ts';
 
 describe('newGame', () => {
   it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, every treasury holding a turn's income", () => {
@@ -38,6 +38,13 @@ describe('newGame', () => {
       orders: [],
       recruits: {},
     });
+  });
+});
+
+describe('newGame treasuries', () => {
+  it('start at 0 for a country whose army costs more than its people pay', () => {
+    // Basel's 200,000 people pay 200,000 coins for 24,000 soldiers who cost 240,000.
+    expect(newGame(rhine, 'FRA', 7).countries.CHE).toEqual({ treasury: 0 });
   });
 });
 
