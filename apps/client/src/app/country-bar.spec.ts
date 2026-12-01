@@ -29,7 +29,8 @@ async function render({
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
-      countries: { ...fresh.countries, FRA: { treasury: treasury ?? 0 } },
+      countries:
+        treasury === undefined ? fresh.countries : { ...fresh.countries, FRA: { treasury } },
       army: { ...fresh.army, ...army },
     });
     await loadTestWorld();
@@ -194,7 +195,7 @@ describe('CountryBar', () => {
 
     expect(stat('population')?.textContent).toMatch(/6,7\s*млн/);
     expect(stat('population')?.getAttribute('aria-label')).toMatch(/^Население: 6\s700\s000$/);
-    expect(stat('treasury')?.getAttribute('aria-label')).toBe('Казна: 0');
+    expect(stat('treasury')?.getAttribute('aria-label')).toMatch(/^Казна: 6\s432\s000$/);
     expect(lines()[0]?.[0]).toMatch(/^Прирост за ход 0,5\s*% в год$/);
 
     await click(stat('treasury'));

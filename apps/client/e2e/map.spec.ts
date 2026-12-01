@@ -122,14 +122,19 @@ test('fills the treasury by the income its card showed at the end of the turn', 
 }) => {
   const bar = page.locator('app-country-bar');
   const treasury = bar.getByRole('button', { name: /^Treasury: / });
-  await expect(treasury).toHaveAttribute('aria-label', 'Treasury: 0');
+  const coins = (text: string | null) => Number(text?.replace(/[^\d-]/g, '') ?? NaN);
+  const before = coins(await treasury.getAttribute('aria-label'));
 
   await treasury.click();
-  const income = await bar.locator('.details [data-line="income"] .number').textContent();
+  const income = coins(await bar.locator('.details [data-line="income"] .number').textContent());
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 
-  expect(income).toMatch(/^\+[\d,]+$/);
-  await expect(treasury).toHaveAttribute('aria-label', `Treasury: ${income?.slice(1) ?? '-'}`);
+  // The game starts with the first turn's income already collected.
+  expect(before).toBe(income);
+  await expect(treasury).toHaveAttribute(
+    'aria-label',
+    `Treasury: ${(before + income).toLocaleString('en')}`,
+  );
 });
 
 test('draws the map again once the browser restores its lost graphics', async ({ page }) => {
@@ -334,9 +339,6 @@ test.describe('on a narrow phone', () => {
   });
 
   test('keeps the country bar and its card 12 px clear of the screen edges', async ({ page }) => {
-    // A turn fills the treasury with the millions it holds from then on.
-    await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
-    await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
     const settings = await openSettings(page);
     await settings.locator('[data-language="ru"]').click();
     await settings.getByRole('button', { name: 'Закрыть' }).click();

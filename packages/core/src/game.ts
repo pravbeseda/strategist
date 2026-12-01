@@ -39,16 +39,22 @@ export interface GameState {
   readonly orders: readonly Order[];
 }
 
+/** A game at its first turn, every treasury already holding that turn's income. */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
+  const regions = {
+    ownership: Object.fromEntries(world.ownership),
+    population: Object.fromEntries(world.population),
+    army: Object.fromEntries(world.army),
+  };
   return {
     turn: 1,
     country,
     wars: [],
     seed,
-    countries: Object.fromEntries([...world.countries.keys()].map((id) => [id, { treasury: 0 }])),
-    ownership: Object.fromEntries(world.ownership),
-    population: Object.fromEntries(world.population),
-    army: Object.fromEntries(world.army),
+    countries: Object.fromEntries(
+      [...world.countries.keys()].map((id) => [id, { treasury: budget(regions, id).income }]),
+    ),
+    ...regions,
     orders: [],
   };
 }
@@ -130,6 +136,32 @@ export function countryTotals(
     army += state.army[region] ?? 0;
   }
   return { population, army };
+}
+
+// shortcut: one tax and one upkeep for every country; per-country rates and a tax policy replace
+// them with the economy.
+/** Coins a person pays each turn. */
+export const TAX_PER_PERSON = 1;
+/** Coins a soldier costs each turn. */
+export const SOLDIER_UPKEEP = 10;
+
+/** What a country's people pay and its soldiers cost in a turn. */
+export interface Budget {
+  readonly taxes: number;
+  readonly upkeep: number;
+  /** The taxes less the upkeep, below 0 when the army costs more than the people pay. */
+  readonly income: number;
+}
+
+/** The budget of `country` over the regions it holds. */
+export function budget(
+  state: Pick<GameState, 'ownership' | 'population' | 'army'>,
+  country: CountryId,
+): Budget {
+  const { population, army } = countryTotals(state, country);
+  const taxes = population * TAX_PER_PERSON;
+  const upkeep = army * SOLDIER_UPKEEP;
+  return { taxes, upkeep, income: taxes - upkeep };
 }
 
 /** Whether the player has lost every region. */

@@ -1,5 +1,5 @@
 import { aiOrders } from './ai.ts';
-import { budget } from './budget.ts';
+import { budget } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { shuffle } from './random.ts';

@@ -139,21 +139,22 @@ describe('battles in endTurn', () => {
 
 describe('income in endTurn', () => {
   const start = newGame(world, 'FRA', 7);
+  const broke = { FRA: { treasury: 0 }, DEU: { treasury: 0 } };
 
   it("adds every country's income to its treasury, the countries at peace too", () => {
     const next = play(start);
 
     expect(next.countries).toEqual({
-      FRA: { treasury: budget(start, 'FRA').income },
-      DEU: { treasury: budget(start, 'DEU').income },
+      FRA: { treasury: 2 * budget(start, 'FRA').income },
+      DEU: { treasury: 2 * budget(start, 'DEU').income },
     });
     expect(play(next).countries.DEU?.treasury).toBe(
-      budget(start, 'DEU').income + budget(next, 'DEU').income,
+      2 * budget(start, 'DEU').income + budget(next, 'DEU').income,
     );
   });
 
   it('counts the regions and soldiers after the battles and the people before they grow', () => {
-    const armed = { ...start, army: { ...start.army, normandy: 60_000 } };
+    const armed = { ...start, countries: broke, army: { ...start.army, normandy: 60_000 } };
 
     const next = play(giveOrder(armed, world, { from: 'normandy', to: 'bavaria', size: 60_000 }));
 
@@ -165,7 +166,7 @@ describe('income in endTurn', () => {
   });
 
   it('lets a treasury fall below 0', () => {
-    const armed = { ...start, army: { ...start.army, normandy: 1_000_000 } };
+    const armed = { ...start, countries: broke, army: { ...start.army, normandy: 1_000_000 } };
 
     expect(play(armed).countries.FRA?.treasury).toBe(8_940_000 - 10_450_000);
   });
