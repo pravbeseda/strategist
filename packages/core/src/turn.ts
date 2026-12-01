@@ -1,5 +1,5 @@
 import { aiOrders } from './ai.ts';
-import { budget } from './game.ts';
+import { budget, withRecruits } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { shuffle } from './random.ts';
@@ -48,8 +48,10 @@ interface CountryOrder extends Order {
  * than it was given. It goes to its target as it stands by then: into a region of its own country
  * it joins the garrison; into another it fights, each side losing as many soldiers as the smaller
  * one has, and captures the region if any of the detachment are left. A battle with the player
- * starts a war; countries at war fight only the player. Once the battles are over, every country
- * adds to its treasury the income `budget` gives for the regions it holds, before the people grow.
+ * starts a war; countries at war fight only the player. The player's recruits join their garrisons
+ * before the queues run, so they defend but march from the next turn. Once the battles are over,
+ * every country adds to its treasury the income `budget` gives for the regions it holds, before the
+ * people grow.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const queues = [
@@ -58,7 +60,8 @@ export function endTurn(state: GameState, world: World): Turn {
       .sort()
       .map((country) => aiOrders(state, world, country).map((order) => ({ ...order, country }))),
   ];
-  const army = { ...state.army };
+  const recruited = withRecruits(state, state.recruits);
+  const army = { ...recruited.army };
   const ownership = { ...state.ownership };
   const wars = [...state.wars];
   const battles: Battle[] = [];
@@ -105,7 +108,7 @@ export function endTurn(state: GameState, world: World): Turn {
     slice.items.forEach(run);
   }
 
-  const afterBattles = { ownership, population: state.population, army };
+  const afterBattles = { ownership, population: recruited.population, army };
   return {
     state: {
       ...state,
@@ -113,17 +116,21 @@ export function endTurn(state: GameState, world: World): Turn {
       wars,
       seed,
       countries: Object.fromEntries(
-        Object.entries(state.countries).map(([country, values]) => [
+        Object.entries(recruited.countries).map(([country, values]) => [
           country,
           { ...values, treasury: values.treasury + budget(afterBattles, country).income },
         ]),
       ),
       ownership,
       population: Object.fromEntries(
-        Object.entries(state.population).map(([region, people]) => [region, people * TURN_GROWTH]),
+        Object.entries(recruited.population).map(([region, people]) => [
+          region,
+          people * TURN_GROWTH,
+        ]),
       ),
       army,
       orders: [],
+      recruits: {},
     },
     battles,
   };

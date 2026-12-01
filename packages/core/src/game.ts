@@ -37,6 +37,8 @@ export interface GameState {
   readonly army: Readonly<Record<RegionId, number>>;
   /** The player's queue, run in this order; at most one order from a region to each target. */
   readonly orders: readonly Order[];
+  /** The soldiers each region of the player's recruits at the end of the turn; recruiting ones only. */
+  readonly recruits: Readonly<Record<RegionId, number>>;
 }
 
 /** A game at its first turn, every treasury already holding that turn's income. */
@@ -56,6 +58,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     ),
     ...regions,
     orders: [],
+    recruits: {},
   };
 }
 
@@ -162,6 +165,72 @@ export function budget(
   const taxes = population * TAX_PER_PERSON;
   const upkeep = army * SOLDIER_UPKEEP;
   return { taxes, upkeep, income: taxes - upkeep };
+}
+
+/** Coins a recruit costs. */
+export const RECRUIT_PRICE = 1_000;
+/** The share of a region's people it recruits at most in a turn. */
+export const MOBILISATION_RATE = 0.01;
+
+/** The player's treasury less the recruitment ordered: what is left to spend this turn. */
+export function freeTreasury(state: Pick<GameState, 'country' | 'countries' | 'recruits'>): number {
+  const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
+  return (state.countries[state.country]?.treasury ?? 0) - recruits * RECRUIT_PRICE;
+}
+
+/**
+ * The most the player's `region` may recruit this turn, its own recruitment counted back: its share
+ * of the people as the turn began, as far as the free treasury pays; 0 for a region not theirs.
+ */
+export function recruitable(
+  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'population' | 'recruits'>,
+  region: RegionId,
+): number {
+  if (state.ownership[region] !== state.country) return 0;
+  const limit = Math.floor((state.population[region] ?? 0) * MOBILISATION_RATE);
+  const paid = freeTreasury(state) + (state.recruits[region] ?? 0) * RECRUIT_PRICE;
+  return Math.max(0, Math.min(limit, Math.floor(paid / RECRUIT_PRICE)));
+}
+
+/**
+ * Orders the recruitment of the player's `region`, replacing the one ordered; 0 cancels it. Throws
+ * `RangeError` for a region not theirs or a size beyond `recruitable`.
+ */
+export function setRecruitment(state: GameState, region: RegionId, size: number): GameState {
+  if (state.ownership[region] !== state.country) {
+    throw new RangeError(`No recruitment in "${region}" for ${state.country}`);
+  }
+  const most = recruitable(state, region);
+  if (!Number.isSafeInteger(size) || size < 0 || size > most) {
+    throw new RangeError(`${String(size)} recruits in "${region}" exceed ${String(most)}`);
+  }
+  if (size === (state.recruits[region] ?? 0)) return state;
+  const recruits = Object.fromEntries(
+    Object.entries({ ...state.recruits, [region]: size }).filter(([, recruited]) => recruited > 0),
+  );
+  return { ...state, recruits };
+}
+
+/**
+ * The state once `recruits` have left the people of their regions for the garrisons, each paid for
+ * by its region's owner.
+ */
+export function withRecruits(
+  state: GameState,
+  recruits: Readonly<Record<RegionId, number>>,
+): GameState {
+  const population = { ...state.population };
+  const army = { ...state.army };
+  const countries = { ...state.countries };
+  for (const [region, size] of Object.entries(recruits)) {
+    const owner = state.ownership[region];
+    const payer = owner === undefined ? undefined : countries[owner];
+    if (owner === undefined || !payer) continue;
+    population[region] = (population[region] ?? 0) - size;
+    army[region] = (army[region] ?? 0) + size;
+    countries[owner] = { ...payer, treasury: payer.treasury - size * RECRUIT_PRICE };
+  }
+  return { ...state, population, army, countries };
 }
 
 /** Whether the player has lost every region. */

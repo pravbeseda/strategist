@@ -1,11 +1,11 @@
-import { isOrderRoute, orderedOut } from './game.ts';
+import { isOrderRoute, orderedOut, recruitable } from './game.ts';
 import type { CountryState, GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -19,6 +19,7 @@ export interface SavedGame {
   readonly population: Readonly<Record<RegionId, number>>;
   readonly army: Readonly<Record<RegionId, number>>;
   readonly orders: readonly Order[];
+  readonly recruits: Readonly<Record<RegionId, number>>;
 }
 
 export function toSave(state: GameState): SavedGame {
@@ -33,13 +34,15 @@ export function toSave(state: GameState): SavedGame {
     population: state.population,
     army: state.army,
     orders: state.orders,
+    recruits: state.recruits,
   };
 }
 
 /**
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
  * a set of countries or regions other than the world's, wars with no one or with the player, orders
- * its ownership forbids, or values no game can have or keep. Saves come from outside the code.
+ * or recruitment its ownership, people or treasury forbid, or values no game can have or keep.
+ * Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -66,11 +69,12 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   );
   if (!countries || !ownership || !population || !army) return undefined;
   const orders = readOrders(world, { country, ownership, army }, saved['orders']);
-  if (!orders) return undefined;
+  const recruits = readRecruits({ country, countries, ownership, population }, saved['recruits']);
+  if (!orders || !recruits) return undefined;
   // Soldiers only move between regions or fall, so a safe total keeps every later garrison safe.
   const soldiers = Object.values(army).reduce((sum, garrison) => sum + garrison, 0);
   return Number.isSafeInteger(soldiers)
-    ? { turn, country, wars, seed, countries, ownership, population, army, orders }
+    ? { turn, country, wars, seed, countries, ownership, population, army, orders, recruits }
     : undefined;
 }
 
@@ -140,6 +144,25 @@ function readOrders(
   }
   const fit = orders.every(({ from }) => orderedOut({ orders }, from) <= (state.army[from] ?? 0));
   return fit ? orders : undefined;
+}
+
+/** Recruitment in regions of the player's, each of whole soldiers that `recruitable` allows. */
+function readRecruits(
+  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'population'>,
+  value: unknown,
+): Record<RegionId, number> | undefined {
+  if (!isRecord(value)) return undefined;
+  const recruits: Record<RegionId, number> = {};
+  for (const [region, size] of Object.entries(value)) {
+    const fits =
+      typeof size === 'number' &&
+      Number.isSafeInteger(size) &&
+      size >= 1 &&
+      size <= recruitable({ ...state, recruits }, region);
+    if (!fits) return undefined;
+    recruits[region] = size;
+  }
+  return recruits;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>

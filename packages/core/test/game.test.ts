@@ -36,6 +36,7 @@ describe('newGame', () => {
       },
       army: { brittany: 13_600, normandy: 0, corsica: 1_400, bavaria: 52_400, alsace: 30_000 },
       orders: [],
+      recruits: {},
     });
   });
 });

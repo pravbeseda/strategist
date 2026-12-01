@@ -4,13 +4,19 @@ export {
   budget,
   cancelOrder,
   countryTotals,
+  freeTreasury,
   giveOrder,
   isDefeated,
+  MOBILISATION_RATE,
   newGame,
   orderedOut,
   orderTargets,
+  RECRUIT_PRICE,
+  recruitable,
+  setRecruitment,
   SOLDIER_UPKEEP,
   TAX_PER_PERSON,
+  withRecruits,
 } from './game.ts';
 export type { Budget, CountryState, GameState, Order } from './game.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
