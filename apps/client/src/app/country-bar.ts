@@ -143,7 +143,11 @@ const STATS: readonly Stat[] = ['population', 'army'];
         340px,
         calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)))
       );
-      max-height: 60vh;
+      /* Down to the screen's bottom edge, as clear of it as the bar is of the top. */
+      max-height: calc(
+        100dvh - 100% -
+          8px - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))
+      );
       overflow-y: auto;
     }
     h2 {

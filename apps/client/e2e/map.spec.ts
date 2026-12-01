@@ -352,6 +352,36 @@ test.describe('on a narrow phone', () => {
   });
 });
 
+test.describe('on a short phone', () => {
+  test.use({ viewport: { width: 320, height: 360 } });
+
+  test('lets the country card reach the bottom of the screen before it scrolls', async ({
+    page,
+  }) => {
+    const card = page.locator('app-country-bar .details');
+    const scrolls = () => card.evaluate((element) => element.scrollHeight > element.clientHeight);
+    const bottom = async () => {
+      const box = await card.boundingBox();
+      if (!box) throw new Error('the card is not on screen');
+      return box.y + box.height;
+    };
+
+    await page
+      .locator('app-country-bar')
+      .getByRole('button', { name: /^Population: / })
+      .click();
+
+    await expect(card).toContainText('By region');
+    expect(await scrolls()).toBe(false);
+    expect(await bottom()).toBeLessThanOrEqual(360 - 12);
+
+    await page.setViewportSize({ width: 320, height: 300 });
+
+    await expect.poll(scrolls).toBe(true);
+    expect(await bottom()).toBeLessThanOrEqual(300 - 12);
+  });
+});
+
 test('resumes the saved game after a reload', async ({ page }) => {
   const turnBar = page.locator('app-turn-bar');
   await turnBar.getByRole('button', { name: 'Next turn' }).click();
