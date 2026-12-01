@@ -63,17 +63,6 @@ import { WorldStore } from './world';
       margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
     }
-    .size {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-bottom: 16px;
-      font-variant-numeric: tabular-nums;
-    }
-    input {
-      width: min(300px, calc(100vw - 72px));
-      accent-color: var(--accent);
-    }
   `,
 })
 export class MoveDialog {

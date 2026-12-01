@@ -1,0 +1,119 @@
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { RECRUIT_PRICE, recruitable } from '@strategist/core';
+
+import { GameStore } from './game';
+import { Preferences } from './preferences';
+import { RecruitStore } from './recruit';
+import { WorldStore } from './world';
+
+/**
+ * Sets a region's recruitment with a slider, from 0, which cancels it, to the most the region may
+ * recruit: at the recruitment ordered, or at half the most for a new one.
+ */
+@Component({
+  selector: 'app-recruit-dialog',
+  imports: [TranslocoPipe],
+  template: `
+    <dialog #dialog aria-labelledby="recruit-title" (close)="closed(dialog.returnValue)">
+      @if (details(); as details) {
+        <h2 id="recruit-title">{{ 'recruit.title' | transloco: { region: details.region } }}</h2>
+        <p class="price">{{ 'recruit.price' | transloco: { coins: grouped(price) } }}</p>
+        <label class="size">
+          <input
+            type="range"
+            min="0"
+            [max]="details.most"
+            [value]="size()"
+            (input)="resize($event)"
+          />
+          <span>{{
+            'recruit.size' | transloco: { soldiers: grouped(size()), most: grouped(details.most) }
+          }}</span>
+        </label>
+        <p class="cost">{{ 'recruit.cost' | transloco: { coins: grouped(size() * price) } }}</p>
+        <div class="actions">
+          <button type="button" (click)="dialog.close('cancel')">
+            {{ 'recruit.cancel' | transloco }}
+          </button>
+          <button #confirm type="button" class="confirm" (click)="dialog.close('recruit')">
+            {{ 'recruit.confirm' | transloco }}
+          </button>
+        </div>
+      }
+    </dialog>
+  `,
+  styleUrl: './dialog.css',
+  styles: `
+    .price,
+    .cost {
+      font-variant-numeric: tabular-nums;
+    }
+    .price {
+      margin-bottom: 10px;
+    }
+  `,
+})
+export class RecruitDialog {
+  private readonly recruiting = inject(RecruitStore);
+  private readonly game = inject(GameStore);
+  private readonly world = inject(WorldStore);
+  private readonly preferences = inject(Preferences);
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly confirmButton = viewChild<ElementRef<HTMLButtonElement>>('confirm');
+  private readonly injector = inject(Injector);
+
+  protected readonly price = RECRUIT_PRICE;
+  protected readonly size = signal(0);
+  protected readonly details = computed(() => {
+    const id = this.recruiting.region();
+    const state = this.game.state();
+    const region = id === undefined ? undefined : this.world.loaded()?.world.regions.get(id);
+    if (!state || !region) return undefined;
+    return {
+      region: region.names[this.preferences.language()],
+      most: recruitable(state, region.id),
+      ordered: state.recruits[region.id],
+    };
+  });
+
+  constructor() {
+    // A region to recruit in opens the dialog.
+    effect(() => {
+      const details = this.details();
+      const dialog = this.dialog().nativeElement;
+      if (!details || dialog.open) return;
+      this.size.set(details.ordered ?? Math.ceil(details.most / 2));
+      // An Escape keeps the last answer in WebKit, as the specification says; clear it each time.
+      dialog.returnValue = '';
+      dialog.showModal();
+      // The content renders after the dialog opens, too late for `autofocus`.
+      afterNextRender(() => this.confirmButton()?.nativeElement.focus(), {
+        injector: this.injector,
+      });
+    });
+  }
+
+  protected grouped(count: number): string {
+    return new Intl.NumberFormat(this.preferences.language()).format(count);
+  }
+
+  protected resize(event: Event): void {
+    this.size.set(Number((event.target as HTMLInputElement).value));
+  }
+
+  protected closed(returnValue: string): void {
+    if (returnValue === 'recruit') this.recruiting.set(this.size());
+    else this.recruiting.cancel();
+  }
+}

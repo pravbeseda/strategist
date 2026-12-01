@@ -15,6 +15,7 @@ import {
   giveOrder,
   isDefeated,
   newGame,
+  setRecruitment,
   toSave,
 } from '@strategist/core';
 import type { Battle, CountryId, GameState, Order, RegionId, Seed, World } from '@strategist/core';
@@ -111,6 +112,12 @@ export class GameStore {
   cancelOrder(from: RegionId, to: RegionId): void {
     const state = this.game();
     if (state) this.play(cancelOrder(state, from, to));
+  }
+
+  /** Orders `size` recruits in the player's `region`, 0 cancelling it, as `recruitable` allows. */
+  recruit(region: RegionId, size: number): void {
+    const state = this.game();
+    if (state) this.play(setRecruitment(state, region, size));
   }
 
   /**

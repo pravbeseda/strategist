@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { CountryBar } from './country-bar';
+import { GameStore } from './game';
 import { ICONS } from './icons';
 import { Preferences } from './preferences';
 import {
@@ -147,6 +148,36 @@ describe('CountryBar', () => {
       ['Normandy', '13,200'],
       ['Brittany', '5,000'],
     ]);
+  });
+
+  it('shows the treasury less the recruitment, and the recruits in the treasury and army cards', async () => {
+    const { fixture, stat, click, card, lines } = await render();
+    TestBed.inject(GameStore).recruit('brittany', 1_000);
+    await fixture.whenStable();
+
+    expect(stat('treasury')?.getAttribute('aria-label')).toBe('Treasury: 5,432,000');
+    await click(stat('treasury'));
+    expect(card()?.querySelector('.total')?.textContent.trim()).toBe('5,432,000');
+    expect(lines()).toEqual([
+      ['Taxes People: 6,699,000 × 1', '+6,699,000'],
+      ['Army upkeep Soldiers: 27,800 × 10', '-278,000'],
+      ['Income per turn', '+6,421,000'],
+      ['Recruitment Recruits: 1,000 × 1,000', '-1,000,000'],
+    ]);
+
+    await click(stat('army'));
+    expect(card()?.querySelector('.total')?.textContent.trim()).toBe('26,800');
+    expect(lines()).toEqual([
+      ['Recruits', '+1,000'],
+      ['Upkeep per turn 10 a soldier', '-278,000'],
+    ]);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(lines()[0]?.[0]).toBe('Рекруты');
+    await click(stat('treasury'));
+    expect(lines()[3]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
   });
 
   it('shows no sign on an upkeep of 0', async () => {

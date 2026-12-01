@@ -48,6 +48,7 @@ describe('GameStore', () => {
       population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
       army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },
       orders: [],
+      recruits: { normandy: 12 },
     };
     const { game } = await start({ version: SAVE_VERSION, ...stored });
 

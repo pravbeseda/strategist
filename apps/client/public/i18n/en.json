@@ -12,6 +12,9 @@
     "orderedOut": "Ordered out: {{soldiers}}",
     "order": "{{position}}. → {{region}}: {{soldiers}}",
     "cancelOrder": "Call back the detachment to {{region}}",
+    "recruit": "Recruit",
+    "recruiting": "Recruiting: {{soldiers}}",
+    "cancelRecruitment": "Cancel the recruitment",
     "atWar": "At war"
   },
   "settings": {
@@ -37,10 +40,13 @@
     "armyUpkeep": "Army upkeep",
     "upkeepBase": "Soldiers: {{soldiers}} × {{rate}}",
     "income": "Income per turn",
+    "recruitment": "Recruitment",
+    "recruitBase": "Recruits: {{soldiers}} × {{price}}",
     "growth": "Growth per turn",
     "growthRate": "{{rate}} a year",
     "upkeep": "Upkeep per turn",
     "upkeepRate": "{{coins}} a soldier",
+    "recruits": "Recruits",
     "byRegion": "By region",
     "close": "Close the details"
   },
@@ -70,6 +76,14 @@
     "defenders": "Defenders: {{soldiers}}",
     "size": "{{soldiers}} of {{available}}",
     "send": "Send"
+  },
+  "recruit": {
+    "title": "Recruit in {{region}}",
+    "price": "Price of a soldier: {{coins}}",
+    "size": "{{soldiers}} of {{most}}",
+    "cost": "Cost: {{coins}}",
+    "cancel": "Cancel",
+    "confirm": "Recruit"
   },
   "report": {
     "title": "Battles",
