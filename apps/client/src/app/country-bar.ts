@@ -43,7 +43,7 @@ const STATS: readonly Stat[] = ['population', 'army'];
       }
     </div>
     @if (details(); as details) {
-      <section id="country-details" class="details" aria-labelledby="country-details-title">
+      <section id="country-details" class="details card" aria-labelledby="country-details-title">
         <div class="head">
           <h2 id="country-details-title">
             <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
@@ -88,6 +88,7 @@ const STATS: readonly Stat[] = ['population', 'army'];
       </section>
     }
   `,
+  styleUrl: './card.css',
   styles: `
     :host {
       display: block;
@@ -138,51 +139,22 @@ const STATS: readonly Stat[] = ['population', 'army'];
       position: absolute;
       top: calc(100% + 8px);
       left: 0;
-      box-sizing: border-box;
       width: min(
         340px,
         calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)))
       );
       max-height: 60vh;
       overflow-y: auto;
-      padding: 8px 8px 10px 14px;
-      border-radius: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-      color: var(--text);
-    }
-    .head {
-      display: flex;
-      align-items: center;
-      gap: 8px;
     }
     h2 {
       display: flex;
       align-items: center;
       gap: 6px;
-      margin: 0;
-      font-size: 15px;
     }
     .total {
       margin-left: auto;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
-    }
-    .close {
-      min-width: 32px;
-      min-height: 32px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--text);
-      font: inherit;
-      line-height: 1;
-      cursor: pointer;
-    }
-    .close:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
     }
     table {
       width: calc(100% - 6px);
