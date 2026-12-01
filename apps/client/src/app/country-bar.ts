@@ -1,6 +1,13 @@
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ANNUAL_GROWTH, countryTotals, growthPerTurn } from '@strategist/core';
+import {
+  ANNUAL_GROWTH,
+  budget,
+  countryTotals,
+  growthPerTurn,
+  SOLDIER_UPKEEP,
+  TAX_PER_PERSON,
+} from '@strategist/core';
 
 import { GameStore } from './game';
 import { GameMenu } from './game-menu';
@@ -8,9 +15,17 @@ import { ICONS } from './icons';
 import { Preferences } from './preferences';
 import { WorldStore } from './world';
 
-type Stat = 'population' | 'army';
+type Stat = 'treasury' | 'population' | 'army';
 
-const STATS: readonly Stat[] = ['population', 'army'];
+const STATS: readonly Stat[] = ['treasury', 'population', 'army'];
+
+/** A line of a card above its regions: what it counts, how, and how much. */
+interface Line {
+  readonly key: string;
+  readonly label: string;
+  readonly note?: { readonly key: string; readonly params: Readonly<Record<string, string>> };
+  readonly value: string;
+}
 
 /**
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
@@ -63,25 +78,27 @@ const STATS: readonly Stat[] = ['population', 'army'];
         </div>
         <table>
           <tbody>
-            @if (details.growth; as growth) {
-              <tr class="growth">
+            @for (line of details.lines; track line.key) {
+              <tr [attr.data-line]="line.key">
                 <td>
-                  {{ 'country.growth' | transloco }}
-                  <span class="note">{{
-                    'country.growthRate' | transloco: { rate: growth.rate }
-                  }}</span>
+                  {{ line.label | transloco }}
+                  @if (line.note; as note) {
+                    <span class="note">{{ note.key | transloco: note.params }}</span>
+                  }
                 </td>
-                <td class="number">{{ growth.people }}</td>
+                <td class="number">{{ line.value }}</td>
               </tr>
             }
-            <tr class="section">
-              <th colspan="2" scope="colgroup">{{ 'country.byRegion' | transloco }}</th>
-            </tr>
-            @for (region of details.regions; track region.id) {
-              <tr class="region">
-                <td>{{ region.name }}</td>
-                <td class="number">{{ region.value }}</td>
+            @if (details.regions.length > 0) {
+              <tr class="section">
+                <th colspan="2" scope="colgroup">{{ 'country.byRegion' | transloco }}</th>
               </tr>
+              @for (region of details.regions; track region.id) {
+                <tr class="region">
+                  <td>{{ region.name }}</td>
+                  <td class="number">{{ region.value }}</td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -102,17 +119,21 @@ const STATS: readonly Stat[] = ['population', 'army'];
       box-shadow: var(--shadow);
       color: var(--text);
     }
+    /* The icon above the number, so that three numbers fit beside the menu on a 320 px phone. */
     .stat {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 6px;
+      justify-content: center;
+      gap: 2px;
       min-height: 40px;
-      padding: 0 12px;
+      padding: 4px 8px;
       border: 0;
       border-left: 1px solid var(--border);
       background: transparent;
       color: inherit;
       font: inherit;
+      font-size: 14px;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
@@ -181,6 +202,11 @@ const STATS: readonly Stat[] = ['population', 'army'];
       color: var(--muted);
       font-size: 13px;
     }
+    [data-line='income'] td {
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+      font-weight: 600;
+    }
     .section th {
       padding-top: 8px;
       text-align: left;
@@ -205,15 +231,17 @@ export class CountryBar {
     const state = this.game.state();
     if (!state) return [];
     const language = this.preferences.language();
-    const totals = countryTotals(state, state.country);
+    const counts: Record<Stat, number> = {
+      treasury: state.countries[state.country]?.treasury ?? 0,
+      ...countryTotals(state, state.country),
+    };
     const compact = new Intl.NumberFormat(language, { notation: 'compact' });
     const whole = new Intl.NumberFormat(language);
     return STATS.map((key) => ({
       key,
       icon: ICONS[key].path,
-      count: totals[key],
-      compact: compact.format(totals[key]),
-      whole: whole.format(Math.round(totals[key])),
+      compact: compact.format(counts[key]),
+      whole: whole.format(Math.round(counts[key])),
     }));
   });
 
@@ -225,29 +253,74 @@ export class CountryBar {
     if (!stat || !state || !loaded) return undefined;
     const language = this.preferences.language();
     const whole = new Intl.NumberFormat(language);
-    const counts = state[stat.key];
-    const regions = Object.entries(state.ownership)
-      .filter(([, owner]) => owner === state.country)
-      .map(([id]) => ({
-        id,
-        name: loaded.world.regions.get(id)?.names[language] ?? id,
-        count: counts[id] ?? 0,
-      }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, language));
-    return {
-      ...stat,
-      growth:
-        stat.key === 'population'
-          ? {
-              people: new Intl.NumberFormat(language, { signDisplay: 'always' }).format(
-                Math.round(growthPerTurn(stat.count)),
-              ),
+    const signed = new Intl.NumberFormat(language, { signDisplay: 'always' });
+    const amount = (value: number) => signed.format(Math.round(value));
+    const totals = countryTotals(state, state.country);
+    const { taxes, upkeep, income } = budget(state, state.country);
+    const lines: Record<Stat, Line[]> = {
+      treasury: [
+        {
+          key: 'taxes',
+          label: 'country.taxes',
+          note: {
+            key: 'country.taxBase',
+            params: {
+              people: whole.format(Math.round(totals.population)),
+              rate: whole.format(TAX_PER_PERSON),
+            },
+          },
+          value: amount(taxes),
+        },
+        {
+          key: 'upkeep',
+          label: 'country.armyUpkeep',
+          note: {
+            key: 'country.upkeepBase',
+            params: { soldiers: whole.format(totals.army), rate: whole.format(SOLDIER_UPKEEP) },
+          },
+          value: amount(-upkeep),
+        },
+        { key: 'income', label: 'country.income', value: amount(income) },
+      ],
+      population: [
+        {
+          key: 'growth',
+          label: 'country.growth',
+          note: {
+            key: 'country.growthRate',
+            params: {
               rate: new Intl.NumberFormat(language, {
                 style: 'percent',
                 maximumFractionDigits: 1,
               }).format(ANNUAL_GROWTH),
-            }
-          : undefined,
+            },
+          },
+          value: amount(growthPerTurn(totals.population)),
+        },
+      ],
+      army: [
+        {
+          key: 'upkeep',
+          label: 'country.upkeep',
+          note: { key: 'country.upkeepRate', params: { coins: whole.format(SOLDIER_UPKEEP) } },
+          value: amount(-upkeep),
+        },
+      ],
+    };
+    const counts = stat.key === 'treasury' ? undefined : state[stat.key];
+    const regions = counts
+      ? Object.entries(state.ownership)
+          .filter(([, owner]) => owner === state.country)
+          .map(([id]) => ({
+            id,
+            name: loaded.world.regions.get(id)?.names[language] ?? id,
+            count: counts[id] ?? 0,
+          }))
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, language))
+      : [];
+    return {
+      ...stat,
+      lines: lines[stat.key],
       regions: regions.map(({ id, name, count }) => ({
         id,
         name,

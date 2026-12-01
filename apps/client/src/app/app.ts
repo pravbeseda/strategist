@@ -58,7 +58,7 @@ import { WorldStore } from './world';
     /* Below the country bar, so that it does not cover it on a narrow screen. */
     .report {
       position: absolute;
-      top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+      top: calc(max(12px, env(safe-area-inset-top)) + 59px);
       left: 0;
       right: 0;
       width: min(360px, calc(100% - 24px));

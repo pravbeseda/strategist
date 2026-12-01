@@ -21,13 +21,15 @@ import {
 async function render({
   started = true,
   army,
-}: { started?: boolean; army?: Readonly<Record<string, number>> } = {}) {
+  treasury,
+}: { started?: boolean; army?: Readonly<Record<string, number>>; treasury?: number } = {}) {
   stubDialogs();
   TestBed.configureTestingModule({ imports: [CountryBar, TEST_TRANSLOCO], providers: TEST_DEVICE });
-  if (army) {
+  if (army || treasury !== undefined) {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
+      countries: { ...fresh.countries, FRA: { treasury: treasury ?? 0 } },
       army: { ...fresh.army, ...army },
     });
     await loadTestWorld();
@@ -51,6 +53,11 @@ async function render({
     stat,
     click,
     card: () => element.querySelector<HTMLElement>('.details'),
+    /** The lines above the regions: what each counts, and how much. */
+    lines: () =>
+      [...element.querySelectorAll('.details [data-line]')].map((row) =>
+        [...row.querySelectorAll('td')].map((cell) => cell.textContent.replace(/\s+/g, ' ').trim()),
+      ),
     rows: () =>
       [...element.querySelectorAll('.details .region')].map((row) =>
         [...row.querySelectorAll('td')].map((cell) => cell.textContent.trim()),
@@ -59,9 +66,14 @@ async function render({
 }
 
 describe('CountryBar', () => {
-  it("shows the player's population and army in compact notation, named whole", async () => {
-    const { stat } = await render();
+  it("shows the player's treasury, population and army in compact notation, named whole", async () => {
+    const { element, stat } = await render({ treasury: 15_603_456.4 });
 
+    expect(
+      [...element.querySelectorAll<HTMLElement>('[data-stat]')].map((s) => s.dataset['stat']),
+    ).toEqual(['treasury', 'population', 'army']);
+    expect(stat('treasury')?.textContent).toContain('16M');
+    expect(stat('treasury')?.getAttribute('aria-label')).toBe('Treasury: 15,603,456');
     expect(stat('population')?.textContent).toContain('6.7M');
     expect(stat('population')?.getAttribute('aria-label')).toBe('Population: 6,700,000');
     expect(stat('army')?.textContent).toContain('27K');
@@ -71,6 +83,9 @@ describe('CountryBar', () => {
   it('draws the icon of each number', async () => {
     const { stat } = await render();
 
+    expect(stat('treasury')?.querySelector('svg path')?.getAttribute('d')).toBe(
+      ICONS.treasury.path,
+    );
     expect(stat('population')?.querySelector('svg path')?.getAttribute('d')).toBe(
       ICONS.population.path,
     );
@@ -84,31 +99,49 @@ describe('CountryBar', () => {
     expect(element.querySelectorAll('[data-stat]')).toHaveLength(0);
   });
 
+  it('opens the treasury card with the taxes, the army upkeep and the income per turn', async () => {
+    const { stat, click, card, lines, rows } = await render({ treasury: -1_234.6 });
+
+    await click(stat('treasury'));
+
+    expect(card()?.querySelector('h2')?.textContent).toContain(en.country.treasury);
+    expect(card()?.querySelector('.total')?.textContent.trim()).toBe('-1,235');
+    expect(lines()).toEqual([
+      ['Taxes People: 6,700,000 × 1', '+6,700,000'],
+      ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
+      ['Income per turn', '+6,432,000'],
+    ]);
+    expect(rows()).toEqual([]);
+    expect(card()?.textContent).not.toContain(en.country.byRegion);
+  });
+
   it('opens the population card with the total, the growth per turn and the regions', async () => {
-    const { stat, click, card, rows } = await render();
+    const { stat, click, card, lines, rows } = await render();
 
     await click(stat('population'));
 
     expect(stat('population')?.getAttribute('aria-expanded')).toBe('true');
     expect(card()?.querySelector('h2')?.textContent).toContain(en.country.population);
     expect(card()?.querySelector('.total')?.textContent.trim()).toBe('6,700,000');
-    expect(card()?.querySelector('.growth')?.textContent).toContain(
-      `+${Math.round(growthPerTurn(6_700_000)).toLocaleString('en')}`,
-    );
-    expect(card()?.querySelector('.growth')?.textContent).toContain('0.5% a year');
+    expect(lines()).toEqual([
+      [
+        'Growth per turn 0.5% a year',
+        `+${Math.round(growthPerTurn(6_700_000)).toLocaleString('en')}`,
+      ],
+    ]);
     expect(rows()).toEqual([
       ['Brittany', '3,400,000'],
       ['Normandy', '3,300,000'],
     ]);
   });
 
-  it('lists the army of every region of the country, largest first', async () => {
-    const { stat, click, card, rows } = await render({ army: { brittany: 5_000 } });
+  it('opens the army card with its upkeep per turn and the regions, largest first', async () => {
+    const { stat, click, card, lines, rows } = await render({ army: { brittany: 5_000 } });
 
     await click(stat('army'));
 
     expect(card()?.querySelector('.total')?.textContent.trim()).toBe('18,200');
-    expect(card()?.querySelector('.growth')).toBeNull();
+    expect(lines()).toEqual([['Upkeep per turn 10 a soldier', '-182,000']]);
     expect(rows()).toEqual([
       ['Normandy', '13,200'],
       ['Brittany', '5,000'],
@@ -144,7 +177,7 @@ describe('CountryBar', () => {
   });
 
   it('speaks the chosen language', async () => {
-    const { fixture, stat, click, card } = await render();
+    const { fixture, stat, click, lines } = await render();
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
@@ -153,6 +186,17 @@ describe('CountryBar', () => {
 
     expect(stat('population')?.textContent).toMatch(/6,7\s*млн/);
     expect(stat('population')?.getAttribute('aria-label')).toMatch(/^Население: 6\s700\s000$/);
-    expect(card()?.querySelector('.growth')?.textContent).toMatch(/0,5\s*% в год/);
+    expect(stat('treasury')?.getAttribute('aria-label')).toBe('Казна: 0');
+    expect(lines()[0]?.[0]).toMatch(/^Прирост за ход 0,5\s*% в год$/);
+
+    await click(stat('treasury'));
+    expect(lines().map(([label]) => label)).toEqual([
+      'Налоги Жителей: 6 700 000 × 1',
+      'Содержание армии Солдат: 26 800 × 10',
+      'Доход за ход',
+    ]);
+
+    await click(stat('army'));
+    expect(lines()).toEqual([['Содержание за ход по 10 на солдата', '-268 000']]);
   });
 });

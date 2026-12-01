@@ -43,6 +43,7 @@ describe('GameStore', () => {
       country: 'FRA',
       wars: ['DEU'],
       seed: 9,
+      countries: { FRA: { treasury: 12_345.6 }, DEU: { treasury: -78.9 } },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
       population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
       army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },

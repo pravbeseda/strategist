@@ -117,6 +117,21 @@ test("lists the country's soldiers by region in the army card", async ({ page, i
   await expect(card).toBeHidden();
 });
 
+test('fills the treasury by the income its card showed at the end of the turn', async ({
+  page,
+}) => {
+  const bar = page.locator('app-country-bar');
+  const treasury = bar.getByRole('button', { name: /^Treasury: / });
+  await expect(treasury).toHaveAttribute('aria-label', 'Treasury: 0');
+
+  await treasury.click();
+  const income = await bar.locator('.details [data-line="income"] .number').textContent();
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+
+  expect(income).toMatch(/^\+[\d,]+$/);
+  await expect(treasury).toHaveAttribute('aria-label', `Treasury: ${income?.slice(1) ?? '-'}`);
+});
+
 test('draws the map again once the browser restores its lost graphics', async ({ page }) => {
   const before = await page.locator('app-map-host canvas').screenshot();
 
@@ -319,6 +334,9 @@ test.describe('on a narrow phone', () => {
   });
 
   test('keeps the country bar and its card 12 px clear of the screen edges', async ({ page }) => {
+    // A turn fills the treasury with the millions it holds from then on.
+    await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+    await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
     const settings = await openSettings(page);
     await settings.locator('[data-language="ru"]').click();
     await settings.getByRole('button', { name: 'Закрыть' }).click();
@@ -335,7 +353,10 @@ test.describe('on a narrow phone', () => {
     }
   });
 
-  test('keeps the turn report 12 px clear of the screen edges', async ({ page, isMobile }) => {
+  test('keeps the turn report 12 px clear of the screen edges and below the country bar', async ({
+    page,
+    isMobile,
+  }) => {
     const panel = page.locator('app-region-panel');
     await pick(page, 'bohemia', isMobile);
     await panel.getByRole('button', { name: 'Move' }).click();
@@ -345,10 +366,14 @@ test.describe('on a narrow phone', () => {
 
     const card = page.locator('app-turn-report');
     await expect(card).toContainText('Attack on Saxony repelled');
-    const report = await card.boundingBox();
-    if (!report) throw new Error('the report is not on screen');
+    const [report, bar] = await Promise.all([
+      card.boundingBox(),
+      page.locator('app-country-bar .bar').boundingBox(),
+    ]);
+    if (!report || !bar) throw new Error('the report or the country bar is not on screen');
     expect(report.x).toBeGreaterThanOrEqual(12);
     expect(report.x + report.width).toBeLessThanOrEqual(320 - 12);
+    expect(report.y).toBeGreaterThan(bar.y + bar.height);
   });
 });
 

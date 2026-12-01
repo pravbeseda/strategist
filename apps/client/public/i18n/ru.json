@@ -29,10 +29,18 @@
   },
   "country": {
     "stat": "{{name}}: {{value}}",
+    "treasury": "Казна",
     "population": "Население",
     "army": "Армия",
+    "taxes": "Налоги",
+    "taxBase": "Жителей: {{people}} × {{rate}}",
+    "armyUpkeep": "Содержание армии",
+    "upkeepBase": "Солдат: {{soldiers}} × {{rate}}",
+    "income": "Доход за ход",
     "growth": "Прирост за ход",
     "growthRate": "{{rate}} в год",
+    "upkeep": "Содержание за ход",
+    "upkeepRate": "по {{coins}} на солдата",
     "byRegion": "По регионам",
     "close": "Закрыть подробности"
   },

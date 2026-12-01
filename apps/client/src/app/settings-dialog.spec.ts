@@ -42,7 +42,7 @@ describe('SettingsDialog', () => {
     const { element } = await render();
 
     expect(element.querySelector('.credit')?.textContent.trim()).toBe(
-      'Icons: Delapouite, Sbed (game-icons.net), CC BY 3.0',
+      'Icons: Delapouite, Lorc, Sbed (game-icons.net), CC BY 3.0',
     );
   });
 
