@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import en from '../../public/i18n/en.json';
 import { GameMenu } from './game-menu';
 import { GameStore } from './game';
+import { SelectionStore } from './selection';
 import { playTestGame, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
 async function render({ started = true } = {}) {
@@ -27,7 +28,13 @@ async function render({ started = true } = {}) {
     await fixture.whenStable();
     return button;
   };
-  return { element, game, click, dialog: () => element.querySelector('dialog') };
+  return {
+    element,
+    game,
+    click,
+    dialog: () => element.querySelector<HTMLDialogElement>('app-confirm-dialog dialog'),
+    toggle: () => element.querySelector<HTMLElement>('.toggle'),
+  };
 }
 
 describe('GameMenu', () => {
@@ -38,6 +45,46 @@ describe('GameMenu', () => {
     await click(en.menu.open);
 
     expect(element.textContent).toContain(en.menu.newGame);
+  });
+
+  it("shows the player's country as a disk of its colour on the menu button", async () => {
+    const { toggle } = await render();
+
+    expect(toggle()?.querySelector<HTMLElement>('.disk')?.style.background).toBe(
+      'rgb(127, 168, 209)',
+    );
+  });
+
+  it('shows ☰ on the menu button before a game', async () => {
+    const { toggle } = await render({ started: false });
+
+    expect(toggle()?.querySelector('.disk')).toBeNull();
+    expect(toggle()?.textContent.trim()).toBe('☰');
+  });
+
+  it("highlights the player's country on the map from the menu, which closes", async () => {
+    const { element, click } = await render();
+
+    await click(en.menu.open);
+    await click(en.menu.showCountry);
+
+    expect(TestBed.inject(SelectionStore).countryShown()).toBe(true);
+    expect(element.textContent).not.toContain(en.menu.newGame);
+    await click(en.menu.open);
+    const item = [...element.querySelectorAll('button')].find(
+      (button) => button.textContent.trim() === en.menu.showCountry,
+    );
+    expect(item?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('opens the settings from the menu, which closes', async () => {
+    const { element, click } = await render();
+
+    await click(en.menu.open);
+    await click(en.menu.settings);
+
+    expect(element.querySelector<HTMLDialogElement>('app-settings-dialog dialog')?.open).toBe(true);
+    expect(element.textContent).not.toContain(en.menu.newGame);
   });
 
   it("names the player's country at the top of the menu", async () => {

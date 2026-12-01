@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 interface Point {
   x: number;
@@ -59,6 +59,13 @@ export async function playCzechoslovakia(page: Page, isMobile: boolean): Promise
   await pick(page, 'bohemia', isMobile);
   await page.locator('app-country-picker').getByRole('button', { name: 'Play' }).click();
   await expect(page.locator('app-turn-bar')).toContainText('Turn 1');
+}
+
+/** Opens the settings from the menu; the dialog is found in any language. */
+export async function openSettings(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  return page.locator('app-settings-dialog dialog');
 }
 
 export async function visibleMarkers(page: Page): Promise<string[]> {

@@ -15,19 +15,32 @@
     "atWar": "At war"
   },
   "settings": {
+    "title": "Settings",
     "language": "Language",
     "theme": "Theme",
     "light": "Light theme",
-    "dark": "Dark theme"
+    "dark": "Dark theme",
+    "close": "Close",
+    "iconCredit": "Icons: {{authors}} (game-icons.net), CC BY 3.0"
   },
   "turn": {
     "number": "Turn {{turn}}",
-    "next": "Next turn",
-    "country": "Your country: {{country}}"
+    "next": "Next turn"
+  },
+  "country": {
+    "stat": "{{name}}: {{value}}",
+    "population": "Population",
+    "army": "Army",
+    "growth": "Growth per turn",
+    "growthRate": "{{rate}} a year",
+    "byRegion": "By region",
+    "close": "Close the details"
   },
   "menu": {
     "open": "Menu",
-    "newGame": "New game"
+    "newGame": "New game",
+    "showCountry": "My country on the map",
+    "settings": "Settings"
   },
   "newGame": {
     "title": "Start a new game?",

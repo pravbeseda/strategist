@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import type { RegionId } from '@strategist/core';
 
-/** What the player has picked on the map: a region, or their own country from the turn bar. */
+/** What the player has picked on the map: a region, or their own country from the menu. */
 @Injectable({ providedIn: 'root' })
 export class SelectionStore {
   private readonly region = signal<RegionId | undefined>(undefined);

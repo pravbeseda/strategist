@@ -4,6 +4,7 @@ import {
   ANNUAL_GROWTH,
   endTurn,
   giveOrder,
+  growthPerTurn,
   isDefeated,
   newGame,
   orderTargets,
@@ -34,6 +35,12 @@ describe('endTurn', () => {
 
     expect(year.turn).toBe(1 + TURNS_PER_YEAR);
     expect(year.population.bavaria).toBeCloseTo(13_100_000 * (1 + ANNUAL_GROWTH), 6);
+  });
+
+  it('grows a region by what growthPerTurn gives for its people', () => {
+    const next = play(newGame(world, 'FRA', 7));
+
+    expect(next.population.bavaria).toBeCloseTo(13_100_000 + growthPerTurn(13_100_000), 6);
   });
 
   it('leaves the state it was given unchanged', () => {

@@ -108,6 +108,21 @@ export function cancelOrder(state: GameState, from: RegionId, to: RegionId): Gam
   return orders.length === state.orders.length ? state : { ...state, orders };
 }
 
+/** The people and soldiers in the regions `country` holds. */
+export function countryTotals(
+  state: Pick<GameState, 'ownership' | 'population' | 'army'>,
+  country: CountryId,
+): { population: number; army: number } {
+  let population = 0;
+  let army = 0;
+  for (const [region, owner] of Object.entries(state.ownership)) {
+    if (owner !== country) continue;
+    population += state.population[region] ?? 0;
+    army += state.army[region] ?? 0;
+  }
+  return { population, army };
+}
+
 /** Whether the player has lost every region. */
 export function isDefeated(state: GameState): boolean {
   return !Object.values(state.ownership).includes(state.country);

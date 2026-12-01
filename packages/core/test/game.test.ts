@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   availableSoldiers,
   cancelOrder,
+  countryTotals,
   giveOrder,
   isDefeated,
   newGame,
@@ -132,5 +133,29 @@ describe('isDefeated', () => {
 
     expect(isDefeated(start)).toBe(false);
     expect(isDefeated({ ...start, ownership: { ...start.ownership, bavaria: 'FRA' } })).toBe(true);
+  });
+});
+
+describe('countryTotals', () => {
+  const start = newGame(world, 'FRA', 7);
+
+  it("sums the people and soldiers of the country's regions only", () => {
+    expect(countryTotals(start, 'FRA')).toEqual({
+      population: 3_400_000 + 3_300_000 + 340_000 + 1_900_000,
+      army: 13_600 + 0 + 1_400 + 30_000,
+    });
+  });
+
+  it('follows the regions that change hands', () => {
+    const captured = { ...start, ownership: { ...start.ownership, alsace: 'DEU' } };
+
+    expect(countryTotals(captured, 'DEU')).toEqual({
+      population: 13_100_000 + 1_900_000,
+      army: 52_400 + 30_000,
+    });
+  });
+
+  it('counts nothing for a country without regions', () => {
+    expect(countryTotals(start, 'ITA')).toEqual({ population: 0, army: 0 });
   });
 });

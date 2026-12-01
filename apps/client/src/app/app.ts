@@ -1,15 +1,14 @@
 import { DOCUMENT, Component, computed, effect, inject, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
+import { CountryBar } from './country-bar';
 import { CountryPicker } from './country-picker';
 import { FallenDialog } from './fallen-dialog';
 import { GameStore } from './game';
-import { GameMenu } from './game-menu';
 import { MapHost } from './map-host';
 import { MoveDialog } from './move-dialog';
 import { Preferences } from './preferences';
 import { RegionPanel } from './region-panel';
-import { SettingsBar } from './settings-bar';
 import { TurnBar } from './turn-bar';
 import { TurnReport } from './turn-report';
 import { WorldStore } from './world';
@@ -17,21 +16,19 @@ import { WorldStore } from './world';
 @Component({
   selector: 'app-root',
   imports: [
+    CountryBar,
     CountryPicker,
     FallenDialog,
-    GameMenu,
     MapHost,
     MoveDialog,
     RegionPanel,
-    SettingsBar,
     TranslocoPipe,
     TurnBar,
     TurnReport,
   ],
   template: `
     <app-map-host (failed)="mapFailed.set(true)" />
-    <app-game-menu class="menu" />
-    <app-settings-bar class="settings" />
+    <app-country-bar class="country-bar" />
     <app-move-dialog />
     <app-fallen-dialog />
     <app-turn-report class="report" [battles]="game.report()" (closed)="game.closeReport()" />
@@ -51,19 +48,14 @@ import { WorldStore } from './world';
       position: fixed;
       inset: 0;
     }
-    /* Over the turn report, so that its open items stay within reach. */
-    .menu {
+    /* Over the turn report, so that the open menu and cards stay within reach. */
+    .country-bar {
       position: absolute;
       z-index: 1;
       top: max(12px, env(safe-area-inset-top));
       left: max(12px, env(safe-area-inset-left));
     }
-    .settings {
-      position: absolute;
-      top: max(12px, env(safe-area-inset-top));
-      right: max(12px, env(safe-area-inset-right));
-    }
-    /* Below the menu and the settings buttons, so that it covers neither on a narrow screen. */
+    /* Below the country bar, so that it does not cover it on a narrow screen. */
     .report {
       position: absolute;
       top: calc(max(12px, env(safe-area-inset-top)) + 52px);

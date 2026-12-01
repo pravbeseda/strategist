@@ -1,4 +1,5 @@
 dialog {
+  box-sizing: border-box;
   max-width: min(360px, calc(100vw - 32px));
   padding: 16px 18px;
   border-radius: 12px;

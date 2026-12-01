@@ -4,11 +4,16 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { ConfirmDialog } from './confirm-dialog';
 import { GameStore } from './game';
 import { Preferences } from './preferences';
+import { SelectionStore } from './selection';
+import { SettingsDialog } from './settings-dialog';
 
-/** The ☰ menu in the top-left corner: game actions, for now a new game. */
+/**
+ * The menu behind the player's country, a disk of its colour (☰ before a game): the country on the
+ * map, a new game and the settings.
+ */
 @Component({
   selector: 'app-game-menu',
-  imports: [ConfirmDialog, TranslocoPipe],
+  imports: [ConfirmDialog, SettingsDialog, TranslocoPipe],
   template: `
     <button
       type="button"
@@ -18,15 +23,29 @@ import { Preferences } from './preferences';
       aria-controls="game-menu"
       (click)="open.set(!open())"
     >
-      ☰
+      @if (game.country(); as country) {
+        <span class="disk" [style.background]="country.color"></span>
+      } @else {
+        ☰
+      }
     </button>
     @if (open()) {
       <div id="game-menu" class="items">
         @if (game.country(); as country) {
           <p class="country">{{ country.names[preferences.language()] }}</p>
+          <button
+            type="button"
+            [attr.aria-pressed]="selection.countryShown()"
+            (click)="showCountry()"
+          >
+            {{ 'menu.showCountry' | transloco }}
+          </button>
         }
         <button type="button" [disabled]="!game.state()" (click)="askNewGame()">
           {{ 'menu.newGame' | transloco }}
+        </button>
+        <button type="button" (click)="openSettings()">
+          {{ 'menu.settings' | transloco }}
         </button>
       </div>
     }
@@ -37,10 +56,11 @@ import { Preferences } from './preferences';
       [cancelLabel]="'newGame.cancel' | transloco"
       (confirmed)="game.newGame()"
     />
+    <app-settings-dialog />
   `,
   styles: `
     :host {
-      display: block;
+      display: flex;
     }
     button {
       min-height: 40px;
@@ -49,22 +69,37 @@ import { Preferences } from './preferences';
       color: var(--text);
       cursor: pointer;
     }
-    .toggle,
+    .toggle {
+      min-width: 44px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      font-size: 18px;
+    }
+    .toggle[aria-expanded='true'] {
+      background: var(--border);
+    }
+    .disk {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+    }
+    /* Under the bar the menu button stands in. */
     .items {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
       border-radius: 10px;
       background: var(--surface);
       border: 1px solid var(--border);
       box-shadow: var(--shadow);
-    }
-    .toggle {
-      min-width: 44px;
-      font-size: 18px;
-    }
-    .items {
-      margin-top: 8px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
     }
     .country {
       margin: 0;
@@ -96,13 +131,25 @@ import { Preferences } from './preferences';
 export class GameMenu {
   protected readonly game = inject(GameStore);
   protected readonly preferences = inject(Preferences);
+  protected readonly selection = inject(SelectionStore);
   protected readonly open = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly confirm = viewChild.required(ConfirmDialog);
+  private readonly settings = viewChild.required(SettingsDialog);
+
+  protected showCountry(): void {
+    this.open.set(false);
+    this.selection.toggleCountry();
+  }
 
   protected askNewGame(): void {
     this.open.set(false);
     this.confirm().open();
+  }
+
+  protected openSettings(): void {
+    this.open.set(false);
+    this.settings().open();
   }
 
   protected closeOnOutsideClick(event: MouseEvent): void {

@@ -8,26 +8,39 @@
     "army": "Гарнизон: {{soldiers}}",
     "hint": "Выберите регион на карте",
     "population": "Население: {{people}}",
-    "move": "Двинуть",
+    "move": "Отправить",
     "orderedOut": "В приказах: {{soldiers}}",
     "order": "{{position}}. → {{region}}: {{soldiers}}",
     "cancelOrder": "Вернуть отряд, идущий в регион {{region}}",
     "atWar": "Война"
   },
   "settings": {
+    "title": "Настройки",
     "language": "Язык",
     "theme": "Тема",
     "light": "Светлая тема",
-    "dark": "Тёмная тема"
+    "dark": "Тёмная тема",
+    "close": "Закрыть",
+    "iconCredit": "Иконки: {{authors}} (game-icons.net), CC BY 3.0"
   },
   "turn": {
     "number": "Ход {{turn}}",
-    "next": "Следующий ход",
-    "country": "Ваша страна: {{country}}"
+    "next": "Следующий ход"
+  },
+  "country": {
+    "stat": "{{name}}: {{value}}",
+    "population": "Население",
+    "army": "Армия",
+    "growth": "Прирост за ход",
+    "growthRate": "{{rate}} в год",
+    "byRegion": "По регионам",
+    "close": "Закрыть подробности"
   },
   "menu": {
     "open": "Меню",
-    "newGame": "Новая игра"
+    "newGame": "Новая игра",
+    "showCountry": "Моя страна на карте",
+    "settings": "Настройки"
   },
   "newGame": {
     "title": "Начать новую игру?",

@@ -113,7 +113,7 @@ export class MapHost {
   );
   /**
    * The regions of the country chosen for a new game; in a game, the region a detachment leaves
-   * and the regions it may march to, or the player's own country when the turn bar highlights it.
+   * and the regions it may march to, or the player's own country when the menu highlights it.
    * The rest of the map dims.
    */
   private readonly focus = computed(() => {
@@ -205,7 +205,7 @@ export class MapHost {
     effect(() => {
       this.view()?.setFocus(this.focus());
     });
-    // Centre the map on a country chosen at random or shown from the turn bar; a tapped country and
+    // Centre the map on a country chosen at random or shown from the menu; a tapped country and
     // the targets of a move are on screen already.
     effect(() => {
       const regions = this.focus();
