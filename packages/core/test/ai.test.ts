@@ -106,8 +106,14 @@ describe('aiRecruits', () => {
 
   it('recruits nothing without a region next to the player', () => {
     const state = atWar();
-    const cutOff = { ...state, wars: ['CHE'], ownership: { ...state.ownership, alsace: 'DEU' } };
+    const swiss = {
+      ...state,
+      wars: ['CHE'],
+      countries: { ...state.countries, CHE: { treasury: 1e9 } },
+    };
+    const cutOff = { ...swiss, ownership: { ...swiss.ownership, alsace: 'DEU' } };
 
+    expect(aiRecruits(swiss, rhine, 'CHE')).toEqual({ basel: 2_000 });
     expect(aiRecruits(cutOff, rhine, 'CHE')).toEqual({});
   });
 });
