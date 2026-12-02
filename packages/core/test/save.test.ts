@@ -41,7 +41,7 @@ const save = {
   country: 'FRA',
   wars: ['DEU'],
   seed: 42,
-  countries: { FRA: { treasury: -1_234.5 }, DEU: { treasury: 98_765_432.1 } },
+  countries: { FRA: { treasury: 1_234.5 }, DEU: { treasury: 98_765_432.1 } },
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
   army: { brittany: 6_800, normandy: 13_200, bavaria: 52_400 },
@@ -89,10 +89,6 @@ describe('toSave and fromSave', () => {
     const saved = recruiting(35_000_000, { brittany: 34_000, normandy: 1_000 });
 
     expect(fromSave(world, saved)?.recruits).toEqual(saved.recruits);
-  });
-
-  it('load a treasury below 0', () => {
-    expect(fromSave(world, save)?.countries).toEqual(save.countries);
   });
 
   it('load an order from a region the save gives the player', () => {
@@ -176,7 +172,6 @@ describe('toSave and fromSave', () => {
       'recruitment above what the treasury pays',
       recruiting(35_000_000, { brittany: 34_000, normandy: 1_001 }),
     ],
-    ['a recruitment with the treasury in debt', recruiting(-1, { brittany: 1 })],
     ['no wars', { ...save, wars: undefined }],
     ['wars that are not a list', { ...save, wars: 'DEU' }],
     ['a war with a country not in the scenario', { ...save, wars: ['ATL'] }],
@@ -197,6 +192,7 @@ describe('toSave and fromSave', () => {
       'a treasury that is not a number',
       { ...save, countries: { ...save.countries, DEU: { treasury: '0' } } },
     ],
+    ['a treasury below 0', { ...save, countries: { ...save.countries, DEU: { treasury: -0.1 } } }],
     ['a treasury of NaN', { ...save, countries: { ...save.countries, DEU: { treasury: NaN } } }],
     [
       'an infinite treasury',

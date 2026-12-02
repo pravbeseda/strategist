@@ -34,7 +34,7 @@ import { WorldStore } from './world';
     <app-move-dialog />
     <app-recruit-dialog />
     <app-fallen-dialog />
-    <app-turn-report class="report" [battles]="game.report()" (closed)="game.closeReport()" />
+    <app-turn-report class="report" [report]="game.report()" (closed)="game.closeReport()" />
     <div class="bottom">
       @if (status(); as status) {
         <p class="status" role="status">{{ status | transloco }}</p>

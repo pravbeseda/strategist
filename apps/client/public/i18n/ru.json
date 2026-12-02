@@ -86,12 +86,13 @@
     "confirm": "Набрать"
   },
   "report": {
-    "title": "Сражения",
+    "title": "Итоги хода",
     "close": "Закрыть сводку",
     "captured": "Регион {{region}} захвачен, осталось {{soldiers}}",
     "repelled": "Атака на регион {{region}} отбита",
     "lost": "Регион {{region}} потерян, противник: {{country}}",
-    "held": "Регион {{region}} удержан, противник: {{country}}"
+    "held": "Регион {{region}} удержан, противник: {{country}}",
+    "deserted": "Дезертировали без жалованья: {{soldiers}}"
   },
   "fallen": {
     "title": "Страна пала: {{country}}",

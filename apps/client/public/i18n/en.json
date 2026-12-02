@@ -86,12 +86,13 @@
     "confirm": "Recruit"
   },
   "report": {
-    "title": "Battles",
+    "title": "Turn report",
     "close": "Close the report",
     "captured": "{{region}} captured, {{soldiers}} left",
     "repelled": "Attack on {{region}} repelled",
     "lost": "{{region}} lost to {{country}}",
-    "held": "{{region}} held against {{country}}"
+    "held": "{{region}} held against {{country}}",
+    "deserted": "Unpaid soldiers deserted: {{soldiers}}"
   },
   "fallen": {
     "title": "{{country}} has fallen",

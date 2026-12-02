@@ -1,6 +1,6 @@
 import { aiOrders } from './ai.ts';
-import { budget, withRecruits } from './game.ts';
-import type { GameState, Order } from './game.ts';
+import { budget, SOLDIER_UPKEEP, withRecruits } from './game.ts';
+import type { CountryState, GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { shuffle } from './random.ts';
 
@@ -34,6 +34,8 @@ export interface Battle {
 export interface Turn {
   readonly state: GameState;
   readonly battles: readonly Battle[];
+  /** The player's soldiers who deserted unpaid at the end of the turn. */
+  readonly deserters: number;
 }
 
 interface CountryOrder extends Order {
@@ -50,8 +52,9 @@ interface CountryOrder extends Order {
  * one has, and captures the region if any of the detachment are left. A battle with the player
  * starts a war; countries at war fight only the player. The player's recruits join their garrisons
  * before the queues run, so they defend but march from the next turn. Once the battles are over,
- * every country adds to its treasury the income `budget` gives for the regions it holds, before the
- * people grow.
+ * every country adds to its treasury the income `budget` gives for the regions it holds. A treasury
+ * this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people of their
+ * regions before the people grow.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const queues = [
@@ -109,29 +112,64 @@ export function endTurn(state: GameState, world: World): Turn {
   }
 
   const afterBattles = { ownership, population: recruited.population, army };
+  const countries: Record<CountryId, CountryState> = {};
+  const unpaid: [CountryId, number][] = [];
+  for (const [country, values] of Object.entries(recruited.countries)) {
+    const treasury = values.treasury + budget(afterBattles, country).income;
+    countries[country] = { ...values, treasury: Math.max(0, treasury) };
+    if (treasury < 0) unpaid.push([country, Math.ceil(-treasury / SOLDIER_UPKEEP)]);
+  }
+  const population = { ...recruited.population };
+  for (const [country, deserters] of unpaid) {
+    const regions = [...world.regions.keys()].filter((region) => ownership[region] === country);
+    desert(regions, deserters, army, population);
+  }
+
   return {
     state: {
       ...state,
       turn: state.turn + 1,
       wars,
       seed,
-      countries: Object.fromEntries(
-        Object.entries(recruited.countries).map(([country, values]) => [
-          country,
-          { ...values, treasury: values.treasury + budget(afterBattles, country).income },
-        ]),
-      ),
+      countries,
       ownership,
       population: Object.fromEntries(
-        Object.entries(recruited.population).map(([region, people]) => [
-          region,
-          people * TURN_GROWTH,
-        ]),
+        Object.entries(population).map(([region, people]) => [region, people * TURN_GROWTH]),
       ),
       army,
       orders: [],
       recruits: {},
     },
     battles,
+    deserters: unpaid.find(([country]) => country === state.country)?.[1] ?? 0,
   };
+}
+
+/**
+ * Sends `deserters` soldiers of `regions`, listed in map order, home to the people of their
+ * regions: from each garrison in proportion to its size, rounded down, and the rest one from each
+ * of the largest garrisons, the first on the map among equals.
+ */
+function desert(
+  regions: readonly RegionId[],
+  deserters: number,
+  army: Record<RegionId, number>,
+  population: Record<RegionId, number>,
+): void {
+  const soldiers = regions.reduce((sum, region) => sum + (army[region] ?? 0), 0);
+  const shares = regions.map((region) => {
+    const garrison = army[region] ?? 0;
+    return { region, garrison, lost: Math.floor((garrison * deserters) / soldiers) };
+  });
+  let rest = deserters - shares.reduce((sum, { lost }) => sum + lost, 0);
+  // The sort is stable, so equal garrisons keep their order on the map.
+  for (const share of [...shares].sort((a, b) => b.garrison - a.garrison)) {
+    if (rest === 0) break;
+    share.lost += 1;
+    rest -= 1;
+  }
+  for (const { region, lost } of shares) {
+    army[region] = (army[region] ?? 0) - lost;
+    population[region] = (population[region] ?? 0) + lost;
+  }
 }

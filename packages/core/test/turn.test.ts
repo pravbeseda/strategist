@@ -166,11 +166,61 @@ describe('income in endTurn', () => {
       DEU: { treasury: 0 },
     });
   });
+});
 
-  it('lets a treasury fall below 0', () => {
-    const armed = { ...start, countries: broke, army: { ...start.army, normandy: 1_000_000 } };
+describe('desertion in endTurn', () => {
+  const start = newGame(world, 'FRA', 7);
+  const broke = { FRA: { treasury: 0 }, DEU: { treasury: 0 } };
+  // France's 8,940,000 coins of taxes against 10,450,000 of upkeep: 151,000 soldiers go unpaid.
+  const armed = { ...start, countries: broke, army: { ...start.army, normandy: 1_000_000 } };
 
-    expect(play(armed).countries.FRA?.treasury).toBe(8_940_000 - 10_450_000);
+  it('sends the soldiers a treasury in debt cannot pay home, in proportion to the garrisons, the remainder from the largest, and clears the debt', () => {
+    const turn = endTurn(armed, world);
+
+    expect(turn.deserters).toBe(151_000);
+    expect(turn.state.countries).toEqual({ FRA: { treasury: 0 }, DEU: { treasury: 12_576_000 } });
+    expect(turn.state.army).toEqual({
+      brittany: 13_600 - 1_965,
+      normandy: 1_000_000 - 144_498,
+      corsica: 1_400 - 202,
+      bavaria: 52_400,
+      alsace: 30_000 - 4_335,
+    });
+  });
+
+  it('brings the deserters back to the people of their regions before the people grow', () => {
+    const people = 3_300_000 + 144_498;
+
+    expect(play(armed).population.normandy).toBeCloseTo(people + growthPerTurn(people), 6);
+  });
+
+  it('rounds the soldiers it cannot pay up', () => {
+    const taxed = { ...armed, population: { ...armed.population, corsica: 340_005 } };
+
+    expect(endTurn(taxed, world).deserters).toBe(151_000);
+  });
+
+  it('pays the whole debt with deserters when the treasury had some coins left', () => {
+    const saved = { ...armed, countries: { ...broke, FRA: { treasury: 10_005 } } };
+
+    const turn = endTurn(saved, world);
+
+    expect(turn.deserters).toBe(150_000);
+    expect(turn.state.countries.FRA).toEqual({ treasury: 0 });
+  });
+
+  it("lets every country in debt lose its own soldiers, and counts the player's only", () => {
+    const germanArmy = { ...start, countries: broke, army: { ...start.army, bavaria: 2_000_000 } };
+
+    const turn = endTurn(germanArmy, world);
+
+    expect(turn.deserters).toBe(0);
+    expect(turn.state.army.bavaria).toBe(2_000_000 - 690_000);
+    expect(turn.state.countries.DEU).toEqual({ treasury: 0 });
+  });
+
+  it('sends no one home from a treasury that pays its army', () => {
+    expect(endTurn(start, world).deserters).toBe(0);
   });
 });
 
@@ -255,10 +305,13 @@ describe('war in endTurn', () => {
   });
 
   it('leaves a country not at war where it stands', () => {
-    const turn = endTurn(onTheRhine(), rhine);
+    // As many Swiss soldiers as Basel's taxes pay for, so that none desert.
+    const solvent = onTheRhine({ basel: 20_000 });
+
+    const turn = endTurn(solvent, rhine);
 
     expect(turn.battles).toEqual([]);
-    expect(turn.state.army).toEqual(onTheRhine().army);
+    expect(turn.state.army).toEqual(solvent.army);
   });
 
   it('answers from the turn after, and can take every region of the player', () => {

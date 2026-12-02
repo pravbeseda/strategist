@@ -14,7 +14,7 @@ export interface Order {
 
 /** The values of a country that change during the game. */
 export interface CountryState {
-  /** Coins, unrounded; below 0 when the country is in debt. */
+  /** Coins, unrounded; never below 0, since the soldiers a country cannot pay desert. */
   readonly treasury: number;
 }
 
@@ -41,7 +41,7 @@ export interface GameState {
   readonly recruits: Readonly<Record<RegionId, number>>;
 }
 
-/** A game at its first turn, every treasury already holding that turn's income. */
+/** A game at its first turn, every treasury already holding that turn's income, if any. */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
   const regions = {
     ownership: Object.fromEntries(world.ownership),
@@ -54,7 +54,10 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     wars: [],
     seed,
     countries: Object.fromEntries(
-      [...world.countries.keys()].map((id) => [id, { treasury: budget(regions, id).income }]),
+      [...world.countries.keys()].map((id) => [
+        id,
+        { treasury: Math.max(0, budget(regions, id).income) },
+      ]),
     ),
     ...regions,
     orders: [],
@@ -189,7 +192,7 @@ export function recruitable(
   if (state.ownership[region] !== state.country) return 0;
   const limit = Math.floor((state.population[region] ?? 0) * MOBILISATION_RATE);
   const paid = freeTreasury(state) + (state.recruits[region] ?? 0) * RECRUIT_PRICE;
-  return Math.max(0, Math.min(limit, Math.floor(paid / RECRUIT_PRICE)));
+  return Math.min(limit, Math.floor(paid / RECRUIT_PRICE));
 }
 
 /**
