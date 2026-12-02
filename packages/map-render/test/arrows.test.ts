@@ -205,6 +205,29 @@ describe('layoutArrows', () => {
       },
     );
 
+    it('parts the loops of opposite orders at both ends, away from the point they share', () => {
+      for (const near of [
+        { x: 0, y: 18 },
+        { x: 0, y: 12.6 },
+      ]) {
+        const [there, back] = layoutArrows(
+          [
+            { from, to: near, fromPlate: source, opposed: true, ...onLand },
+            { from: near, to: from, toPlate: source, opposed: true, ...onLand },
+          ],
+          [source],
+          1,
+        ).map(({ body }) => vertices(body));
+        // Within half a head's width of the point, one's tip meets the other's tail.
+        const away = ({ x, y }: Point) => Math.hypot(x - near.x, y - near.y) > 12;
+        const under = (points: Point[], other: Point[]) =>
+          points.filter((point) => away(point) && regionContains(region(...other), point));
+
+        expect(under(there ?? [], back ?? [])).toEqual([]);
+        expect(under(back ?? [], there ?? [])).toEqual([]);
+      }
+    });
+
     it('shows no pointer shorter than 12 px, nor an arrow shrunk below half its size', () => {
       // 10 px past the plate's 3 px margin: room for a pointer between two plates, not by one.
       const [arrow] = layoutArrows(

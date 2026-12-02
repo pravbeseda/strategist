@@ -129,10 +129,11 @@ function layoutArrow(
   };
   /**
    * A loop, full-size, from point to point that bends out over the neighbours: it leaves the plate,
-   * or comes into it, across the route, and the other point along the route, away from the plate;
-   * further out each time it leaves no room for an arc, turns too tightly or still touches the
-   * plate. Opposite orders loop to the left of their own direction; a lone one to the side that
-   * crosses fewer garrisons, the left between equals.
+   * or comes into it, across the route, and the other point along the route, away from the plate
+   * and leaning to its own side; further out each time it leaves no room for an arc, turns too
+   * tightly or still touches the plate. Opposite orders loop to the left of their own direction, so
+   * that they part at both ends; a lone one to the side that crosses fewer garrisons, the left
+   * between equals.
    */
   const loopOver = (plate: Plate) => {
     const across =
@@ -140,10 +141,12 @@ function layoutArrow(
     for (const further of [0.5, 1, 1.5, 2, 3]) {
       const out = across + further * ARROW.minArc * pixel;
       const loops = (opposed ? [1] : [1, -1]).flatMap((side) => {
+        const leaning = (point: Point, ahead: number) =>
+          along(along(point, u, ahead), left, (side * out) / 2);
         const loop = curve(
           plate === fromPlate
-            ? [from, along(from, left, side * out), along(to, u, out), to]
-            : [from, along(from, u, -out), along(to, left, side * out), to],
+            ? [from, along(from, left, side * out), leaning(to, out), to]
+            : [from, leaning(from, -out), along(to, left, side * out), to],
         );
         const cut = cutBetween(loop, fromPlate, toPlate, gap);
         const outline = blockArrow(
