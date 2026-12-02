@@ -319,19 +319,23 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     const drawn = arrows.flatMap((arrow) => {
       const from = anchors.get(arrow.from)?.point;
       const to = anchors.get(arrow.to)?.point;
-      if (!from || !to) return [];
+      const fromRegion = shapeOf(arrow.from);
+      const toRegion = shapeOf(arrow.to);
+      if (!from || !to || !fromRegion || !toRegion) return [];
       const fill = lighten(fills.get(arrow.from) ?? theme.marker, theme.arrowTint);
       const label = overview
         ? undefined
         : makePlate(arrow.label, { fill, border: theme.arrowOutline, text: theme.arrowText });
-      return [{ arrow, from, to, fill, label }];
+      return [{ arrow, from, to, fromRegion, toRegion, fill, label }];
     });
     const layouts = layoutArrows(
-      drawn.map(({ arrow, from, to, label }) => ({
+      drawn.map(({ arrow, from, to, fromRegion, toRegion, label }) => ({
         from,
         to,
         fromPlate: showing.get(arrow.from),
         toPlate: showing.get(arrow.to),
+        fromRegion,
+        toRegion,
         opposed: arrows.some((other) => other.from === arrow.to && other.to === arrow.from),
         label: label && { width: label.size.width * pixel, height: label.size.height * pixel },
       })),

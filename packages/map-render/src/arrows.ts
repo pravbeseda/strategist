@@ -1,4 +1,5 @@
-import type { Point, Size } from './geometry.ts';
+import { regionContains } from './geometry.ts';
+import type { Point, RegionShape, Size } from './geometry.ts';
 
 /** A plate on the map — a garrison's or a label's — centred on a point, in map units. */
 export interface Plate {
@@ -13,6 +14,9 @@ export interface ArrowRequest {
   /** The garrison plates showing at either end, which the arrow must not cover. */
   readonly fromPlate?: Plate | undefined;
   readonly toPlate?: Plate | undefined;
+  /** The regions the arrow starts and ends in, even where their plates overhang them. */
+  readonly fromRegion: RegionShape;
+  readonly toRegion: RegionShape;
   /** Whether an order runs the other way between the same two regions. */
   readonly opposed: boolean;
   /** The size of the arrow's label, when it should have one. */
@@ -43,6 +47,8 @@ const ARROW = {
   bend: { share: 0.22, min: 16, max: 34 },
   /** Opposite pointers between the same plates move this far apart. */
   pointerShift: 5,
+  /** The arrow beside the plates looks for its spot on a grid of this step. */
+  besideStep: 4,
   /** Room a label needs on the arc beyond its own length and the head. */
   labelRoom: 40,
   labelGap: 8,
@@ -56,8 +62,10 @@ const SHRINK_STEP = 0.8;
 /**
  * Lays out order arrows as arcs from the edge of the plate at one end to the edge of the plate at
  * the other, so that they cover no garrison's number, with their labels where they cover nothing.
- * An arrow starts and ends at its regions' points or plates, never past them: where the route is
- * too short for it, the whole arrow shrinks. `pixel` is the map units of one screen pixel.
+ * An arrow starts in its own region and ends in its target's: where a plate overhangs its region,
+ * the arrow reaches past the plate's edge into it, and where the route is too short for the arrow,
+ * the whole arrow shrinks rather than reach past a region's point. `pixel` is the map units of one
+ * screen pixel.
  */
 export function layoutArrows(
   requests: readonly ArrowRequest[],
@@ -80,7 +88,7 @@ function layoutArrow(
   pixel: number,
   shrunk?: number,
 ): ArrowLayout {
-  const { from, to, fromPlate, toPlate, opposed, label } = request;
+  const { from, to, fromPlate, toPlate, fromRegion, toRegion, opposed, label } = request;
   const length = distance(from, to) || pixel;
   const u = { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
   // Left of the direction of travel, on a screen whose y points down.
@@ -91,12 +99,19 @@ function layoutArrow(
   // Between two region points closer than its least length the arrow shrinks to fit.
   const unit = shrunk ?? (ends.length > 0 ? pixel : Math.min(pixel, length / ARROW.minLength));
   const gap = ARROW.plateGap * pixel;
+  const regions = [fromRegion, toRegion] as const;
 
   const bend =
     unit * Math.max(ARROW.bend.min, Math.min((ARROW.bend.share * length) / unit, ARROW.bend.max));
   /** The arc bent to the left of the route for 1 and to the right for -1, cut at the plates. */
   const arcTo = (side: number) =>
-    cutBetween(arc(from, along(middle, left, side * bend * 2), to), fromPlate, toPlate, gap);
+    cutBetween(
+      arc(from, along(middle, left, side * bend * 2), to),
+      fromPlate,
+      toPlate,
+      gap,
+      regions,
+    );
   const short = (path: readonly Point[]) => pathLength(path) < ARROW.minArc * unit;
   // With a plate at one end only, the arc to the left can curl back over that plate.
   const single = ends.length === 1 ? ends[0] : undefined;
@@ -114,22 +129,34 @@ function layoutArrow(
   const obstacles = [...others, ...ends, ...labels];
 
   if (short(path) && ends.length > 0) {
-    // The plates leave no room for an arc: a pointer through the gap between them.
-    const line = cutBetween(arc(from, middle, to), fromPlate, toPlate, gap);
+    // The plates leave no room for an arc: a pointer, where the gap between them has room for
+    // one, which reaches into the regions where the plates overhang them.
     const shift = opposed ? ARROW.pointerShift * unit : 0;
-    const base = along(line[0] ?? from, left, shift);
-    const tip = along(line[line.length - 1] ?? to, left, shift);
-    const width =
-      Math.min(ARROW.headWidth / 2, Math.max(8, (distance(base, tip) / unit) * 1.2)) * unit;
-    const pointer = [tip, along(base, left, width / 2), along(base, left, -width / 2)];
-    const fits =
-      distance(base, tip) >= ARROW.minPointer * unit &&
-      !pointer.some((point) => ends.some((plate) => covers(plate, point, 0)));
-    if (fits) {
-      const centre = midpoint(base, tip);
+    const line = arc(along(from, left, shift), along(middle, left, shift), along(to, left, shift));
+    const pointerAlong = (path: readonly Point[]) => {
+      const base = path[0] ?? from;
+      const tip = path[path.length - 1] ?? to;
+      const width =
+        Math.min(ARROW.headWidth / 2, Math.max(8, (distance(base, tip) / unit) * 1.2)) * unit;
       return {
-        body: flat(pointer),
-        label: label && beside(centre, [left, scale(left, -1)], label, obstacles, pointer, pixel),
+        base,
+        tip,
+        outline: [tip, along(base, left, width / 2), along(base, left, -width / 2)],
+      };
+    };
+    const inGap = pointerAlong(cutBetween(line, fromPlate, toPlate, gap));
+    const fits =
+      distance(inGap.base, inGap.tip) >= ARROW.minPointer * unit &&
+      !inGap.outline.some((point) => ends.some((plate) => covers(plate, point, 0)));
+    if (fits) {
+      const { base, tip, outline } = pointerAlong(
+        cutBetween(line, fromPlate, toPlate, gap, regions),
+      );
+      return {
+        body: flat(outline),
+        label:
+          label &&
+          beside(midpoint(base, tip), [left, scale(left, -1)], label, obstacles, outline, pixel),
       };
     }
     // With a plate at one end only and the other region's point clear of it, the arrow shrinks
@@ -143,34 +170,47 @@ function layoutArrow(
   }
 
   if (short(path) && ends.length > 0) {
-    // Not even a pointer fits between them: a short arrow, full-size, beside the pair, along the
-    // route, on the side and at the distance where the fewest of its corners lie on plates; nearer
-    // wins a tie.
-    const sides = opposed ? [left] : [left, scale(left, -1)];
-    const candidates = [0, ARROW.headWidth].flatMap((further) =>
-      sides.map((side) => {
-        const reach = Math.max(
-          ...ends.map(
-            ({ size }) => (Math.abs(side.x) * size.width + Math.abs(side.y) * size.height) / 2,
-          ),
-        );
-        const centre = along(middle, side, reach + gap + (ARROW.headWidth / 2 + further) * pixel);
-        const half = (ARROW.minLength * pixel) / 2;
-        const shaft = [along(centre, u, -half), along(centre, u, half)];
-        const body = blockArrow(
-          shaft,
-          ARROW.shaft * pixel,
-          ARROW.headWidth * pixel,
-          ARROW.headLength * pixel,
-        );
-        const covered = vertices(body).filter((point) =>
-          [...others, ...ends].some((plate) => covers(plate, point, 0)),
-        ).length;
-        return { body, centre, side, shaft, covered };
-      }),
+    // Not even a pointer fits between them: a short arrow, full-size, along the route, at the spot
+    // nearest the middle of the route where it starts in its own region, ends in its target's and
+    // has no corner on a plate; else where the fewest of its ends stray from their regions, then
+    // where the fewest of its corners lie on plates. Opposite orders keep to the left of their own
+    // direction, so that they part.
+    const half = (ARROW.minLength * pixel) / 2;
+    const reach = Math.max(
+      ...ends.map(
+        ({ size }) => (Math.abs(left.x) * size.width + Math.abs(left.y) * size.height) / 2,
+      ),
     );
-    const chosen = candidates.reduce((best, candidate) =>
-      candidate.covered < best.covered ? candidate : best,
+    const step = ARROW.besideStep * pixel;
+    const garrisons = [...others, ...ends];
+    const spots = steps(reach + gap + 1.5 * ARROW.headWidth * pixel, step)
+      .filter((across) => !opposed || across >= (ARROW.headWidth / 2) * pixel)
+      .flatMap((across) => steps(half, step).map((shift) => ({ across, shift })))
+      .sort((a, b) => Math.hypot(a.across, a.shift) - Math.hypot(b.across, b.shift));
+    const placed = spots.map(({ across, shift }) => {
+      const centre = along(along(middle, left, across), u, shift);
+      const tail = along(centre, u, -half);
+      const tip = along(centre, u, half);
+      const body = blockArrow(
+        [tail, tip],
+        ARROW.shaft * pixel,
+        ARROW.headWidth * pixel,
+        ARROW.headLength * pixel,
+      );
+      const astray = [regionContains(fromRegion, tail), regionContains(toRegion, tip)].filter(
+        (inside) => !inside,
+      ).length;
+      const covered = vertices(body).filter((point) =>
+        garrisons.some((plate) => covers(plate, point, 0)),
+      ).length;
+      const side = across < 0 ? scale(left, -1) : left;
+      return { body, centre, side, shaft: [tail, tip], astray, covered };
+    });
+    const chosen = placed.reduce((best, candidate) =>
+      candidate.astray < best.astray ||
+      (candidate.astray === best.astray && candidate.covered < best.covered)
+        ? candidate
+        : best,
     );
     return {
       body: chosen.body,
@@ -272,17 +312,25 @@ function arc(start: Point, control: Point, end: Point): Point[] {
   });
 }
 
-/** The part of `path` after it leaves `first` and before it enters `last`, `gap` around each. */
+/**
+ * The part of `path` after it leaves `first` and before it enters `last`, `gap` around each; with
+ * `regions`, its ends reach back into them where the plates overhang them.
+ */
 function cutBetween(
   path: readonly Point[],
   first: Plate | undefined,
   last: Plate | undefined,
   gap: number,
+  regions?: readonly [RegionShape, RegionShape],
 ): Point[] {
   let from = 0;
   while (from < path.length - 2 && covers(first, path[from], gap)) from++;
   let to = path.length - 1;
   while (to > from + 1 && covers(last, path[to], gap)) to--;
+  if (regions) {
+    while (from > 0 && !regionContains(regions[0], path[from] ?? origin)) from--;
+    while (to < path.length - 1 && !regionContains(regions[1], path[to] ?? origin)) to++;
+  }
   return path.slice(from, to + 1);
 }
 
@@ -355,6 +403,12 @@ function pathLength(path: readonly Point[]): number {
   for (let i = 0; i + 1 < path.length; i++)
     total += distance(path[i] ?? origin, path[i + 1] ?? origin);
   return total;
+}
+
+/** The multiples of `step` no further than `range` from 0, nearest first, the positive first. */
+function steps(range: number, step: number): number[] {
+  const count = Math.floor(range / step);
+  return [0, ...Array.from({ length: count }, (_, i) => [(i + 1) * step, -(i + 1) * step]).flat()];
 }
 
 /** The point `walk` along the path from its start. */
