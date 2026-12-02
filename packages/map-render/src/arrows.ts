@@ -41,6 +41,8 @@ const ARROW = {
   minArc: 30,
   /** A gap shorter than this gives way to an arrow beside the plates. */
   minPointer: 8,
+  /** With a plate at one end only, a shorter pointer would hardly show and gives way. */
+  minLonePointer: 12,
   /** Room kept between an arrow and the plates at its ends. */
   plateGap: 3,
   /** The arc's bend: a share of the route, between these bounds. */
@@ -55,7 +57,7 @@ const ARROW = {
 };
 const SAMPLES = 64;
 /** Between a plate and the other point an arrow shrinks to this share of its size at most… */
-const MIN_SHRINK = 0.02;
+const MIN_SHRINK = 0.5;
 /** …and to at most this share of its last size each time, so that it gets there. */
 const SHRINK_STEP = 0.8;
 
@@ -64,8 +66,8 @@ const SHRINK_STEP = 0.8;
  * the other, so that they cover no garrison's number, with their labels where they cover nothing.
  * An arrow starts in its own region and ends in its target's: where a plate overhangs its region,
  * the arrow reaches past the plate's edge into it, and where the route is too short for the arrow,
- * the whole arrow shrinks rather than reach past a region's point. `pixel` is the map units of one
- * screen pixel.
+ * the whole arrow shrinks, or loops out over the neighbours, rather than reach past a region's
+ * point. `pixel` is the map units of one screen pixel.
  */
 export function layoutArrows(
   requests: readonly ArrowRequest[],
@@ -80,13 +82,11 @@ export function layoutArrows(
   });
 }
 
-/** `shrunk`, when given, is the map units of one of the arrow's pixels, less than one screen pixel. */
 function layoutArrow(
   request: ArrowRequest,
   plates: readonly Plate[],
   labels: readonly Plate[],
   pixel: number,
-  shrunk?: number,
 ): ArrowLayout {
   const { from, to, fromPlate, toPlate, fromRegion, toRegion, opposed, label } = request;
   const length = distance(from, to) || pixel;
@@ -96,43 +96,91 @@ function layoutArrow(
   const middle = midpoint(from, to);
   const others = plates.filter((plate) => plate !== fromPlate && plate !== toPlate);
   const ends = [fromPlate, toPlate].filter((plate) => plate !== undefined);
-  // Between two region points closer than its least length the arrow shrinks to fit.
-  const unit = shrunk ?? (ends.length > 0 ? pixel : Math.min(pixel, length / ARROW.minLength));
   const gap = ARROW.plateGap * pixel;
   const regions = [fromRegion, toRegion] as const;
 
-  const bend =
-    unit * Math.max(ARROW.bend.min, Math.min((ARROW.bend.share * length) / unit, ARROW.bend.max));
-  /** The arc bent to the left of the route for 1 and to the right for -1, cut at the plates. */
-  const arcTo = (side: number) =>
-    cutBetween(
-      arc(from, along(middle, left, side * bend * 2), to),
-      fromPlate,
-      toPlate,
-      gap,
-      regions,
-    );
-  const short = (path: readonly Point[]) => pathLength(path) < ARROW.minArc * unit;
+  /** `unit` is the map units of one of the arrow's pixels. */
+  const short = (path: readonly Point[], unit: number) => pathLength(path) < ARROW.minArc * unit;
+  /** The arcs bent to the left and to the right of the route, at `unit`, cut at the plates. */
+  const arcsAt = (unit: number) => {
+    const bend =
+      unit * Math.max(ARROW.bend.min, Math.min((ARROW.bend.share * length) / unit, ARROW.bend.max));
+    const arcTo = (side: number) =>
+      cutBetween(
+        curve([from, along(middle, left, side * bend * 2), to]),
+        fromPlate,
+        toPlate,
+        gap,
+        regions,
+      );
+    return [arcTo(1), arcTo(-1)] as const;
+  };
   // With a plate at one end only, the arc to the left can curl back over that plate.
   const single = ends.length === 1 ? ends[0] : undefined;
   // Opposite orders keep to the left of their own direction, so that they part; a lone one bends
   // to whichever side crosses fewer other garrisons, the left between equals, unless the left is
   // lost under the only plate and the right leaves room for an arc.
-  const choose = ([leftArc, rightArc]: readonly [Point[], Point[]]) => {
+  const choose = ([leftArc, rightArc]: readonly [Point[], Point[]], unit: number) => {
     const leftCrossings = crossings(leftArc, others, gap);
     const rightCrossings = crossings(rightArc, others, gap);
     if (opposed || leftCrossings < rightCrossings) return leftArc;
     if (rightCrossings < leftCrossings) return rightArc;
-    return single && short(leftArc) && !short(rightArc) ? rightArc : leftArc;
+    return single && short(leftArc, unit) && !short(rightArc, unit) ? rightArc : leftArc;
   };
-  const path = choose([arcTo(1), arcTo(-1)]);
+  /**
+   * A loop, full-size, from point to point that bends out over the neighbours: it leaves the plate,
+   * or comes into it, across the route, and the other point along the route, away from the plate;
+   * further out each time it leaves no room for an arc, turns too tightly or still touches the
+   * plate. Opposite orders loop to the left of their own direction; a lone one to the side that
+   * crosses fewer garrisons, the left between equals.
+   */
+  const loopOver = (plate: Plate) => {
+    const across =
+      (Math.abs(left.x) * plate.size.width + Math.abs(left.y) * plate.size.height) / 2 + gap;
+    for (const further of [0.5, 1, 1.5, 2, 3]) {
+      const out = across + further * ARROW.minArc * pixel;
+      const loops = (opposed ? [1] : [1, -1]).flatMap((side) => {
+        const loop = curve(
+          plate === fromPlate
+            ? [from, along(from, left, side * out), along(to, u, out), to]
+            : [from, along(from, u, -out), along(to, left, side * out), to],
+        );
+        const cut = cutBetween(loop, fromPlate, toPlate, gap);
+        const outline = blockArrow(
+          cut,
+          ARROW.shaft * pixel,
+          ARROW.headWidth * pixel,
+          ARROW.headLength * pixel,
+        );
+        const fits =
+          !short(cut, pixel) &&
+          clearOfItself(cut, ARROW.headWidth * pixel) &&
+          !vertices(outline).some((point) => covers(plate, point, 0));
+        return fits ? [loop] : [];
+      });
+      const chosen = loops.reduce<Point[] | undefined>(
+        (best, loop) =>
+          best && crossings(best, others, gap) <= crossings(loop, others, gap) ? best : loop,
+        undefined,
+      );
+      if (chosen) return cutBetween(chosen, fromPlate, toPlate, gap, regions);
+    }
+    return undefined;
+  };
+  // Between two region points closer than its least length the arrow shrinks to fit.
+  let unit = ends.length > 0 ? pixel : Math.min(pixel, length / ARROW.minLength);
+  let path = choose(arcsAt(unit), unit);
   const obstacles = [...others, ...ends, ...labels];
 
-  if (short(path) && ends.length > 0) {
+  if (short(path, unit) && ends.length > 0) {
     // The plates leave no room for an arc: a pointer, where the gap between them has room for
     // one, which reaches into the regions where the plates overhang them.
     const shift = opposed ? ARROW.pointerShift * unit : 0;
-    const line = arc(along(from, left, shift), along(middle, left, shift), along(to, left, shift));
+    const line = curve([
+      along(from, left, shift),
+      along(middle, left, shift),
+      along(to, left, shift),
+    ]);
     const pointerAlong = (path: readonly Point[]) => {
       const base = path[0] ?? from;
       const tip = path[path.length - 1] ?? to;
@@ -146,7 +194,8 @@ function layoutArrow(
     };
     const inGap = pointerAlong(cutBetween(line, fromPlate, toPlate, gap));
     const fits =
-      distance(inGap.base, inGap.tip) >= ARROW.minPointer * unit &&
+      distance(inGap.base, inGap.tip) >=
+        (single ? ARROW.minLonePointer : ARROW.minPointer) * unit &&
       !inGap.outline.some((point) => ends.some((plate) => covers(plate, point, 0)));
     if (fits) {
       const { base, tip, outline } = pointerAlong(
@@ -161,15 +210,25 @@ function layoutArrow(
     }
     // With a plate at one end only and the other region's point clear of it, the arrow shrinks
     // as far as its arc falls short, which also bends it less over the plate, and again until it
-    // fits, rather than reach past that point.
+    // fits, rather than reach past that point; past half its size it would hardly show, and a
+    // loop, full-size, bends out over the neighbours instead.
     const clear = single !== undefined && length > edgeDistance(single.size, u) + gap;
-    const smaller = Math.min(pathLength(path) / ARROW.minArc, unit * SHRINK_STEP);
-    if (clear && smaller > pixel * MIN_SHRINK) {
-      return layoutArrow(request, plates, labels, pixel, smaller);
+    while (clear && short(path, unit)) {
+      const smaller = Math.min(pathLength(path) / ARROW.minArc, unit * SHRINK_STEP);
+      if (smaller < pixel * MIN_SHRINK) {
+        const looped = loopOver(single);
+        if (looped) {
+          unit = pixel;
+          path = looped;
+        }
+        break;
+      }
+      unit = smaller;
+      path = choose(arcsAt(unit), unit);
     }
   }
 
-  if (short(path) && ends.length > 0) {
+  if (short(path, unit) && ends.length > 0) {
     // Not even a pointer fits between them: a short arrow, full-size, along the route, at the spot
     // nearest the middle of the route where it starts in its own region, ends in its target's and
     // has no corner on a plate; else where the fewest of its ends stray from their regions, then
@@ -298,17 +357,21 @@ function coversPlates(spot: Point, label: Size, plates: readonly Plate[], pixel:
   );
 }
 
-/** A quadratic Bézier curve through `control`, sampled from `start` to `end`. */
-function arc(start: Point, control: Point, end: Point): Point[] {
+/** A Bézier curve from the first of `controls` to the last, sampled. */
+function curve(controls: readonly Point[]): Point[] {
   return Array.from({ length: SAMPLES + 1 }, (_, i) => {
     const t = i / SAMPLES;
-    const a = (1 - t) ** 2;
-    const b = 2 * (1 - t) * t;
-    const c = t ** 2;
-    return {
-      x: a * start.x + b * control.x + c * end.x,
-      y: a * start.y + b * control.y + c * end.y,
-    };
+    let points = controls;
+    while (points.length > 1) {
+      points = points.slice(1).map((point, k) => {
+        const previous = points[k] ?? point;
+        return {
+          x: previous.x + (point.x - previous.x) * t,
+          y: previous.y + (point.y - previous.y) * t,
+        };
+      });
+    }
+    return points[0] ?? origin;
   });
 }
 
@@ -332,6 +395,24 @@ function cutBetween(
     while (to < path.length - 1 && !regionContains(regions[1], path[to] ?? origin)) to++;
   }
   return path.slice(from, to + 1);
+}
+
+/**
+ * Whether parts of the path half a turn apart along it, as on a circle `clearance` across, stay
+ * `clearance` apart, so that an arrow along it neither tangles nor lays its head on its tail.
+ */
+function clearOfItself(path: readonly Point[], clearance: number): boolean {
+  const halfTurn = (Math.PI * clearance) / 2;
+  const walked = [0];
+  for (let i = 0; i + 1 < path.length; i++) {
+    walked.push((walked[i] ?? 0) + distance(path[i] ?? origin, path[i + 1] ?? origin));
+  }
+  return path.every((a, i) =>
+    path.every(
+      (b, j) =>
+        j <= i || (walked[j] ?? 0) - (walked[i] ?? 0) < halfTurn || distance(a, b) >= clearance,
+    ),
+  );
 }
 
 function crossings(path: readonly Point[], plates: readonly Plate[], gap: number): number {

@@ -48,6 +48,16 @@ const pointsDown = (body: readonly number[]) => {
   const lowest = Math.max(...ys);
   return ys.filter((y) => y > lowest - 0.01).length === 1;
 };
+/** The middle of the tail and the tip of an arrow's outline, its middle vertex. */
+const endsOf = (body: readonly number[]) => {
+  const points = vertices(body);
+  const first = points[0] ?? { x: 0, y: 0 };
+  const last = points[points.length - 1] ?? first;
+  return {
+    tail: { x: (first.x + last.x) / 2, y: (first.y + last.y) / 2 },
+    tip: points[(points.length - 1) / 2] ?? first,
+  };
+};
 /** Whether two plates, the second of `label`'s size at `at`, overlap. */
 const covers = (at: Point, other: Plate) =>
   Math.abs(at.x - other.centre.x) < (label.width + other.size.width) / 2 &&
@@ -159,25 +169,56 @@ describe('layoutArrows', () => {
       expect(along(tip)).toBeGreaterThanOrEqual(length - 0.01);
     });
 
-    it('shrinks to fit between that plate and the target where neither an arc nor a pointer has room', () => {
-      // 18 px below the plate's middle: 5.5 px past its 3 px margin.
-      const target = { x: 0, y: 18 };
+    /** The width of the shaft at the tail, between the first and the last vertex of the outline. */
+    const shaftOf = (body: readonly number[]) => {
+      const points = vertices(body);
+      const first = points[0] ?? from;
+      const last = points[points.length - 1] ?? from;
+      return Math.hypot(first.x - last.x, first.y - last.y);
+    };
+
+    it.each([
+      ['5.5 px past its 3 px margin', { x: 0, y: 18 }],
+      ['just past that margin', { x: 0, y: 12.6 }],
+    ])(
+      'loops out over the neighbours, full-size, to a point %s, where the arrow would shrink below half its size',
+      (_, near) => {
+        for (const ends of [
+          { from, to: near, fromPlate: source },
+          { from: near, to: from, toPlate: source },
+        ]) {
+          const [arrow] = layoutArrows([{ ...ends, opposed: false, ...onLand }], [source], 1);
+          const points = vertices(arrow?.body ?? []);
+
+          expect(shaftOf(arrow?.body ?? [])).toBeCloseTo(10, 5);
+          expect(points.some((point) => inside(point, source))).toBe(false);
+          // Out past the point, away from the plate, and back.
+          expect(Math.max(...points.map(({ y }) => y))).toBeGreaterThan(near.y + 15);
+        }
+        const [toPoint] = layoutArrows(
+          [{ from, to: near, fromPlate: source, opposed: false, ...onLand }],
+          [source],
+          1,
+        );
+        const tip = endsOf(toPoint?.body ?? []).tip;
+        expect(Math.hypot(tip.x - near.x, tip.y - near.y)).toBeLessThan(1e-9);
+      },
+    );
+
+    it('shows no pointer shorter than 12 px, nor an arrow shrunk below half its size', () => {
+      // 10 px past the plate's 3 px margin: room for a pointer between two plates, not by one.
       const [arrow] = layoutArrows(
-        [{ from, to: target, fromPlate: source, opposed: false, ...onLand }],
+        [{ from, to: { x: 0, y: 22.5 }, fromPlate: source, opposed: false, ...onLand }],
         [source],
         1,
       );
-      const points = vertices(arrow?.body ?? []);
 
-      expect(points.some(({ x, y }) => Math.hypot(x - target.x, y - target.y) < 1e-9)).toBe(true);
-      expect(Math.max(...points.map(({ y }) => y))).toBeLessThan(18.01);
-      expect(points.some((point) => inside(point, source))).toBe(false);
+      expect(arrow?.body).not.toHaveLength(6);
+      expect(shaftOf(arrow?.body ?? [])).toBeGreaterThanOrEqual(5 - 1e-9);
     });
 
-    it.each([
-      ['under the plate', { x: 0, y: 6 }],
-      ['too close to it for an arrow of 2 % its size', { x: 0, y: 12.6 }],
-    ])('stands beside the plate, full-size, when the other point lies %s', (_, near) => {
+    it('stands beside the plate, full-size, when the other point lies under it', () => {
+      const near = { x: 0, y: 6 };
       for (const ends of [
         { from, to: near, fromPlate: source },
         { from: near, to: from, toPlate: source },
@@ -323,17 +364,6 @@ describe('layoutArrows', () => {
   });
 
   describe('where the plates overhang their regions', () => {
-    /** The middle of the tail and the tip of an arrow's outline, its middle vertex. */
-    const endsOf = (body: readonly number[]) => {
-      const points = vertices(body);
-      const first = points[0] ?? from;
-      const last = points[points.length - 1] ?? from;
-      return {
-        tail: { x: (first.x + last.x) / 2, y: (first.y + last.y) / 2 },
-        tip: points[(points.length - 1) / 2] ?? from,
-      };
-    };
-
     it('starts an arc in its own region and ends it in the target, past the edges of the plates', () => {
       // Each plate reaches 3 px past its region's edge on the route, as on a narrow coast.
       const fromRegion = box(-100, -50, 12, 50);
