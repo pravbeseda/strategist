@@ -94,11 +94,15 @@ describe('layoutArrows', () => {
     expect(pointsDown(arrow?.body ?? [])).toBe(true);
   });
 
-  it('stays at least 28 px long where no plates show', () => {
+  it('shrinks to run between the region points where no plates show and they are closer than 28 px', () => {
     const [arrow] = layoutArrows([{ from, to: { x: 4, y: 0 }, opposed: false }], [], 0.5);
-    const xs = vertices(arrow?.body ?? []).map(({ x }) => x);
+    const points = vertices(arrow?.body ?? []);
 
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(28 * 0.5 - 0.01);
+    // Its tip is the target's point, and nothing reaches further behind the source than half the
+    // shrunk shaft or further past the target than a corner of the shrunk head.
+    expect(points.some(({ x, y }) => Math.hypot(x - 4, y) < 1e-9)).toBe(true);
+    expect(Math.min(...points.map(({ x }) => x))).toBeGreaterThan(-1);
+    expect(Math.max(...points.map(({ x }) => x))).toBeLessThan(5);
   });
 
   describe('with a plate at one end only', () => {
@@ -127,20 +131,50 @@ describe('layoutArrows', () => {
       expect(along(tip)).toBeGreaterThanOrEqual(length - 0.01);
     });
 
-    it('reaches at least 28 px past the plate when the target lies under it', () => {
-      const under = { x: u.x * 10, y: u.y * 10 };
+    it('shrinks to fit between that plate and the target where neither an arc nor a pointer has room', () => {
+      // 18 px below the plate's middle: 5.5 px past its 3 px margin.
+      const target = { x: 0, y: 18 };
       const [arrow] = layoutArrows(
-        [{ from, to: under, fromPlate: source, opposed: false }],
+        [{ from, to: target, fromPlate: source, opposed: false }],
         [source],
         1,
       );
-      // Where the route leaves the plate, which is 60 by 19.
-      const exit = Math.min(30 / Math.abs(u.x), 9.5 / Math.abs(u.y));
+      const points = vertices(arrow?.body ?? []);
 
-      const tip = tipOf(arrow?.body ?? []);
-      expect(across(tip)).toBeLessThan(1);
-      expect(along(tip) - exit).toBeGreaterThanOrEqual(28);
+      expect(points.some(({ x, y }) => Math.hypot(x - target.x, y - target.y) < 1e-9)).toBe(true);
+      expect(Math.max(...points.map(({ y }) => y))).toBeLessThan(18.01);
+      expect(points.some((point) => inside(point, source))).toBe(false);
     });
+
+    it.each([
+      ['under the plate', { x: 0, y: 6 }],
+      ['too close to it for an arrow of 2 % its size', { x: 0, y: 12.6 }],
+    ])('stands beside the plate, full-size, when the other point lies %s', (_, near) => {
+      for (const ends of [
+        { from, to: near, fromPlate: source },
+        { from: near, to: from, toPlate: source },
+      ]) {
+        const [arrow] = layoutArrows([{ ...ends, opposed: false }], [source], 1);
+        const points = vertices(arrow?.body ?? []);
+        const xs = points.map(({ x }) => x);
+        const ys = points.map(({ y }) => y);
+
+        expect(points.some((point) => inside(point, source))).toBe(false);
+        // Its 28 px run along the route, which here is vertical.
+        expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(28 - 0.01);
+        expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(10);
+      }
+    });
+
+    it.each([
+      ['at the source, the target', { from, to: { x: 17, y: -13.5 }, fromPlate: source }],
+      ['at the target, the source', { from: { x: 17, y: 14 }, to: from, toPlate: source }],
+    ])(
+      'settles on a size where shrinking also shortens the arc, the plate %s just clear of it',
+      (_, ends) => {
+        expect(() => layoutArrows([{ ...ends, opposed: false }], [source], 1)).not.toThrow();
+      },
+    );
 
     it('keeps its tip on the target where the arc has room, as an arc between two plates would', () => {
       // East, 37 px: the arc to the left clears the plate, so nothing about it changes.
@@ -171,24 +205,6 @@ describe('layoutArrows', () => {
       const tip = tipOf(arrow?.body ?? []);
       expect(across(tip)).toBeLessThan(1);
       expect(along(tip)).toBeGreaterThanOrEqual(length - 0.01);
-    });
-
-    it('starts at least 28 px before the plate when it is at the target and the source under it', () => {
-      const target = { x: u.x * 10, y: u.y * 10 };
-      const targetPlate = plate(target.x, target.y, 60, 19);
-      const [arrow] = layoutArrows(
-        [{ from, to: target, toPlate: targetPlate, opposed: false }],
-        [targetPlate],
-        1,
-      );
-      const exit = Math.min(30 / Math.abs(u.x), 9.5 / Math.abs(u.y));
-      const tail = vertices(arrow?.body ?? []).reduce((best, point) =>
-        along(point) < along(best) ? point : best,
-      );
-
-      expect(vertices(arrow?.body ?? []).some((point) => inside(point, targetPlate))).toBe(false);
-      expect(across(tail)).toBeLessThan(6);
-      expect(10 - exit - along(tail)).toBeGreaterThanOrEqual(28);
     });
   });
 

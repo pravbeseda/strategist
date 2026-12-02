@@ -35,16 +35,21 @@ test('draws every region and selects the one under a click or tap', async ({ pag
   await expect(page.locator('app-region-panel .army')).toHaveText(/^Army: [\d,]+$/);
 });
 
-test("shows no armies in the starting overview but the selected region's", async ({
+test("shows no armies in the starting overview but the selected region's, where it fits", async ({
   page,
   isMobile,
 }) => {
+  const panel = page.locator('app-region-panel');
   expect(await visibleMarkers(page)).toEqual([]);
 
-  await pick(page, 'alsace', isMobile);
+  await pick(page, 'bohemia', isMobile);
+  await expect(panel).toContainText('Bohemia');
+  expect(await visibleMarkers(page)).toEqual(['bohemia']);
 
-  await expect(page.locator('app-region-panel')).toContainText('Alsace');
-  expect(await visibleMarkers(page)).toEqual(['alsace']);
+  // Alsace is too small for its plate in the overview.
+  await pick(page, 'alsace', isMobile);
+  await expect(panel).toContainText('Alsace');
+  expect(await visibleMarkers(page)).toEqual([]);
 });
 
 test('shows the armies of regions with room once the map is zoomed in', async ({
