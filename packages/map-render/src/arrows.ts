@@ -48,8 +48,10 @@ const ARROW = {
   labelGap: 8,
 };
 const SAMPLES = 64;
-/** The smallest share of its size an arrow shrinks to between a plate and the other point. */
+/** Between a plate and the other point an arrow shrinks to this share of its size at most… */
 const MIN_SHRINK = 0.02;
+/** …and to at most this share of its last size each time, so that it gets there. */
+const SHRINK_STEP = 0.8;
 
 /**
  * Lays out order arrows as arcs from the edge of the plate at one end to the edge of the plate at
@@ -134,13 +136,16 @@ function layoutArrow(
     // as far as its arc falls short, which also bends it less over the plate, and again until it
     // fits, rather than reach past that point.
     const clear = single !== undefined && length > edgeDistance(single.size, u) + gap;
-    const fit = pathLength(path) / ARROW.minArc;
-    if (clear && fit > pixel * MIN_SHRINK) return layoutArrow(request, plates, labels, pixel, fit);
+    const smaller = Math.min(pathLength(path) / ARROW.minArc, unit * SHRINK_STEP);
+    if (clear && smaller > pixel * MIN_SHRINK) {
+      return layoutArrow(request, plates, labels, pixel, smaller);
+    }
   }
 
   if (short(path) && ends.length > 0) {
-    // Not even a pointer fits between them: a short arrow beside the pair, along the route, on
-    // the side and at the distance where the fewest of its corners lie on plates; nearer wins a tie.
+    // Not even a pointer fits between them: a short arrow, full-size, beside the pair, along the
+    // route, on the side and at the distance where the fewest of its corners lie on plates; nearer
+    // wins a tie.
     const sides = opposed ? [left] : [left, scale(left, -1)];
     const candidates = [0, ARROW.headWidth].flatMap((further) =>
       sides.map((side) => {
@@ -149,14 +154,14 @@ function layoutArrow(
             ({ size }) => (Math.abs(side.x) * size.width + Math.abs(side.y) * size.height) / 2,
           ),
         );
-        const centre = along(middle, side, reach + gap + (ARROW.headWidth / 2 + further) * unit);
-        const half = (ARROW.minLength * unit) / 2;
+        const centre = along(middle, side, reach + gap + (ARROW.headWidth / 2 + further) * pixel);
+        const half = (ARROW.minLength * pixel) / 2;
         const shaft = [along(centre, u, -half), along(centre, u, half)];
         const body = blockArrow(
           shaft,
-          ARROW.shaft * unit,
-          ARROW.headWidth * unit,
-          ARROW.headLength * unit,
+          ARROW.shaft * pixel,
+          ARROW.headWidth * pixel,
+          ARROW.headLength * pixel,
         );
         const covered = vertices(body).filter((point) =>
           [...others, ...ends].some((plate) => covers(plate, point, 0)),

@@ -146,23 +146,33 @@ describe('layoutArrows', () => {
       expect(points.some((point) => inside(point, source))).toBe(false);
     });
 
-    it.each([true, false])(
-      'stands beside the plate when the other point lies under it (plate at the source: %s)',
-      (atSource) => {
-        const under = { x: u.x * 10, y: u.y * 10 };
-        const [arrow] = layoutArrows(
-          [
-            atSource
-              ? { from, to: under, fromPlate: source, opposed: false }
-              : { from: under, to: from, toPlate: source, opposed: false },
-          ],
-          [source],
-          1,
-        );
+    it.each([
+      ['under the plate', { x: 0, y: 6 }],
+      ['too close to it for an arrow of 2 % its size', { x: 0, y: 12.6 }],
+    ])('stands beside the plate, full-size, when the other point lies %s', (_, near) => {
+      for (const ends of [
+        { from, to: near, fromPlate: source },
+        { from: near, to: from, toPlate: source },
+      ]) {
+        const [arrow] = layoutArrows([{ ...ends, opposed: false }], [source], 1);
         const points = vertices(arrow?.body ?? []);
+        const xs = points.map(({ x }) => x);
+        const ys = points.map(({ y }) => y);
 
-        expect(points.length).toBeGreaterThan(3);
         expect(points.some((point) => inside(point, source))).toBe(false);
+        // Its 28 px run along the route, which here is vertical.
+        expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(28 - 0.01);
+        expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(10);
+      }
+    });
+
+    it.each([
+      ['at the source, the target', { from, to: { x: 17, y: -13.5 }, fromPlate: source }],
+      ['at the target, the source', { from: { x: 17, y: 14 }, to: from, toPlate: source }],
+    ])(
+      'settles on a size where shrinking also shortens the arc, the plate %s just clear of it',
+      (_, ends) => {
+        expect(() => layoutArrows([{ ...ends, opposed: false }], [source], 1)).not.toThrow();
       },
     );
 
