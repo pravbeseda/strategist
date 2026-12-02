@@ -263,17 +263,17 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     plate.addChild(back, text);
     return { plate, size };
   };
-  // Plates keep their on-screen size at every zoom. Past the overview a marker shows once its
-  // region is larger than it is, and the selected region's at any zoom; the arrows decide where
-  // their own labels go, and whether they show.
+  // Plates keep their on-screen size at every zoom. A marker shows only once its region is larger
+  // than it is, so that it covers no neighbour an arrow points at: past the overview every such
+  // marker, in it the selected region's alone. The arrows decide where their own labels go, and
+  // whether they show.
   const placePlates = () => {
     const zoom = scale();
     const overview = zoom < filled * MARKER_ZOOM;
     for (const { region, plate, size, room } of markerPlates) {
       plate.scale.set(1 / zoom);
-      plate.visible =
-        region === selected ||
-        (!overview && room.width * zoom >= size.width && room.height * zoom >= size.height);
+      const fits = room.width * zoom >= size.width && room.height * zoom >= size.height;
+      plate.visible = fits && (region === selected || !overview);
     }
     for (const plate of arrowLabelLayer.children) plate.scale.set(1 / zoom);
     changed = true;

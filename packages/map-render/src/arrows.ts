@@ -31,7 +31,7 @@ const ARROW = {
   shaft: 10,
   headWidth: 24,
   headLength: 16,
-  /** An arrow is never shorter on screen, so that a small country's order shows. */
+  /** An arrow is no shorter on screen unless its route is, so that a small country's order shows. */
   minLength: 28,
   /** A cut arc shorter than this gives way to a pointer between the plates. */
   minArc: 30,
@@ -48,11 +48,14 @@ const ARROW = {
   labelGap: 8,
 };
 const SAMPLES = 64;
+/** The smallest share of its size an arrow shrinks to between a plate and the other point. */
+const MIN_SHRINK = 0.02;
 
 /**
  * Lays out order arrows as arcs from the edge of the plate at one end to the edge of the plate at
  * the other, so that they cover no garrison's number, with their labels where they cover nothing.
- * `pixel` is the map units of one screen pixel.
+ * An arrow starts and ends at its regions' points or plates, never past them: where the route is
+ * too short for it, the whole arrow shrinks. `pixel` is the map units of one screen pixel.
  */
 export function layoutArrows(
   requests: readonly ArrowRequest[],
@@ -67,11 +70,13 @@ export function layoutArrows(
   });
 }
 
+/** `shrunk`, when given, is the map units of one of the arrow's pixels, less than one screen pixel. */
 function layoutArrow(
   request: ArrowRequest,
   plates: readonly Plate[],
   labels: readonly Plate[],
   pixel: number,
+  shrunk?: number,
 ): ArrowLayout {
   const { from, to, fromPlate, toPlate, opposed, label } = request;
   const length = distance(from, to) || pixel;
@@ -79,23 +84,18 @@ function layoutArrow(
   // Left of the direction of travel, on a screen whose y points down.
   const left = { x: u.y, y: -u.x };
   const middle = midpoint(from, to);
-  const gap = ARROW.plateGap * pixel;
   const others = plates.filter((plate) => plate !== fromPlate && plate !== toPlate);
   const ends = [fromPlate, toPlate].filter((plate) => plate !== undefined);
+  // Between two region points closer than its least length the arrow shrinks to fit.
+  const unit = shrunk ?? (ends.length > 0 ? pixel : Math.min(pixel, length / ARROW.minLength));
+  const gap = ARROW.plateGap * pixel;
 
-  // Without a plate to cut it at an end, the arc keeps its minimum length, centred on the route.
-  const half = Math.max(length / 2, (ARROW.minLength * pixel) / 2);
-  const start = fromPlate ? from : along(middle, u, -half);
-  const end = toPlate ? to : along(middle, u, half);
-  /** The arcs from `a` to `b` bent left and right of the route about `centre`, cut at the plates. */
-  const arcsBetween = (a: Point, b: Point, centre: Point, span: number) => {
-    const bend =
-      pixel * Math.max(ARROW.bend.min, Math.min((ARROW.bend.share * span) / pixel, ARROW.bend.max));
-    const side = (sign: number) =>
-      cutBetween(arc(a, along(centre, left, sign * bend * 2), b), fromPlate, toPlate, gap);
-    return [side(1), side(-1)] as const;
-  };
-  const short = (path: readonly Point[]) => pathLength(path) < ARROW.minArc * pixel;
+  const bend =
+    unit * Math.max(ARROW.bend.min, Math.min((ARROW.bend.share * length) / unit, ARROW.bend.max));
+  /** The arc bent to the left of the route for 1 and to the right for -1, cut at the plates. */
+  const arcTo = (side: number) =>
+    cutBetween(arc(from, along(middle, left, side * bend * 2), to), fromPlate, toPlate, gap);
+  const short = (path: readonly Point[]) => pathLength(path) < ARROW.minArc * unit;
   // With a plate at one end only, the arc to the left can curl back over that plate.
   const single = ends.length === 1 ? ends[0] : undefined;
   // Opposite orders keep to the left of their own direction, so that they part; a lone one bends
@@ -108,31 +108,20 @@ function layoutArrow(
     if (rightCrossings < leftCrossings) return rightArc;
     return single && short(leftArc) && !short(rightArc) ? rightArc : leftArc;
   };
-  let path = choose(arcsBetween(start, end, middle, length));
-  const reachingPast = (plate: Plate) => {
-    const least = Math.max(length, edgeDistance(plate.size, u) + gap + ARROW.minArc * pixel);
-    // Further a step at a time for an arc kept to the left, which can still curl over the plate.
-    for (let step = 0; step < 4; step++) {
-      const span = least + step * ARROW.minArc * pixel;
-      const [a, b] = plate === fromPlate ? [from, along(from, u, span)] : [along(to, u, -span), to];
-      const reaching = choose(arcsBetween(a, b, midpoint(a, b), span));
-      if (!short(reaching)) return reaching;
-    }
-    return undefined;
-  };
+  const path = choose([arcTo(1), arcTo(-1)]);
   const obstacles = [...others, ...ends, ...labels];
 
   if (short(path) && ends.length > 0) {
     // The plates leave no room for an arc: a pointer through the gap between them.
     const line = cutBetween(arc(from, middle, to), fromPlate, toPlate, gap);
-    const shift = opposed ? ARROW.pointerShift * pixel : 0;
+    const shift = opposed ? ARROW.pointerShift * unit : 0;
     const base = along(line[0] ?? from, left, shift);
     const tip = along(line[line.length - 1] ?? to, left, shift);
     const width =
-      Math.min(ARROW.headWidth / 2, Math.max(8, (distance(base, tip) / pixel) * 1.2)) * pixel;
+      Math.min(ARROW.headWidth / 2, Math.max(8, (distance(base, tip) / unit) * 1.2)) * unit;
     const pointer = [tip, along(base, left, width / 2), along(base, left, -width / 2)];
     const fits =
-      distance(base, tip) >= ARROW.minPointer * pixel &&
+      distance(base, tip) >= ARROW.minPointer * unit &&
       !pointer.some((point) => ends.some((plate) => covers(plate, point, 0)));
     if (fits) {
       const centre = midpoint(base, tip);
@@ -141,9 +130,12 @@ function layoutArrow(
         label: label && beside(centre, [left, scale(left, -1)], label, obstacles, pointer, pixel),
       };
     }
-    // With a plate at one end only, nothing stands at the other: the arc reaches as far past the
-    // plate as an arc needs, past the other region's point if need be.
-    path = (single && reachingPast(single)) || path;
+    // With a plate at one end only and the other region's point clear of it, the arrow shrinks
+    // as far as its arc falls short, which also bends it less over the plate, and again until it
+    // fits, rather than reach past that point.
+    const clear = single !== undefined && length > edgeDistance(single.size, u) + gap;
+    const fit = pathLength(path) / ARROW.minArc;
+    if (clear && fit > pixel * MIN_SHRINK) return layoutArrow(request, plates, labels, pixel, fit);
   }
 
   if (short(path) && ends.length > 0) {
@@ -157,14 +149,14 @@ function layoutArrow(
             ({ size }) => (Math.abs(side.x) * size.width + Math.abs(side.y) * size.height) / 2,
           ),
         );
-        const centre = along(middle, side, reach + gap + (ARROW.headWidth / 2 + further) * pixel);
-        const half = (ARROW.minLength * pixel) / 2;
+        const centre = along(middle, side, reach + gap + (ARROW.headWidth / 2 + further) * unit);
+        const half = (ARROW.minLength * unit) / 2;
         const shaft = [along(centre, u, -half), along(centre, u, half)];
         const body = blockArrow(
           shaft,
-          ARROW.shaft * pixel,
-          ARROW.headWidth * pixel,
-          ARROW.headLength * pixel,
+          ARROW.shaft * unit,
+          ARROW.headWidth * unit,
+          ARROW.headLength * unit,
         );
         const covered = vertices(body).filter((point) =>
           [...others, ...ends].some((plate) => covers(plate, point, 0)),
@@ -183,13 +175,13 @@ function layoutArrow(
 
   const body = blockArrow(
     path,
-    ARROW.shaft * pixel,
-    ARROW.headWidth * pixel,
-    ARROW.headLength * pixel,
+    ARROW.shaft * unit,
+    ARROW.headWidth * unit,
+    ARROW.headLength * unit,
   );
   if (!label) return { body };
   const total = pathLength(path);
-  const head = ARROW.headLength * pixel;
+  const head = ARROW.headLength * unit;
   // On the arc where it has room to spare and covers nothing; else beside it, at a few points
   // along it, tried across the arc on either side, then outwards from its bend, sideways, up or down.
   if (total >= label.width + head + ARROW.labelRoom * pixel) {
