@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { aiOrders, giveOrder, newGame } from '../src/index.ts';
+import { aiOrders, aiRecruits, giveOrder, newGame } from '../src/index.ts';
 import type { GameState, RegionId } from '../src/index.ts';
 import { depth, rhine } from './worlds.ts';
 
@@ -75,5 +75,39 @@ describe('aiOrders behind the front', () => {
     const orders = aiOrders({ ...atWar, army: { ...atWar.army, baden: 10 } }, depth, 'DEU');
 
     expect(orders.map(({ from }) => from)).not.toContain('baden');
+  });
+});
+
+describe('aiRecruits', () => {
+  /** France on the Rhine at war with Germany, which holds `treasury` coins. */
+  const funded = (treasury: number): GameState => {
+    const state = atWar();
+    return { ...state, countries: { ...state.countries, DEU: { treasury } } };
+  };
+
+  it('spends the treasury on recruits in the regions next to the player, in proportion to their people', () => {
+    // Germany's first income, 3,420,000 coins, pays for 3,420 soldiers.
+    expect(aiRecruits(atWar(), rhine, 'DEU')).toEqual({ saarland: 900, baden: 2_520 });
+  });
+
+  it('rounds each region down, keeping the coins left over', () => {
+    expect(aiRecruits(funded(3_421_999), rhine, 'DEU')).toEqual({ saarland: 900, baden: 2_520 });
+  });
+
+  it('keeps each region to 1 % of its people', () => {
+    expect(aiRecruits(funded(1e9), rhine, 'DEU')).toEqual({ saarland: 10_000, baden: 28_000 });
+  });
+
+  it('recruits nothing behind the front', () => {
+    const start = newGame(depth, 'FRA', 7);
+
+    expect(aiRecruits({ ...start, wars: ['DEU'] }, depth, 'DEU')).toEqual({ baden: 6_689 });
+  });
+
+  it('recruits nothing without a region next to the player', () => {
+    const state = atWar();
+    const cutOff = { ...state, wars: ['CHE'], ownership: { ...state.ownership, alsace: 'DEU' } };
+
+    expect(aiRecruits(cutOff, rhine, 'CHE')).toEqual({});
   });
 });

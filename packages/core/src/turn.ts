@@ -1,4 +1,4 @@
-import { aiOrders } from './ai.ts';
+import { aiOrders, aiRecruits } from './ai.ts';
 import { budget, SOLDIER_UPKEEP, withRecruits } from './game.ts';
 import type { CountryState, GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -50,8 +50,9 @@ interface CountryOrder extends Order {
  * than it was given. It goes to its target as it stands by then: into a region of its own country
  * it joins the garrison; into another it fights, each side losing as many soldiers as the smaller
  * one has, and captures the region if any of the detachment are left. A battle with the player
- * starts a war; countries at war fight only the player. The player's recruits join their garrisons
- * before the queues run, so they defend but march from the next turn. Once the battles are over,
+ * starts a war; countries at war fight only the player. The recruits of the player and of every
+ * country at war, which the AI plans from the state as the turn began, join their garrisons before
+ * the queues run, so they defend but march from the next turn. Once the battles are over,
  * every country adds to its treasury the income `budget` gives for the regions it holds. A treasury
  * this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people of their
  * regions before the people grow.
@@ -63,7 +64,11 @@ export function endTurn(state: GameState, world: World): Turn {
       .sort()
       .map((country) => aiOrders(state, world, country).map((order) => ({ ...order, country }))),
   ];
-  const recruited = withRecruits(state, state.recruits);
+  const recruits = state.wars.reduce(
+    (all, country) => ({ ...all, ...aiRecruits(state, world, country) }),
+    state.recruits,
+  );
+  const recruited = withRecruits(state, recruits);
   const army = { ...recruited.army };
   const ownership = { ...state.ownership };
   const wars = [...state.wars];

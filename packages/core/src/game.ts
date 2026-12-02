@@ -190,9 +190,13 @@ export function recruitable(
   region: RegionId,
 ): number {
   if (state.ownership[region] !== state.country) return 0;
-  const limit = Math.floor((state.population[region] ?? 0) * MOBILISATION_RATE);
   const paid = freeTreasury(state) + (state.recruits[region] ?? 0) * RECRUIT_PRICE;
-  return Math.min(limit, Math.floor(paid / RECRUIT_PRICE));
+  return Math.min(recruitLimit(state, region), Math.floor(paid / RECRUIT_PRICE));
+}
+
+/** The most `region` recruits in a turn, whoever holds it: its share of the people. */
+export function recruitLimit(state: Pick<GameState, 'population'>, region: RegionId): number {
+  return Math.floor((state.population[region] ?? 0) * MOBILISATION_RATE);
 }
 
 /**

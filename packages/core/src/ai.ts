@@ -1,3 +1,4 @@
+import { RECRUIT_PRICE, recruitLimit } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 
@@ -17,8 +18,7 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
   const attacks: Order[] = [];
   const steps = new Map<RegionId, number>();
   for (const region of regions) {
-    const front = [...neighbours(region)].some((other) => state.ownership[other] === state.country);
-    if (!front) continue;
+    if (!isFront(state, world, region)) continue;
     steps.set(region, 0);
     const size = half(region);
     let target: RegionId | undefined;
@@ -53,4 +53,35 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
     if (nearer !== undefined) moves.push({ from: region, to: nearer, size });
   }
   return [...attacks, ...moves];
+}
+
+/**
+ * The recruitment of `country`, at war with the player, planned from the state as the turn began:
+ * its whole treasury spent on its regions next to the player, in proportion to their people, each
+ * rounded down and held to its limit, the coins left over kept.
+ */
+export function aiRecruits(
+  state: GameState,
+  world: World,
+  country: CountryId,
+): Record<RegionId, number> {
+  const front = [...world.regions.keys()].filter(
+    (region) => state.ownership[region] === country && isFront(state, world, region),
+  );
+  const people = front.reduce((sum, region) => sum + (state.population[region] ?? 0), 0);
+  const affordable = Math.floor((state.countries[country]?.treasury ?? 0) / RECRUIT_PRICE);
+  const recruits: Record<RegionId, number> = {};
+  for (const region of front) {
+    const share = Math.floor((affordable * (state.population[region] ?? 0)) / people);
+    const size = Math.min(recruitLimit(state, region), share);
+    if (size > 0) recruits[region] = size;
+  }
+  return recruits;
+}
+
+/** Whether `region` borders a region of the player's. */
+function isFront(state: GameState, world: World, region: RegionId): boolean {
+  return [...(world.neighbours.get(region) ?? [])].some(
+    (other) => state.ownership[other] === state.country,
+  );
 }

@@ -314,6 +314,29 @@ describe('war in endTurn', () => {
     expect(turn.state.army).toEqual(solvent.army);
   });
 
+  it('brings the recruits of a country at war into its front garrisons before the battles, paid from its treasury', () => {
+    // Half of Saarland and of Baden outnumbers no region of the player's: no battle.
+    const guarded = onTheRhine({ alsace: 40_000, lorraine: 40_000 }, ['DEU']);
+    const recruited = withRecruits(guarded, { saarland: 900, baden: 2_520 });
+
+    const turn = endTurn(guarded, rhine);
+
+    expect(turn.battles).toEqual([]);
+    expect([turn.state.army.saarland, turn.state.army.baden]).toEqual([8_900, 32_520]);
+    expect(turn.state.countries.DEU?.treasury).toBe(budget(recruited, 'DEU').income);
+    expect(turn.state.recruits).toEqual({});
+  });
+
+  it('marches with the garrisons as the turn began, leaving its recruits behind', () => {
+    const turn = endTurn(onTheRhine({}, ['DEU']), rhine);
+
+    expect(turn.battles.map(({ region, attackers }) => [region, attackers])).toEqual([
+      ['lorraine', 4_000],
+      ['alsace', 15_000],
+    ]);
+    expect([turn.state.army.saarland, turn.state.army.baden]).toEqual([4_900, 17_520]);
+  });
+
   it('answers from the turn after, and can take every region of the player', () => {
     const answer = endTurn(endTurn(repelled, rhine).state, rhine);
 
