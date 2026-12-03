@@ -234,19 +234,28 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.recruiting')).toBeNull();
   });
 
-  it('marks a country at war with the player', async () => {
+  it('marks a country at war with the player, with the turns to peace', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
+    const text = (selector: string) => element.querySelector(selector)?.textContent.trim();
     const game = TestBed.inject(GameStore);
     const selection = TestBed.inject(SelectionStore);
     selection.pick('bavaria');
     await fixture.whenStable();
     expect(element.querySelector('.war')).toBeNull();
+    expect(element.querySelector('.peace')).toBeNull();
 
     game.order({ from: 'normandy', to: 'bavaria', size: 13_200 });
     game.endTurn();
     await fixture.whenStable();
 
-    expect(element.querySelector('.war')?.textContent.trim()).toBe(en.panel.atWar);
+    expect(text('.war')).toBe(en.panel.atWar);
+    expect(text('.peace')).toBe('Turns to peace: 2');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(text('.war')).toBe('Война');
+    expect(text('.peace')).toBe('Ходов до мира: 2');
   });
 });

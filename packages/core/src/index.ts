@@ -11,14 +11,16 @@ export {
   newGame,
   orderedOut,
   orderTargets,
+  PEACE_CALM_TURNS,
   RECRUIT_PRICE,
   recruitable,
   setRecruitment,
   SOLDIER_UPKEEP,
   TAX_PER_PERSON,
+  turnsToPeace,
   withRecruits,
 } from './game.ts';
-export type { Budget, CountryState, GameState, Order } from './game.ts';
+export type { Budget, CountryState, GameState, Order, War } from './game.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
 export type { Seed } from './random.ts';
 export { fromSave, SAVE_VERSION, toSave } from './save.ts';

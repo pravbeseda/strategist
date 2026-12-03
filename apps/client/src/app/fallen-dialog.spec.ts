@@ -68,7 +68,8 @@ describe('FallenDialog', () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
-      wars: ['DEU'],
+      turn: 2,
+      wars: [{ country: 'DEU', calmSince: 2 }],
       ownership: { brittany: 'DEU', normandy: 'FRA', bavaria: 'DEU' },
       army: { ...fresh.army, normandy: 100 },
     });

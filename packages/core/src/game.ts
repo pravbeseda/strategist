@@ -18,13 +18,20 @@ export interface CountryState {
   readonly treasury: number;
 }
 
+/** A war between the player and `country`, which agrees to peace once it has been calm long enough. */
+export interface War {
+  readonly country: CountryId;
+  /** The turn from which `country` has taken no region of the player's. */
+  readonly calmSince: number;
+}
+
 /** The game in progress: plain data, so that it can be saved and sent as it is. */
 export interface GameState {
   readonly turn: number;
   /** The country the player governs. */
   readonly country: CountryId;
-  /** The countries at war with the player, which act; the rest stand still. */
-  readonly wars: readonly CountryId[];
+  /** The wars with the player, whose countries act; the rest stand still. */
+  readonly wars: readonly War[];
   /** Decides the order within each slice of the queues. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */
@@ -238,6 +245,18 @@ export function withRecruits(
     countries[owner] = { ...payer, treasury: payer.treasury - size * RECRUIT_PRICE };
   }
   return { ...state, population, army, countries };
+}
+
+/** The turns a country at war must take no region of the player's before it agrees to peace. */
+export const PEACE_CALM_TURNS = 2;
+
+/** The calm turns `country` still needs before it agrees to peace; `undefined` at peace. */
+export function turnsToPeace(
+  state: Pick<GameState, 'turn' | 'wars'>,
+  country: CountryId,
+): number | undefined {
+  const war = state.wars.find((other) => other.country === country);
+  return war && Math.max(0, war.calmSince + PEACE_CALM_TURNS - state.turn);
 }
 
 /** Whether the player has lost every region. */

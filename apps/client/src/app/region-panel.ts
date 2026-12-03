@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { orderedOut, orderTargets, recruitable } from '@strategist/core';
+import { orderedOut, orderTargets, recruitable, turnsToPeace } from '@strategist/core';
 
 import { GameStore } from './game';
 import { MoveStore } from './move';
@@ -10,9 +10,9 @@ import { SelectionStore } from './selection';
 import { WorldStore } from './world';
 
 /**
- * The selected region and its country, in the player's language; for a region of the player's,
- * its orders and recruitment, the `Move` that gives another order and the `Recruit` that sets the
- * recruitment.
+ * The selected region and its country, in the player's language, with the turns to peace when at
+ * war with the player; for a region of the player's, its orders and recruitment, the `Move` that
+ * gives another order and the `Recruit` that sets the recruitment.
  */
 @Component({
   selector: 'app-region-panel',
@@ -22,10 +22,13 @@ import { WorldStore } from './world';
       <p class="region">{{ details.region }}</p>
       <p class="country">
         <span class="swatch" [style.background]="details.colour"></span>{{ details.country }}
-        @if (details.atWar) {
+        @if (details.turnsToPeace !== undefined) {
           <span class="war">{{ 'panel.atWar' | transloco }}</span>
         }
       </p>
+      @if (details.turnsToPeace; as turns) {
+        <p class="peace">{{ 'panel.turnsToPeace' | transloco: { turns } }}</p>
+      }
       @if (details.population; as people) {
         <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
       }
@@ -129,6 +132,7 @@ import { WorldStore } from './world';
       border-radius: 2px;
       border: 1px solid var(--border);
     }
+    .peace,
     .population,
     .army,
     .ordered-out,
@@ -211,7 +215,7 @@ export class RegionPanel {
       region: region.names[language],
       country: country.names[language],
       colour: country.color,
-      atWar: state?.wars.includes(country.id) === true,
+      turnsToPeace: state && turnsToPeace(state, country.id),
       population: grouped(state?.population[id]),
       army: grouped(state?.army[id]),
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,

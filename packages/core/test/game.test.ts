@@ -9,6 +9,8 @@ import {
   newGame,
   orderedOut,
   orderTargets,
+  PEACE_CALM_TURNS,
+  turnsToPeace,
 } from '../src/index.ts';
 import { france as world, rhine } from './worlds.ts';
 
@@ -142,6 +144,22 @@ describe('isDefeated', () => {
 
     expect(isDefeated(start)).toBe(false);
     expect(isDefeated({ ...start, ownership: { ...start.ownership, bavaria: 'FRA' } })).toBe(true);
+  });
+});
+
+describe('turnsToPeace', () => {
+  const start = newGame(world, 'FRA', 7);
+  const calm = { ...start, wars: [{ country: 'DEU', calmSince: 2 }] };
+
+  it('counts the calm turns a country at war still needs down to 0, and stays there', () => {
+    const counts = [2, 3, 4, 7].map((turn) => turnsToPeace({ ...calm, turn }, 'DEU'));
+
+    expect(PEACE_CALM_TURNS).toBe(2);
+    expect(counts).toEqual([2, 1, 0, 0]);
+  });
+
+  it('gives nothing for a country at peace', () => {
+    expect(turnsToPeace(calm, 'FRA')).toBeUndefined();
   });
 });
 

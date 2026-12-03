@@ -39,7 +39,7 @@ const save = {
   version: SAVE_VERSION,
   turn: 3,
   country: 'FRA',
-  wars: ['DEU'],
+  wars: [{ country: 'DEU', calmSince: 2 }],
   seed: 42,
   countries: { FRA: { treasury: 1_234.5 }, DEU: { treasury: 98_765_432.1 } },
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
@@ -49,6 +49,7 @@ const save = {
   recruits: {},
 };
 const order = save.orders[0];
+const war = (country: string, calmSince: number) => ({ country, calmSince });
 /** The save with France holding `treasury` coins and recruiting `recruits`. */
 const recruiting = (treasury: number, recruits: unknown) => ({
   ...save,
@@ -81,7 +82,7 @@ describe('toSave and fromSave', () => {
 
     const stored: unknown = JSON.parse(JSON.stringify(toSave(state)));
 
-    expect(state.wars).toEqual(['DEU']);
+    expect(state.wars).toEqual([{ country: 'DEU', calmSince: 2 }]);
     expect(fromSave(world, stored)).toEqual(state);
   });
 
@@ -174,9 +175,14 @@ describe('toSave and fromSave', () => {
     ],
     ['no wars', { ...save, wars: undefined }],
     ['wars that are not a list', { ...save, wars: 'DEU' }],
-    ['a war with a country not in the scenario', { ...save, wars: ['ATL'] }],
-    ["a war with the player's own country", { ...save, wars: ['FRA'] }],
-    ['a war listed twice', { ...save, wars: ['DEU', 'DEU'] }],
+    ['a war that is not a record', { ...save, wars: ['DEU'] }],
+    ['a war with a country not in the scenario', { ...save, wars: [war('ATL', 2)] }],
+    ["a war with the player's own country", { ...save, wars: [war('FRA', 2)] }],
+    ['a war listed twice', { ...save, wars: [war('DEU', 2), war('DEU', 3)] }],
+    ['a calm with no start', { ...save, wars: [{ country: 'DEU' }] }],
+    ['a calm begun before any war could start', { ...save, wars: [war('DEU', 1)] }],
+    ['a calm begun after the turn', { ...save, wars: [war('DEU', 4)] }],
+    ['a calm begun within a turn', { ...save, wars: [war('DEU', 2.5)] }],
     ['no countries', { ...save, countries: undefined }],
     ['a missing country', { ...save, countries: { FRA: { treasury: 0 } } }],
     [

@@ -15,7 +15,8 @@
     "recruit": "Набрать",
     "recruiting": "Набор: {{soldiers}}",
     "cancelRecruitment": "Отменить набор",
-    "atWar": "Война"
+    "atWar": "Война",
+    "turnsToPeace": "Ходов до мира: {{turns}}"
   },
   "settings": {
     "title": "Настройки",

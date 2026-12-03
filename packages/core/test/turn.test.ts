@@ -13,7 +13,7 @@ import {
   TURNS_PER_YEAR,
   withRecruits,
 } from '../src/index.ts';
-import type { Battle, CountryId, GameState, RegionId, Turn } from '../src/index.ts';
+import type { Battle, CountryId, GameState, RegionId, Turn, War } from '../src/index.ts';
 import { france as world, rhine } from './worlds.ts';
 
 /** The state a turn of the France world ends in. */
@@ -239,7 +239,10 @@ describe('recruitment in endTurn', () => {
   });
 
   it('brings the recruits in before the battles, while the AI plans from the garrisons as the turn began', () => {
-    const turn = endTurn(setRecruitment({ ...rich, wars: ['DEU'] }, 'normandy', 30_000), world);
+    const turn = endTurn(
+      setRecruitment({ ...rich, wars: [{ country: 'DEU', calmSince: 1 }] }, 'normandy', 30_000),
+      world,
+    );
 
     expect(turn.battles).toEqual<Battle[]>([
       {
@@ -274,7 +277,11 @@ function onTheRhine(
   wars: CountryId[] = [],
 ): GameState {
   const start = newGame(rhine, 'FRA', 7);
-  return { ...start, wars, army: { ...start.army, ...army } };
+  return {
+    ...start,
+    wars: wars.map((country) => ({ country, calmSince: start.turn })),
+    army: { ...start.army, ...army },
+  };
 }
 
 const order = (state: GameState, from: RegionId, to: RegionId, size: number): GameState =>
@@ -287,10 +294,10 @@ const everySeed = (state: GameState): Turn[] =>
 describe('war in endTurn', () => {
   const repelled = order(onTheRhine(), 'alsace', 'baden', 5_000);
 
-  it('starts a war at a battle, a repelled attack too, and keeps it', () => {
+  it('starts a war at a battle, a repelled attack too, calm from the next turn, and keeps it', () => {
     const turn = endTurn(repelled, rhine);
 
-    expect(turn.state.wars).toEqual(['DEU']);
+    expect(turn.state.wars).toEqual<War[]>([{ country: 'DEU', calmSince: 2 }]);
     expect(turn.battles).toEqual<Battle[]>([
       {
         region: 'baden',
@@ -301,7 +308,32 @@ describe('war in endTurn', () => {
         captured: false,
       },
     ]);
-    expect(endTurn(turn.state, rhine).state.wars).toEqual(['DEU']);
+    expect(endTurn(turn.state, rhine).state.wars.map(({ country }) => country)).toEqual(['DEU']);
+  });
+
+  it('starts the calm anew when the country takes a region of the player', () => {
+    const answer = endTurn(endTurn(repelled, rhine).state, rhine);
+
+    expect(answer.battles.filter(({ captured }) => captured)).not.toEqual([]);
+    expect(answer.state.wars).toEqual<War[]>([{ country: 'DEU', calmSince: 3 }]);
+  });
+
+  it('keeps the calm through an attack of its own repelled and a region the player takes', () => {
+    // Baden's 15,000 planned against Alsace's 10,000 meet the 6,000 recruits who join it first;
+    // Lorraine's 9,000 take Saarland's 8,000 and its 900 recruits.
+    const funded = onTheRhine({ lorraine: 9_000 }, ['DEU']);
+    const rich = { ...funded, countries: { ...funded.countries, FRA: { treasury: 6_000_000 } } };
+    const ordered = order(setRecruitment(rich, 'alsace', 6_000), 'lorraine', 'saarland', 9_000);
+
+    const turn = endTurn(ordered, rhine);
+
+    expect(turn.battles.map(({ region, captured }) => [region, captured])).toEqual(
+      expect.arrayContaining([
+        ['alsace', false],
+        ['saarland', true],
+      ]),
+    );
+    expect(turn.state.wars).toEqual<War[]>([{ country: 'DEU', calmSince: 1 }]);
   });
 
   it('leaves a country not at war where it stands', () => {
