@@ -359,6 +359,32 @@ describe('layoutArrows', () => {
     expect(leftOfRoute).toBeGreaterThan(0);
   });
 
+  it('bends an arc between two plates to the right where only that side leaves room for it', () => {
+    // A 40 px plate at the source and a 30 px one at the target: they cut the arc to the left to
+    // 27 px, short of an arc, and leave 32 px of the arc to the right.
+    const target = { x: -60, y: -10 };
+    const [arrow] = layoutArrows(
+      [
+        {
+          from,
+          to: target,
+          fromPlate: plate(0, 0, 40, 19),
+          toPlate: plate(target.x, target.y, 30, 19),
+          opposed: false,
+          ...onLand,
+        },
+      ],
+      [],
+      1,
+    );
+    const points = vertices(arrow?.body ?? []);
+    const leftOfRoute = points.reduce((sum, { x, y }) => sum + x * target.y - y * target.x, 0);
+
+    // An arc, not the pointer through the gap.
+    expect(points.length).toBeGreaterThan(7);
+    expect(leftOfRoute).toBeLessThan(0);
+  });
+
   it('puts the label on a long arc, beside a short one, and nowhere when all is taken', () => {
     const [long] = layoutArrows([request({ label })], [], 1);
     expect(long?.label?.x).toBeGreaterThan(60);

@@ -119,17 +119,16 @@ function layoutArrow(
       );
     return [arcTo(1), arcTo(-1)] as const;
   };
-  // With a plate at one end only, the arc to the left can curl back over that plate.
   const single = ends.length === 1 ? ends[0] : undefined;
   // Opposite orders keep to the left of their own direction, so that they part; a lone one bends
-  // to whichever side crosses fewer other garrisons, the left between equals, unless the left is
-  // lost under the only plate and the right leaves room for an arc.
+  // to whichever side crosses fewer other garrisons, the left between equals, unless the plates
+  // leave the left no room and the right room for an arc.
   const choose = ([leftArc, rightArc]: readonly [Point[], Point[]], unit: number) => {
     const leftCrossings = crossings(leftArc, others, gap);
     const rightCrossings = crossings(rightArc, others, gap);
     if (opposed || leftCrossings < rightCrossings) return leftArc;
     if (rightCrossings < leftCrossings) return rightArc;
-    return single && cramped(leftArc, unit) && !cramped(rightArc, unit) ? rightArc : leftArc;
+    return cramped(leftArc, unit) && !cramped(rightArc, unit) ? rightArc : leftArc;
   };
   /**
    * A loop, full-size, from point to point that bends out over the neighbours: it leaves the plate,
