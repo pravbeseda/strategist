@@ -259,6 +259,31 @@ export function turnsToPeace(
   return war && Math.max(0, war.calmSince + PEACE_CALM_TURNS - state.turn);
 }
 
+/** The player's orders into the regions of `country`. */
+export function ordersAgainst(
+  state: Pick<GameState, 'orders' | 'ownership'>,
+  country: CountryId,
+): Order[] {
+  return state.orders.filter(({ to }) => state.ownership[to] === country);
+}
+
+/**
+ * Ends the war with `country` and drops the player's orders into its regions, which would start it
+ * again; every region stays with whoever holds it. Throws `RangeError` for a country at peace or
+ * one with calm turns to go.
+ */
+export function makePeace(state: GameState, country: CountryId): GameState {
+  if (turnsToPeace(state, country) !== 0) {
+    throw new RangeError(`${country} does not agree to peace with ${state.country}`);
+  }
+  const against = ordersAgainst(state, country);
+  return {
+    ...state,
+    wars: state.wars.filter((war) => war.country !== country),
+    orders: state.orders.filter((order) => !against.includes(order)),
+  };
+}
+
 /** Whether the player has lost every region. */
 export function isDefeated(state: GameState): boolean {
   return !Object.values(state.ownership).includes(state.country);

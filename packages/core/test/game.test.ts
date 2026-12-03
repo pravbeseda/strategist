@@ -6,12 +6,16 @@ import {
   countryTotals,
   giveOrder,
   isDefeated,
+  makePeace,
   newGame,
   orderedOut,
   orderTargets,
+  ordersAgainst,
   PEACE_CALM_TURNS,
+  setRecruitment,
   turnsToPeace,
 } from '../src/index.ts';
+import type { GameState, Order, RegionId } from '../src/index.ts';
 import { france as world, rhine } from './worlds.ts';
 
 describe('newGame', () => {
@@ -160,6 +164,51 @@ describe('turnsToPeace', () => {
 
   it('gives nothing for a country at peace', () => {
     expect(turnsToPeace(calm, 'FRA')).toBeUndefined();
+  });
+});
+
+describe('makePeace', () => {
+  const start = newGame(rhine, 'FRA', 7);
+  const atWar = { ...start, turn: 4, wars: [{ country: 'DEU', calmSince: 2 }] };
+  const give = (state: GameState, from: RegionId, to: RegionId, size: number) =>
+    giveOrder(state, rhine, { from, to, size });
+  const ordered = setRecruitment(
+    give(
+      give(
+        give(give(atWar, 'alsace', 'baden', 4_000), 'alsace', 'lorraine', 1_000),
+        'lorraine',
+        'saarland',
+        2_000,
+      ),
+      'alsace',
+      'basel',
+      3_000,
+    ),
+    'alsace',
+    1_000,
+  );
+
+  it("finds the player's orders into the regions of a country", () => {
+    expect(ordersAgainst(ordered, 'DEU')).toEqual<Order[]>([
+      { from: 'alsace', to: 'baden', size: 4_000 },
+      { from: 'lorraine', to: 'saarland', size: 2_000 },
+    ]);
+  });
+
+  it("ends the war and drops the player's orders into the country's regions, keeping the rest", () => {
+    const peace = makePeace(ordered, 'DEU');
+
+    expect(peace.wars).toEqual([]);
+    expect(peace.orders).toEqual<Order[]>([
+      { from: 'alsace', to: 'lorraine', size: 1_000 },
+      { from: 'alsace', to: 'basel', size: 3_000 },
+    ]);
+    expect(peace.recruits).toEqual(ordered.recruits);
+  });
+
+  it('refuses a country with calm turns to go, or one at peace', () => {
+    expect(() => makePeace({ ...ordered, turn: 3 }, 'DEU')).toThrow(RangeError);
+    expect(() => makePeace(ordered, 'CHE')).toThrow(RangeError);
   });
 });
 

@@ -7,6 +7,7 @@ import {
   giveOrder,
   growthPerTurn,
   isDefeated,
+  makePeace,
   newGame,
   orderTargets,
   setRecruitment,
@@ -385,6 +386,24 @@ describe('war in endTurn', () => {
       ['alsace', 15_000],
     ]);
     expect([turn.state.army.saarland, turn.state.army.baden]).toEqual([4_900, 17_520]);
+  });
+
+  it('leaves a country it has made peace with out of the turn: no attacks, no recruits', () => {
+    // As many Swiss soldiers as Basel's taxes pay for, so that none desert.
+    const peace = makePeace({ ...onTheRhine({ basel: 20_000 }, ['DEU']), turn: 3 }, 'DEU');
+
+    const turn = endTurn(peace, rhine);
+
+    expect(turn.battles).toEqual([]);
+    expect(turn.state.army).toEqual(peace.army);
+  });
+
+  it('starts a new war at an attack after peace, calm from the next turn', () => {
+    const peace = makePeace({ ...onTheRhine({}, ['DEU']), turn: 3 }, 'DEU');
+
+    const turn = endTurn(order(peace, 'alsace', 'baden', 5_000), rhine);
+
+    expect(turn.state.wars).toEqual<War[]>([{ country: 'DEU', calmSince: 4 }]);
   });
 
   it('answers from the turn after, and can take every region of the player', () => {
