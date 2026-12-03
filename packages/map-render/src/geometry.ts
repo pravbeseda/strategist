@@ -127,11 +127,7 @@ export function hitTest(
   point: Point,
   tolerance: number,
 ): RegionId | undefined {
-  const inside = shapes.find(
-    (shape) =>
-      boxContains(shape.bbox, point, 0) &&
-      shape.polygons.some((polygon) => polygonContains(polygon, point)),
-  );
+  const inside = shapes.find((shape) => regionContains(shape, point));
   if (inside) return inside.id;
 
   let nearest: RegionId | undefined;
@@ -145,6 +141,14 @@ export function hitTest(
     }
   }
   return nearest;
+}
+
+/** Whether the point lies inside the region, outside its holes. */
+export function regionContains(shape: RegionShape, point: Point): boolean {
+  return (
+    boxContains(shape.bbox, point, 0) &&
+    shape.polygons.some((polygon) => polygonContains(polygon, point))
+  );
 }
 
 /** Rows across a region's box on which `interiorPoint` looks for room. */
