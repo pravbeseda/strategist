@@ -261,6 +261,7 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(report).toBeHidden();
   await pick(page, 'saxony', isMobile);
   await expect(panel.locator('.war')).toHaveText('At war');
+  await expect(panel.locator('.peace')).toHaveText('Turns to peace: 2');
 
   // Bavaria answers with half its 42,628 against the 13,250 Bohemia has left.
   await nextTurn.click();

@@ -41,7 +41,7 @@ describe('GameStore', () => {
     const stored = {
       turn: 5,
       country: 'FRA',
-      wars: ['DEU'],
+      wars: [{ country: 'DEU', calmSince: 2 }],
       seed: 9,
       countries: { FRA: { treasury: 12_345.6 }, DEU: { treasury: 78.9 } },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },

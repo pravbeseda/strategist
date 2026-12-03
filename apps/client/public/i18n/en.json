@@ -15,7 +15,8 @@
     "recruit": "Recruit",
     "recruiting": "Recruiting: {{soldiers}}",
     "cancelRecruitment": "Cancel the recruitment",
-    "atWar": "At war"
+    "atWar": "At war",
+    "turnsToPeace": "Turns to peace: {{turns}}"
   },
   "settings": {
     "title": "Settings",
