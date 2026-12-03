@@ -56,6 +56,8 @@ const ARROW = {
   labelGap: 8,
 };
 const SAMPLES = 64;
+/** An arc whose head turns further off its shaft, where a plate cuts it on its bend, has no room. */
+const MAX_HEAD_TURN = Math.PI / 6;
 /** Between a plate and the other point an arrow shrinks to this share of its size at most… */
 const MIN_SHRINK = 0.5;
 /** …and to at most this share of its last size each time, so that it gets there. */
@@ -99,8 +101,10 @@ function layoutArrow(
   const gap = ARROW.plateGap * pixel;
   const regions = [fromRegion, toRegion] as const;
 
-  /** `unit` is the map units of one of the arrow's pixels. */
-  const short = (path: readonly Point[], unit: number) => pathLength(path) < ARROW.minArc * unit;
+  /** Whether the arrow has no room on the path: `unit` is the map units of one of its pixels. */
+  const cramped = (path: readonly Point[], unit: number) =>
+    pathLength(path) < ARROW.minArc * unit ||
+    headTurn(path, ARROW.headLength * unit) > MAX_HEAD_TURN;
   /** The arcs bent to the left and to the right of the route, at `unit`, cut at the plates. */
   const arcsAt = (unit: number) => {
     const bend =
@@ -125,7 +129,7 @@ function layoutArrow(
     const rightCrossings = crossings(rightArc, others, gap);
     if (opposed || leftCrossings < rightCrossings) return leftArc;
     if (rightCrossings < leftCrossings) return rightArc;
-    return single && short(leftArc, unit) && !short(rightArc, unit) ? rightArc : leftArc;
+    return single && cramped(leftArc, unit) && !cramped(rightArc, unit) ? rightArc : leftArc;
   };
   /**
    * A loop, full-size, from point to point that bends out over the neighbours: it leaves the plate,
@@ -156,7 +160,7 @@ function layoutArrow(
           ARROW.headLength * pixel,
         );
         const fits =
-          !short(cut, pixel) &&
+          !cramped(cut, pixel) &&
           clearOfItself(cut, ARROW.headWidth * pixel) &&
           !vertices(outline).some((point) => covers(plate, point, 0));
         return fits ? [loop] : [];
@@ -175,7 +179,7 @@ function layoutArrow(
   let path = choose(arcsAt(unit), unit);
   const obstacles = [...others, ...ends, ...labels];
 
-  if (short(path, unit) && ends.length > 0) {
+  if (cramped(path, unit) && ends.length > 0) {
     // The plates leave no room for an arc: a pointer, where the gap between them has room for
     // one, which reaches into the regions where the plates overhang them.
     const shift = opposed ? ARROW.pointerShift * unit : 0;
@@ -216,7 +220,7 @@ function layoutArrow(
     // fits, rather than reach past that point; past half its size it would hardly show, and a
     // loop, full-size, bends out over the neighbours instead.
     const clear = single !== undefined && length > edgeDistance(single.size, u) + gap;
-    while (clear && short(path, unit)) {
+    while (clear && cramped(path, unit)) {
       const smaller = Math.min(pathLength(path) / ARROW.minArc, unit * SHRINK_STEP);
       if (smaller < pixel * MIN_SHRINK) {
         const looped = loopOver(single);
@@ -231,7 +235,7 @@ function layoutArrow(
     }
   }
 
-  if (short(path, unit) && ends.length > 0) {
+  if (cramped(path, unit) && ends.length > 0) {
     // Not even a pointer fits between them: a short arrow, full-size, along the route, at the spot
     // nearest the middle of the route where it starts in its own region, ends in its target's and
     // has no corner on a plate; else where the fewest of its ends stray from their regions, then
@@ -442,33 +446,21 @@ function blockArrow(
   headWidth: number,
   head: number,
 ): number[] {
-  const total = pathLength(path);
-  const headLength = Math.min(head, total / 2);
+  const { segment, base, direction, headLength } = headStart(path, head);
   const halfShaft = Math.min(shaft, headLength * 0.9) / 2;
   const leftSide: Point[] = [];
   const rightSide: Point[] = [];
-  let walked = 0;
-  let base = path[0] ?? { x: 0, y: 0 };
-  for (let i = 0; i + 1 < path.length; i++) {
+  const side = (point: Point, normal: Point) => {
+    leftSide.push(along(point, normal, halfShaft));
+    rightSide.push(along(point, normal, -halfShaft));
+  };
+  for (let i = 0; i <= segment; i++) {
     const a = path[i] ?? base;
     const b = path[i + 1] ?? a;
     const step = distance(a, b);
-    if (step === 0) continue;
-    const normal = { x: -(b.y - a.y) / step, y: (b.x - a.x) / step };
-    leftSide.push(along(a, normal, halfShaft));
-    rightSide.push(along(a, normal, -halfShaft));
-    if (walked + step >= total - headLength) {
-      base = along(
-        a,
-        { x: (b.x - a.x) / step, y: (b.y - a.y) / step },
-        total - headLength - walked,
-      );
-      leftSide.push(along(base, normal, halfShaft));
-      rightSide.push(along(base, normal, -halfShaft));
-      break;
-    }
-    walked += step;
+    if (step > 0) side(a, { x: -(b.y - a.y) / step, y: (b.x - a.x) / step });
   }
+  if (segment >= 0) side(base, { x: -direction.y, y: direction.x });
   const tip = path[path.length - 1] ?? base;
   const chord = distance(base, tip) || 1;
   const normal = { x: -(tip.y - base.y) / chord, y: (tip.x - base.x) / chord };
@@ -480,6 +472,42 @@ function blockArrow(
     along(base, normal, -halfHead),
     ...rightSide.reverse(),
   ]);
+}
+
+/**
+ * Where the head of an arrow along the path starts, `head` long but no longer than half the path:
+ * the segment it starts on, or -1 on a path of no length, and the point and the direction there.
+ */
+function headStart(path: readonly Point[], head: number) {
+  const total = pathLength(path);
+  const headLength = Math.min(head, total / 2);
+  let walked = 0;
+  for (let i = 0; i + 1 < path.length; i++) {
+    const a = path[i] ?? origin;
+    const b = path[i + 1] ?? a;
+    const step = distance(a, b);
+    if (step === 0) continue;
+    const direction = { x: (b.x - a.x) / step, y: (b.y - a.y) / step };
+    if (walked + step >= total - headLength) {
+      return {
+        segment: i,
+        base: along(a, direction, total - headLength - walked),
+        direction,
+        headLength,
+      };
+    }
+    walked += step;
+  }
+  return { segment: -1, base: path[0] ?? origin, direction: { x: 1, y: 0 }, headLength };
+}
+
+/** How far the head of an arrow along the path turns off its shaft, in radians. */
+function headTurn(path: readonly Point[], head: number): number {
+  const { base, direction } = headStart(path, head);
+  const tip = path[path.length - 1] ?? base;
+  const chord = distance(base, tip) || 1;
+  const cos = (direction.x * (tip.x - base.x) + direction.y * (tip.y - base.y)) / chord;
+  return Math.acos(Math.max(-1, Math.min(1, cos)));
 }
 
 function pathLength(path: readonly Point[]): number {

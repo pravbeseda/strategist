@@ -176,6 +176,19 @@ describe('layoutArrows', () => {
       const last = points[points.length - 1] ?? from;
       return Math.hypot(first.x - last.x, first.y - last.y);
     };
+    /** Degrees between the base of the head and the end of the shaft; a pointer has no shaft. */
+    const headTurnOf = (body: readonly number[]) => {
+      const points = vertices(body);
+      const middle = (points.length - 1) / 2;
+      const [shaftLeft, headLeft, , headRight, shaftRight] = points.slice(middle - 2, middle + 3);
+      if (!shaftLeft || !headLeft || !headRight || !shaftRight) return 0;
+      const shaft = { x: shaftRight.x - shaftLeft.x, y: shaftRight.y - shaftLeft.y };
+      const head = { x: headRight.x - headLeft.x, y: headRight.y - headLeft.y };
+      const cos =
+        (shaft.x * head.x + shaft.y * head.y) /
+        (Math.hypot(shaft.x, shaft.y) * Math.hypot(head.x, head.y));
+      return (Math.acos(Math.min(1, cos)) * 180) / Math.PI;
+    };
 
     it.each([
       ['5.5 px past its 3 px margin', { x: 0, y: 18 }],
@@ -238,6 +251,21 @@ describe('layoutArrows', () => {
 
       expect(arrow?.body).not.toHaveLength(6);
       expect(shaftOf(arrow?.body ?? [])).toBeGreaterThanOrEqual(5 - 1e-9);
+    });
+
+    it('turns no head more than 30° off its shaft where the plate cuts the arc on its bend', () => {
+      // Kakheti's order to North Caucasus at 0.1 px/km, the plate North Caucasus's: on its bend
+      // the arc turned the head 53° off the shaft.
+      const target = plate(-16.5, -20.4, 44, 18);
+      for (const opposed of [false, true]) {
+        const [arrow] = layoutArrows(
+          [{ from, to: target.centre, toPlate: target, opposed, ...onLand }],
+          [target],
+          1,
+        );
+
+        expect(headTurnOf(arrow?.body ?? [])).toBeLessThanOrEqual(30);
+      }
     });
 
     it('stands beside the plate, full-size, when the other point lies under it', () => {
