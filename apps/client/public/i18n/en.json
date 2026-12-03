@@ -16,7 +16,8 @@
     "recruiting": "Recruiting: {{soldiers}}",
     "cancelRecruitment": "Cancel the recruitment",
     "atWar": "At war",
-    "turnsToPeace": "Turns to peace: {{turns}}"
+    "turnsToPeace": "Turns to peace: {{turns}}",
+    "makePeace": "Make peace"
   },
   "settings": {
     "title": "Settings",
@@ -61,6 +62,13 @@
     "title": "Start a new game?",
     "text": "The current game will be lost.",
     "confirm": "Start new game",
+    "cancel": "Cancel"
+  },
+  "peace": {
+    "title": "Make peace with {{country}}?",
+    "text": "Each side keeps the regions it holds.",
+    "textCancellingOrders": "Each side keeps the regions it holds. Your orders against this country will be cancelled.",
+    "confirm": "Make peace",
     "cancel": "Cancel"
   },
   "choose": {

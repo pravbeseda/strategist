@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave } from '@strategist/core';
+import type { Order } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -14,6 +15,7 @@ import {
   loadTestWorld,
   MemoryGameStorage,
   playTestGame,
+  stubDialogs,
   TEST_DEVICE,
   TEST_SEED,
   TEST_TRANSLOCO,
@@ -29,6 +31,33 @@ async function render() {
   const fixture = TestBed.createComponent(RegionPanel);
   await fixture.whenStable();
   return fixture;
+}
+
+/**
+ * The panel over Bavaria in a stored game of France with `orders`, at war with Germany, which
+ * agrees to peace this turn.
+ */
+async function renderPeace(orders: Order[] = []) {
+  stubDialogs();
+  TestBed.configureTestingModule({
+    imports: [RegionPanel, TEST_TRANSLOCO],
+    providers: TEST_DEVICE,
+  });
+  const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+  TestBed.inject(MemoryGameStorage).saved = toSave({
+    ...start,
+    turn: 4,
+    wars: [{ country: 'DEU', calmSince: 2 }],
+    orders,
+  });
+  await loadTestWorld();
+  const fixture = TestBed.createComponent(RegionPanel);
+  const element = fixture.nativeElement as HTMLElement;
+  TestBed.inject(SelectionStore).pick('bavaria');
+  await fixture.whenStable();
+  const dialog = () => element.querySelector<HTMLDialogElement>('app-confirm-dialog dialog');
+  const makePeace = () => element.querySelector<HTMLButtonElement>('.make-peace');
+  return { fixture, element, dialog, makePeace };
 }
 
 const grouped = (language: string, people: number) =>
@@ -257,5 +286,70 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
     expect(text('.war')).toBe('Война');
     expect(text('.peace')).toBe('Ходов до мира: 2');
+  });
+
+  it('offers peace in place of the turns to peace once the country agrees', async () => {
+    const { element, makePeace } = await renderPeace();
+
+    expect(element.querySelector('.war')?.textContent.trim()).toBe(en.panel.atWar);
+    expect(element.querySelector('.peace')).toBeNull();
+    expect(makePeace()?.textContent.trim()).toBe(en.panel.makePeace);
+  });
+
+  it('asks before making peace, naming the country, and warns of the orders it cancels', async () => {
+    const { fixture, dialog, makePeace } = await renderPeace();
+    makePeace()?.click();
+    await fixture.whenStable();
+
+    expect(dialog()?.open).toBe(true);
+    expect(dialog()?.querySelector('h2')?.textContent.trim()).toBe('Make peace with Germany?');
+    expect(dialog()?.querySelector('p')?.textContent.trim()).toBe(en.peace.text);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(dialog()?.querySelector('h2')?.textContent.trim()).toBe('Заключить мир: Германия?');
+  });
+
+  it('warns of the cancelled orders only when there are some', async () => {
+    const { fixture, dialog, makePeace } = await renderPeace([
+      { from: 'normandy', to: 'bavaria', size: 100 },
+    ]);
+    makePeace()?.click();
+    await fixture.whenStable();
+
+    expect(dialog()?.querySelector('p')?.textContent.trim()).toBe(en.peace.textCancellingOrders);
+  });
+
+  it('makes peace once confirmed, dropping the orders against the country', async () => {
+    const { fixture, element, dialog, makePeace } = await renderPeace([
+      { from: 'normandy', to: 'bavaria', size: 100 },
+      { from: 'normandy', to: 'brittany', size: 200 },
+    ]);
+    const game = TestBed.inject(GameStore);
+    makePeace()?.click();
+    await fixture.whenStable();
+
+    dialog()?.querySelector<HTMLButtonElement>('.confirm')?.click();
+    await fixture.whenStable();
+
+    expect(game.state()?.wars).toEqual([]);
+    expect(game.state()?.orders).toEqual<Order[]>([
+      { from: 'normandy', to: 'brittany', size: 200 },
+    ]);
+    expect(element.querySelector('.war')).toBeNull();
+    expect(makePeace()).toBeNull();
+  });
+
+  it('keeps the war when the question is cancelled', async () => {
+    const { fixture, dialog, makePeace } = await renderPeace();
+    makePeace()?.click();
+    await fixture.whenStable();
+
+    dialog()?.querySelector<HTMLButtonElement>('button:not(.confirm)')?.click();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(GameStore).state()?.wars).toEqual([{ country: 'DEU', calmSince: 2 }]);
+    expect(makePeace()).not.toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import {
   fromSave,
   giveOrder,
   isDefeated,
+  makePeace,
   newGame,
   setRecruitment,
   toSave,
@@ -121,6 +122,12 @@ export class GameStore {
   recruit(region: RegionId, size: number): void {
     const state = this.game();
     if (state) this.play(setRecruitment(state, region, size));
+  }
+
+  /** Makes peace with `country`, which `turnsToPeace` must give 0. */
+  makePeace(country: CountryId): void {
+    const state = this.game();
+    if (state) this.play(makePeace(state, country));
   }
 
   /**

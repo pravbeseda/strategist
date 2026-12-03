@@ -1,7 +1,14 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { orderedOut, orderTargets, recruitable, turnsToPeace } from '@strategist/core';
+import {
+  orderedOut,
+  ordersAgainst,
+  orderTargets,
+  recruitable,
+  turnsToPeace,
+} from '@strategist/core';
 
+import { ConfirmDialog } from './confirm-dialog';
 import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
@@ -11,12 +18,13 @@ import { WorldStore } from './world';
 
 /**
  * The selected region and its country, in the player's language, with the turns to peace when at
- * war with the player; for a region of the player's, its orders and recruitment, the `Move` that
- * gives another order and the `Recruit` that sets the recruitment.
+ * war with the player, and at 0 the `Make peace` that asks to end the war; for a region of the
+ * player's, its orders and recruitment, the `Move` that gives another order and the `Recruit` that
+ * sets the recruitment.
  */
 @Component({
   selector: 'app-region-panel',
-  imports: [TranslocoPipe],
+  imports: [ConfirmDialog, TranslocoPipe],
   template: `
     @if (details(); as details) {
       <p class="region">{{ details.region }}</p>
@@ -86,6 +94,21 @@ import { WorldStore } from './world';
             </button>
           }
         </div>
+      }
+      @if (details.turnsToPeace === 0) {
+        <button type="button" class="action make-peace" (click)="peace.open()">
+          {{ 'panel.makePeace' | transloco }}
+        </button>
+        <app-confirm-dialog
+          #peace
+          [title]="'peace.title' | transloco: { country: details.country }"
+          [message]="
+            (details.cancelsOrders ? 'peace.textCancellingOrders' : 'peace.text') | transloco
+          "
+          [confirmLabel]="'peace.confirm' | transloco"
+          [cancelLabel]="'peace.cancel' | transloco"
+          (confirmed)="game.makePeace(details.owner)"
+        />
       }
     } @else if (!selection.picked()) {
       <p class="hint">{{ 'panel.hint' | transloco }}</p>
@@ -170,7 +193,8 @@ import { WorldStore } from './world';
       min-height: 40px;
       padding: 0 14px;
     }
-    .move {
+    .move,
+    .make-peace {
       border-color: transparent;
       background: var(--accent);
       color: var(--on-accent);
@@ -214,8 +238,10 @@ export class RegionPanel {
       id,
       region: region.names[language],
       country: country.names[language],
+      owner: country.id,
       colour: country.color,
       turnsToPeace: state && turnsToPeace(state, country.id),
+      cancelsOrders: state !== undefined && ordersAgainst(state, country.id).length > 0,
       population: grouped(state?.population[id]),
       army: grouped(state?.army[id]),
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,
