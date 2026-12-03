@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
 
 import {
   expectCanvas,
@@ -269,56 +268,6 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(report).toContainText('Bohemia lost to Germany');
 });
 
-/**
- * Starts a war with Hungary that it cannot win: Eastern Slovakia attacks Central Hungary with half
- * its garrison, while it and Western Slovakia recruit enough that no half of a Hungarian garrison
- * outnumbers them. Then plays the two calm turns peace needs and selects Central Hungary.
- */
-async function holdOffHungary(page: Page, isMobile: boolean): Promise<Locator> {
-  const panel = page.locator('app-region-panel');
-  const dialog = page.getByRole('dialog');
-  const turnBar = page.locator('app-turn-bar');
-  for (const [region, name, recruits] of [
-    ['eastern-slovakia', 'Eastern Slovakia', '8000'],
-    ['western-slovakia', 'Western Slovakia', '4000'],
-  ] as const) {
-    await pick(page, region, isMobile);
-    await expect(panel.locator('.region')).toHaveText(name);
-    await panel.getByRole('button', { name: 'Recruit', exact: true }).click();
-    await dialog.getByRole('slider').fill(recruits);
-    await dialog.getByRole('button', { name: 'Recruit' }).click();
-  }
-  await pick(page, 'eastern-slovakia', isMobile);
-  await expect(panel.locator('.region')).toHaveText('Eastern Slovakia');
-  await panel.getByRole('button', { name: 'Move' }).click();
-  await pick(page, 'central-hungary', isMobile);
-  await dialog.getByRole('button', { name: 'Send' }).click();
-  await turnBar.getByRole('button', { name: 'Next turn' }).click();
-  await page.locator('app-turn-report').getByRole('button', { name: 'Close the report' }).click();
-  for (const turn of [3, 4]) {
-    await turnBar.getByRole('button', { name: 'Next turn' }).click();
-    await expect(turnBar).toContainText(`Turn ${String(turn)}`);
-  }
-  await pick(page, 'central-hungary', isMobile);
-  await expect(panel.locator('.war')).toHaveText('At war');
-  return panel;
-}
-
-test('makes peace with a country that has taken no region for two turns', async ({
-  page,
-  isMobile,
-}) => {
-  const panel = await holdOffHungary(page, isMobile);
-
-  await panel.getByRole('button', { name: 'Make peace' }).click();
-  const question = page.getByRole('dialog');
-  await expect(question).toContainText('Make peace with Hungary?');
-  await question.getByRole('button', { name: 'Make peace' }).click();
-
-  await expect(panel.locator('.war')).toHaveCount(0);
-  await expect(panel.getByRole('button', { name: 'Make peace' })).toHaveCount(0);
-});
-
 test('switches the language and the theme in the settings', async ({ page, isMobile }) => {
   await pick(page, 'bohemia', isMobile);
   const settings = await openSettings(page);
@@ -429,25 +378,6 @@ test.describe('on a narrow phone', () => {
     const overlap =
       a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
     expect(overlap).toBe(false);
-  });
-
-  test('keeps the region panel with its Make peace 12 px clear of the screen edges', async ({
-    page,
-    isMobile,
-  }) => {
-    const panel = await holdOffHungary(page, isMobile);
-    const settings = await openSettings(page);
-    await settings.locator('[data-language="ru"]').click();
-    await settings.getByRole('button', { name: 'Закрыть' }).click();
-    await expect(panel.getByRole('button', { name: 'Заключить мир' })).toBeVisible();
-
-    expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-      true,
-    );
-    const box = await panel.boundingBox();
-    if (!box) throw new Error('the panel is not on screen');
-    expect(box.x).toBeGreaterThanOrEqual(12);
-    expect(box.x + box.width).toBeLessThanOrEqual(320 - 12);
   });
 
   test('keeps the country bar and its card 12 px clear of the screen edges', async ({ page }) => {

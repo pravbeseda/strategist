@@ -296,7 +296,7 @@ describe('RegionPanel', () => {
     expect(makePeace()?.textContent.trim()).toBe(en.panel.makePeace);
   });
 
-  it('asks before making peace, naming the country, and warns of the orders it cancels', async () => {
+  it('asks before making peace, naming the country and saying each side keeps its regions', async () => {
     const { fixture, dialog, makePeace } = await renderPeace();
     makePeace()?.click();
     await fixture.whenStable();
