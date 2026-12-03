@@ -1,6 +1,6 @@
 import { aiOrders, aiRecruits } from './ai.ts';
 import { budget, SOLDIER_UPKEEP, withRecruits } from './game.ts';
-import type { CountryState, GameState, Order } from './game.ts';
+import type { CountryState, GameState, Order, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { shuffle } from './random.ts';
 
@@ -50,28 +50,30 @@ interface CountryOrder extends Order {
  * than it was given. It goes to its target as it stands by then: into a region of its own country
  * it joins the garrison; into another it fights, each side losing as many soldiers as the smaller
  * one has, and captures the region if any of the detachment are left. A battle with the player
- * starts a war; countries at war fight only the player. The recruits of the player and of every
- * country at war, which the AI plans from the state as the turn began, join their garrisons before
- * the queues run, so they defend but march from the next turn. Once the battles are over,
- * every country adds to its treasury the income `budget` gives for the regions it holds. A treasury
- * this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people of their
- * regions before the people grow.
+ * starts a war; countries at war fight only the player. A war's calm begins with the next turn, and
+ * begins anew whenever its country takes a region of the player's. The recruits of the player and
+ * of every country at war, which the AI plans from the state as the turn began, join their
+ * garrisons before the queues run, so they defend but march from the next turn. Once the battles
+ * are over, every country adds to its treasury the income `budget` gives for the regions it holds.
+ * A treasury this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people
+ * of their regions before the people grow.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const queues = [
     state.orders.map((order) => ({ ...order, country: state.country })),
-    ...[...state.wars]
+    ...state.wars
+      .map(({ country }) => country)
       .sort()
       .map((country) => aiOrders(state, world, country).map((order) => ({ ...order, country }))),
   ];
   const recruits = state.wars.reduce(
-    (all, country) => ({ ...all, ...aiRecruits(state, world, country) }),
+    (all, { country }) => ({ ...all, ...aiRecruits(state, world, country) }),
     state.recruits,
   );
   const recruited = withRecruits(state, recruits);
   const army = { ...recruited.army };
   const ownership = { ...state.ownership };
-  const wars = [...state.wars];
+  const wars = new Map<CountryId, War>(state.wars.map((war) => [war.country, war]));
   const battles: Battle[] = [];
   // Whoever took or retook a region this turn did not start it there, so it sends no more orders.
   const changedHands = new Set<RegionId>();
@@ -89,7 +91,8 @@ export function endTurn(state: GameState, world: World): Turn {
       return;
     }
     army[to] = Math.abs(size - garrison);
-    if (size > garrison) {
+    const captured = size > garrison;
+    if (captured) {
       ownership[to] = country;
       changedHands.add(to);
     }
@@ -99,10 +102,12 @@ export function endTurn(state: GameState, world: World): Turn {
       defender: holder,
       attackers: size,
       defenders: garrison,
-      captured: size > garrison,
+      captured,
     });
     const enemy = country === state.country ? holder : country;
-    if (!wars.includes(enemy)) wars.push(enemy);
+    if (!wars.has(enemy) || (captured && enemy === country)) {
+      wars.set(enemy, { country: enemy, calmSince: state.turn + 1 });
+    }
   };
 
   let seed = state.seed;
@@ -134,7 +139,7 @@ export function endTurn(state: GameState, world: World): Turn {
     state: {
       ...state,
       turn: state.turn + 1,
-      wars,
+      wars: [...wars.values()],
       seed,
       countries,
       ownership,
