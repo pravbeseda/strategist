@@ -265,7 +265,7 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(panel.locator('.peace')).toHaveText('Turns to peace: 2');
 
   // Half of Bavaria's 42,628 falls short of twice the 13,250 Bohemia has left, so the second turn
-  // is quiet; grown by recruits and soldiers from behind, Bavaria takes Bohemia in the third.
+  // is quiet; in the third, grown by recruits and soldiers from behind, Germany takes it.
   await nextTurn.click();
   await expect(panel.locator('.peace')).toHaveText('Turns to peace: 1');
   await expect(report).toBeHidden();
