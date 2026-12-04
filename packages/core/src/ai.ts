@@ -1,6 +1,8 @@
-import { DEFENCE_FACTOR, RECRUIT_PRICE, recruitLimit } from './game.ts';
+import { DEFENCE_FACTOR, RECRUIT_PRICE, recruitLimit, WAR_CHANCE } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
+import { draw } from './random.ts';
+import type { Seed } from './random.ts';
 
 /**
  * The orders of `country`, at war with the player, planned from the garrisons as they stand. Each
@@ -78,6 +80,28 @@ export function aiRecruits(
     if (size > 0) recruits[region] = size;
   }
   return recruits;
+}
+
+/**
+ * The countries at peace with the player that declare war on it as `state` stands, in the order of
+ * their ids, and the seed after their draws: each whose `aiOrders` would attack a region of the
+ * player's draws a number from the seed, and declares when it falls below `WAR_CHANCE`.
+ */
+export function aiDeclarations(
+  state: GameState,
+  world: World,
+): { countries: CountryId[]; seed: Seed } {
+  const countries: CountryId[] = [];
+  let seed = state.seed;
+  for (const country of [...world.countries.keys()].sort()) {
+    if (country === state.country || state.wars.some((war) => war.country === country)) continue;
+    const orders = aiOrders(state, world, country);
+    if (!orders.some(({ to }) => state.ownership[to] === state.country)) continue;
+    const drawn = draw(seed);
+    seed = drawn.seed;
+    if (drawn.value < WAR_CHANCE) countries.push(country);
+  }
+  return { countries, seed };
 }
 
 /** Whether `region` borders a region of the player's. */

@@ -1,4 +1,4 @@
-import { aiOrders, aiRecruits } from './ai.ts';
+import { aiDeclarations, aiOrders, aiRecruits } from './ai.ts';
 import { budget, DEFENCE_FACTOR, SOLDIER_UPKEEP, withRecruits } from './game.ts';
 import type { CountryState, GameState, Order, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -37,6 +37,8 @@ export interface Battle {
 export interface Turn {
   readonly state: GameState;
   readonly battles: readonly Battle[];
+  /** The countries that declared war on the player at the end of the turn, in the order of ids. */
+  readonly declarations: readonly CountryId[];
   /** The player's soldiers who deserted unpaid at the end of the turn. */
   readonly deserters: number;
 }
@@ -60,7 +62,8 @@ interface CountryOrder extends Order {
  * their garrisons before the queues run, so they defend but march from the next turn. Once the
  * battles are over, every country adds to its treasury the income `budget` gives for the regions it
  * holds. A treasury this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the
- * people of their regions before the people grow.
+ * people of their regions before the people grow. Last, the countries at peace that
+ * `aiDeclarations` picks from the state the turn ended in declare war, calm from the next turn.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const queues = [
@@ -143,22 +146,32 @@ export function endTurn(state: GameState, world: World): Turn {
     desert(regions, deserters, army, population);
   }
 
+  const ended: GameState = {
+    ...state,
+    turn: state.turn + 1,
+    wars: [...wars.values()],
+    seed,
+    countries,
+    ownership,
+    population: Object.fromEntries(
+      Object.entries(population).map(([region, people]) => [region, people * TURN_GROWTH]),
+    ),
+    army,
+    orders: [],
+    recruits: {},
+  };
+  const declared = aiDeclarations(ended, world);
   return {
     state: {
-      ...state,
-      turn: state.turn + 1,
-      wars: [...wars.values()],
-      seed,
-      countries,
-      ownership,
-      population: Object.fromEntries(
-        Object.entries(population).map(([region, people]) => [region, people * TURN_GROWTH]),
-      ),
-      army,
-      orders: [],
-      recruits: {},
+      ...ended,
+      wars: [
+        ...ended.wars,
+        ...declared.countries.map((country) => ({ country, calmSince: ended.turn })),
+      ],
+      seed: declared.seed,
     },
     battles,
+    declarations: declared.countries,
     deserters: unpaid.find(([country]) => country === state.country)?.[1] ?? 0,
   };
 }

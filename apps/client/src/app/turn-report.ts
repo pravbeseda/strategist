@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import type { CountryId } from '@strategist/core';
 
 import { GameStore } from './game';
 import type { Report } from './game';
@@ -14,8 +15,9 @@ interface Line {
 }
 
 /**
- * What the turn just ended tells the player, over the map: the battles they fought, each with both
- * sides and how many of the player's soldiers survived it, then how many deserted unpaid.
+ * What the turn just ended tells the player, over the map: the wars declared on them, the battles
+ * they fought, each with both sides and how many of the player's soldiers survived it, then how
+ * many deserted unpaid.
  */
 @Component({
   selector: 'app-turn-report',
@@ -86,7 +88,7 @@ export class TurnReport {
   readonly report = input.required<Report | undefined>();
   readonly closed = output();
 
-  /** Each battle, then the deserters, from the player's side. */
+  /** Each declaration of war, each battle, then the deserters, from the player's side. */
   protected readonly lines = computed((): Line[] => {
     const report = this.report();
     if (!report) return [];
@@ -94,6 +96,12 @@ export class TurnReport {
     const player = this.game.state()?.country;
     const language = this.preferences.language();
     const grouped = new Intl.NumberFormat(language);
+    const countryName = (country: CountryId) =>
+      world?.countries.get(country)?.names[language] ?? country;
+    const declarations = report.declarations.map((country) => ({
+      key: 'report.declared',
+      params: { country: countryName(country) },
+    }));
     const battles = report.battles.map((battle) => {
       const region = world?.regions.get(battle.region)?.names[language] ?? battle.region;
       const attacked = battle.attacker === player;
@@ -106,15 +114,13 @@ export class TurnReport {
         const key = battle.captured ? 'report.captured' : 'report.repelled';
         return { key, params: { region }, sides };
       }
-      const country = world?.countries.get(battle.attacker)?.names[language] ?? battle.attacker;
       const key = battle.captured ? 'report.lost' : 'report.held';
-      return { key, params: { region, country }, sides };
+      return { key, params: { region, country: countryName(battle.attacker) }, sides };
     });
-    return report.deserters > 0
-      ? [
-          ...battles,
-          { key: 'report.deserted', params: { soldiers: grouped.format(report.deserters) } },
-        ]
-      : battles;
+    const deserters =
+      report.deserters > 0
+        ? [{ key: 'report.deserted', params: { soldiers: grouped.format(report.deserters) } }]
+        : [];
+    return [...declarations, ...battles, ...deserters];
   });
 }

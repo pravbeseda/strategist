@@ -32,7 +32,7 @@ export interface GameState {
   readonly country: CountryId;
   /** The wars with the player, whose countries act; the rest stand still. */
   readonly wars: readonly War[];
-  /** Decides the order within each slice of the queues. */
+  /** Decides the order within each slice of the queues and the AI's declarations of war. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */
   readonly countries: Readonly<Record<CountryId, CountryState>>;
@@ -249,6 +249,9 @@ export function withRecruits(
 
 /** The attackers a defender is worth: a region falls to more than this many times its garrison. */
 export const DEFENCE_FACTOR = 2;
+
+/** The chance a turn gives a country at peace that finds a target to declare war on the player. */
+export const WAR_CHANCE = 0.2;
 
 /** The turns a country at war must take no region of the player's before it agrees to peace. */
 export const PEACE_CALM_TURNS = 2;

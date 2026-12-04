@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { aiOrders, aiRecruits, giveOrder, newGame } from '../src/index.ts';
+import { WAR_CHANCE } from '../src/game.ts';
+import { aiDeclarations, aiOrders, aiRecruits, giveOrder, newGame } from '../src/index.ts';
 import type { GameState, RegionId } from '../src/index.ts';
+import { draw } from '../src/random.ts';
 import { depth, rhine } from './worlds.ts';
 
 /** France on the Rhine at war with Germany, with `army` changed. */
@@ -118,5 +120,53 @@ describe('aiRecruits', () => {
 
     expect(aiRecruits(swiss, rhine, 'CHE')).toEqual({ basel: 2_000 });
     expect(aiRecruits(cutOff, rhine, 'CHE')).toEqual({});
+  });
+});
+
+describe('aiDeclarations', () => {
+  /** France on the Rhine at peace, with `army` changed. */
+  const atPeace = (army: Readonly<Record<RegionId, number>>): GameState => {
+    const start = newGame(rhine, 'FRA', 7);
+    return { ...start, army: { ...start.army, ...army } };
+  };
+  /** Half of Saarland's 8,000 outnumbers Lorraine's 1,000 twice over. */
+  const open = atPeace({ lorraine: 1_000 });
+  const seeds = Array.from({ length: 64 }, (_, seed) => seed);
+
+  it('declares war from a country at peace whose attacks find a target, when its draw falls below WAR_CHANCE', () => {
+    for (const seed of seeds) {
+      const drawn = draw(seed);
+      expect(aiDeclarations({ ...open, seed }, rhine)).toEqual({
+        countries: drawn.value < WAR_CHANCE ? ['DEU'] : [],
+        seed: drawn.seed,
+      });
+    }
+    const declared = seeds.map((seed) => aiDeclarations({ ...open, seed }, rhine).countries);
+    expect(declared).toContainEqual(['DEU']);
+    expect(declared).toContainEqual([]);
+  });
+
+  it('draws nothing for a country whose attacks find no target, or one at war', () => {
+    const atWar = { ...open, wars: [{ country: 'DEU', calmSince: 1 }] };
+
+    expect(aiDeclarations(atPeace({}), rhine)).toEqual({ countries: [], seed: 7 });
+    expect(aiDeclarations(atWar, rhine)).toEqual({ countries: [], seed: 7 });
+  });
+
+  it('draws for each country with a target in the order of their ids', () => {
+    // Half of Basel's 24,000 and of Baden's 30,000 both outnumber Alsace's 5,000 twice over.
+    const exposed = atPeace({ alsace: 5_000 });
+
+    for (const seed of seeds) {
+      const swiss = draw(seed);
+      const german = draw(swiss.seed);
+      expect(aiDeclarations({ ...exposed, seed }, rhine)).toEqual({
+        countries: [
+          ...(swiss.value < WAR_CHANCE ? ['CHE'] : []),
+          ...(german.value < WAR_CHANCE ? ['DEU'] : []),
+        ],
+        seed: german.seed,
+      });
+    }
   });
 });

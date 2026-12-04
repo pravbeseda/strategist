@@ -29,7 +29,7 @@ export const DRAW_SEED = new InjectionToken<() => Seed>('draw seed', {
   factory: () => () => Math.floor(Math.random() * 2 ** 32),
 });
 
-/** What a turn tells the player: the battles fought and the soldiers who deserted. */
+/** What a turn tells the player: the wars declared, the battles fought, the soldiers deserted. */
 export type Report = Omit<Turn, 'state'>;
 
 /**
@@ -98,7 +98,9 @@ export class GameStore {
     if (!state || !loaded) return;
     const { state: next, ...report } = endTurn(state, loaded.world);
     this.play(next);
-    this.lastReport.set(report.battles.length > 0 || report.deserters > 0 ? report : undefined);
+    const told =
+      report.declarations.length > 0 || report.battles.length > 0 || report.deserters > 0;
+    this.lastReport.set(told ? report : undefined);
   }
 
   closeReport(): void {

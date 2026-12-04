@@ -1,4 +1,4 @@
-export { aiOrders, aiRecruits } from './ai.ts';
+export { aiDeclarations, aiOrders, aiRecruits } from './ai.ts';
 export {
   availableSoldiers,
   budget,

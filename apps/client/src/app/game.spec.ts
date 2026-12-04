@@ -155,6 +155,7 @@ describe('GameStore', () => {
           captured: false,
         },
       ],
+      declarations: [],
       deserters: 0,
     });
     game.closeReport();
@@ -174,17 +175,29 @@ describe('GameStore', () => {
       toSave({
         ...fresh,
         countries: { ...fresh.countries, FRA: { treasury: 0 } },
-        army: { ...fresh.army, brittany: 1_000_000 },
+        // On the border, so that what desertion leaves there still gives Germany no target.
+        army: { ...fresh.army, normandy: 1_000_000 },
       }),
     );
 
-    // 6,700,000 coins of taxes against 10,132,000 of upkeep: 343,200 soldiers go unpaid.
+    // 6,700,000 coins of taxes against 10,136,000 of upkeep: 343,600 soldiers go unpaid.
     game.endTurn();
-    expect(game.report()).toEqual({ battles: [], deserters: 343_200 });
+    expect(game.report()).toEqual({ battles: [], declarations: [], deserters: 343_600 });
 
     game.closeReport();
     game.endTurn();
     expect(game.report()).toBeUndefined();
+  });
+
+  it('reports a declaration of war on a turn without battles', async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    // Half of Bavaria's 52,400 outnumbers Normandy's 1,000 twice over, and seed 7 draws a war.
+    const { game } = await start(
+      toSave({ ...fresh, seed: 7, army: { ...fresh.army, normandy: 1_000 } }),
+    );
+
+    game.endTurn();
+    expect(game.report()).toEqual({ battles: [], declarations: ['DEU'], deserters: 0 });
   });
 
   it('knows when the player has lost every region', async () => {
