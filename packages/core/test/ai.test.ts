@@ -11,32 +11,33 @@ function atWar(army: Readonly<Record<RegionId, number>> = {}): GameState {
 }
 
 describe('aiOrders', () => {
-  it('sends half of each border garrison at a region of the player it outnumbers', () => {
-    expect(aiOrders(atWar(), rhine, 'DEU')).toEqual([
-      { from: 'saarland', to: 'lorraine', size: 4_000 },
-      { from: 'baden', to: 'alsace', size: 15_000 },
+  it('sends half of each border garrison at a region of the player it outnumbers twice over', () => {
+    expect(aiOrders(atWar({ saarland: 14_000, baden: 50_000 }), rhine, 'DEU')).toEqual([
+      { from: 'saarland', to: 'lorraine', size: 7_000 },
+      { from: 'baden', to: 'alsace', size: 25_000 },
     ]);
   });
 
-  it('picks the weakest of the regions half the garrison outnumbers', () => {
-    expect(aiOrders(atWar({ alsace: 2_000, baden: 0 }), rhine, 'DEU')).toEqual([
-      { from: 'saarland', to: 'alsace', size: 4_000 },
+  it('picks the weakest of the regions half the garrison outnumbers twice over', () => {
+    expect(aiOrders(atWar({ saarland: 20_000, alsace: 2_000, baden: 0 }), rhine, 'DEU')).toEqual([
+      { from: 'saarland', to: 'alsace', size: 10_000 },
     ]);
   });
 
-  it('stays where half the garrison outnumbers no region of the player', () => {
-    expect(aiOrders(atWar({ saarland: 6_000, baden: 20_000 }), rhine, 'DEU')).toEqual([]);
+  it('stays where half the garrison outnumbers no region of the player twice over', () => {
+    expect(aiOrders(atWar(), rhine, 'DEU')).toEqual([]);
+    expect(aiOrders(atWar({ saarland: 12_000 }), rhine, 'DEU')).toEqual([]);
   });
 
   it('rounds half up', () => {
-    expect(aiOrders(atWar({ saarland: 7, lorraine: 3, baden: 0 }), rhine, 'DEU')).toEqual([
-      { from: 'saarland', to: 'lorraine', size: 4 },
+    expect(aiOrders(atWar({ saarland: 5, lorraine: 1, baden: 0 }), rhine, 'DEU')).toEqual([
+      { from: 'saarland', to: 'lorraine', size: 3 },
     ]);
   });
 
   it('leaves the regions of other countries alone', () => {
-    expect(aiOrders(atWar({ saarland: 0, basel: 0 }), rhine, 'DEU')).toEqual([
-      { from: 'baden', to: 'alsace', size: 15_000 },
+    expect(aiOrders(atWar({ saarland: 0, basel: 0, baden: 50_000 }), rhine, 'DEU')).toEqual([
+      { from: 'baden', to: 'alsace', size: 25_000 },
     ]);
   });
 
@@ -56,8 +57,8 @@ describe('aiOrders behind the front', () => {
   const atWar: GameState = { ...start, wars: [{ country: 'DEU', calmSince: 1 }] };
 
   it('brings half of each garrison behind the front a step nearer to it, after the attacks', () => {
-    expect(aiOrders(atWar, depth, 'DEU')).toEqual([
-      { from: 'baden', to: 'alsace', size: 15_000 },
+    expect(aiOrders({ ...atWar, army: { ...atWar.army, baden: 50_000 } }, depth, 'DEU')).toEqual([
+      { from: 'baden', to: 'alsace', size: 25_000 },
       { from: 'palatinate', to: 'baden', size: 500 },
       { from: 'swabia', to: 'baden', size: 2 },
       { from: 'franconia', to: 'palatinate', size: 4 },

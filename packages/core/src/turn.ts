@@ -1,5 +1,5 @@
 import { aiOrders, aiRecruits } from './ai.ts';
-import { budget, SOLDIER_UPKEEP, withRecruits } from './game.ts';
+import { budget, DEFENCE_FACTOR, SOLDIER_UPKEEP, withRecruits } from './game.ts';
 import type { CountryState, GameState, Order, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { shuffle } from './random.ts';
@@ -26,6 +26,9 @@ export interface Battle {
   /** The soldiers of each side as the battle began. */
   readonly attackers: number;
   readonly defenders: number;
+  /** The soldiers of each side after the battle: the winner's only, or none after a tie. */
+  readonly attackersLeft: number;
+  readonly defendersLeft: number;
   /** Whether the attacker took the region. */
   readonly captured: boolean;
 }
@@ -48,15 +51,16 @@ interface CountryOrder extends Order {
  * then the second, and so on. An order is skipped once its region has changed hands during the
  * turn, even when won back, and takes what is left of the garrison when fewer soldiers stand there
  * than it was given. It goes to its target as it stands by then: into a region of its own country
- * it joins the garrison; into another it fights, each side losing as many soldiers as the smaller
- * one has, and captures the region if any of the detachment are left. A battle with the player
- * starts a war; countries at war fight only the player. A war's calm begins with the next turn, and
- * begins anew whenever its country takes a region of the player's. The recruits of the player and
- * of every country at war, which the AI plans from the state as the turn began, join their
- * garrisons before the queues run, so they defend but march from the next turn. Once the battles
- * are over, every country adds to its treasury the income `budget` gives for the regions it holds.
- * A treasury this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people
- * of their regions before the people grow.
+ * it joins the garrison; into another it fights, each defender worth `DEFENCE_FACTOR` attackers: a
+ * detachment above that many times the garrison captures the region with what is left over, and a
+ * smaller one falls, taking a defender for every `DEFENCE_FACTOR` attackers. A battle with the
+ * player starts a war; countries at war fight only the player. A war's calm begins with the next
+ * turn, and begins anew whenever its country takes a region of the player's. The recruits of the
+ * player and of every country at war, which the AI plans from the state as the turn began, join
+ * their garrisons before the queues run, so they defend but march from the next turn. Once the
+ * battles are over, every country adds to its treasury the income `budget` gives for the regions it
+ * holds. A treasury this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the
+ * people of their regions before the people grow.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const queues = [
@@ -90,8 +94,10 @@ export function endTurn(state: GameState, world: World): Turn {
       army[to] = garrison + size;
       return;
     }
-    army[to] = Math.abs(size - garrison);
-    const captured = size > garrison;
+    const captured = size > garrison * DEFENCE_FACTOR;
+    const attackersLeft = captured ? size - garrison * DEFENCE_FACTOR : 0;
+    const defendersLeft = captured ? 0 : garrison - Math.floor(size / DEFENCE_FACTOR);
+    army[to] = attackersLeft + defendersLeft;
     if (captured) {
       ownership[to] = country;
       changedHands.add(to);
@@ -102,6 +108,8 @@ export function endTurn(state: GameState, world: World): Turn {
       defender: holder,
       attackers: size,
       defenders: garrison,
+      attackersLeft,
+      defendersLeft,
       captured,
     });
     const enemy = country === state.country ? holder : country;

@@ -73,9 +73,9 @@ describe('toSave and fromSave', () => {
 
   it('round-trip a captured region and an order from it', () => {
     const start = newGame(world, 'FRA', 7);
-    const strong = { ...start, army: { ...start.army, normandy: 60_000 } };
+    const strong = { ...start, army: { ...start.army, normandy: 110_000 } };
     const captured = endTurn(
-      giveOrder(strong, world, { from: 'normandy', to: 'bavaria', size: 60_000 }),
+      giveOrder(strong, world, { from: 'normandy', to: 'bavaria', size: 110_000 }),
       world,
     ).state;
     const state = giveOrder(captured, world, { from: 'bavaria', to: 'normandy', size: 100 });
