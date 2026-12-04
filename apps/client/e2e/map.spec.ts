@@ -203,7 +203,7 @@ test('queues half of a garrison for a neighbour, which it joins at the end of th
   expect(await army()).toBe(moravia + half);
 });
 
-test('captures a neighbour with more attackers than defenders, and keeps it after a reload', async ({
+test('captures a neighbour with more than twice its defenders, and keeps it after a reload', async ({
   page,
   isMobile,
 }) => {
@@ -229,7 +229,7 @@ test('captures a neighbour with more attackers than defenders, and keeps it afte
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
   await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
-  expect(await army()).toBe(half - defenders);
+  expect(await army()).toBe(half - 2 * defenders);
 
   await page.reload();
   await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
@@ -252,6 +252,7 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
   await nextTurn.click();
   await expect(report).toContainText('Attack on Saxony repelled');
+  await expect(report).toContainText('Ours: 13,251 · enemy: 15,104 · survived: 0');
   // The open menu lies over the report, its items within reach.
   const menu = page.locator('app-game-menu');
   await menu.getByRole('button', { name: 'Menu' }).click();
@@ -263,7 +264,11 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(panel.locator('.war')).toHaveText('At war');
   await expect(panel.locator('.peace')).toHaveText('Turns to peace: 2');
 
-  // Bavaria answers with half its 42,628 against the 13,250 Bohemia has left.
+  // Half of Bavaria's 42,628 falls short of twice the 13,250 Bohemia has left, so the second turn
+  // is quiet; grown by recruits and soldiers from behind, Bavaria takes Bohemia in the third.
+  await nextTurn.click();
+  await expect(panel.locator('.peace')).toHaveText('Turns to peace: 1');
+  await expect(report).toBeHidden();
   await nextTurn.click();
   await expect(report).toContainText('Bohemia lost to Germany');
 });

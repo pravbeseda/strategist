@@ -13,6 +13,8 @@ const battle = (changes: Partial<Battle>): Battle => ({
   defender: 'DEU',
   attackers: 1,
   defenders: 1,
+  attackersLeft: 0,
+  defendersLeft: 1,
   captured: false,
   ...changes,
 });
@@ -34,7 +36,10 @@ async function render(battles?: readonly Battle[], deserters = 0) {
     fixture,
     element,
     closed: () => closed,
-    lines: () => [...element.querySelectorAll('li')].map(({ textContent }) => textContent.trim()),
+    lines: () =>
+      [...element.querySelectorAll('li')].map(({ textContent }) =>
+        textContent.replace(/[ \n]+/g, ' ').trim(),
+      ),
   };
 }
 
@@ -42,29 +47,51 @@ const grouped = (language: string, soldiers: number) =>
   new Intl.NumberFormat(language).format(soldiers);
 
 describe('TurnReport', () => {
-  it('lists the battles the player fought in the active language', async () => {
+  it("lists the battles the player fought, each with both sides and the player's survivors, in the active language", async () => {
     const { fixture, lines } = await render([
-      battle({ attackers: 13_200, defenders: 100, captured: true }),
-      battle({ attackers: 100, defenders: 52_400 }),
-      battle({ region: 'normandy', attacker: 'DEU', defender: 'FRA', captured: true }),
-      battle({ region: 'brittany', attacker: 'DEU', defender: 'FRA' }),
+      battle({ attackers: 13_200, defenders: 100, attackersLeft: 13_000, captured: true }),
+      battle({ attackers: 100, defenders: 52_400, defendersLeft: 52_350 }),
+      battle({
+        region: 'normandy',
+        attacker: 'DEU',
+        defender: 'FRA',
+        attackers: 30_000,
+        defenders: 10_000,
+        attackersLeft: 10_000,
+        defendersLeft: 0,
+        captured: true,
+      }),
+      battle({
+        region: 'brittany',
+        attacker: 'DEU',
+        defender: 'FRA',
+        attackers: 20_000,
+        defenders: 10_448,
+        defendersLeft: 448,
+      }),
     ]);
+    const sides = (labels: readonly string[], language: string, ...counts: number[]) =>
+      labels
+        .map((label, index) => `${label}: ${grouped(language, counts[index] ?? 0)}`)
+        .join(' · ');
+    const en = ['Ours', 'enemy', 'survived'];
+    const ru = ['Наши', 'противник', 'уцелело'];
 
     expect(lines()).toEqual([
-      `Bavaria captured, ${grouped('en', 13_100)} left`,
-      'Attack on Bavaria repelled',
-      'Normandy lost to Germany',
-      'Brittany held against Germany',
+      `Bavaria captured ${sides(en, 'en', 13_200, 100, 13_000)}`,
+      `Attack on Bavaria repelled ${sides(en, 'en', 100, 52_400, 0)}`,
+      `Normandy lost to Germany ${sides(en, 'en', 10_000, 30_000, 0)}`,
+      `Brittany held against Germany ${sides(en, 'en', 10_448, 20_000, 448)}`,
     ]);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
     expect(lines()).toEqual([
-      `Регион Бавария захвачен, осталось ${grouped('ru', 13_100)}`,
-      'Атака на регион Бавария отбита',
-      'Регион Нормандия потерян, противник: Германия',
-      'Регион Бретань удержан, противник: Германия',
+      `Регион Бавария захвачен ${sides(ru, 'ru', 13_200, 100, 13_000)}`,
+      `Атака на регион Бавария отбита ${sides(ru, 'ru', 100, 52_400, 0)}`,
+      `Регион Нормандия потерян, противник: Германия ${sides(ru, 'ru', 10_000, 30_000, 0)}`,
+      `Регион Бретань удержан, противник: Германия ${sides(ru, 'ru', 10_448, 20_000, 448)}`,
     ]);
   });
 
@@ -73,7 +100,7 @@ describe('TurnReport', () => {
 
     expect(element.querySelector('h2')?.textContent).toBe('Turn report');
     expect(lines()).toEqual([
-      'Attack on Bavaria repelled',
+      'Attack on Bavaria repelled Ours: 1 · enemy: 1 · survived: 0',
       `Unpaid soldiers deserted: ${grouped('en', 2_000)}`,
     ]);
 

@@ -150,6 +150,8 @@ describe('GameStore', () => {
           defender: 'DEU',
           attackers: 13_200,
           defenders: 52_400,
+          attackersLeft: 0,
+          defendersLeft: 45_800,
           captured: false,
         },
       ],

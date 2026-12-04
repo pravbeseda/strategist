@@ -247,6 +247,9 @@ export function withRecruits(
   return { ...state, population, army, countries };
 }
 
+/** The attackers a defender is worth: a region falls to more than this many times its garrison. */
+export const DEFENCE_FACTOR = 2;
+
 /** The turns a country at war must take no region of the player's before it agrees to peace. */
 export const PEACE_CALM_TURNS = 2;
 

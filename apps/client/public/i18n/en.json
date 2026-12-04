@@ -97,10 +97,11 @@
   "report": {
     "title": "Turn report",
     "close": "Close the report",
-    "captured": "{{region}} captured, {{soldiers}} left",
+    "captured": "{{region}} captured",
     "repelled": "Attack on {{region}} repelled",
     "lost": "{{region}} lost to {{country}}",
     "held": "{{region}} held against {{country}}",
+    "sides": "Ours: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
     "deserted": "Unpaid soldiers deserted: {{soldiers}}"
   },
   "fallen": {

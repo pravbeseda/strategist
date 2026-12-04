@@ -1,14 +1,15 @@
-import { RECRUIT_PRICE, recruitLimit } from './game.ts';
+import { DEFENCE_FACTOR, RECRUIT_PRICE, recruitLimit } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 
 /**
  * The orders of `country`, at war with the player, planned from the garrisons as they stand. Each
  * of its regions next to the player sends half its garrison, rounded up, at the weakest neighbouring
- * region of the player's that half outnumbers, the first of its neighbours among equals, and
- * otherwise stays. Then each of its regions away from the player sends half its garrison one step
- * towards the nearest region next to the player, counted over the country's own regions, the first
- * on the map among equally near ones; a region with no way there stays.
+ * region of the player's that half outnumbers `DEFENCE_FACTOR` times over, the first of its
+ * neighbours among equals, and otherwise stays. Then each of its regions away from the player sends
+ * half its garrison one step towards the nearest region next to the player, counted over the
+ * country's own regions, the first on the map among equally near ones; a region with no way there
+ * stays.
  */
 export function aiOrders(state: GameState, world: World, country: CountryId): Order[] {
   const regions = [...world.regions.keys()].filter((region) => state.ownership[region] === country);
@@ -22,7 +23,7 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
     steps.set(region, 0);
     const size = half(region);
     let target: RegionId | undefined;
-    let weakest = size;
+    let weakest = size / DEFENCE_FACTOR;
     for (const neighbour of neighbours(region)) {
       const defenders = state.army[neighbour] ?? 0;
       if (state.ownership[neighbour] === state.country && defenders < weakest) {
