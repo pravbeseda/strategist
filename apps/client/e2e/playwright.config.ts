@@ -10,6 +10,8 @@ export default defineConfig({
   testDir: '.',
   forbidOnly: Boolean(process.env['CI']),
   retries: process.env['CI'] ? 1 : 0,
+  // SwiftShader renders on the CPU: two browsers at once stall each other on a CI runner.
+  workers: process.env['CI'] ? 1 : '50%',
   reporter: process.env['CI'] ? 'github' : 'list',
   use: { baseURL: `http://localhost:${String(port)}`, trace: 'retain-on-failure' },
   projects: [
