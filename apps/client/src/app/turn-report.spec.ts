@@ -139,7 +139,10 @@ describe('TurnReport', () => {
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(lines().slice(0, 2)).toEqual(['Германия объявляет войну', 'Франция объявляет войну']);
+    expect(lines().slice(0, 2)).toEqual([
+      'Германия: мы объявляем вам войну',
+      'Франция: мы объявляем вам войну',
+    ]);
   });
 
   it('shows a declaration of war on a turn without battles', async () => {

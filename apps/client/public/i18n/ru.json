@@ -97,7 +97,7 @@
   "report": {
     "title": "Итоги хода",
     "close": "Закрыть сводку",
-    "declared": "{{country}} объявляет войну",
+    "declared": "{{country}}: мы объявляем вам войну",
     "captured": "Регион {{region}} захвачен",
     "repelled": "Атака на регион {{region}} отбита",
     "lost": "Регион {{region}} потерян, противник: {{country}}",

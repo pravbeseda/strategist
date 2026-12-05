@@ -1,27 +1,16 @@
-import { readFileSync } from 'node:fs';
-
 import { expect, test } from '@playwright/test';
-import { loadWorld, newGame, toSave } from '@strategist/core';
+import { newGame } from '@strategist/core';
 
-import { openMap, pick } from './map-page.ts';
+import { openGame, pick, world } from './map-page.ts';
 
-const read = (path: string): unknown =>
-  JSON.parse(readFileSync(new URL(`../../../data/${path}`, import.meta.url), 'utf8'));
-const world = loadWorld(
-  read('maps/europe/map.json'),
-  read('scenarios/europe-modern/scenario.json'),
-);
 /**
  * Czechoslovakia at the start, where half of Poland's Silesia outnumbers Czech Silesia twice over,
  * under a seed whose first draw makes Poland declare war.
  */
-const threatened = toSave(newGame(world, 'CSK', 7));
+const threatened = newGame(world, 'CSK', 7);
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((save) => {
-    localStorage.setItem('strategist.game', save);
-  }, JSON.stringify(threatened));
-  await openMap(page);
+  await openGame(page, threatened);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 1');
 });
 
