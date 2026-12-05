@@ -13,6 +13,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { knownGarrison } from '@strategist/core';
 import { createMapView, DARK_THEME, LIGHT_THEME } from '@strategist/map-render';
 import type { MapView, Point } from '@strategist/map-render';
 
@@ -91,17 +92,23 @@ export class MapHost {
     }
     return fills;
   });
-  /** Every region's garrison, abbreviated: the panel shows the exact number. */
+  /**
+   * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, and each
+   * foreign one as last sighted, behind a tilde; none before a game. The panel shows the exact
+   * number.
+   */
   private readonly markers = computed(() => {
-    // Before a game starts, the scenario's armies.
-    const army =
-      this.game.state()?.army ?? Object.fromEntries(this.world.loaded()?.world.army ?? []);
+    const state = this.game.state();
     const format = this.compact();
-    return new Map(
-      Object.entries(army)
-        .filter(([, soldiers]) => soldiers > 0)
-        .map(([region, soldiers]) => [region, format.format(soldiers)]),
-    );
+    const markers = new Map<string, string>();
+    if (!state) return markers;
+    for (const region of Object.keys(state.ownership)) {
+      const known = knownGarrison(state, region);
+      if (!known) continue;
+      if (known.turn !== undefined) markers.set(region, `~${format.format(known.soldiers)}`);
+      else if (known.soldiers > 0) markers.set(region, format.format(known.soldiers));
+    }
+    return markers;
   });
   /** The detachments on the march, each an arrow labelled with its size. */
   private readonly arrows = computed(() =>

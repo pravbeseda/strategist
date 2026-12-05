@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { loadWorld } from '@strategist/core';
+import { loadWorld, newGame, toSave } from '@strategist/core';
 import type { MapArrow, MapView, MapViewInput, Topology } from '@strategist/map-render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +9,7 @@ import { CREATE_MAP_VIEW, MapHost } from './map-host';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
-import { TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import { MemoryGameStorage, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 import { WorldStore } from './world';
 
 const world = loadWorld(
@@ -36,8 +36,11 @@ const world = loadWorld(
   },
 );
 
-/** Starts the host on a stand-in renderer that records what it is given, and can be tapped. */
-async function render() {
+/**
+ * Starts the host on a stand-in renderer that records what it is given, and can be tapped, with
+ * `saved` as the stored game.
+ */
+async function render(saved?: unknown) {
   const markers: ReadonlyMap<string, string>[] = [];
   let fills: ReadonlyMap<string, string> = new Map();
   let ownership: ReadonlyMap<string, string> = new Map();
@@ -89,6 +92,7 @@ async function render() {
       },
     ],
   });
+  TestBed.inject(MemoryGameStorage).saved = saved;
   TestBed.inject(WorldStore).loaded.set({ world, topology: {} as Topology });
   const fixture = TestBed.createComponent(MapHost);
   await fixture.whenStable();
@@ -117,8 +121,16 @@ describe('MapHost', () => {
     vi.restoreAllMocks();
   });
 
-  it('marks every region that has soldiers with its army, abbreviated in the active language', async () => {
+  it('marks no armies before a game', async () => {
+    const { markers } = await render();
+
+    expect(markers()).toEqual(new Map());
+  });
+
+  it("marks every region of the player's that has soldiers, abbreviated in the active language", async () => {
     const { fixture, markers } = await render();
+    TestBed.inject(GameStore).start('FRA');
+    await fixture.whenStable();
 
     expect(markers()).toEqual(new Map([['brittany', compact('en', 13_600)]]));
 
@@ -126,6 +138,24 @@ describe('MapHost', () => {
     await fixture.whenStable();
 
     expect(markers()).toEqual(new Map([['brittany', compact('ru', 13_600)]]));
+  });
+
+  it('marks a foreign region the player has sighted with a tilde, one a battle emptied too', async () => {
+    const sighted = (soldiers: number) =>
+      toSave({
+        ...newGame(world, 'FRA', 1),
+        turn: 3,
+        intel: { bavaria: { turn: 2, soldiers } },
+      });
+
+    expect((await render(sighted(6_300))).markers()).toEqual(
+      new Map([
+        ['brittany', compact('en', 13_600)],
+        ['bavaria', `~${compact('en', 6_300)}`],
+      ]),
+    );
+    TestBed.resetTestingModule();
+    expect((await render(sighted(0))).markers()?.get('bavaria')).toBe('~0');
   });
 
   it('chooses a country with a tap while choosing, and focuses the map on it', async () => {

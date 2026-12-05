@@ -115,6 +115,48 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.army')?.textContent).toBe(`Гарнизон: ${grouped('ru', 13_600)}`);
   });
 
+  it("shows a foreign region's army as unknown until the player has sighted it", async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe('Army: unknown');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe('Гарнизон: неизвестно');
+  });
+
+  it('shows the sighting of a foreign region with the turn it dates from', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+      turn: 2,
+      intel: { bavaria: { turn: 1, soldiers: 6_300 } },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe(
+      `Army: ${grouped('en', 6_300)} (turn 1)`,
+    );
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe(
+      `Гарнизон: ${grouped('ru', 6_300)} (ход 1)`,
+    );
+  });
+
   it('updates the population after a turn', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;

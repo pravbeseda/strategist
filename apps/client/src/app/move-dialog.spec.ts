@@ -53,12 +53,27 @@ describe('MoveDialog', () => {
     expect(defenders()).toBeUndefined();
   });
 
-  it('reads Attack for a foreign target, and shows its defenders', async () => {
+  it('reads Attack for a foreign target, its defenders unknown', async () => {
     const { dialog, defenders } = await render(undefined, { from: 'normandy', to: 'bavaria' });
 
     const title = document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '');
     expect(title?.textContent).toBe('Attack Bavaria');
-    expect(defenders()).toBe(`Defenders: ${new Intl.NumberFormat('en').format(52_400)}`);
+    expect(defenders()).toBe('Defenders: unknown');
+  });
+
+  it('shows the defenders a repelled attack sighted, with its turn', async () => {
+    // One attacker falls without wounding any of Bavaria's 52,400, and leaves Normandy too strong
+    // for half of them.
+    const { defenders } = await render(
+      () => {
+        const game = TestBed.inject(GameStore);
+        game.order({ from: 'normandy', to: 'bavaria', size: 1 });
+        game.endTurn();
+      },
+      { from: 'normandy', to: 'bavaria' },
+    );
+
+    expect(defenders()).toBe(`Defenders: ${new Intl.NumberFormat('en').format(52_400)} (turn 1)`);
   });
 
   it('sends the size set on the slider', async () => {

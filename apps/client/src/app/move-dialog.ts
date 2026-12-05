@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { availableSoldiers } from '@strategist/core';
+import { availableSoldiers, knownGarrison } from '@strategist/core';
 
 import { openModal } from './dialog';
 import { GameStore } from './game';
@@ -19,7 +19,8 @@ import { WorldStore } from './world';
 
 /**
  * Sizes the detachment of a move order with a slider, up to the soldiers not yet ordered out and
- * half of them at first, and sends it; into a foreign region, as an attack on the garrison it shows.
+ * half of them at first, and sends it; into a foreign region, as an attack, with the defenders last
+ * sighted there, if any.
  */
 @Component({
   selector: 'app-move-dialog',
@@ -28,10 +29,8 @@ import { WorldStore } from './world';
     <dialog #dialog aria-labelledby="move-title" (close)="closed(dialog.returnValue)">
       @if (details(); as details) {
         <h2 id="move-title">{{ details.title | transloco: { region: details.target } }}</h2>
-        @if (details.defenders !== undefined) {
-          <p class="defenders">
-            {{ 'move.defenders' | transloco: { soldiers: grouped(details.defenders) } }}
-          </p>
+        @if (details.defenders; as defenders) {
+          <p class="defenders">{{ defenders.key | transloco: defenders.params }}</p>
         }
         <label class="size">
           <input
@@ -86,7 +85,9 @@ export class MoveDialog {
       title: foreign ? 'move.attack' : 'move.title',
       target: target.names[this.preferences.language()],
       available: availableSoldiers(state, from),
-      defenders: foreign ? (state.army[target.id] ?? 0) : undefined,
+      defenders: foreign
+        ? defendersLine(knownGarrison(state, target.id), (count) => this.grouped(count))
+        : undefined,
     };
   });
 
@@ -116,4 +117,17 @@ export class MoveDialog {
     if (returnValue === 'send') this.move.send(this.size());
     else this.move.cancel();
   }
+}
+
+/** The dialog's line for a foreign garrison: the sighting with its turn, or unknown. */
+function defendersLine(
+  sighting: ReturnType<typeof knownGarrison>,
+  grouped: (count: number) => string,
+): { key: string; params: Record<string, unknown> } {
+  return sighting
+    ? {
+        key: 'move.defendersSeen',
+        params: { soldiers: grouped(sighting.soldiers), turn: sighting.turn },
+      }
+    : { key: 'move.defendersUnknown', params: {} };
 }

@@ -1,11 +1,11 @@
 import { isOrderRoute, orderedOut, recruitable } from './game.ts';
-import type { CountryState, GameState, Order, War } from './game.ts';
+import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -20,6 +20,7 @@ export interface SavedGame {
   readonly army: Readonly<Record<RegionId, number>>;
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
+  readonly intel: Readonly<Record<RegionId, Sighting>>;
 }
 
 export function toSave(state: GameState): SavedGame {
@@ -35,6 +36,7 @@ export function toSave(state: GameState): SavedGame {
     army: state.army,
     orders: state.orders,
     recruits: state.recruits,
+    intel: state.intel,
   };
 }
 
@@ -42,7 +44,8 @@ export function toSave(state: GameState): SavedGame {
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
  * a set of countries or regions other than the world's, wars with no one or with the player or
  * calm since a turn no war could, orders or recruitment its ownership, people or treasury forbid,
- * or values no game can have or keep. Saves come from outside the code.
+ * sightings of the player's own regions or of a turn not yet played, or values no game can have or
+ * keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -71,7 +74,8 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!countries || !ownership || !population || !army) return undefined;
   const orders = readOrders(world, { country, ownership, army }, saved['orders']);
   const recruits = readRecruits({ country, countries, ownership, population }, saved['recruits']);
-  if (!orders || !recruits) return undefined;
+  const intel = readIntel(world, { turn, country, ownership }, saved['intel']);
+  if (!orders || !recruits || !intel) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
   const soldiers = [...Object.values(army), ...Object.values(recruits)].reduce(
@@ -79,7 +83,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     0,
   );
   return Number.isSafeInteger(soldiers)
-    ? { turn, country, wars, seed, countries, ownership, population, army, orders, recruits }
+    ? { turn, country, wars, seed, countries, ownership, population, army, orders, recruits, intel }
     : undefined;
 }
 
@@ -186,6 +190,36 @@ function readRecruits(
     recruits[region] = size;
   }
   return recruits;
+}
+
+/**
+ * Sightings of regions of the world the player does not hold, each from a turn before the game's
+ * and of a whole number of soldiers.
+ */
+function readIntel(
+  world: World,
+  state: Pick<GameState, 'turn' | 'country' | 'ownership'>,
+  value: unknown,
+): Record<RegionId, Sighting> | undefined {
+  if (!isRecord(value)) return undefined;
+  const intel: Record<RegionId, Sighting> = {};
+  for (const [region, sighting] of Object.entries(value)) {
+    if (!isRecord(sighting)) return undefined;
+    const { turn, soldiers } = sighting;
+    const fits =
+      world.regions.has(region) &&
+      state.ownership[region] !== state.country &&
+      typeof turn === 'number' &&
+      Number.isSafeInteger(turn) &&
+      turn >= 1 &&
+      turn < state.turn &&
+      typeof soldiers === 'number' &&
+      Number.isSafeInteger(soldiers) &&
+      soldiers >= 0;
+    if (!fits) return undefined;
+    intel[region] = { turn, soldiers };
+  }
+  return intel;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>

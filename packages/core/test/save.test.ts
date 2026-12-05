@@ -47,9 +47,14 @@ const save = {
   army: { brittany: 6_800, normandy: 13_200, bavaria: 52_400 },
   orders: [{ from: 'brittany', to: 'normandy', size: 6_800 }],
   recruits: {},
+  intel: { bavaria: { turn: 2, soldiers: 27_500 } },
 };
 const order = save.orders[0];
 const war = (country: string, calmSince: number) => ({ country, calmSince });
+const sighting = (region: string, turn: unknown, soldiers: unknown) => ({
+  ...save,
+  intel: { [region]: { turn, soldiers } },
+});
 /** The save with France holding `treasury` coins and recruiting `recruits`. */
 const recruiting = (treasury: number, recruits: unknown) => ({
   ...save,
@@ -92,11 +97,16 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, saved)?.recruits).toEqual(saved.recruits);
   });
 
+  it('load the sightings of foreign regions from the turns before', () => {
+    expect(fromSave(world, save)?.intel).toEqual(save.intel);
+  });
+
   it('load an order from a region the save gives the player', () => {
     const saved = {
       ...save,
       ownership: { ...save.ownership, bavaria: 'FRA' },
       orders: [{ from: 'bavaria', to: 'normandy', size: 1 }],
+      intel: {},
     };
 
     expect(fromSave(world, saved)?.orders).toEqual(saved.orders);
@@ -183,6 +193,18 @@ describe('toSave and fromSave', () => {
     ['a calm begun before any war could start', { ...save, wars: [war('DEU', 1)] }],
     ['a calm begun after the turn', { ...save, wars: [war('DEU', 4)] }],
     ['a calm begun within a turn', { ...save, wars: [war('DEU', 2.5)] }],
+    ['no sightings', { ...save, intel: undefined }],
+    ['sightings that are not an object', { ...save, intel: [] }],
+    ['a sighting that is not an object', { ...save, intel: { bavaria: 27_500 } }],
+    ['a sighting of a region not on the map', sighting('atlantis', 2, 1)],
+    ["a sighting of the player's region", sighting('normandy', 2, 1)],
+    ['a sighting from turn 0', sighting('bavaria', 0, 1)],
+    ["a sighting from the save's turn", sighting('bavaria', 3, 1)],
+    ['a sighting from within a turn', sighting('bavaria', 1.5, 1)],
+    ['a sighting without a turn', sighting('bavaria', undefined, 1)],
+    ['a sighting of negative soldiers', sighting('bavaria', 2, -1)],
+    ['a sighting of a fraction of a soldier', sighting('bavaria', 2, 0.5)],
+    ['a sighting past the safe integers', sighting('bavaria', 2, Number.MAX_SAFE_INTEGER + 1)],
     ['no countries', { ...save, countries: undefined }],
     ['a missing country', { ...save, countries: { FRA: { treasury: 0 } } }],
     [

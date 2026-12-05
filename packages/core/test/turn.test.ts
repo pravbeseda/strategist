@@ -475,6 +475,84 @@ describe('war in endTurn', () => {
   });
 });
 
+describe('sightings in endTurn', () => {
+  it('gives the region of a repelled attack its defenders left, dated by the turn', () => {
+    const turn = endTurn(order(onTheRhine(), 'alsace', 'baden', 5_000), rhine);
+
+    expect(turn.state.intel).toEqual<GameState['intel']>({ baden: { turn: 1, soldiers: 27_500 } });
+  });
+
+  it('gives a region the AI takes its captors left, and keeps the sightings of earlier turns', () => {
+    const exposed = order(onTheRhine({ lorraine: 1_000 }), 'alsace', 'baden', 5_000);
+
+    const answer = endTurn(endTurn(exposed, rhine).state, rhine);
+
+    expect(answer.state.intel).toEqual<GameState['intel']>({
+      baden: { turn: 1, soldiers: 27_500 },
+      lorraine: { turn: 2, soldiers: 2_000 },
+      alsace: { turn: 2, soldiers: 3_750 },
+    });
+  });
+
+  it('lets the last battle for a region in a turn decide', () => {
+    // Normandy's 60,001 fall at Bavaria's 52,400 and leave 22,400; Alsace's 30,000 leave 7,400.
+    const start = newGame(world, 'FRA', 7);
+    const armed = { ...start, army: { ...start.army, normandy: 60_001 } };
+    const twice = giveOrder(
+      giveOrder(armed, world, { from: 'normandy', to: 'bavaria', size: 60_001 }),
+      world,
+      { from: 'alsace', to: 'bavaria', size: 30_000 },
+    );
+
+    expect(play(twice).intel).toEqual<GameState['intel']>({
+      bavaria: { turn: 1, soldiers: 7_400 },
+    });
+  });
+
+  it('gives none to a region the player holds or takes', () => {
+    // Baden's 25,000 fall at Alsace and the 6,000 recruits who join it; Lorraine takes Saarland.
+    const funded = onTheRhine({ lorraine: 20_000, baden: 50_000 }, ['DEU']);
+    const rich = { ...funded, countries: { ...funded.countries, FRA: { treasury: 6_000_000 } } };
+    const ordered = order(setRecruitment(rich, 'alsace', 6_000), 'lorraine', 'saarland', 20_000);
+
+    const turn = endTurn(ordered, rhine);
+
+    expect(turn.battles.map(({ region }) => region)).toEqual(
+      expect.arrayContaining(['alsace', 'saarland']),
+    );
+    expect(turn.state.intel).toEqual({});
+  });
+
+  it('takes the sighting away from a region the player takes', () => {
+    const start = newGame(world, 'FRA', 7);
+    const sighted: GameState = {
+      ...start,
+      turn: 2,
+      army: { ...start.army, normandy: 110_000 },
+      intel: { bavaria: { turn: 1, soldiers: 52_400 } },
+    };
+
+    const next = play(
+      giveOrder(sighted, world, { from: 'normandy', to: 'bavaria', size: 110_000 }),
+    );
+
+    expect(next.ownership.bavaria).toBe('FRA');
+    expect(next.intel).toEqual({});
+  });
+
+  it('keeps a sighting through peace and the turns after it', () => {
+    const sighted: GameState = {
+      ...onTheRhine({}, ['DEU']),
+      turn: 3,
+      intel: { baden: { turn: 1, soldiers: 27_500 } },
+    };
+
+    const next = endTurn(makePeace(sighted, 'DEU'), rhine).state;
+
+    expect(next.intel).toEqual(sighted.intel);
+  });
+});
+
 describe('declarations of war in endTurn', () => {
   describe('with Lorraine emptied into Alsace, so that half of Saarland outnumbers it twice over', () => {
     const outcomes = everySeed(order(onTheRhine(), 'lorraine', 'alsace', 2_500));
