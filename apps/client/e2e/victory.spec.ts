@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test';
+import { newGame } from '@strategist/core';
+
+import { openGame, pick, world } from './map-page.ts';
+
+/** Czechoslovakia at turn 30, holding every region but Upper Austria, the last of Austria's. */
+const lastStand = {
+  ...newGame(world, 'CSK', 7),
+  turn: 30,
+  ownership: Object.fromEntries(
+    [...world.regions.keys()].map((region) => [region, region === 'upper-austria' ? 'AUT' : 'CSK']),
+  ),
+};
+
+test('reports the last country destroyed, then the victory, and ends no more turns', async ({
+  page,
+  isMobile,
+}) => {
+  const panel = page.locator('app-region-panel');
+  const report = page.locator('app-turn-report');
+  const nextTurn = page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' });
+  await openGame(page, lastStand);
+  await expect(page.locator('app-turn-bar')).toContainText('Turn 30');
+
+  // Half of Bohemia's garrison outnumbers Upper Austria's twice over, as at the start.
+  await pick(page, 'bohemia', isMobile);
+  await expect(panel.locator('.region')).toHaveText('Bohemia');
+  await panel.getByRole('button', { name: 'Move' }).click();
+  await pick(page, 'upper-austria', isMobile);
+  await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+  await nextTurn.click();
+
+  await expect(report).toContainText('Upper Austria captured');
+  await expect(report).toContainText('Austria is destroyed');
+  await report.getByRole('button', { name: 'Close the report' }).click();
+
+  const victory = page.locator('app-game-over-dialog dialog');
+  await expect(victory).toContainText('Czechoslovakia is victorious');
+  await expect(victory).toContainText('Every other country is destroyed in 30 turns.');
+  await expect(nextTurn).toHaveCount(0);
+});

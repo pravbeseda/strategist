@@ -51,7 +51,7 @@ describe('the committed Europe map and modern scenario', () => {
     expect(odd).toEqual([]);
   });
 
-  it('link regions across land borders only', async () => {
+  it('link regions across land borders and sea crossings', async () => {
     const world = loadWorld(
       await readJson('maps', 'europe', 'map.json'),
       await readJson('scenarios', 'europe-modern', 'scenario.json'),
@@ -59,9 +59,21 @@ describe('the committed Europe map and modern scenario', () => {
 
     expect(world.neighbours.get('bohemia')).toContain('moravia');
     expect(world.neighbours.get('bohemia')).toContain('bavaria');
-    for (const island of ['sicily', 'sardinia', 'corsica', 'crete', 'cyprus']) {
-      expect(world.neighbours.get(island)).toEqual(new Set());
+    expect(world.neighbours.get('sicily')).toEqual(new Set(['calabria']));
+  });
+
+  it('let every region reach every other', async () => {
+    const world = loadWorld(
+      await readJson('maps', 'europe', 'map.json'),
+      await readJson('scenarios', 'europe-modern', 'scenario.json'),
+    );
+
+    const [first = ''] = world.regions.keys();
+    const reached = new Set([first]);
+    for (const region of reached) {
+      for (const neighbour of world.neighbours.get(region) ?? []) reached.add(neighbour);
     }
+    expect([...world.regions.keys()].filter((region) => !reached.has(region))).toEqual([]);
   });
 
   it('have exactly one geometry for every region, keyed by region id', async () => {

@@ -14,6 +14,7 @@ import {
   fromSave,
   giveOrder,
   isDefeated,
+  isVictorious,
   makePeace,
   newGame,
   setRecruitment,
@@ -29,7 +30,10 @@ export const DRAW_SEED = new InjectionToken<() => Seed>('draw seed', {
   factory: () => () => Math.floor(Math.random() * 2 ** 32),
 });
 
-/** What a turn tells the player: the wars declared, the battles fought, the soldiers deserted. */
+/**
+ * What a turn tells the player: the wars declared, the battles fought, the countries destroyed, the
+ * soldiers deserted.
+ */
 export type Report = Omit<Turn, 'state'>;
 
 /**
@@ -69,10 +73,15 @@ export class GameStore {
   );
   /** What the turn just ended has to tell, if anything, until the player closes it; not saved. */
   readonly report = this.lastReport.asReadonly();
-  /** Whether the player has lost every region. */
-  readonly defeated = computed(() => {
+  /**
+   * How the game has ended, if it has: the player's country fallen, every region lost, or
+   * victorious, every region held.
+   */
+  readonly outcome = computed((): 'fallen' | 'victory' | undefined => {
     const state = this.game();
-    return state !== undefined && isDefeated(state);
+    if (state === undefined) return undefined;
+    if (isDefeated(state)) return 'fallen';
+    return isVictorious(state) ? 'victory' : undefined;
   });
   /** Whether the player is choosing a country for a new game; there is no game meanwhile. */
   readonly choosing = this.askingForCountry.asReadonly();

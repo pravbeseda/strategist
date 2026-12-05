@@ -1,0 +1,126 @@
+import { TestBed } from '@angular/core/testing';
+import { TranslocoService } from '@jsverse/transloco';
+import { newGame, toSave } from '@strategist/core';
+import type { CountryId } from '@strategist/core';
+import { describe, expect, it } from 'vitest';
+
+import en from '../../public/i18n/en.json';
+import { GameStore } from './game';
+import { GameOverDialog } from './game-over-dialog';
+import { Preferences } from './preferences';
+import {
+  loadTestWorld,
+  MemoryGameStorage,
+  playTestGame,
+  stubDialogs,
+  TEST_DEVICE,
+  TEST_SEED,
+  TEST_TRANSLOCO,
+  TEST_WORLD,
+} from './testing';
+
+/** The dialog over a game of France at turn 5 whose every region `owner` holds, or a fresh game. */
+async function render(owner?: CountryId) {
+  stubDialogs();
+  TestBed.configureTestingModule({
+    imports: [GameOverDialog, TEST_TRANSLOCO],
+    providers: TEST_DEVICE,
+  });
+  if (owner) {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...fresh,
+      turn: 5,
+      ownership: { brittany: owner, normandy: owner, bavaria: owner },
+    });
+    await loadTestWorld();
+  } else {
+    await playTestGame();
+  }
+  const fixture = TestBed.createComponent(GameOverDialog);
+  await fixture.whenStable();
+  const element = fixture.nativeElement as HTMLElement;
+  return {
+    fixture,
+    element,
+    dialog: () => element.querySelector('dialog'),
+    text: (selector: string) => element.querySelector(selector)?.textContent.trim(),
+  };
+}
+
+describe('GameOverDialog', () => {
+  it('opens once the player has lost every region, and starts a new game', async () => {
+    const { fixture, element, dialog, text } = await render('DEU');
+    expect(dialog()?.open).toBe(true);
+    expect(text('h2')).toBe('France has fallen');
+    expect(text('p')).toBe('Every region is lost.');
+    const button = element.querySelector<HTMLButtonElement>('button');
+    expect(button?.textContent.trim()).toBe(en.gameOver.newGame);
+
+    button?.click();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(GameStore).choosing()).toBe(true);
+    expect(dialog()?.open).toBe(false);
+  });
+
+  it('opens once the player holds every region, with the turns it took, and starts a new game', async () => {
+    const { fixture, element, dialog, text } = await render('FRA');
+    expect(dialog()?.open).toBe(true);
+    expect(text('h2')).toBe('France is victorious');
+    expect(text('p')).toBe('Every other country is destroyed in 4 turns.');
+
+    element.querySelector<HTMLButtonElement>('button')?.click();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(GameStore).choosing()).toBe(true);
+    expect(dialog()?.open).toBe(false);
+  });
+
+  it('speaks the active language', async () => {
+    const { fixture, text } = await render('FRA');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+
+    expect(text('h2')).toBe('Победа: Франция');
+    expect(text('p')).toBe('Все остальные страны уничтожены. Ходов: 4.');
+    expect(text('button')).toBe('Новая игра');
+  });
+
+  it('stays closed while the game goes on', async () => {
+    const { dialog } = await render();
+
+    expect(dialog()?.open).toBe(false);
+  });
+
+  it('waits until the player has closed the report of the turn that lost the country', async () => {
+    stubDialogs();
+    TestBed.configureTestingModule({
+      imports: [GameOverDialog, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...fresh,
+      turn: 2,
+      wars: [{ country: 'DEU', calmSince: 2 }],
+      ownership: { brittany: 'DEU', normandy: 'FRA', bavaria: 'DEU' },
+      army: { ...fresh.army, normandy: 100 },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(GameOverDialog);
+    const dialog = () => (fixture.nativeElement as HTMLElement).querySelector('dialog');
+    const game = TestBed.inject(GameStore);
+
+    game.endTurn();
+    await fixture.whenStable();
+    expect(game.outcome()).toBe('fallen');
+    expect(dialog()?.open).toBe(false);
+
+    game.closeReport();
+    await fixture.whenStable();
+    expect(dialog()?.open).toBe(true);
+  });
+});

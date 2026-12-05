@@ -55,12 +55,15 @@ describe('TurnBar', () => {
     expect(button(element, 'Следующий ход')).toBeDefined();
   });
 
-  it('offers no next turn once the player has lost every region', async () => {
+  it.each([
+    ['lost every region', 'DEU'],
+    ['taken every region', 'FRA'],
+  ])('offers no next turn once the player has %s', async (_, owner) => {
     TestBed.configureTestingModule({ imports: [TurnBar, TEST_TRANSLOCO], providers: TEST_DEVICE });
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
-      ownership: { brittany: 'DEU', normandy: 'DEU', bavaria: 'DEU' },
+      ownership: { brittany: owner, normandy: owner, bavaria: owner },
     });
     await loadTestWorld();
     const fixture = TestBed.createComponent(TurnBar);

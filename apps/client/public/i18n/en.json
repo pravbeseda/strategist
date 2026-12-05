@@ -106,11 +106,18 @@
     "lost": "{{region}} lost to {{country}}",
     "held": "{{region}} held against {{country}}",
     "sides": "Ours: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
+    "destroyed": "{{country}} is destroyed",
     "deserted": "Unpaid soldiers deserted: {{soldiers}}"
   },
-  "fallen": {
-    "title": "{{country}} has fallen",
-    "text": "Every region is lost.",
+  "gameOver": {
+    "fallen": {
+      "title": "{{country}} has fallen",
+      "text": "Every region is lost."
+    },
+    "victory": {
+      "title": "{{country}} is victorious",
+      "text": "Every other country is destroyed in {{turns}} turns."
+    },
     "newGame": "New game"
   }
 }

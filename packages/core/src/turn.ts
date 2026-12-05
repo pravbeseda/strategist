@@ -39,6 +39,8 @@ export interface Turn {
   readonly battles: readonly Battle[];
   /** The countries that declared war on the player at the end of the turn, in the order of ids. */
   readonly declarations: readonly CountryId[];
+  /** The countries other than the player's that lost their last region, in the order of ids. */
+  readonly destroyed: readonly CountryId[];
   /** The player's soldiers who deserted unpaid at the end of the turn. */
   readonly deserters: number;
 }
@@ -57,7 +59,8 @@ interface CountryOrder extends Order {
  * detachment above that many times the garrison captures the region with what is left over, and a
  * smaller one falls, taking a defender for every `DEFENCE_FACTOR` attackers. A battle with the
  * player starts a war; countries at war fight only the player. A war's calm begins with the next
- * turn, and begins anew whenever its country takes a region of the player's. Each battle gives the
+ * turn, and begins anew whenever its country takes a region of the player's; a country that loses
+ * its last region is destroyed, and a war with a country holding none ends. Each battle gives the
  * player a sighting of its region's garrison as the battle left it, the last battle for a region
  * deciding, and the regions the player holds lose theirs. The recruits of the player and of every
  * country at war, which the AI plans from the state as the turn began, join their garrisons before
@@ -147,6 +150,11 @@ export function endTurn(state: GameState, world: World): Turn {
     ),
   );
 
+  const holders = new Set(Object.values(ownership));
+  const destroyed = [...new Set(Object.values(state.ownership))]
+    .filter((country) => country !== state.country && !holders.has(country))
+    .sort();
+
   const afterBattles = { ownership, population: recruited.population, army };
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
@@ -164,7 +172,8 @@ export function endTurn(state: GameState, world: World): Turn {
   const ended: GameState = {
     ...state,
     turn: state.turn + 1,
-    wars: [...wars.values()],
+    // Not only the countries destroyed this turn: an older save may hold a war with an earlier one.
+    wars: [...wars.values()].filter(({ country }) => holders.has(country)),
     seed,
     countries,
     ownership,
@@ -188,6 +197,7 @@ export function endTurn(state: GameState, world: World): Turn {
     },
     battles,
     declarations: declared.countries,
+    destroyed,
     deserters: unpaid.find(([country]) => country === state.country)?.[1] ?? 0,
   };
 }

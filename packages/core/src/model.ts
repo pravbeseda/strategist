@@ -25,7 +25,7 @@ export interface Country {
 /** The content of a map's `map.json`. */
 export interface MapData {
   readonly regions: readonly Region[];
-  /** The regions each region shares a land border with; an island has none. */
+  /** The regions each region shares a land border or a sea crossing with. */
   readonly neighbours: Readonly<Record<RegionId, readonly RegionId[]>>;
 }
 

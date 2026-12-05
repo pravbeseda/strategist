@@ -106,11 +106,18 @@
     "lost": "Регион {{region}} потерян, противник: {{country}}",
     "held": "Регион {{region}} удержан, противник: {{country}}",
     "sides": "Наши: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
+    "destroyed": "Страна уничтожена: {{country}}",
     "deserted": "Дезертировали без жалованья: {{soldiers}}"
   },
-  "fallen": {
-    "title": "Страна пала: {{country}}",
-    "text": "Потеряны все регионы.",
+  "gameOver": {
+    "fallen": {
+      "title": "Страна пала: {{country}}",
+      "text": "Потеряны все регионы."
+    },
+    "victory": {
+      "title": "Победа: {{country}}",
+      "text": "Все остальные страны уничтожены. Ходов: {{turns}}."
+    },
     "newGame": "Новая игра"
   }
 }

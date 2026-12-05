@@ -3,7 +3,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { GameStore } from './game';
 
-/** The turn number and, while the player's country stands, the button that ends the turn. */
+/** The turn number and, until the game has ended, the button that ends the turn. */
 @Component({
   selector: 'app-turn-bar',
   imports: [TranslocoPipe],
@@ -12,7 +12,7 @@ import { GameStore } from './game';
       <span class="turn" aria-live="polite">{{
         'turn.number' | transloco: { turn: state.turn }
       }}</span>
-      @if (!game.defeated()) {
+      @if (!game.outcome()) {
         <button type="button" (click)="game.endTurn()">{{ 'turn.next' | transloco }}</button>
       }
     }

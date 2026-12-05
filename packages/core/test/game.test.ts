@@ -6,6 +6,7 @@ import {
   countryTotals,
   giveOrder,
   isDefeated,
+  isVictorious,
   knownGarrison,
   makePeace,
   newGame,
@@ -150,6 +151,17 @@ describe('isDefeated', () => {
 
     expect(isDefeated(start)).toBe(false);
     expect(isDefeated({ ...start, ownership: { ...start.ownership, bavaria: 'FRA' } })).toBe(true);
+  });
+});
+
+describe('isVictorious', () => {
+  it('holds once the player holds every region, and not while another country holds one', () => {
+    const start = newGame(rhine, 'FRA', 7);
+    const allButBasel = { ...start.ownership, saarland: 'FRA', baden: 'FRA' };
+
+    expect(isVictorious(start)).toBe(false);
+    expect(isVictorious({ ...start, ownership: allButBasel })).toBe(false);
+    expect(isVictorious({ ...start, ownership: { ...allButBasel, basel: 'FRA' } })).toBe(true);
   });
 });
 
