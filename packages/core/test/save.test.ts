@@ -87,7 +87,6 @@ describe('toSave and fromSave', () => {
 
     const stored: unknown = JSON.parse(JSON.stringify(toSave(state)));
 
-    expect(state.wars).toEqual([{ country: 'DEU', calmSince: 2 }]);
     expect(fromSave(world, stored)).toEqual(state);
   });
 

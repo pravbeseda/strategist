@@ -472,6 +472,52 @@ describe('war in endTurn', () => {
       },
     ]);
     expect(isDefeated(answer.state)).toBe(true);
+    expect(answer.destroyed).toEqual([]);
+  });
+});
+
+describe('destroyed countries in endTurn', () => {
+  it('names a country that loses its last region, and ends its war', () => {
+    // 50,000 outnumber twice Basel's 24,000.
+    const turn = endTurn(order(onTheRhine({ alsace: 60_000 }), 'alsace', 'basel', 50_000), rhine);
+
+    expect(turn.battles.map(({ region, captured }) => [region, captured])).toEqual([
+      ['basel', true],
+    ]);
+    expect(turn.destroyed).toEqual(['CHE']);
+    expect(turn.state.wars.map(({ country }) => country)).not.toContain('CHE');
+  });
+
+  it('names none for a country that keeps a region, whose war goes on', () => {
+    const turn = endTurn(
+      order(onTheRhine({ lorraine: 20_000 }), 'lorraine', 'saarland', 20_000),
+      rhine,
+    );
+
+    expect(turn.battles.map(({ region, captured }) => [region, captured])).toEqual([
+      ['saarland', true],
+    ]);
+    expect(turn.destroyed).toEqual([]);
+    expect(turn.state.wars.map(({ country }) => country)).toContain('DEU');
+  });
+
+  it('names them in the order of their ids, whatever order they fell in', () => {
+    // Germany falls before Switzerland: Saarland and Baden first, then Basel.
+    const ordered = [
+      ['lorraine', 'saarland', 20_000],
+      ['alsace', 'baden', 70_000],
+      ['alsace', 'basel', 50_000],
+    ] as const;
+    const state = ordered.reduce(
+      (next, [from, to, size]) => order(next, from, to, size),
+      onTheRhine({ alsace: 200_000, lorraine: 20_000 }),
+    );
+
+    const turn = endTurn(state, rhine);
+
+    expect(turn.battles.every(({ captured }) => captured)).toBe(true);
+    expect(turn.destroyed).toEqual(['CHE', 'DEU']);
+    expect(turn.state.wars).toEqual([]);
   });
 });
 

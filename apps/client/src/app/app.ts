@@ -3,8 +3,8 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { CountryBar } from './country-bar';
 import { CountryPicker } from './country-picker';
-import { FallenDialog } from './fallen-dialog';
 import { GameStore } from './game';
+import { GameOverDialog } from './game-over-dialog';
 import { MapHost } from './map-host';
 import { MoveDialog } from './move-dialog';
 import { Preferences } from './preferences';
@@ -19,7 +19,7 @@ import { WorldStore } from './world';
   imports: [
     CountryBar,
     CountryPicker,
-    FallenDialog,
+    GameOverDialog,
     MapHost,
     MoveDialog,
     RecruitDialog,
@@ -33,7 +33,7 @@ import { WorldStore } from './world';
     <app-country-bar class="country-bar" />
     <app-move-dialog />
     <app-recruit-dialog />
-    <app-fallen-dialog />
+    <app-game-over-dialog />
     <app-turn-report class="report" [report]="game.report()" (closed)="game.closeReport()" />
     <div class="bottom">
       @if (status(); as status) {

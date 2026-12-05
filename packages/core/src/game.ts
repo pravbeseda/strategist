@@ -317,3 +317,8 @@ export function makePeace(state: GameState, country: CountryId): GameState {
 export function isDefeated(state: GameState): boolean {
   return !Object.values(state.ownership).includes(state.country);
 }
+
+/** Whether the player holds every region, every other country destroyed. */
+export function isVictorious(state: GameState): boolean {
+  return Object.values(state.ownership).every((owner) => owner === state.country);
+}

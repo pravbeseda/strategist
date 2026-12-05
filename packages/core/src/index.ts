@@ -7,6 +7,7 @@ export {
   freeTreasury,
   giveOrder,
   isDefeated,
+  isVictorious,
   knownGarrison,
   makePeace,
   MOBILISATION_RATE,

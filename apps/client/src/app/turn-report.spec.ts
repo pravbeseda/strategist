@@ -30,7 +30,7 @@ async function render(report?: Partial<Report>) {
   const fixture = TestBed.createComponent(TurnReport);
   fixture.componentRef.setInput(
     'report',
-    report && { battles: [], declarations: [], deserters: 0, ...report },
+    report && { battles: [], declarations: [], destroyed: [], deserters: 0, ...report },
   );
   let closed = 0;
   fixture.componentInstance.closed.subscribe(() => closed++);
@@ -143,6 +143,25 @@ describe('TurnReport', () => {
       'Германия: мы объявляем вам войну',
       'Франция: мы объявляем вам войну',
     ]);
+  });
+
+  it('names each country destroyed after the battles, in the active language', async () => {
+    const { fixture, lines } = await render({
+      battles: [battle({ captured: true, attackersLeft: 1, defendersLeft: 0 })],
+      destroyed: ['DEU'],
+      deserters: 2_000,
+    });
+
+    expect(lines()).toEqual([
+      'Bavaria captured Ours: 1 · enemy: 1 · survived: 1',
+      'Germany is destroyed',
+      `Unpaid soldiers deserted: ${grouped('en', 2_000)}`,
+    ]);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(lines()[1]).toBe('Страна уничтожена: Германия');
   });
 
   it('shows a declaration of war on a turn without battles', async () => {

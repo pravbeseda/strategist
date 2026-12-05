@@ -16,8 +16,8 @@ interface Line {
 
 /**
  * What the turn just ended tells the player, over the map: the wars declared on them, the battles
- * they fought, each with both sides and how many of the player's soldiers survived it, then how
- * many deserted unpaid.
+ * they fought, each with both sides and how many of the player's soldiers survived it, the
+ * countries destroyed, then how many soldiers deserted unpaid.
  */
 @Component({
   selector: 'app-turn-report',
@@ -88,7 +88,10 @@ export class TurnReport {
   readonly report = input.required<Report | undefined>();
   readonly closed = output();
 
-  /** Each declaration of war, each battle, then the deserters, from the player's side. */
+  /**
+   * Each declaration of war, each battle from the player's side, each country destroyed, then the
+   * deserters.
+   */
   protected readonly lines = computed((): Line[] => {
     const report = this.report();
     if (!report) return [];
@@ -117,10 +120,14 @@ export class TurnReport {
       const key = battle.captured ? 'report.lost' : 'report.held';
       return { key, params: { region, country: countryName(battle.attacker) }, sides };
     });
+    const destroyed = report.destroyed.map((country) => ({
+      key: 'report.destroyed',
+      params: { country: countryName(country) },
+    }));
     const deserters =
       report.deserters > 0
         ? [{ key: 'report.deserted', params: { soldiers: grouped.format(report.deserters) } }]
         : [];
-    return [...declarations, ...battles, ...deserters];
+    return [...declarations, ...battles, ...destroyed, ...deserters];
   });
 }

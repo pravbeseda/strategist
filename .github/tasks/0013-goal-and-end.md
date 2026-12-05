@@ -36,7 +36,7 @@ One pull request, at the owner's word: checks green, self-review, `/ali-review-p
 
 - Pipeline: the crossings table, merged into `neighbours` after the colouring, its checks, the dashed lines on the preview; the map regenerated.
 - Core: the doc of `MapData.neighbours` says a land border or a sea crossing; `Turn.destroyed` and the wars it ends in `endTurn`; `isVictorious`.
-- Client: the report's line for each country destroyed; the victory dialog; the turn bar without `Next turn` after victory.
+- Client: the report's line for each country destroyed; the fallen dialog becoming the game-over dialog, one for both ends; the turn bar without `Next turn` after victory.
 - Smoke: the seed of the stored games re-picked if the new breaches across the straits move the declarations the smoke tests expect; the victory test below.
 - Owner checkpoint: the preview with the crossings in the pull request; the list is tuned here.
 - Done when: the tests below pass, CI is green on every platform, and the owner has approved the crossings, sent a detachment across one, destroyed a country and seen the victory on the web and on a 320 px screen.
@@ -52,5 +52,5 @@ One pull request, at the owner's word: checks green, self-review, `/ali-review-p
 ## Risks
 
 - **A victory out of reach:** destroying fifty countries takes far longer than a test session. Accepted: the owner's choice; more kinds of victory come later, and the game record shows how far a tester got.
-- **New fronts across the straits:** the AI declares war and attacks across them, Britain at Dover among others, and the declarations at the start change. Accepted: the analysis of played games tunes the AI; a dearer crossing comes with a naval step.
+- **New fronts across the straits:** the AI declares war and attacks across them, and the declarations at the start change: 25 of the 51 countries face a neighbour with a breach instead of 23, since Cyprus faces Turkey, Denmark faces Iceland and Britain, and France faces Britain as well. Accepted: the analysis of played games tunes the AI; a dearer crossing comes with a naval step.
 - **Crossings no one sees:** a player learns of a crossing only from the targets a detachment lights up. Accepted: drawing them on the game map comes if testers miss them.

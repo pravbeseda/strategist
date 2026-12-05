@@ -157,6 +157,7 @@ describe('GameStore', () => {
         },
       ],
       declarations: [],
+      destroyed: [],
       deserters: 0,
     });
     game.closeReport();
@@ -183,7 +184,12 @@ describe('GameStore', () => {
 
     // 6,700,000 coins of taxes against 10,136,000 of upkeep: 343,600 soldiers go unpaid.
     game.endTurn();
-    expect(game.report()).toEqual({ battles: [], declarations: [], deserters: 343_600 });
+    expect(game.report()).toEqual({
+      battles: [],
+      declarations: [],
+      destroyed: [],
+      deserters: 343_600,
+    });
 
     game.closeReport();
     game.endTurn();
@@ -198,15 +204,30 @@ describe('GameStore', () => {
     );
 
     game.endTurn();
-    expect(game.report()).toEqual({ battles: [], declarations: ['DEU'], deserters: 0 });
+    expect(game.report()).toEqual({
+      battles: [],
+      declarations: ['DEU'],
+      destroyed: [],
+      deserters: 0,
+    });
   });
 
-  it('knows when the player has lost every region', async () => {
+  it.each([
+    ['fallen once the player has lost every region', 'DEU', 'fallen'],
+    ['victorious once the player holds every region', 'FRA', 'victory'],
+  ] as const)('knows the game has ended: %s', async (_, owner, outcome) => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const { game } = await start(
-      toSave({ ...fresh, ownership: { brittany: 'DEU', normandy: 'DEU', bavaria: 'DEU' } }),
+      toSave({ ...fresh, ownership: { brittany: owner, normandy: owner, bavaria: owner } }),
     );
 
-    expect(game.defeated()).toBe(true);
+    expect(game.outcome()).toBe(outcome);
+  });
+
+  it('knows the game goes on while the player holds some regions but not every one', async () => {
+    const { game } = await start();
+    game.start('FRA');
+
+    expect(game.outcome()).toBeUndefined();
   });
 });
