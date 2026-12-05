@@ -9,7 +9,11 @@ import { depth, rhine } from './worlds.ts';
 /** France on the Rhine at war with Germany, with `army` changed. */
 function atWar(army: Readonly<Record<RegionId, number>> = {}): GameState {
   const start = newGame(rhine, 'FRA', 7);
-  return { ...start, wars: [{ country: 'DEU', calmSince: 1 }], army: { ...start.army, ...army } };
+  return {
+    ...start,
+    wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }],
+    army: { ...start.army, ...army },
+  };
 }
 
 describe('aiOrders', () => {
@@ -56,7 +60,7 @@ describe('aiOrders', () => {
 
 describe('aiOrders behind the front', () => {
   const start = newGame(depth, 'FRA', 7);
-  const atWar: GameState = { ...start, wars: [{ country: 'DEU', calmSince: 1 }] };
+  const atWar: GameState = { ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };
 
   it('brings half of each garrison behind the front a step nearer to it, after the attacks', () => {
     expect(aiOrders({ ...atWar, army: { ...atWar.army, baden: 50_000 } }, depth, 'DEU')).toEqual([
@@ -105,15 +109,15 @@ describe('aiRecruits', () => {
     const start = newGame(depth, 'FRA', 7);
 
     expect(
-      aiRecruits({ ...start, wars: [{ country: 'DEU', calmSince: 1 }] }, depth, 'DEU'),
+      aiRecruits({ ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] }, depth, 'DEU'),
     ).toEqual({ baden: 6_689 });
   });
 
   it('recruits nothing without a region next to the player', () => {
     const state = atWar();
-    const swiss = {
+    const swiss: GameState = {
       ...state,
-      wars: [{ country: 'CHE', calmSince: 1 }],
+      wars: [{ sides: ['CHE', 'FRA'], calmSince: 1 }],
       countries: { ...state.countries, CHE: { treasury: 1e9 } },
     };
     const cutOff = { ...swiss, ownership: { ...swiss.ownership, alsace: 'DEU' } };
@@ -148,7 +152,7 @@ describe('aiDeclarations', () => {
   });
 
   it('draws nothing for a country whose attacks find no target, or one at war', () => {
-    const atWar = { ...open, wars: [{ country: 'DEU', calmSince: 1 }] };
+    const atWar: GameState = { ...open, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };
 
     expect(aiDeclarations(atPeace({}), rhine)).toEqual({ countries: [], rolls: [], seed: 7 });
     expect(aiDeclarations(atWar, rhine)).toEqual({ countries: [], rolls: [], seed: 7 });

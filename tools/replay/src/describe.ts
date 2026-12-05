@@ -1,4 +1,4 @@
-import { countryTotals, WAR_CHANCE } from '@strategist/core';
+import { countryTotals, enemies, WAR_CHANCE } from '@strategist/core';
 import type { CountryId, GameState, RecordPart, ReplayedTurn, World } from '@strategist/core';
 
 const count = (value: number): string => Math.round(value).toLocaleString('en-GB');
@@ -28,11 +28,10 @@ export function describeTurn(
   const add = (label: string, items: readonly string[]) => {
     if (items.length > 0) lines.push(`${label}: ${items.join('; ')}`);
   };
+  const atWar = enemies(played, played.country);
   add(
     'Peace',
-    before.wars
-      .map(({ country }) => country)
-      .filter((country) => !played.wars.some((war) => war.country === country)),
+    enemies(before, before.country).filter((country) => !atWar.includes(country)),
   );
   add(
     'Orders',
@@ -62,7 +61,7 @@ export function describeTurn(
   add('Destroyed', turn.destroyed);
   if (turn.deserters > 0) lines.push(`Deserters: ${count(turn.deserters)}`);
   const { state } = turn;
-  const sides: CountryId[] = [state.country, ...state.wars.map(({ country }) => country).sort()];
+  const sides: CountryId[] = [state.country, ...enemies(state, state.country)];
   lines.push('Standing:');
   for (const country of sides) {
     const regions = Object.values(state.ownership).filter((owner) => owner === country).length;

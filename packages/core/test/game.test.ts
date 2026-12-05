@@ -4,6 +4,7 @@ import {
   availableSoldiers,
   cancelOrder,
   countryTotals,
+  enemies,
   giveOrder,
   isDefeated,
   isVictorious,
@@ -165,9 +166,26 @@ describe('isVictorious', () => {
   });
 });
 
+describe('enemies', () => {
+  it('gives the countries at war with a country, from either side of each pair, in the order of ids', () => {
+    const wars: GameState = {
+      ...newGame(rhine, 'FRA', 7),
+      wars: [
+        { sides: ['DEU', 'FRA'], calmSince: 2 },
+        { sides: ['CHE', 'DEU'], calmSince: 2 },
+        { sides: ['CHE', 'FRA'], calmSince: 2 },
+      ],
+    };
+
+    expect(enemies(wars, 'FRA')).toEqual(['CHE', 'DEU']);
+    expect(enemies(wars, 'DEU')).toEqual(['CHE', 'FRA']);
+    expect(enemies({ ...wars, wars: [] }, 'FRA')).toEqual([]);
+  });
+});
+
 describe('turnsToPeace', () => {
   const start = newGame(world, 'FRA', 7);
-  const calm = { ...start, wars: [{ country: 'DEU', calmSince: 2 }] };
+  const calm: GameState = { ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }] };
 
   it('counts the calm turns a country at war still needs down to 0, and stays there', () => {
     const counts = [2, 3, 4, 7].map((turn) => turnsToPeace({ ...calm, turn }, 'DEU'));
@@ -183,7 +201,7 @@ describe('turnsToPeace', () => {
 
 describe('makePeace', () => {
   const start = newGame(rhine, 'FRA', 7);
-  const atWar = { ...start, turn: 4, wars: [{ country: 'DEU', calmSince: 2 }] };
+  const atWar: GameState = { ...start, turn: 4, wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }] };
   const give = (state: GameState, from: RegionId, to: RegionId, size: number) =>
     giveOrder(state, rhine, { from, to, size });
   const ordered = setRecruitment(

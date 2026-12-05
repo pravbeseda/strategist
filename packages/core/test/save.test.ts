@@ -39,7 +39,7 @@ const save = {
   version: SAVE_VERSION,
   turn: 3,
   country: 'FRA',
-  wars: [{ country: 'DEU', calmSince: 2 }],
+  wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
   seed: 42,
   countries: { FRA: { treasury: 1_234.5 }, DEU: { treasury: 98_765_432.1 } },
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
@@ -50,7 +50,7 @@ const save = {
   intel: { bavaria: { turn: 2, soldiers: 27_500 } },
 };
 const order = save.orders[0];
-const war = (country: string, calmSince: number) => ({ country, calmSince });
+const war = (sides: unknown, calmSince: unknown) => ({ sides, calmSince });
 const sighting = (region: string, turn: unknown, soldiers: unknown) => ({
   ...save,
   intel: { [region]: { turn, soldiers } },
@@ -185,13 +185,17 @@ describe('toSave and fromSave', () => {
     ['no wars', { ...save, wars: undefined }],
     ['wars that are not a list', { ...save, wars: 'DEU' }],
     ['a war that is not a record', { ...save, wars: ['DEU'] }],
-    ['a war with a country not in the scenario', { ...save, wars: [war('ATL', 2)] }],
-    ["a war with the player's own country", { ...save, wars: [war('FRA', 2)] }],
-    ['a war listed twice', { ...save, wars: [war('DEU', 2), war('DEU', 3)] }],
-    ['a calm with no start', { ...save, wars: [{ country: 'DEU' }] }],
-    ['a calm begun before any war could start', { ...save, wars: [war('DEU', 1)] }],
-    ['a calm begun after the turn', { ...save, wars: [war('DEU', 4)] }],
-    ['a calm begun within a turn', { ...save, wars: [war('DEU', 2.5)] }],
+    ['a war with no sides', { ...save, wars: [{ calmSince: 2 }] }],
+    ['a war of one side', { ...save, wars: [war(['DEU'], 2)] }],
+    ['a war of three sides', { ...save, wars: [war(['DEU', 'FRA', 'ITA'], 2)] }],
+    ['a war with a country not in the scenario', { ...save, wars: [war(['ATL', 'FRA'], 2)] }],
+    ['a war of a country with itself', { ...save, wars: [war(['FRA', 'FRA'], 2)] }],
+    ['a war with its sides out of order', { ...save, wars: [war(['FRA', 'DEU'], 2)] }],
+    ['a war listed twice', { ...save, wars: [war(['DEU', 'FRA'], 2), war(['DEU', 'FRA'], 3)] }],
+    ['a calm with no start', { ...save, wars: [{ sides: ['DEU', 'FRA'] }] }],
+    ['a calm begun before any war could start', { ...save, wars: [war(['DEU', 'FRA'], 1)] }],
+    ['a calm begun after the turn', { ...save, wars: [war(['DEU', 'FRA'], 4)] }],
+    ['a calm begun within a turn', { ...save, wars: [war(['DEU', 'FRA'], 2.5)] }],
     ['no sightings', { ...save, intel: undefined }],
     ['sightings that are not an object', { ...save, intel: [] }],
     ['a sighting that is not an object', { ...save, intel: { bavaria: 27_500 } }],

@@ -1,4 +1,4 @@
-import { DEFENCE_FACTOR, RECRUIT_PRICE, recruitLimit, WAR_CHANCE } from './game.ts';
+import { DEFENCE_FACTOR, RECRUIT_PRICE, recruitLimit, WAR_CHANCE, warBetween } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { draw } from './random.ts';
@@ -101,7 +101,7 @@ export function aiDeclarations(
   const rolls: WarRoll[] = [];
   let seed = state.seed;
   for (const country of [...world.countries.keys()].sort()) {
-    if (country === state.country || state.wars.some((war) => war.country === country)) continue;
+    if (country === state.country || warBetween(state, country, state.country)) continue;
     const orders = aiOrders(state, world, country);
     if (!orders.some(({ to }) => state.ownership[to] === state.country)) continue;
     const drawn = draw(seed);
