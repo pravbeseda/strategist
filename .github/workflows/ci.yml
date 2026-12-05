@@ -32,6 +32,32 @@ jobs:
           path: apps/client/test-results
           if-no-files-found: ignore
 
+  pages:
+    name: pages
+    # Every push to main that passes the checks goes live at pravbeseda.github.io/strategist.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/setup@v3
+        with:
+          cache: true
+          require-lockfile: true
+      - run: pnpm --filter @strategist/client build --base-href /strategist/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/client/dist/client/browser
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
   desktop:
     name: desktop (${{ matrix.os }})
     strategy:
