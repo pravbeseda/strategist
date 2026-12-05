@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/sync-data.ts && ng serve",
-    "build": "node scripts/sync-data.ts && ng build",
+    "build": "node scripts/sync-data.ts && node scripts/build.ts",
     "test": "ng test --watch=false",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.spec.json && tsc -p e2e && tsc -p scripts",
     "e2e": "playwright test --config e2e/playwright.config.ts"

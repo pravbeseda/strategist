@@ -58,11 +58,12 @@
     "open": "Menu",
     "newGame": "New game",
     "showCountry": "My country on the map",
+    "shareRecord": "Share game record",
     "settings": "Settings"
   },
   "newGame": {
     "title": "Start a new game?",
-    "text": "The current game will be lost.",
+    "text": "The current game and its record will be lost.",
     "confirm": "Start new game",
     "cancel": "Cancel"
   },
@@ -118,6 +119,7 @@
       "title": "{{country}} is victorious",
       "text": "Every other country is destroyed in {{turns}} turns."
     },
+    "shareRecord": "Share game record",
     "newGame": "New game"
   }
 }

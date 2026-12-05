@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { GameMenu } from './game-menu';
 import { GameStore } from './game';
+import { RecordSharing } from './record-sharing';
 import { SelectionStore } from './selection';
 import { playTestGame, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
@@ -75,6 +76,25 @@ describe('GameMenu', () => {
       (button) => button.textContent.trim() === en.menu.showCountry,
     );
     expect(item?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shares the record of the game from the menu, which closes', async () => {
+    const { element, click } = await render();
+    const share = vi.spyOn(TestBed.inject(RecordSharing), 'share').mockResolvedValue(undefined);
+
+    await click(en.menu.open);
+    await click(en.menu.shareRecord);
+
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(element.textContent).not.toContain(en.menu.newGame);
+  });
+
+  it('offers the record to share only once the game has started', async () => {
+    const { element, click } = await render({ started: false });
+
+    await click(en.menu.open);
+
+    expect(element.textContent).not.toContain(en.menu.shareRecord);
   });
 
   it('opens the settings from the menu, which closes', async () => {

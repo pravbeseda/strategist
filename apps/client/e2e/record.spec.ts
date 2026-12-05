@@ -1,0 +1,25 @@
+import { expect, test } from '@playwright/test';
+import { fromRecord, newGame, replay } from '@strategist/core';
+
+import { openGame, shareRecord, world } from './map-page.ts';
+
+test('shares the record of the game in progress from the menu, and it replays', async ({
+  page,
+}) => {
+  await openGame(page, newGame(world, 'CSK', 7));
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await page.locator('app-turn-report').getByRole('button', { name: 'Close the report' }).click();
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const { name, record } = await shareRecord(
+    page,
+    page.getByRole('button', { name: 'Share game record' }),
+  );
+
+  expect(name).toBe('strategist-CSK-turn-2.json');
+  const read = fromRecord(world, record);
+  expect(read?.commit).toBe('dev');
+  expect(read?.start.turn).toBe(1);
+  const turns = read ? [...replay(world, read)] : [];
+  expect(turns.map(({ turn }) => turn.state.turn)).toEqual([2]);
+});

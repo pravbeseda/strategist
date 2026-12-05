@@ -11,18 +11,31 @@ import {
 import {
   cancelOrder,
   endTurn,
+  fromRecord,
   fromSave,
   giveOrder,
   isDefeated,
   isVictorious,
   makePeace,
   newGame,
+  recordFits,
+  recordTurn,
   setRecruitment,
+  startRecord,
   toSave,
 } from '@strategist/core';
-import type { CountryId, GameState, Order, RegionId, Seed, Turn, World } from '@strategist/core';
+import type {
+  CountryId,
+  GameRecord,
+  GameState,
+  Order,
+  RegionId,
+  Seed,
+  Turn,
+  World,
+} from '@strategist/core';
 
-import { GAME_STORAGE } from './game-storage';
+import { GAME_STORAGE, RECORD_STORAGE } from './game-storage';
 import { WorldStore } from './world';
 
 /** Draws the seed of a new game; a token so that tests can play the same game every time. */
@@ -30,24 +43,35 @@ export const DRAW_SEED = new InjectionToken<() => Seed>('draw seed', {
   factory: () => () => Math.floor(Math.random() * 2 ** 32),
 });
 
+/** Set by the build to the commit it builds; absent from the dev server and the tests. */
+declare const BUILD_COMMIT: string | undefined;
+
+/** The commit the client was built from, which a game record names; `dev` outside a build. */
+export const COMMIT = new InjectionToken<string>('commit', {
+  factory: () => (typeof BUILD_COMMIT === 'string' ? BUILD_COMMIT : 'dev'),
+});
+
 /**
  * What a turn tells the player: the wars declared, the battles fought, the countries destroyed, the
  * soldiers deserted.
  */
-export type Report = Omit<Turn, 'state'>;
+export type Report = Pick<Turn, 'battles' | 'declarations' | 'destroyed' | 'deserters'>;
 
 /**
  * The game in progress: resumed from storage when a world loads, started once the player has chosen
- * a country, and saved after every change.
+ * a country, and saved after every change; and its record, saved after every turn.
  */
 @Injectable({ providedIn: 'root' })
 export class GameStore {
   private readonly world = inject(WorldStore);
   private readonly storage = inject(GAME_STORAGE);
+  private readonly recordStorage = inject(RECORD_STORAGE);
+  private readonly commit = inject(COMMIT);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly errorHandler = inject(ErrorHandler);
   private readonly drawSeed = inject(DRAW_SEED);
   private readonly game = signal<GameState | undefined>(undefined);
+  private readonly gameRecord = signal<GameRecord | undefined>(undefined);
   private readonly lastReport = signal<Report | undefined>(undefined);
   private readonly askingForCountry = signal(false);
   private readonly dropped = signal(false);
@@ -55,6 +79,11 @@ export class GameStore {
   private saving = Promise.resolve();
 
   readonly state = this.game.asReadonly();
+  /**
+   * The record of the game in progress, from its first turn, or from the turn it was resumed on when
+   * no record of it was kept.
+   */
+  readonly record = this.gameRecord.asReadonly();
   /** The country the player governs, while a game is on. */
   readonly country = computed(() => {
     const id = this.game()?.country;
@@ -98,18 +127,21 @@ export class GameStore {
   /** Starts a game as the player of `country`. */
   start(country: CountryId): void {
     const loaded = this.world.loaded();
-    if (loaded) this.play(newGame(loaded.world, country, this.drawSeed()));
+    if (!loaded) return;
+    const state = newGame(loaded.world, country, this.drawSeed());
+    this.play(state, startRecord(state, this.commit));
   }
 
   endTurn(): void {
     const state = this.game();
     const loaded = this.world.loaded();
     if (!state || !loaded) return;
-    const { state: next, ...report } = endTurn(state, loaded.world);
-    this.play(next);
-    const told =
-      report.declarations.length > 0 || report.battles.length > 0 || report.deserters > 0;
-    this.lastReport.set(told ? report : undefined);
+    const record = this.gameRecord();
+    const turn = endTurn(state, loaded.world);
+    this.play(turn.state, record && recordTurn(record, state));
+    const { battles, declarations, destroyed, deserters } = turn;
+    const told = declarations.length > 0 || battles.length > 0 || deserters > 0;
+    this.lastReport.set(told ? { battles, declarations, destroyed, deserters } : undefined);
   }
 
   closeReport(): void {
@@ -142,34 +174,45 @@ export class GameStore {
   }
 
   /**
-   * Goes back to choosing a country. The game stays saved until the next one starts. Does nothing
-   * before the game has started, so that resuming cannot undo it.
+   * Goes back to choosing a country. The game and its record stay saved until the next one starts.
+   * Does nothing before the game has started, so that resuming cannot undo it.
    */
   newGame(): void {
     if (!this.game()) return;
     this.game.set(undefined);
+    this.gameRecord.set(undefined);
     this.lastReport.set(undefined);
     this.askingForCountry.set(true);
   }
 
   private async resume(world: World): Promise<void> {
-    const saved = await this.storage.load();
+    const [saved, savedRecord] = await Promise.all([
+      this.storage.load(),
+      this.recordStorage.load(),
+    ]);
     const restored = saved === undefined ? undefined : fromSave(world, saved);
     if (restored) {
-      this.play(restored);
+      const record = fromRecord(world, savedRecord);
+      const fits = record !== undefined && recordFits(record, restored);
+      this.play(restored, fits ? record : startRecord(restored, this.commit));
       return;
     }
     this.askingForCountry.set(true);
     this.dropped.set(saved !== undefined);
   }
 
-  private play(state: GameState): void {
+  /** Moves the game on to `state`, and its record to `record` when the record changes. */
+  private play(state: GameState, record?: GameRecord): void {
     this.game.set(state);
+    if (record) this.gameRecord.set(record);
     this.askingForCountry.set(false);
     this.dropped.set(false);
     const save = toSave(state);
     this.saving = this.saving
-      .then(() => this.storage.save(save))
+      .then(async () => {
+        await this.storage.save(save);
+        if (record) await this.recordStorage.save(record);
+      })
       .catch((error: unknown) => {
         this.errorHandler.handleError(error);
       });
