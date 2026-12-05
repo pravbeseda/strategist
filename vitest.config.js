@@ -10,6 +10,7 @@ export default defineConfig({
         'packages/core/src/**',
         'packages/map-render/src/geometry.ts',
         'tools/map-pipeline/src/{colours,patches,population,regions,select-units,sources}.ts',
+        'tools/replay/src/describe.ts',
       ],
       thresholds: { lines: 90 },
     },
