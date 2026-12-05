@@ -36,8 +36,8 @@ const before: GameState = {
   ...newGame(world, 'FRA', 7),
   turn: 10,
   wars: [
-    { country: 'DEU', calmSince: 2 },
-    { country: 'CHE', calmSince: 3 },
+    { sides: ['DEU', 'FRA'], calmSince: 2 },
+    { sides: ['CHE', 'FRA'], calmSince: 3 },
   ],
 };
 
@@ -54,7 +54,7 @@ describe('describePart', () => {
 describe('describeTurn', () => {
   const played: GameState = {
     ...before,
-    wars: [{ country: 'CHE', calmSince: 3 }],
+    wars: [{ sides: ['CHE', 'FRA'], calmSince: 3 }],
     orders: [{ from: 'alsace', to: 'basel', size: 8_000 }],
     recruits: { lorraine: 500 },
   };
@@ -63,8 +63,8 @@ describe('describeTurn', () => {
       ...played,
       turn: 11,
       wars: [
-        { country: 'CHE', calmSince: 3 },
-        { country: 'DEU', calmSince: 11 },
+        { sides: ['CHE', 'FRA'], calmSince: 3 },
+        { sides: ['DEU', 'FRA'], calmSince: 11 },
       ],
       countries: {
         FRA: { treasury: 5_000.4 },
@@ -117,7 +117,7 @@ describe('describeTurn', () => {
     const quiet: Turn = {
       state: {
         ...turn.state,
-        wars: [{ country: 'DEU', calmSince: 11 }],
+        wars: [{ sides: ['DEU', 'FRA'], calmSince: 11 }],
         ownership: { ...turn.state.ownership, basel: 'FRA' },
         army: { ...turn.state.army, basel: 28_000 },
       },

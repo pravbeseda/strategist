@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { newGame } from '@strategist/core';
+import type { GameState } from '@strategist/core';
 
 import { openGame, openSettings, pick, world } from './map-page.ts';
 
 /** Czechoslovakia at turn 4 of a war with Hungary, which has taken none of its regions since. */
-const calm = {
+const calm: GameState = {
   ...newGame(world, 'CSK', 1),
   turn: 4,
-  wars: [{ country: 'HUN', calmSince: 2 }],
+  wars: [{ sides: ['CSK', 'HUN'], calmSince: 2 }],
 };
 
 test.beforeEach(async ({ page }) => {

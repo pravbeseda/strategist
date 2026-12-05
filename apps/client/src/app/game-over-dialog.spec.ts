@@ -120,7 +120,7 @@ describe('GameOverDialog', () => {
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
       turn: 2,
-      wars: [{ country: 'DEU', calmSince: 2 }],
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
       ownership: { brittany: 'DEU', normandy: 'FRA', bavaria: 'DEU' },
       army: { ...fresh.army, normandy: 100 },
     });

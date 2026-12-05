@@ -1,4 +1,4 @@
-import { giveOrder, makePeace, setRecruitment } from './game.ts';
+import { enemies, giveOrder, makePeace, setRecruitment, warBetween } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
@@ -55,8 +55,8 @@ export function startRecord(state: GameState, commit: string): GameRecord {
 export function recordTurn(record: GameRecord, played: GameState, ended: GameState): GameRecord {
   const last = record.parts.at(-1);
   if (!last) throw new RangeError('A game record has no part');
-  const { wars, orders, recruits } = played;
-  const turn = { seed: ended.seed, wars: wars.map(({ country }) => country), orders, recruits };
+  const { orders, recruits } = played;
+  const turn = { seed: ended.seed, wars: enemies(played, played.country), orders, recruits };
   return {
     ...record,
     parts: [...record.parts.slice(0, -1), { ...last, turns: [...last.turns, turn] }],
@@ -176,14 +176,14 @@ export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn,
 }
 
 function playInput(state: GameState, world: World, entry: RecordedTurn): GameState {
-  const strange = entry.wars.find((country) => !state.wars.some((war) => war.country === country));
+  const strange = entry.wars.find((country) => !warBetween(state, state.country, country));
   if (strange !== undefined) {
     throw new ReplayError(state.turn, `${strange} is not at war with ${state.country}`);
   }
   try {
-    let played = state.wars
-      .filter(({ country }) => !entry.wars.includes(country))
-      .reduce((now, { country }) => makePeace(now, country), state);
+    let played = enemies(state, state.country)
+      .filter((country) => !entry.wars.includes(country))
+      .reduce((now, country) => makePeace(now, country), state);
     played = entry.orders.reduce((now, order) => giveOrder(now, world, order), played);
     return Object.entries(entry.recruits).reduce(
       (now, [region, size]) => setRecruitment(now, region, size),

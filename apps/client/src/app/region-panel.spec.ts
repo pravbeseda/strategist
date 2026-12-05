@@ -47,7 +47,7 @@ async function renderPeace(orders: Order[] = []) {
   TestBed.inject(MemoryGameStorage).saved = toSave({
     ...start,
     turn: 4,
-    wars: [{ country: 'DEU', calmSince: 2 }],
+    wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
     orders,
   });
   await loadTestWorld();
@@ -391,7 +391,9 @@ describe('RegionPanel', () => {
     dialog()?.querySelector<HTMLButtonElement>('button:not(.confirm)')?.click();
     await fixture.whenStable();
 
-    expect(TestBed.inject(GameStore).state()?.wars).toEqual([{ country: 'DEU', calmSince: 2 }]);
+    expect(TestBed.inject(GameStore).state()?.wars).toEqual([
+      { sides: ['DEU', 'FRA'], calmSince: 2 },
+    ]);
     expect(makePeace()).not.toBeNull();
   });
 });

@@ -18,10 +18,11 @@ export interface CountryState {
   readonly treasury: number;
 }
 
-/** A war between the player and `country`, which agrees to peace once it has been calm long enough. */
+/** A war between two countries, which the AI agrees to end once it has been calm long enough. */
 export interface War {
-  readonly country: CountryId;
-  /** The turn from which `country` has taken no region of the player's. */
+  /** The two countries, in the order of their ids. */
+  readonly sides: readonly [CountryId, CountryId];
+  /** The turn from which no side the AI plays has taken a region of the other. */
   readonly calmSince: number;
 }
 
@@ -37,7 +38,7 @@ export interface GameState {
   readonly turn: number;
   /** The country the player governs. */
   readonly country: CountryId;
-  /** The wars with the player, whose countries act; the rest stand still. */
+  /** Every war, the player's among them; only the countries at war with the player act. */
   readonly wars: readonly War[];
   /** Decides the order within each slice of the queues and the AI's declarations of war. */
   readonly seed: Seed;
@@ -279,12 +280,35 @@ export const WAR_CHANCE = 0.2;
 /** The turns a country at war must take no region of the player's before it agrees to peace. */
 export const PEACE_CALM_TURNS = 2;
 
+/** `one` and `other` in the order of their ids, as a war holds them. */
+export function sidesOf(one: CountryId, other: CountryId): readonly [CountryId, CountryId] {
+  return one < other ? [one, other] : [other, one];
+}
+
+/** The war between `one` and `other`, if they are at war. */
+export function warBetween(
+  state: Pick<GameState, 'wars'>,
+  one: CountryId,
+  other: CountryId,
+): War | undefined {
+  const [first, second] = sidesOf(one, other);
+  return state.wars.find(({ sides }) => sides[0] === first && sides[1] === second);
+}
+
+/** The countries at war with `country`, in the order of their ids. */
+export function enemies(state: Pick<GameState, 'wars'>, country: CountryId): CountryId[] {
+  return state.wars
+    .filter(({ sides }) => sides.includes(country))
+    .map(({ sides }) => (sides[0] === country ? sides[1] : sides[0]))
+    .sort();
+}
+
 /** The calm turns `country` still needs before it agrees to peace; `undefined` at peace. */
 export function turnsToPeace(
-  state: Pick<GameState, 'turn' | 'wars'>,
+  state: Pick<GameState, 'turn' | 'country' | 'wars'>,
   country: CountryId,
 ): number | undefined {
-  const war = state.wars.find((other) => other.country === country);
+  const war = warBetween(state, state.country, country);
   return war && Math.max(0, war.calmSince + PEACE_CALM_TURNS - state.turn);
 }
 
@@ -305,10 +329,11 @@ export function makePeace(state: GameState, country: CountryId): GameState {
   if (turnsToPeace(state, country) !== 0) {
     throw new RangeError(`${country} does not agree to peace with ${state.country}`);
   }
+  const war = warBetween(state, state.country, country);
   const against = ordersAgainst(state, country);
   return {
     ...state,
-    wars: state.wars.filter((war) => war.country !== country),
+    wars: state.wars.filter((other) => other !== war),
     orders: state.orders.filter((order) => !against.includes(order)),
   };
 }
