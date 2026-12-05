@@ -44,8 +44,8 @@ function play(): { record: GameRecord; part: RecordPart; turns: Turn[]; state: G
   const turns: Turn[] = [];
   for (const move of moves) {
     state = move(state);
-    record = recordTurn(record, state);
     const turn = endTurn(state, rhine);
+    record = recordTurn(record, state, turn.state);
     turns.push(turn);
     state = turn.state;
   }
@@ -62,11 +62,11 @@ describe('the game record', () => {
     });
   });
 
-  it('adds the seed, the wars, the orders and the recruits as the player ends each turn', () => {
-    const { part } = play();
+  it('adds the wars, the orders and the recruits as the player ends each turn, and the seed it ends with', () => {
+    const { part, turns } = play();
 
     expect(part.turns[0]).toEqual({
-      seed: start.seed,
+      seed: turns[0]?.state.seed,
       wars: [],
       orders: [{ from: 'alsace', to: 'lorraine', size: 2_000 }],
       recruits: { alsace: 500 },
@@ -76,9 +76,9 @@ describe('the game record', () => {
 
   it('adds a turn to the last part only', () => {
     const { record, state } = play();
-    const resumed = resumeRecord(rhine, record, state, 'def456');
+    const resumed = resumeRecord(record, state, 'def456');
 
-    const [earlier, later] = recordTurn(resumed, state).parts;
+    const [earlier, later] = recordTurn(resumed, state, endTurn(state, rhine).state).parts;
 
     expect(earlier?.turns).toHaveLength(3);
     expect(later?.turns).toHaveLength(1);
@@ -86,10 +86,10 @@ describe('the game record', () => {
 });
 
 describe('resumeRecord', () => {
-  it('goes on with the record on its commit when it replays to the game', () => {
+  it("goes on with the record on its commit when it ends on the game's turn and seed", () => {
     const { record, state } = play();
 
-    expect(resumeRecord(rhine, record, state, 'abc123')).toBe(record);
+    expect(resumeRecord(record, state, 'abc123')).toBe(record);
   });
 
   it('leaves aside the input of the turn in progress: orders, recruits and peace', () => {
@@ -97,14 +97,24 @@ describe('resumeRecord', () => {
     const ordered = giveOrder(state, rhine, { from: 'lorraine', to: 'alsace', size: 1_000 });
     const playing = setRecruitment({ ...ordered, wars: [] }, 'lorraine', 100);
 
-    expect(resumeRecord(rhine, record, playing, 'abc123')).toBe(record);
+    expect(resumeRecord(record, playing, 'abc123')).toBe(record);
   });
 
-  it('starts a new record from the game when the record does not replay to it', () => {
+  it('goes on in a new part from the game when it resumes on another commit', () => {
     const { record, state } = play();
-    const other = { ...state, army: { ...state.army, alsace: 1 } };
 
-    expect(resumeRecord(rhine, record, other, 'abc123')).toEqual(startRecord(other, 'abc123'));
+    expect(resumeRecord(record, state, 'def456')).toEqual({
+      version: RECORD_VERSION,
+      parts: [...record.parts, { commit: 'def456', start: toSave(state), turns: [] }],
+    });
+  });
+
+  it('starts a new record, on any commit, when the record ends on another seed', () => {
+    const { record, state } = play();
+    const other = { ...state, seed: state.seed + 1 };
+
+    expect(resumeRecord(record, other, 'abc123')).toEqual(startRecord(other, 'abc123'));
+    expect(resumeRecord(record, other, 'def456')).toEqual(startRecord(other, 'def456'));
   });
 
   it('starts a new record for another country or turn, or with none kept', () => {
@@ -112,18 +122,16 @@ describe('resumeRecord', () => {
     const later = { ...state, turn: state.turn + 1 };
     const german = { ...state, country: 'DEU' };
 
-    expect(resumeRecord(rhine, record, later, 'abc123')).toEqual(startRecord(later, 'abc123'));
-    expect(resumeRecord(rhine, record, german, 'abc123')).toEqual(startRecord(german, 'abc123'));
-    expect(resumeRecord(rhine, undefined, state, 'abc123')).toEqual(startRecord(state, 'abc123'));
+    expect(resumeRecord(record, later, 'abc123')).toEqual(startRecord(later, 'abc123'));
+    expect(resumeRecord(record, german, 'abc123')).toEqual(startRecord(german, 'abc123'));
+    expect(resumeRecord(undefined, state, 'abc123')).toEqual(startRecord(state, 'abc123'));
   });
 
-  it('goes on in a new part from the game when it resumes on another commit', () => {
-    const { record, state } = play();
+  it('takes a part without turns to end on the seed of its start', () => {
+    const fresh = startRecord(start, 'abc123');
 
-    expect(resumeRecord(rhine, record, state, 'def456')).toEqual({
-      version: RECORD_VERSION,
-      parts: [...record.parts, { commit: 'def456', start: toSave(state), turns: [] }],
-    });
+    expect(resumeRecord(fresh, start, 'def456').parts).toHaveLength(2);
+    expect(resumeRecord(fresh, { ...start, seed: 8 }, 'def456').parts).toHaveLength(1);
   });
 });
 

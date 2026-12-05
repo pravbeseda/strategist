@@ -138,7 +138,7 @@ export class GameStore {
     if (!state || !loaded) return;
     const record = this.gameRecord();
     const turn = endTurn(state, loaded.world);
-    this.play(turn.state, record && recordTurn(record, state));
+    this.play(turn.state, record && recordTurn(record, state, turn.state));
     const { battles, declarations, destroyed, deserters } = turn;
     const told = declarations.length > 0 || battles.length > 0 || deserters > 0;
     this.lastReport.set(told ? { battles, declarations, destroyed, deserters } : undefined);
@@ -193,7 +193,7 @@ export class GameStore {
     const restored = saved === undefined ? undefined : fromSave(world, saved);
     if (restored) {
       const record = fromRecord(world, savedRecord);
-      this.play(restored, resumeRecord(world, record, restored, this.commit));
+      this.play(restored, resumeRecord(record, restored, this.commit));
       return;
     }
     this.askingForCountry.set(true);

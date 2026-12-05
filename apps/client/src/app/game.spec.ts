@@ -250,21 +250,21 @@ describe('GameStore', () => {
     game.order(order);
     const ordered = game.state();
     game.endTurn();
+    const ended = game.state();
     await TestBed.inject(ApplicationRef).whenStable();
 
-    const recorded = first && ordered && recordTurn(startRecord(first, 'dev'), ordered);
+    const recorded =
+      first && ordered && ended && recordTurn(startRecord(first, 'dev'), ordered, ended);
     expect(game.record()).toEqual(recorded);
     expect(recordStorage.saved).toEqual(recorded);
   });
 
-  it('resumes the record of the stored game, which replays to it', async () => {
+  it('resumes the record of the stored game, which ends on its turn and seed', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    const record = recordTurn(startRecord(fresh, 'dev'), fresh);
+    const ended = endTurn(fresh, TEST_WORLD).state;
+    const record = recordTurn(startRecord(fresh, 'dev'), fresh, ended);
 
-    const { game } = await start(
-      toSave(endTurn(fresh, TEST_WORLD).state),
-      JSON.parse(JSON.stringify(record)),
-    );
+    const { game } = await start(toSave(ended), JSON.parse(JSON.stringify(record)));
 
     expect(game.record()).toEqual(record);
   });
@@ -272,7 +272,7 @@ describe('GameStore', () => {
   it('goes on with the record of the stored game in a new part on another build', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const ended = endTurn(fresh, TEST_WORLD).state;
-    const record = recordTurn(startRecord(fresh, 'abc123'), fresh);
+    const record = recordTurn(startRecord(fresh, 'abc123'), fresh, ended);
 
     const { game } = await start(toSave(ended), JSON.parse(JSON.stringify(record)));
 
@@ -286,7 +286,7 @@ describe('GameStore', () => {
     ['none was kept', undefined],
     ['the one kept is of another country', startRecord(newGame(TEST_WORLD, 'DEU', 3), 'dev')],
     [
-      'the one kept does not replay to it',
+      'the one kept is of another game of the country',
       startRecord({ ...newGame(TEST_WORLD, 'FRA', 3), turn: 5 }, 'dev'),
     ],
     ['the one kept does not fit the world', { version: 1, parts: [] }],

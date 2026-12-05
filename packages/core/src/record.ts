@@ -11,9 +11,12 @@ import type { Turn } from './turn.ts';
 /** Raised whenever the shape of a game record changes; older records are then refused. */
 export const RECORD_VERSION = 1;
 
-/** The player's part of a turn, as they ended it. */
+/** The player's part of a turn as they ended it, and the seed the turn ended with. */
 export interface RecordedTurn {
-  /** The seed the turn was played with, which decides every chance in it. */
+  /**
+   * The seed after every chance of the turn: with the seed it began with, the one the turn before
+   * ended with or the start's, it stands for all of them.
+   */
   readonly seed: Seed;
   /** The countries still at war with the player. */
   readonly wars: readonly CountryId[];
@@ -48,12 +51,12 @@ export function startRecord(state: GameState, commit: string): GameRecord {
   return { version: RECORD_VERSION, parts: [newPart(state, commit)] };
 }
 
-/** Adds the turn the player ends in `state` to the last part. */
-export function recordTurn(record: GameRecord, state: GameState): GameRecord {
+/** Adds to the last part the turn the player ended in `played`, which ended in `ended`. */
+export function recordTurn(record: GameRecord, played: GameState, ended: GameState): GameRecord {
   const last = record.parts.at(-1);
   if (!last) throw new RangeError('A game record has no part');
-  const { seed, wars, orders, recruits } = state;
-  const turn = { seed, wars: wars.map(({ country }) => country), orders, recruits };
+  const { wars, orders, recruits } = played;
+  const turn = { seed: ended.seed, wars: wars.map(({ country }) => country), orders, recruits };
   return {
     ...record,
     parts: [...record.parts.slice(0, -1), { ...last, turns: [...last.turns, turn] }],
@@ -61,53 +64,25 @@ export function recordTurn(record: GameRecord, state: GameState): GameRecord {
 }
 
 /**
- * The record to go on with for the game in `state`, resumed on `commit`. The record goes on when its
- * last part is of the game's country up to the game's turn and, played on this commit, replays to
- * the very game, the input of the turn in progress aside; played on another commit, whose rules are
- * not at hand, it goes on in a new part from `state`. Any other record is of another game, and a
- * new one starts from `state`.
+ * The record to go on with for the game in `state`, resumed on `commit`. The record is of the game
+ * when its last part is of the game's country and ends on the game's turn with the game's seed, a
+ * number that two games share by chance once in four billion: on this commit it goes on as it is,
+ * on another in a new part from `state`, since the rules of its own are not at hand. Any other
+ * record is of another game, and a new one starts from `state`.
  */
 export function resumeRecord(
-  world: World,
   record: GameRecord | undefined,
   state: GameState,
   commit: string,
 ): GameRecord {
   const last = record?.parts.at(-1);
-  const upToTurn =
-    last?.start.country === state.country && last.start.turn + last.turns.length === state.turn;
-  if (!record || !last || !upToTurn) return startRecord(state, commit);
-  if (last.commit !== commit) {
-    return { ...record, parts: [...record.parts, newPart(state, commit)] };
-  }
-  return replaysTo(world, last, state) ? record : startRecord(state, commit);
-}
-
-function replaysTo(world: World, part: RecordPart, state: GameState): boolean {
-  let reached = fromSave(world, part.start);
-  try {
-    for (const { turn } of replay(world, part)) reached = turn.state;
-  } catch (error) {
-    if (error instanceof ReplayError) return false;
-    throw error;
-  }
-  const { orders, recruits, wars } = state;
-  return (
-    reached !== undefined && sameJson(toSave({ ...reached, orders, recruits, wars }), toSave(state))
-  );
-}
-
-/** Whether two values of JSON are the same, whatever the order of their keys. */
-function sameJson(a: unknown, b: unknown): boolean {
-  if (!isObject(a) && !Array.isArray(a)) return a === b;
-  if (!(isObject(b) || Array.isArray(b)) || Array.isArray(a) !== Array.isArray(b)) return false;
-  const left = a as Readonly<Record<string, unknown>>;
-  const right = b as Readonly<Record<string, unknown>>;
-  const keys = Object.keys(left);
-  return (
-    keys.length === Object.keys(right).length &&
-    keys.every((key) => key in right && sameJson(left[key], right[key]))
-  );
+  const ofGame =
+    last?.start.country === state.country &&
+    last.start.turn + last.turns.length === state.turn &&
+    (last.turns.at(-1)?.seed ?? last.start.seed) === state.seed;
+  if (!record || !last || !ofGame) return startRecord(state, commit);
+  if (last.commit === commit) return record;
+  return { ...record, parts: [...record.parts, newPart(state, commit)] };
 }
 
 /**
@@ -190,11 +165,11 @@ export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn,
   let state = fromSave(world, part.start);
   if (!state) throw new ReplayError(part.start.turn, 'the start does not fit the world');
   for (const entry of part.turns) {
-    if (state.seed !== entry.seed) {
-      throw new ReplayError(state.turn, 'the seed differs from the recorded one');
-    }
     const played = playInput({ ...state, orders: [], recruits: {} }, world, entry);
     const turn = endTurn(played, world);
+    if (turn.state.seed !== entry.seed) {
+      throw new ReplayError(state.turn, 'the seed differs from the recorded one');
+    }
     yield { played, turn };
     state = turn.state;
   }
