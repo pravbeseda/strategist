@@ -28,7 +28,8 @@
     "light": "Светлая тема",
     "dark": "Тёмная тема",
     "close": "Закрыть",
-    "iconCredit": "Иконки: {{authors}} (game-icons.net), CC BY 3.0"
+    "iconCredit": "Иконки: {{authors}} (game-icons.net), CC BY 3.0",
+    "version": "Версия {{version}}"
   },
   "turn": {
     "number": "Ход {{turn}}",

@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { Preferences } from './preferences';
-import { SettingsDialog } from './settings-dialog';
+import { SettingsDialog, VERSION } from './settings-dialog';
 import { stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
 async function render() {
   stubDialogs();
   TestBed.configureTestingModule({
     imports: [SettingsDialog, TEST_TRANSLOCO],
-    providers: TEST_DEVICE,
+    providers: [...TEST_DEVICE, { provide: VERSION, useValue: '261205-1432' }],
   });
   const fixture = TestBed.createComponent(SettingsDialog);
   await fixture.whenStable();
@@ -44,6 +44,12 @@ describe('SettingsDialog', () => {
     expect(element.querySelector('.credit')?.textContent.trim()).toBe(
       'Icons: Delapouite, Sbed (game-icons.net), CC BY 3.0',
     );
+  });
+
+  it('shows the version of the build', async () => {
+    const { element } = await render();
+
+    expect(element.querySelector('.version')?.textContent.trim()).toBe('Version 261205-1432');
   });
 
   it('switches the language', async () => {
