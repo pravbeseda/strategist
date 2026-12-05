@@ -138,6 +138,7 @@ describe('aiDeclarations', () => {
       const drawn = draw(seed);
       expect(aiDeclarations({ ...open, seed }, rhine)).toEqual({
         countries: drawn.value < WAR_CHANCE ? ['DEU'] : [],
+        rolls: [{ country: 'DEU', roll: drawn.value }],
         seed: drawn.seed,
       });
     }
@@ -149,8 +150,8 @@ describe('aiDeclarations', () => {
   it('draws nothing for a country whose attacks find no target, or one at war', () => {
     const atWar = { ...open, wars: [{ country: 'DEU', calmSince: 1 }] };
 
-    expect(aiDeclarations(atPeace({}), rhine)).toEqual({ countries: [], seed: 7 });
-    expect(aiDeclarations(atWar, rhine)).toEqual({ countries: [], seed: 7 });
+    expect(aiDeclarations(atPeace({}), rhine)).toEqual({ countries: [], rolls: [], seed: 7 });
+    expect(aiDeclarations(atWar, rhine)).toEqual({ countries: [], rolls: [], seed: 7 });
   });
 
   it('draws for each country with a target in the order of their ids', () => {
@@ -164,6 +165,10 @@ describe('aiDeclarations', () => {
         countries: [
           ...(swiss.value < WAR_CHANCE ? ['CHE'] : []),
           ...(german.value < WAR_CHANCE ? ['DEU'] : []),
+        ],
+        rolls: [
+          { country: 'CHE', roll: swiss.value },
+          { country: 'DEU', roll: german.value },
         ],
         seed: german.seed,
       });

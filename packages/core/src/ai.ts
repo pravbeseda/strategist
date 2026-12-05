@@ -82,16 +82,23 @@ export function aiRecruits(
   return recruits;
 }
 
+/** The number a country at peace drew to decide whether to declare war on the player. */
+export interface WarRoll {
+  readonly country: CountryId;
+  readonly roll: number;
+}
+
 /**
- * The countries at peace with the player that declare war on it as `state` stands, in the order of
- * their ids, and the seed after their draws: each whose `aiOrders` would attack a region of the
- * player's draws a number from the seed, and declares when it falls below `WAR_CHANCE`.
+ * The countries at peace with the player that declare war on it as `state` stands, the rolls that
+ * decided, both in the order of their ids, and the seed after the rolls: each whose `aiOrders`
+ * would attack a region of the player's draws a number from the seed, and declares when it falls
+ * below `WAR_CHANCE`.
  */
 export function aiDeclarations(
   state: GameState,
   world: World,
-): { countries: CountryId[]; seed: Seed } {
-  const countries: CountryId[] = [];
+): { countries: CountryId[]; rolls: WarRoll[]; seed: Seed } {
+  const rolls: WarRoll[] = [];
   let seed = state.seed;
   for (const country of [...world.countries.keys()].sort()) {
     if (country === state.country || state.wars.some((war) => war.country === country)) continue;
@@ -99,9 +106,10 @@ export function aiDeclarations(
     if (!orders.some(({ to }) => state.ownership[to] === state.country)) continue;
     const drawn = draw(seed);
     seed = drawn.seed;
-    if (drawn.value < WAR_CHANCE) countries.push(country);
+    rolls.push({ country, roll: drawn.value });
   }
-  return { countries, seed };
+  const countries = rolls.filter(({ roll }) => roll < WAR_CHANCE).map(({ country }) => country);
+  return { countries, rolls, seed };
 }
 
 /** Whether `region` borders a region of the player's. */

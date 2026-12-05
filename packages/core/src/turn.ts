@@ -1,4 +1,5 @@
 import { aiDeclarations, aiOrders, aiRecruits } from './ai.ts';
+import type { WarRoll } from './ai.ts';
 import { budget, DEFENCE_FACTOR, SOLDIER_UPKEEP, withRecruits } from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -39,6 +40,8 @@ export interface Turn {
   readonly battles: readonly Battle[];
   /** The countries that declared war on the player at the end of the turn, in the order of ids. */
   readonly declarations: readonly CountryId[];
+  /** The roll of each country that weighed a declaration, in the order of ids. */
+  readonly warRolls: readonly WarRoll[];
   /** The countries other than the player's that lost their last region, in the order of ids. */
   readonly destroyed: readonly CountryId[];
   /** The player's soldiers who deserted unpaid at the end of the turn. */
@@ -197,6 +200,7 @@ export function endTurn(state: GameState, world: World): Turn {
     },
     battles,
     declarations: declared.countries,
+    warRolls: declared.rolls,
     destroyed,
     deserters: unpaid.find(([country]) => country === state.country)?.[1] ?? 0,
   };
