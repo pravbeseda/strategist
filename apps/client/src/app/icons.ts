@@ -20,6 +20,11 @@ export const ICONS = {
     path: 'M256 16c25 24 100 72 150 72v96c0 96-75 240-150 312c-75-72-150-216-150-312V88c50 0 125-48 150-72',
     author: 'Sbed',
   },
+  /** "Tower flag": the app icon, which `scripts/app-icons.ts` renders into `public/icons/`. */
+  app: {
+    path: 'M151 32v247h18V32zm247 9.574l-13.428 7.59c-31.626 17.876-61.492 12.267-93.138 4.356c-31.647-7.912-64.83-18.84-97.946-4.807L188 51.039v115.549l12.512-5.3c25.883-10.968 54.201-2.396 86.554 5.692s68.988 14.98 106.362-6.144l4.572-2.584zM73 297v67.271l32 32V487h302v-90.729l32-32V297h-46v39h-18v-39h-46v39h-18v-39h-46v39h-18v-39h-46v39h-18v-39h-46v39h-18v-39z',
+    author: 'Delapouite',
+  },
 } as const satisfies Record<string, Icon>;
 
 /** The authors the license asks the game to credit. */
