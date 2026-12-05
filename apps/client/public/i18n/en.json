@@ -28,7 +28,8 @@
     "light": "Light theme",
     "dark": "Dark theme",
     "close": "Close",
-    "iconCredit": "Icons: {{authors}} (game-icons.net), CC BY 3.0"
+    "iconCredit": "Icons: {{authors}} (game-icons.net), CC BY 3.0",
+    "version": "Version {{version}}"
   },
   "turn": {
     "number": "Turn {{turn}}",

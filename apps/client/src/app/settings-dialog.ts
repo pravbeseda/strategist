@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, InjectionToken, viewChild } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { SUPPORTED_LOCALES } from '@strategist/core';
 
@@ -6,9 +6,17 @@ import { ICON_AUTHORS } from './icons';
 import { Preferences } from './preferences';
 import type { Theme } from './preferences';
 
+/** Set by the build to its UTC time as `yymmdd-HHMM`; absent from the dev server and the tests. */
+declare const BUILD_VERSION: string | undefined;
+
+/** The version of the client, the time it was built at; `dev` outside a build. */
+export const VERSION = new InjectionToken<string>('version', {
+  factory: () => (typeof BUILD_VERSION === 'string' ? BUILD_VERSION : 'dev'),
+});
+
 /**
- * The settings, opened from the menu: the language and the theme switchers, and the credit the
- * icons' license asks for; Esc closes it.
+ * The settings, opened from the menu: the language and the theme switchers, the credit the icons'
+ * license asks for, and the version of the client; Esc closes it.
  */
 @Component({
   selector: 'app-settings-dialog',
@@ -49,6 +57,7 @@ import type { Theme } from './preferences';
         </div>
       </div>
       <p class="credit">{{ 'settings.iconCredit' | transloco: { authors: iconAuthors } }}</p>
+      <p class="version">{{ 'settings.version' | transloco: { version } }}</p>
       <div class="actions">
         <button type="button" autofocus (click)="dialog.close()">
           {{ 'settings.close' | transloco }}
@@ -88,9 +97,13 @@ import type { Theme } from './preferences';
     .group button:focus-visible {
       outline-offset: -2px;
     }
-    .credit {
+    .credit,
+    .version {
       margin: 16px 0 0;
       font-size: 12px;
+    }
+    .version {
+      margin-top: 4px;
     }
     .actions {
       margin-top: 16px;
@@ -101,6 +114,7 @@ export class SettingsDialog {
   protected readonly preferences = inject(Preferences);
   protected readonly languages = SUPPORTED_LOCALES;
   protected readonly iconAuthors = ICON_AUTHORS.join(', ');
+  protected readonly version = inject(VERSION);
   protected readonly themes: readonly { id: Theme; icon: string; label: string }[] = [
     { id: 'light', icon: '☀', label: 'settings.light' },
     { id: 'dark', icon: '☾', label: 'settings.dark' },
