@@ -8,12 +8,14 @@ import mapshaper from 'mapshaper';
 
 import { ARMY_SHARE } from '../maps/europe/army.ts';
 import { COUNTRIES } from '../maps/europe/countries.ts';
+import { CROSSINGS } from '../maps/europe/crossings.ts';
 import { FRAME, NON_PLAYABLE, PROJECTION } from '../maps/europe/extent.ts';
 import { OWNERSHIP } from '../maps/europe/ownership.ts';
 import { PATCHES } from '../maps/europe/patches.ts';
 import { REGIONS } from '../maps/europe/regions/index.ts';
 import { colourCountries, countryNeighbours, regionNeighbours } from './colours.ts';
 import type { TopoRegion } from './colours.ts';
+import { addCrossings } from './crossings.ts';
 import type { Feature, FeatureCollection } from './geojson.ts';
 import { buildPatches } from './patches.ts';
 import { distributePopulation } from './population.ts';
@@ -166,7 +168,8 @@ const { population: regionPopulation, issues: populationIssues } = distributePop
 });
 failOn(populationIssues);
 
-// Pass 2: dissolve the units into regions, simplify, and write the topology plus a GeoJSON copy for the preview.
+// Pass 2: dissolve the units into regions, simplify, and write the topology plus a GeoJSON copy and
+// a point inside each region for the preview.
 const regionUnits = playable.map((unit) => ({
   ...unit,
   properties: { region: assignment.get(unit.properties.adm1_code) },
@@ -179,6 +182,8 @@ const dissolved = await mapshaper.applyCommands(
     `-simplify interval=${String(SIMPLIFY_INTERVAL)} keep-shapes`,
     '-o target=regions,background format=topojson id-field=region quantization=100000 bbox geometry.topo.json',
     '-o target=regions format=geojson preview-regions.json',
+    '-points inner target=regions + name=region-points',
+    '-o target=region-points format=geojson region-points.json',
   ].join(' '),
   { 'regions.json': collection(regionUnits), 'background.json': collection(background) },
 );
@@ -196,11 +201,14 @@ const { colours, issues: colourIssues } = colourCountries(
   PALETTE,
 );
 failOn(colourIssues);
+// The colouring keeps to land borders, so a crossing changes no colour.
+const { neighbours, issues: crossingIssues } = addCrossings(regionAdjacency, CROSSINGS);
+failOn(crossingIssues);
 
 const map: MapData = {
   regions: REGIONS.map(({ id, names }) => ({ id, names })),
   neighbours: Object.fromEntries(
-    REGIONS.map(({ id }) => [id, [...(regionAdjacency.get(id) ?? [])].sort()]),
+    REGIONS.map(({ id }) => [id, [...(neighbours.get(id) ?? [])].sort()]),
   ),
 };
 const population = Object.fromEntries(
@@ -227,14 +235,32 @@ failOn(
     .map(({ id }) => `region ${id} has no geometry`),
 );
 
-// Preview: regions in their country's colour, thin region borders, thick country borders.
+// Preview: regions in their country's colour, thin region borders, thick country borders, and a
+// dashed line across each strait.
 const previewRegions = JSON.parse(text(dissolved['preview-regions.json'])) as FeatureCollection<{
   region: RegionId;
 }>;
+const regionPoints = new Map(
+  (
+    JSON.parse(text(dissolved['region-points.json'])) as {
+      features: { properties: { region: RegionId }; geometry: { coordinates: number[] } }[];
+    }
+  ).features.map(({ properties, geometry }) => [properties.region, geometry.coordinates]),
+);
+const crossingLines = CROSSINGS.map((crossing) => ({
+  type: 'Feature',
+  properties: {},
+  geometry: {
+    type: 'LineString',
+    coordinates: crossing.map((region) => must(regionPoints.get(region), `a point in ${region}`)),
+  },
+}));
 const ownerOf = (region: RegionId): CountryId => must(ownership[region], `an owner for ${region}`);
 const preview = await mapshaper.applyCommands(
   [
     '-i regions.json background.json combine-files',
+    // A layer apart, so that the lines do not cut the coasts they cross into the regions' outlines.
+    '-i crossings.json',
     `-rectangle bbox=${frameBbox} name=sea`,
     '-style target=sea fill=#b8d4e3',
     '-style target=background fill=#d9d4c7 stroke=#c4bcaa stroke-width=0.4',
@@ -243,7 +269,8 @@ const preview = await mapshaper.applyCommands(
     '-dissolve owner target=regions + name=countries',
     '-innerlines target=countries + name=country-lines',
     '-style target=country-lines stroke=#4a4a4a stroke-width=1.2',
-    '-o target=sea,background,regions,region-lines,country-lines format=svg width=2000 preview.svg',
+    '-style target=crossings stroke=#4a4a4a stroke-width=1.2 stroke-dasharray="4 3"',
+    '-o target=sea,background,regions,region-lines,country-lines,crossings format=svg width=2000 preview.svg',
   ].join(' '),
   {
     'regions.json': collection(
@@ -256,6 +283,7 @@ const preview = await mapshaper.applyCommands(
       })),
     ),
     'background.json': collection(background),
+    'crossings.json': { type: 'FeatureCollection', features: crossingLines },
   },
 );
 
