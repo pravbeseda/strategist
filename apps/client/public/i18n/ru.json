@@ -6,6 +6,8 @@
   },
   "panel": {
     "army": "Гарнизон: {{soldiers}}",
+    "armySeen": "Гарнизон: {{soldiers}} (ход {{turn}})",
+    "armyUnknown": "Гарнизон: неизвестно",
     "hint": "Выберите регион на карте",
     "population": "Население: {{people}}",
     "move": "Отправить",
@@ -82,7 +84,8 @@
     "cancel": "Отмена",
     "title": "Отправить войска: {{region}}",
     "attack": "Атаковать: {{region}}",
-    "defenders": "Защитники: {{soldiers}}",
+    "defendersSeen": "Защитники: {{soldiers}} (ход {{turn}})",
+    "defendersUnknown": "Защитники: неизвестно",
     "size": "{{soldiers}} из {{available}}",
     "send": "Отправить"
   },

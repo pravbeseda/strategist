@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  knownGarrison,
   orderedOut,
   ordersAgainst,
   orderTargets,
@@ -40,8 +41,8 @@ import { WorldStore } from './world';
       @if (details.population; as people) {
         <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
       }
-      @if (details.army; as soldiers) {
-        <p class="army">{{ 'panel.army' | transloco: { soldiers } }}</p>
+      @if (details.army; as army) {
+        <p class="army">{{ army.key | transloco: army.params }}</p>
       }
       @if (details.orderedOut; as soldiers) {
         <p class="ordered-out">{{ 'panel.orderedOut' | transloco: { soldiers } }}</p>
@@ -243,7 +244,7 @@ export class RegionPanel {
       turnsToPeace: state && turnsToPeace(state, country.id),
       cancelsOrders: state !== undefined && ordersAgainst(state, country.id).length > 0,
       population: grouped(state?.population[id]),
-      army: grouped(state?.army[id]),
+      army: state && armyLine(knownGarrison(state, id), grouped),
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,
       // Numbered by their place in the whole queue, which is the order they run in.
       orders: (state?.orders ?? []).flatMap(({ from, to, size }, index) =>
@@ -264,4 +265,16 @@ export class RegionPanel {
       canRecruit: state !== undefined && recruitable(state, id) > 0,
     };
   });
+}
+
+/** The panel's line for a garrison: the player's own, a sighting with its turn, or unknown. */
+function armyLine(
+  known: ReturnType<typeof knownGarrison>,
+  grouped: (count: number) => string | undefined,
+): { key: string; params: Record<string, unknown> } {
+  if (!known) return { key: 'panel.armyUnknown', params: {} };
+  const soldiers = grouped(known.soldiers);
+  return known.turn === undefined
+    ? { key: 'panel.army', params: { soldiers } }
+    : { key: 'panel.armySeen', params: { soldiers, turn: known.turn } };
 }

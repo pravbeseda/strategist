@@ -7,6 +7,7 @@ export {
   freeTreasury,
   giveOrder,
   isDefeated,
+  knownGarrison,
   makePeace,
   MOBILISATION_RATE,
   newGame,
@@ -22,7 +23,7 @@ export {
   turnsToPeace,
   withRecruits,
 } from './game.ts';
-export type { Budget, CountryState, GameState, Order, War } from './game.ts';
+export type { Budget, CountryState, GameState, Order, Sighting, War } from './game.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
 export type { Seed } from './random.ts';
 export { fromSave, SAVE_VERSION, toSave } from './save.ts';

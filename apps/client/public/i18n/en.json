@@ -6,6 +6,8 @@
   },
   "panel": {
     "army": "Army: {{soldiers}}",
+    "armySeen": "Army: {{soldiers}} (turn {{turn}})",
+    "armyUnknown": "Army: unknown",
     "hint": "Select a region on the map",
     "population": "Population: {{people}}",
     "move": "Move",
@@ -82,7 +84,8 @@
     "cancel": "Cancel",
     "title": "Send soldiers to {{region}}",
     "attack": "Attack {{region}}",
-    "defenders": "Defenders: {{soldiers}}",
+    "defendersSeen": "Defenders: {{soldiers}} (turn {{turn}})",
+    "defendersUnknown": "Defenders: unknown",
     "size": "{{soldiers}} of {{available}}",
     "send": "Send"
   },

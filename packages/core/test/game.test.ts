@@ -6,6 +6,7 @@ import {
   countryTotals,
   giveOrder,
   isDefeated,
+  knownGarrison,
   makePeace,
   newGame,
   orderedOut,
@@ -19,7 +20,7 @@ import type { GameState, Order, RegionId } from '../src/index.ts';
 import { france as world, rhine } from './worlds.ts';
 
 describe('newGame', () => {
-  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, every treasury holding a turn's income", () => {
+  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no sightings, every treasury holding a turn's income", () => {
     expect(newGame(world, 'DEU', 7)).toEqual({
       turn: 1,
       country: 'DEU',
@@ -43,6 +44,7 @@ describe('newGame', () => {
       army: { brittany: 13_600, normandy: 0, corsica: 1_400, bavaria: 52_400, alsace: 30_000 },
       orders: [],
       recruits: {},
+      intel: {},
     });
   });
 });
@@ -209,6 +211,26 @@ describe('makePeace', () => {
   it('refuses a country with calm turns to go, or one at peace', () => {
     expect(() => makePeace({ ...ordered, turn: 3 }, 'DEU')).toThrow(RangeError);
     expect(() => makePeace(ordered, 'CHE')).toThrow(RangeError);
+  });
+});
+
+describe('knownGarrison', () => {
+  const sighted: GameState = {
+    ...newGame(world, 'FRA', 7),
+    turn: 2,
+    intel: { bavaria: { turn: 1, soldiers: 22_400 } },
+  };
+
+  it("gives the whole garrison of a region of the player's, undated", () => {
+    expect(knownGarrison(sighted, 'alsace')).toEqual({ soldiers: 30_000 });
+  });
+
+  it('gives the sighting of a foreign region, dated by its turn', () => {
+    expect(knownGarrison(sighted, 'bavaria')).toEqual({ turn: 1, soldiers: 22_400 });
+  });
+
+  it('gives nothing for a foreign region never sighted', () => {
+    expect(knownGarrison(newGame(world, 'FRA', 7), 'bavaria')).toBeUndefined();
   });
 });
 

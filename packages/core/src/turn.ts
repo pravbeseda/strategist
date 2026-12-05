@@ -1,6 +1,6 @@
 import { aiDeclarations, aiOrders, aiRecruits } from './ai.ts';
 import { budget, DEFENCE_FACTOR, SOLDIER_UPKEEP, withRecruits } from './game.ts';
-import type { CountryState, GameState, Order, War } from './game.ts';
+import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { shuffle } from './random.ts';
 
@@ -57,9 +57,11 @@ interface CountryOrder extends Order {
  * detachment above that many times the garrison captures the region with what is left over, and a
  * smaller one falls, taking a defender for every `DEFENCE_FACTOR` attackers. A battle with the
  * player starts a war; countries at war fight only the player. A war's calm begins with the next
- * turn, and begins anew whenever its country takes a region of the player's. The recruits of the
- * player and of every country at war, which the AI plans from the state as the turn began, join
- * their garrisons before the queues run, so they defend but march from the next turn. Once the
+ * turn, and begins anew whenever its country takes a region of the player's. Each battle gives the
+ * player a sighting of its region's garrison as the battle left it, the last battle for a region
+ * deciding, and the regions the player holds lose theirs. The recruits of the player and of every
+ * country at war, which the AI plans from the state as the turn began, join their garrisons before
+ * the queues run, so they defend but march from the next turn. Once the
  * battles are over, every country adds to its treasury the income `budget` gives for the regions it
  * holds. A treasury this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the
  * people of their regions before the people grow. Last, the countries at peace that
@@ -132,6 +134,19 @@ export function endTurn(state: GameState, world: World): Turn {
     slice.items.forEach(run);
   }
 
+  const sightings = battles.map(
+    ({ region, attackersLeft, defendersLeft }): [RegionId, Sighting] => [
+      region,
+      { turn: state.turn, soldiers: attackersLeft + defendersLeft },
+    ],
+  );
+  // Later entries win, so the last battle for a region decides.
+  const intel = Object.fromEntries(
+    [...Object.entries(state.intel), ...sightings].filter(
+      ([region]) => ownership[region] !== state.country,
+    ),
+  );
+
   const afterBattles = { ownership, population: recruited.population, army };
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
@@ -159,6 +174,7 @@ export function endTurn(state: GameState, world: World): Turn {
     army,
     orders: [],
     recruits: {},
+    intel,
   };
   const declared = aiDeclarations(ended, world);
   return {

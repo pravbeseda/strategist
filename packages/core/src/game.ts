@@ -25,6 +25,13 @@ export interface War {
   readonly calmSince: number;
 }
 
+/** The player's last look at a foreign garrison: as a battle for its region left it. */
+export interface Sighting {
+  /** The turn the battle was fought in. */
+  readonly turn: number;
+  readonly soldiers: number;
+}
+
 /** The game in progress: plain data, so that it can be saved and sent as it is. */
 export interface GameState {
   readonly turn: number;
@@ -46,6 +53,8 @@ export interface GameState {
   readonly orders: readonly Order[];
   /** The soldiers each region of the player's recruits at the end of the turn; recruiting ones only. */
   readonly recruits: Readonly<Record<RegionId, number>>;
+  /** The player's sightings of foreign garrisons; a region the player holds has none. */
+  readonly intel: Readonly<Record<RegionId, Sighting>>;
 }
 
 /** A game at its first turn, every treasury already holding that turn's income, if any. */
@@ -69,6 +78,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     ...regions,
     orders: [],
     recruits: {},
+    intel: {},
   };
 }
 
@@ -134,6 +144,19 @@ export function giveOrder(state: GameState, world: World, order: Order): GameSta
 export function cancelOrder(state: GameState, from: RegionId, to: RegionId): GameState {
   const orders = state.orders.filter((order) => order.from !== from || order.to !== to);
   return orders.length === state.orders.length ? state : { ...state, orders };
+}
+
+/**
+ * What the player knows of the garrison of `region`: all of it in a region of theirs, the sighting
+ * of a foreign one, dated by its turn, or nothing.
+ */
+export function knownGarrison(
+  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'intel'>,
+  region: RegionId,
+): { readonly soldiers: number; readonly turn?: number } | undefined {
+  return state.ownership[region] === state.country
+    ? { soldiers: state.army[region] ?? 0 }
+    : state.intel[region];
 }
 
 /** The people and soldiers in the regions `country` holds. */

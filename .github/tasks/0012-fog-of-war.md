@@ -27,7 +27,7 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 
 ### Step 12.1 — Fog of war
 
-- Core: `Sighting` and `GameState.intel`, empty in `newGame`; the sightings recorded at the end of the queues in `endTurn`; `SAVE_VERSION = 11`, `fromSave` rejecting a sighting of a region the player holds, from a turn outside 1 to the one before the save's, or of soldiers that are not a whole number of at least 0.
+- Core: `Sighting` and `GameState.intel`, empty in `newGame`; the sightings recorded at the end of the queues in `endTurn`; `knownGarrison`, what the player knows of a region's garrison, for the client; `SAVE_VERSION = 11`, `fromSave` rejecting a sighting of a region the player holds, from a turn outside 1 to the one before the save's, or of soldiers that are not a whole number of at least 0.
 - Client: the plates in `map-host.ts`, the region panel and the attack dialog as above, in both languages.
 - Smoke: the tests that read a foreign garrison from the panel or the attack dialog take it from the scenario instead.
 - Done when: the tests below pass, CI is green on every platform, and the owner has played a war on the web and on a 320 px screen and seen sightings in it.
@@ -36,7 +36,7 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 
 - **Core (unit):** a repelled attack of the player's gives its region the defenders left, dated by the turn; a region the AI takes gets its captors left; a region the player takes or holds gets none, and a region the player takes loses its sighting; the last battle for a region in a turn decides; a sighting stays through later turns and peace until replaced; the save keeps the sightings, and `fromSave` rejects the three cases above.
 - **Client (component):** the plates of the player's regions, of a foreign region with a sighting and of one without, and none before a game; the panel and the attack dialog with a sighting and without, in both languages.
-- **Smoke, web (Playwright):** a neighbour's panel reads `Army: unknown`; after an attack it repels, the report's count of its defenders left reads in its panel as `Army: N (turn 1)` and on its plate.
+- **Smoke, web (Playwright):** a neighbour's panel reads `Army: unknown`; after an attack it repels, its panel reads its defenders left as `Army: N (turn 1)`. Its plate is left to the component tests, since a neighbour's plate does not fit the starting overview.
 
 ## Risks
 

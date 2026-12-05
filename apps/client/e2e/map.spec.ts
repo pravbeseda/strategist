@@ -10,6 +10,7 @@ import {
   pick,
   playCzechoslovakia,
   visibleMarkers,
+  world,
 } from './map-page.ts';
 
 const map = JSON.parse(
@@ -214,10 +215,11 @@ test('captures a neighbour with more than twice its defenders, and keeps it afte
   const panel = page.locator('app-region-panel');
   const army = async () => Number((await panel.locator('.army').textContent())?.replace(/\D/g, ''));
   const region = panel.locator('.region');
+  // The panel hides a foreign garrison, so the scenario gives it.
+  const defenders = world.army.get('upper-austria') ?? 0;
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
   await expect(panel.locator('.country')).toHaveText('Austria');
-  const defenders = await army();
   await pick(page, 'bohemia', isMobile);
   await expect(region).toHaveText('Bohemia');
   const half = Math.ceil((await army()) / 2);
@@ -226,7 +228,7 @@ test('captures a neighbour with more than twice its defenders, and keeps it afte
   await pick(page, 'upper-austria', isMobile);
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading')).toHaveText('Attack Upper Austria');
-  await expect(dialog).toContainText(`Defenders: ${defenders.toLocaleString('en')}`);
+  await expect(dialog).toContainText('Defenders: unknown');
   await dialog.getByRole('button', { name: 'Send' }).click();
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 
@@ -248,6 +250,8 @@ test('answers an attack with a war, and reports the battles of each turn', async
   const panel = page.locator('app-region-panel');
   const report = page.locator('app-turn-report');
   const nextTurn = page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' });
+  await pick(page, 'saxony', isMobile);
+  await expect(panel.locator('.army')).toHaveText('Army: unknown');
   await pick(page, 'bohemia', isMobile);
   await expect(panel.locator('.region')).toHaveText('Bohemia');
 
@@ -267,6 +271,8 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await pick(page, 'saxony', isMobile);
   await expect(panel.locator('.war')).toHaveText('At war');
   await expect(panel.locator('.peace')).toHaveText('Turns to peace: 2');
+  // The 13,251 attackers took 6,625 of the 15,104 defenders with them.
+  await expect(panel.locator('.army')).toHaveText('Army: 8,479 (turn 1)');
 
   // Half of Bavaria's 42,628 falls short of twice the 13,250 Bohemia has left, so the second turn
   // is quiet; in the third, grown by recruits and soldiers from behind, Germany takes it.
