@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 import { fromRecord, fromSave, loadWorld, replay, ReplayError } from '@strategist/core';
 
-import { commitWarning, describeStart, describeTurn } from './describe.ts';
+import { commitWarning, describePart, describeTurn } from './describe.ts';
 
 const [path] = process.argv.slice(2);
 if (path === undefined) {
@@ -22,23 +22,28 @@ const world = loadWorld(
 // pnpm runs the script in this package, so a relative path is taken from where it was called.
 const file = resolve(process.env['INIT_CWD'] ?? process.cwd(), path);
 const record = fromRecord(world, read(file));
-let before = record && fromSave(world, record.start);
-if (!record || !before) {
+if (!record) {
   console.error(`${file} is not a game record of this world.`);
   process.exit(1);
 }
 
 const checkout = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-const warning = commitWarning(record.commit, checkout);
-if (warning) console.warn(warning);
-console.log(describeStart(record));
-try {
-  for (const replayed of replay(world, record)) {
-    console.log(['', ...describeTurn(world, before, replayed)].join('\n'));
-    before = replayed.turn.state;
+let failed = false;
+for (const [index, part] of record.parts.entries()) {
+  console.log(`${index > 0 ? '\n' : ''}${describePart(part, index, record.parts.length)}`);
+  const warning = commitWarning(part.commit, checkout);
+  if (warning) console.warn(warning.text);
+  if (warning?.skip) continue;
+  let before = fromSave(world, part.start);
+  try {
+    for (const replayed of replay(world, part)) {
+      if (before) console.log(['', ...describeTurn(world, before, replayed)].join('\n'));
+      before = replayed.turn.state;
+    }
+  } catch (error) {
+    if (!(error instanceof ReplayError)) throw error;
+    console.error(`\n${error.message}`);
+    failed = true;
   }
-} catch (error) {
-  if (!(error instanceof ReplayError)) throw error;
-  console.error(`\n${error.message}`);
-  process.exit(1);
 }
+if (failed) process.exit(1);

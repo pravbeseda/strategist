@@ -1,13 +1,15 @@
 import { countryTotals, WAR_CHANCE } from '@strategist/core';
-import type { CountryId, GameRecord, GameState, ReplayedTurn, World } from '@strategist/core';
+import type { CountryId, GameState, RecordPart, ReplayedTurn, World } from '@strategist/core';
 
 const count = (value: number): string => Math.round(value).toLocaleString('en-GB');
 
-/** The heading of a replay: whose game, from which turn, how long, on which commit. */
-export function describeStart(record: GameRecord): string {
-  const { country, turn } = record.start;
-  const turns = record.turns.length;
-  return `# ${country} from turn ${String(turn)}, ${String(turns)} turns played on commit ${record.commit}`;
+/** The heading of a part of a record: whose game, from which turn, how long, on which commit. */
+export function describePart(part: RecordPart, index: number, parts: number): string {
+  const { country, turn } = part.start;
+  return (
+    `# Part ${String(index + 1)} of ${String(parts)}: ${country} from turn ${String(turn)}, ` +
+    `${String(part.turns.length)} turns played on commit ${part.commit}`
+  );
 }
 
 /**
@@ -74,12 +76,24 @@ export function describeTurn(
   return lines;
 }
 
-/** Why the replay may not be the game as it was played, if it may not. */
-export function commitWarning(played: string, checkout: string): string | undefined {
+/**
+ * Why a part played on `played` may not replay as it was played at `checkout`, if it may not, and
+ * whether to replay it at all: a part of another commit is left to a worktree at that commit.
+ */
+export function commitWarning(
+  played: string,
+  checkout: string,
+): { readonly text: string; readonly skip: boolean } | undefined {
   if (played === 'dev') {
-    return 'The game was played on a development build, whose rules may differ from any commit.';
+    return {
+      text: 'Played on a development build, whose rules may differ from any commit.',
+      skip: false,
+    };
   }
   return played === checkout
     ? undefined
-    : `The game was played on commit ${played}, the checkout is ${checkout}: replay it in a worktree at ${played}.`;
+    : {
+        text: `Played on commit ${played}, the checkout is ${checkout}: replay this part in a worktree at ${played}.`,
+        skip: true,
+      };
 }

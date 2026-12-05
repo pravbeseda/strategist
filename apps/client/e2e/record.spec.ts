@@ -17,9 +17,10 @@ test('shares the record of the game in progress from the menu, and it replays', 
   );
 
   expect(name).toBe('strategist-CSK-turn-2.json');
-  const read = fromRecord(world, record);
-  expect(read?.commit).toBe('dev');
-  expect(read?.start.turn).toBe(1);
-  const turns = read ? [...replay(world, read)] : [];
+  const [part, ...others] = fromRecord(world, record)?.parts ?? [];
+  expect(others).toEqual([]);
+  expect(part?.commit).toBe('dev');
+  expect(part?.start.turn).toBe(1);
+  const turns = part ? [...replay(world, part)] : [];
   expect(turns.map(({ turn }) => turn.state.turn)).toEqual([2]);
 });

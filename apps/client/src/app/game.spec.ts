@@ -1,6 +1,6 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { newGame, recordTurn, SAVE_VERSION, startRecord, toSave } from '@strategist/core';
+import { endTurn, newGame, recordTurn, SAVE_VERSION, startRecord, toSave } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { GameStore } from './game';
@@ -257,20 +257,39 @@ describe('GameStore', () => {
     expect(recordStorage.saved).toEqual(recorded);
   });
 
-  it('resumes the record of the stored game', async () => {
+  it('resumes the record of the stored game, which replays to it', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    const ended = { ...fresh, turn: 2 };
-    const record = recordTurn(startRecord(fresh, 'abc123'), fresh);
+    const record = recordTurn(startRecord(fresh, 'dev'), fresh);
 
-    const { game } = await start(toSave(ended), JSON.parse(JSON.stringify(record)));
+    const { game } = await start(
+      toSave(endTurn(fresh, TEST_WORLD).state),
+      JSON.parse(JSON.stringify(record)),
+    );
 
     expect(game.record()).toEqual(record);
   });
 
+  it('goes on with the record of the stored game in a new part on another build', async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const ended = endTurn(fresh, TEST_WORLD).state;
+    const record = recordTurn(startRecord(fresh, 'abc123'), fresh);
+
+    const { game } = await start(toSave(ended), JSON.parse(JSON.stringify(record)));
+
+    expect(game.record()?.parts).toEqual([
+      ...record.parts,
+      { commit: 'dev', start: toSave(ended), turns: [] },
+    ]);
+  });
+
   it.each([
     ['none was kept', undefined],
-    ['the one kept is of another game', startRecord(newGame(TEST_WORLD, 'DEU', 3), 'abc123')],
-    ['the one kept does not fit the world', { version: 1, commit: 'abc123' }],
+    ['the one kept is of another country', startRecord(newGame(TEST_WORLD, 'DEU', 3), 'dev')],
+    [
+      'the one kept does not replay to it',
+      startRecord({ ...newGame(TEST_WORLD, 'FRA', 3), turn: 5 }, 'dev'),
+    ],
+    ['the one kept does not fit the world', { version: 1, parts: [] }],
   ])('records a resumed game from its turn when %s', async (_, savedRecord) => {
     const stored = { ...newGame(TEST_WORLD, 'FRA', TEST_SEED), turn: 5 };
     const { game, recordStorage } = await start(toSave(stored), savedRecord);

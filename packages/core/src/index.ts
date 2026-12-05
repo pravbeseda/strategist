@@ -32,13 +32,13 @@ export type { Seed } from './random.ts';
 export {
   fromRecord,
   RECORD_VERSION,
-  recordFits,
   recordTurn,
   replay,
   ReplayError,
+  resumeRecord,
   startRecord,
 } from './record.ts';
-export type { GameRecord, RecordedTurn, ReplayedTurn } from './record.ts';
+export type { GameRecord, RecordedTurn, RecordPart, ReplayedTurn } from './record.ts';
 export { fromSave, SAVE_VERSION, toSave } from './save.ts';
 export type { SavedGame } from './save.ts';
 export { ANNUAL_GROWTH, endTurn, growthPerTurn, TURNS_PER_YEAR } from './turn.ts';

@@ -44,8 +44,8 @@ test('reports the last country destroyed, then the victory, shares its record an
     victory.getByRole('button', { name: 'Share game record' }),
   );
   expect(name).toBe('strategist-CSK-turn-31.json');
-  const read = fromRecord(world, record);
-  const won = read ? [...replay(world, read)].at(-1)?.turn.state : undefined;
+  const part = fromRecord(world, record)?.parts.at(-1);
+  const won = part ? [...replay(world, part)].at(-1)?.turn.state : undefined;
   expect(won && isVictorious(won)).toBe(true);
   await expect(victory).toBeVisible();
 });

@@ -2,7 +2,7 @@ import { loadWorld, newGame, startRecord } from '@strategist/core';
 import type { GameState, Turn } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
-import { commitWarning, describeStart, describeTurn } from '../src/describe.ts';
+import { commitWarning, describePart, describeTurn } from '../src/describe.ts';
 
 /** France's Alsace and Lorraine between Germany's Saarland and Switzerland's Basel. */
 const world = loadWorld(
@@ -41,11 +41,13 @@ const before: GameState = {
   ],
 };
 
-describe('describeStart', () => {
-  it('names the country, the turn the record begins on, its turns and its commit', () => {
-    const record = { ...startRecord(before, 'abc123'), turns: [] };
+describe('describePart', () => {
+  it('numbers the part, and names the country, the turn it begins on, its turns and its commit', () => {
+    const [part] = startRecord(before, 'abc123').parts;
 
-    expect(describeStart(record)).toBe('# FRA from turn 10, 0 turns played on commit abc123');
+    expect(part && describePart(part, 1, 3)).toBe(
+      '# Part 2 of 3: FRA from turn 10, 0 turns played on commit abc123',
+    );
   });
 });
 
@@ -149,16 +151,21 @@ describe('describeTurn', () => {
 });
 
 describe('commitWarning', () => {
-  it('says nothing when the checkout is the commit the game was played on', () => {
+  it('says nothing when the checkout is the commit the part was played on', () => {
     expect(commitWarning('abc123', 'abc123')).toBeUndefined();
   });
 
-  it('warns when the checkout is another commit, or the game was played outside a release', () => {
-    expect(commitWarning('abc123', 'def456')).toBe(
-      'The game was played on commit abc123, the checkout is def456: replay it in a worktree at abc123.',
-    );
-    expect(commitWarning('dev', 'def456')).toBe(
-      'The game was played on a development build, whose rules may differ from any commit.',
-    );
+  it('leaves a part of another commit to a worktree at that commit', () => {
+    expect(commitWarning('abc123', 'def456')).toEqual({
+      text: 'Played on commit abc123, the checkout is def456: replay this part in a worktree at abc123.',
+      skip: true,
+    });
+  });
+
+  it('replays a part of a development build, with a warning', () => {
+    expect(commitWarning('dev', 'def456')).toEqual({
+      text: 'Played on a development build, whose rules may differ from any commit.',
+      skip: false,
+    });
   });
 });

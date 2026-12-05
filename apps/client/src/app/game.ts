@@ -18,8 +18,8 @@ import {
   isVictorious,
   makePeace,
   newGame,
-  recordFits,
   recordTurn,
+  resumeRecord,
   setRecruitment,
   startRecord,
   toSave,
@@ -81,7 +81,7 @@ export class GameStore {
   readonly state = this.game.asReadonly();
   /**
    * The record of the game in progress, from its first turn, or from the turn it was resumed on when
-   * no record of it was kept.
+   * no record of it was kept; a new part begins each time the game resumes on another build.
    */
   readonly record = this.gameRecord.asReadonly();
   /** The country the player governs, while a game is on. */
@@ -193,8 +193,7 @@ export class GameStore {
     const restored = saved === undefined ? undefined : fromSave(world, saved);
     if (restored) {
       const record = fromRecord(world, savedRecord);
-      const fits = record !== undefined && recordFits(record, restored);
-      this.play(restored, fits ? record : startRecord(restored, this.commit));
+      this.play(restored, resumeRecord(world, record, restored, this.commit));
       return;
     }
     this.askingForCountry.set(true);
