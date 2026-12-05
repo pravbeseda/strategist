@@ -501,6 +501,15 @@ describe('destroyed countries in endTurn', () => {
     expect(turn.state.wars.map(({ country }) => country)).toContain('DEU');
   });
 
+  it('ends a war with a country destroyed before the turn, as an older save may hold', () => {
+    const state = onTheRhine({}, ['CHE']);
+
+    const turn = endTurn({ ...state, ownership: { ...state.ownership, basel: 'FRA' } }, rhine);
+
+    expect(turn.destroyed).toEqual([]);
+    expect(turn.state.wars).toEqual([]);
+  });
+
   it('names them in the order of their ids, whatever order they fell in', () => {
     // Germany falls before Switzerland: Saarland and Baden first, then Basel.
     const ordered = [

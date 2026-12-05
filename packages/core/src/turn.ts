@@ -60,7 +60,7 @@ interface CountryOrder extends Order {
  * smaller one falls, taking a defender for every `DEFENCE_FACTOR` attackers. A battle with the
  * player starts a war; countries at war fight only the player. A war's calm begins with the next
  * turn, and begins anew whenever its country takes a region of the player's; a country that loses
- * its last region is destroyed, and its war ends with it. Each battle gives the
+ * its last region is destroyed, and a war with a country holding none ends. Each battle gives the
  * player a sighting of its region's garrison as the battle left it, the last battle for a region
  * deciding, and the regions the player holds lose theirs. The recruits of the player and of every
  * country at war, which the AI plans from the state as the turn began, join their garrisons before
@@ -172,7 +172,8 @@ export function endTurn(state: GameState, world: World): Turn {
   const ended: GameState = {
     ...state,
     turn: state.turn + 1,
-    wars: [...wars.values()].filter(({ country }) => !destroyed.includes(country)),
+    // Not only the countries destroyed this turn: an older save may hold a war with an earlier one.
+    wars: [...wars.values()].filter(({ country }) => holders.has(country)),
     seed,
     countries,
     ownership,
