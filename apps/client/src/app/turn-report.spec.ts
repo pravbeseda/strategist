@@ -3,6 +3,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import type { Battle } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
+import type { Report } from './game';
 import { Preferences } from './preferences';
 import { playTestGame, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 import { TurnReport } from './turn-report';
@@ -20,14 +21,17 @@ const battle = (changes: Partial<Battle>): Battle => ({
 });
 
 /**
- * Shows the player of France the report of `battles` and `deserters`, none with no battles given,
- * and counts the times the report asks to close.
+ * Shows the player of France `report`, its parts not given empty, or no report at all, and counts
+ * the times the report asks to close.
  */
-async function render(battles?: readonly Battle[], deserters = 0) {
+async function render(report?: Partial<Report>) {
   TestBed.configureTestingModule({ imports: [TurnReport, TEST_TRANSLOCO], providers: TEST_DEVICE });
   await playTestGame();
   const fixture = TestBed.createComponent(TurnReport);
-  fixture.componentRef.setInput('report', battles && { battles, deserters });
+  fixture.componentRef.setInput(
+    'report',
+    report && { battles: [], declarations: [], deserters: 0, ...report },
+  );
   let closed = 0;
   fixture.componentInstance.closed.subscribe(() => closed++);
   await fixture.whenStable();
@@ -48,28 +52,30 @@ const grouped = (language: string, soldiers: number) =>
 
 describe('TurnReport', () => {
   it("lists the battles the player fought, each with both sides and the player's survivors, in the active language", async () => {
-    const { fixture, lines } = await render([
-      battle({ attackers: 13_200, defenders: 100, attackersLeft: 13_000, captured: true }),
-      battle({ attackers: 100, defenders: 52_400, defendersLeft: 52_350 }),
-      battle({
-        region: 'normandy',
-        attacker: 'DEU',
-        defender: 'FRA',
-        attackers: 30_000,
-        defenders: 10_000,
-        attackersLeft: 10_000,
-        defendersLeft: 0,
-        captured: true,
-      }),
-      battle({
-        region: 'brittany',
-        attacker: 'DEU',
-        defender: 'FRA',
-        attackers: 20_000,
-        defenders: 10_448,
-        defendersLeft: 448,
-      }),
-    ]);
+    const { fixture, lines } = await render({
+      battles: [
+        battle({ attackers: 13_200, defenders: 100, attackersLeft: 13_000, captured: true }),
+        battle({ attackers: 100, defenders: 52_400, defendersLeft: 52_350 }),
+        battle({
+          region: 'normandy',
+          attacker: 'DEU',
+          defender: 'FRA',
+          attackers: 30_000,
+          defenders: 10_000,
+          attackersLeft: 10_000,
+          defendersLeft: 0,
+          captured: true,
+        }),
+        battle({
+          region: 'brittany',
+          attacker: 'DEU',
+          defender: 'FRA',
+          attackers: 20_000,
+          defenders: 10_448,
+          defendersLeft: 448,
+        }),
+      ],
+    });
     const sides = (labels: readonly string[], language: string, ...counts: number[]) =>
       labels
         .map((label, index) => `${label}: ${grouped(language, counts[index] ?? 0)}`)
@@ -96,7 +102,7 @@ describe('TurnReport', () => {
   });
 
   it("tells how many of the player's soldiers deserted unpaid, after the battles", async () => {
-    const { fixture, element, lines } = await render([battle({})], 2_000);
+    const { fixture, element, lines } = await render({ battles: [battle({})], deserters: 2_000 });
 
     expect(element.querySelector('h2')?.textContent).toBe('Turn report');
     expect(lines()).toEqual([
@@ -112,14 +118,42 @@ describe('TurnReport', () => {
   });
 
   it('shows the deserters of a turn without battles', async () => {
-    const { element, lines } = await render([], 2_000);
+    const { element, lines } = await render({ deserters: 2_000 });
 
     expect(element.hidden).toBe(false);
     expect(lines()).toEqual([`Unpaid soldiers deserted: ${grouped('en', 2_000)}`]);
   });
 
+  it('puts each declaration of war first, before the battles, in the active language', async () => {
+    const { fixture, lines } = await render({
+      battles: [battle({})],
+      declarations: ['DEU', 'FRA'],
+    });
+
+    expect(lines()).toEqual([
+      'Germany declares war',
+      'France declares war',
+      'Attack on Bavaria repelled Ours: 1 · enemy: 1 · survived: 0',
+    ]);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(lines().slice(0, 2)).toEqual([
+      'Германия: мы объявляем вам войну',
+      'Франция: мы объявляем вам войну',
+    ]);
+  });
+
+  it('shows a declaration of war on a turn without battles', async () => {
+    const { element, lines } = await render({ declarations: ['DEU'] });
+
+    expect(element.hidden).toBe(false);
+    expect(lines()).toEqual(['Germany declares war']);
+  });
+
   it('closes with its ✕, and with Escape while it holds the focus', async () => {
-    const { element, closed } = await render([battle({})]);
+    const { element, closed } = await render({ battles: [battle({})] });
     const close = element.querySelector<HTMLButtonElement>('button.close');
 
     close?.click();
@@ -129,7 +163,7 @@ describe('TurnReport', () => {
   });
 
   it('stays open for an Escape meant for something else', async () => {
-    const { closed } = await render([battle({})]);
+    const { closed } = await render({ battles: [battle({})] });
 
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 

@@ -97,6 +97,7 @@
   "report": {
     "title": "Turn report",
     "close": "Close the report",
+    "declared": "{{country}} declares war",
     "captured": "{{region}} captured",
     "repelled": "Attack on {{region}} repelled",
     "lost": "{{region}} lost to {{country}}",

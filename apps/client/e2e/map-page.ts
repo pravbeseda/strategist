@@ -1,5 +1,18 @@
+import { readFileSync } from 'node:fs';
+
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { loadWorld, toSave } from '@strategist/core';
+import type { GameState } from '@strategist/core';
+
+const read = (path: string): unknown =>
+  JSON.parse(readFileSync(new URL(`../../../data/${path}`, import.meta.url), 'utf8'));
+
+/** The world the app loads, for building the games the tests start from. */
+export const world = loadWorld(
+  read('maps/europe/map.json'),
+  read('scenarios/europe-modern/scenario.json'),
+);
 
 interface Point {
   x: number;
@@ -20,6 +33,17 @@ declare global {
 export async function openMap(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
+}
+
+/** Opens the app on a saved game, as a player who comes back to it. */
+export async function openGame(page: Page, game: GameState): Promise<void> {
+  await page.addInitScript(
+    (save) => {
+      localStorage.setItem('strategist.game', save);
+    },
+    JSON.stringify(toSave(game)),
+  );
+  await openMap(page);
 }
 
 async function regionPoint(page: Page, region: string): Promise<Point> {

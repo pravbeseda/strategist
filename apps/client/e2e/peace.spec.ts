@@ -1,28 +1,17 @@
-import { readFileSync } from 'node:fs';
-
 import { expect, test } from '@playwright/test';
-import { loadWorld, newGame, toSave } from '@strategist/core';
+import { newGame } from '@strategist/core';
 
-import { openMap, openSettings, pick } from './map-page.ts';
+import { openGame, openSettings, pick, world } from './map-page.ts';
 
-const read = (path: string): unknown =>
-  JSON.parse(readFileSync(new URL(`../../../data/${path}`, import.meta.url), 'utf8'));
-const world = loadWorld(
-  read('maps/europe/map.json'),
-  read('scenarios/europe-modern/scenario.json'),
-);
 /** Czechoslovakia at turn 4 of a war with Hungary, which has taken none of its regions since. */
-const calm = toSave({
+const calm = {
   ...newGame(world, 'CSK', 1),
   turn: 4,
   wars: [{ country: 'HUN', calmSince: 2 }],
-});
+};
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((save) => {
-    localStorage.setItem('strategist.game', save);
-  }, JSON.stringify(calm));
-  await openMap(page);
+  await openGame(page, calm);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 4');
 });
 

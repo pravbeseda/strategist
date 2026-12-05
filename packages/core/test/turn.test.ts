@@ -23,6 +23,12 @@ const play = (state: GameState): GameState => endTurn(state, world).state;
 const turns = (state: GameState, count: number): GameState =>
   Array.from({ length: count }).reduce<GameState>((next) => play(next), state);
 
+/** A game of France with Normandy holding a quarter of Bavaria's garrison: Germany stays at peace. */
+const guarded = (): GameState => {
+  const start = newGame(world, 'FRA', 7);
+  return { ...start, army: { ...start.army, normandy: 13_100 } };
+};
+
 describe('endTurn', () => {
   it('moves the game one turn on and grows every region by the same rate', () => {
     const next = play(newGame(world, 'FRA', 7));
@@ -35,7 +41,7 @@ describe('endTurn', () => {
   });
 
   it('grows a region by the annual rate over a year of turns', () => {
-    const year = turns(newGame(world, 'FRA', 7), TURNS_PER_YEAR);
+    const year = turns(guarded(), TURNS_PER_YEAR);
 
     expect(year.turn).toBe(1 + TURNS_PER_YEAR);
     expect(year.population.bavaria).toBeCloseTo(13_100_000 * (1 + ANNUAL_GROWTH), 6);
@@ -167,14 +173,16 @@ describe('income in endTurn', () => {
   const broke = { FRA: { treasury: 0 }, DEU: { treasury: 0 } };
 
   it("adds every country's income to its treasury, the countries at peace too", () => {
-    const next = play(start);
+    const peace = guarded();
+    const next = play(peace);
 
-    expect(next.countries).toEqual({
-      FRA: { treasury: 2 * budget(start, 'FRA').income },
-      DEU: { treasury: 2 * budget(start, 'DEU').income },
-    });
+    for (const country of ['FRA', 'DEU']) {
+      expect(next.countries[country]?.treasury).toBe(
+        (peace.countries[country]?.treasury ?? 0) + budget(peace, country).income,
+      );
+    }
     expect(play(next).countries.DEU?.treasury).toBe(
-      2 * budget(start, 'DEU').income + budget(next, 'DEU').income,
+      2 * budget(peace, 'DEU').income + budget(next, 'DEU').income,
     );
   });
 
@@ -360,7 +368,10 @@ describe('war in endTurn', () => {
         ['saarland', true],
       ]),
     );
-    expect(turn.state.wars).toEqual<War[]>([{ country: 'DEU', calmSince: 1 }]);
+    expect(turn.state.wars.find(({ country }) => country === 'DEU')).toEqual<War>({
+      country: 'DEU',
+      calmSince: 1,
+    });
   });
 
   it('leaves a country not at war where it stands', () => {
@@ -461,6 +472,46 @@ describe('war in endTurn', () => {
       },
     ]);
     expect(isDefeated(answer.state)).toBe(true);
+  });
+});
+
+describe('declarations of war in endTurn', () => {
+  describe('with Lorraine emptied into Alsace, so that half of Saarland outnumbers it twice over', () => {
+    const outcomes = everySeed(order(onTheRhine(), 'lorraine', 'alsace', 2_500));
+    const declared = outcomes.find(({ declarations }) => declarations.length > 0);
+
+    it('declares war at the end of the turn under some seeds, calm from the next turn', () => {
+      expect(declared?.declarations).toEqual(['DEU']);
+      expect(declared?.battles).toEqual([]);
+      expect(declared?.state.wars).toEqual<War[]>([{ country: 'DEU', calmSince: 2 }]);
+      expect(outcomes.find(({ declarations }) => declarations.length === 0)?.state.wars).toEqual(
+        [],
+      );
+    });
+
+    it('strikes at the region it found in the next turn', () => {
+      expect(declared && endTurn(declared.state, rhine).battles).toEqual<Battle[]>([
+        {
+          region: 'lorraine',
+          attacker: 'DEU',
+          defender: 'FRA',
+          attackers: 4_000,
+          defenders: 500,
+          attackersLeft: 3_000,
+          defendersLeft: 0,
+          captured: true,
+        },
+      ]);
+    });
+  });
+
+  it('looks for targets after the battles, and draws nothing for a country at war', () => {
+    // Alsace's 6,000 fall at Baden, and half of Basel's 24,000 outnumbers the 4,000 left twice over.
+    const outcomes = everySeed(order(onTheRhine(), 'alsace', 'baden', 6_000));
+
+    expect(new Set(outcomes.map(({ declarations }) => declarations.join()))).toEqual(
+      new Set(['CHE', '']),
+    );
   });
 });
 
