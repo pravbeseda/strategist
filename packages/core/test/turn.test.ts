@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { WAR_CHANCE } from '../src/game.ts';
 import {
   ANNUAL_GROWTH,
   budget,
@@ -622,6 +623,14 @@ describe('declarations of war in endTurn', () => {
       );
     });
 
+    it('tells the roll that decided, below WAR_CHANCE when it declared and not otherwise', () => {
+      const calm = outcomes.find(({ declarations }) => declarations.length === 0);
+
+      expect(declared?.warRolls.map(({ country }) => country)).toEqual(['DEU']);
+      expect(declared?.warRolls[0]?.roll).toBeLessThan(WAR_CHANCE);
+      expect(calm?.warRolls[0]?.roll).toBeGreaterThanOrEqual(WAR_CHANCE);
+    });
+
     it('strikes at the region it found in the next turn', () => {
       expect(declared && endTurn(declared.state, rhine).battles).toEqual<Battle[]>([
         {
@@ -645,6 +654,9 @@ describe('declarations of war in endTurn', () => {
     expect(new Set(outcomes.map(({ declarations }) => declarations.join()))).toEqual(
       new Set(['CHE', '']),
     );
+    expect(
+      new Set(outcomes.map(({ warRolls }) => warRolls.map(({ country }) => country).join())),
+    ).toEqual(new Set(['CHE']));
   });
 });
 

@@ -3,11 +3,12 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { GameStore } from './game';
 import { Preferences } from './preferences';
+import { RecordSharing } from './record-sharing';
 
 /**
  * Tells the player how the game has ended, once they have closed the report of the turn that ended
  * it: their country has fallen, having lost every region, or is victorious, holding them all after
- * the turns it took; and offers a new game.
+ * the turns it took; and offers its record to share, and a new game.
  */
 @Component({
   selector: 'app-game-over-dialog',
@@ -24,6 +25,9 @@ import { Preferences } from './preferences';
           </h2>
           <p>{{ 'gameOver.' + outcome + '.text' | transloco: { turns: turnsPlayed() } }}</p>
           <div class="actions">
+            <button type="button" (click)="shareRecord()">
+              {{ 'gameOver.shareRecord' | transloco }}
+            </button>
             <button type="button" class="confirm" autofocus (click)="startOver(dialog)">
               {{ 'gameOver.newGame' | transloco }}
             </button>
@@ -37,6 +41,7 @@ import { Preferences } from './preferences';
 export class GameOverDialog {
   protected readonly game = inject(GameStore);
   protected readonly preferences = inject(Preferences);
+  private readonly sharing = inject(RecordSharing);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   /** The turns played: the game has moved on to the one after the last. */
   protected readonly turnsPlayed = computed(() => (this.game.state()?.turn ?? 1) - 1);
@@ -47,6 +52,10 @@ export class GameOverDialog {
       const read = this.game.report() === undefined;
       if (this.game.outcome() && read && !dialog.open) dialog.showModal();
     });
+  }
+
+  protected shareRecord(): void {
+    void this.sharing.share();
   }
 
   protected startOver(dialog: HTMLDialogElement): void {

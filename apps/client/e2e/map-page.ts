@@ -29,8 +29,15 @@ declare global {
   }
 }
 
-/** Opens the app and waits for the map's first frame. */
+/**
+ * Opens the app and waits for the map's first frame. The browser's share sheet is taken away, so
+ * that a game record is shared as a download in every browser the tests run.
+ */
 export async function openMap(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(Navigator.prototype, 'share');
+    Reflect.deleteProperty(Navigator.prototype, 'canShare');
+  });
   await page.goto('/');
   await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
 }
@@ -44,6 +51,18 @@ export async function openGame(page: Page, game: GameState): Promise<void> {
     JSON.stringify(toSave(game)),
   );
   await openMap(page);
+}
+
+/** Shares the game record with `button`, and gives the name and the content of the file. */
+export async function shareRecord(
+  page: Page,
+  button: Locator,
+): Promise<{ name: string; record: unknown }> {
+  const downloading = page.waitForEvent('download');
+  await button.click();
+  const download = await downloading;
+  const record: unknown = JSON.parse(readFileSync(await download.path(), 'utf8'));
+  return { name: download.suggestedFilename(), record };
 }
 
 async function regionPoint(page: Page, region: string): Promise<Point> {

@@ -4,12 +4,13 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { ConfirmDialog } from './confirm-dialog';
 import { GameStore } from './game';
 import { Preferences } from './preferences';
+import { RecordSharing } from './record-sharing';
 import { SelectionStore } from './selection';
 import { SettingsDialog } from './settings-dialog';
 
 /**
  * The menu behind the player's country, a disk of its colour (☰ before a game): the country on the
- * map, a new game and the settings.
+ * map, the record of the game to share, a new game and the settings.
  */
 @Component({
   selector: 'app-game-menu',
@@ -39,6 +40,9 @@ import { SettingsDialog } from './settings-dialog';
             (click)="showCountry()"
           >
             {{ 'menu.showCountry' | transloco }}
+          </button>
+          <button type="button" (click)="shareRecord()">
+            {{ 'menu.shareRecord' | transloco }}
           </button>
         }
         <button type="button" [disabled]="!game.state()" (click)="askNewGame()">
@@ -132,6 +136,7 @@ export class GameMenu {
   protected readonly game = inject(GameStore);
   protected readonly preferences = inject(Preferences);
   protected readonly selection = inject(SelectionStore);
+  private readonly sharing = inject(RecordSharing);
   protected readonly open = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly confirm = viewChild.required(ConfirmDialog);
@@ -140,6 +145,11 @@ export class GameMenu {
   protected showCountry(): void {
     this.open.set(false);
     this.selection.toggleCountry();
+  }
+
+  protected shareRecord(): void {
+    this.open.set(false);
+    void this.sharing.share();
   }
 
   protected askNewGame(): void {

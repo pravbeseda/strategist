@@ -1,0 +1,171 @@
+import { loadWorld, newGame, startRecord } from '@strategist/core';
+import type { GameState, Turn } from '@strategist/core';
+import { describe, expect, it } from 'vitest';
+
+import { commitWarning, describePart, describeTurn } from '../src/describe.ts';
+
+/** France's Alsace and Lorraine between Germany's Saarland and Switzerland's Basel. */
+const world = loadWorld(
+  {
+    regions: [
+      { id: 'alsace', names: { en: 'Alsace', ru: 'Эльзас' } },
+      { id: 'lorraine', names: { en: 'Lorraine', ru: 'Лотарингия' } },
+      { id: 'saarland', names: { en: 'Saarland', ru: 'Саар' } },
+      { id: 'basel', names: { en: 'Basel', ru: 'Базель' } },
+    ],
+    neighbours: {
+      alsace: ['lorraine', 'saarland', 'basel'],
+      lorraine: ['alsace', 'saarland'],
+      saarland: ['alsace', 'lorraine'],
+      basel: ['alsace'],
+    },
+  },
+  {
+    countries: [
+      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
+      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+      { id: 'CHE', names: { en: 'Switzerland', ru: 'Швейцария' }, color: '#b3474b' },
+    ],
+    ownership: { alsace: 'FRA', lorraine: 'FRA', saarland: 'DEU', basel: 'CHE' },
+    population: { alsace: 1_900_000, lorraine: 2_300_000, saarland: 1_000_000, basel: 200_000 },
+    army: { alsace: 10_000, lorraine: 3_000, saarland: 8_000, basel: 24_000 },
+  },
+);
+
+const before: GameState = {
+  ...newGame(world, 'FRA', 7),
+  turn: 10,
+  wars: [
+    { country: 'DEU', calmSince: 2 },
+    { country: 'CHE', calmSince: 3 },
+  ],
+};
+
+describe('describePart', () => {
+  it('numbers the part, and names the country, the turn it begins on, its turns and its commit', () => {
+    const [part] = startRecord(before, 'abc123').parts;
+
+    expect(part && describePart(part, 1, 3)).toBe(
+      '# Part 2 of 3: FRA from turn 10, 0 turns played on commit abc123',
+    );
+  });
+});
+
+describe('describeTurn', () => {
+  const played: GameState = {
+    ...before,
+    wars: [{ country: 'CHE', calmSince: 3 }],
+    orders: [{ from: 'alsace', to: 'basel', size: 8_000 }],
+    recruits: { lorraine: 500 },
+  };
+  const turn: Turn = {
+    state: {
+      ...played,
+      turn: 11,
+      wars: [
+        { country: 'CHE', calmSince: 3 },
+        { country: 'DEU', calmSince: 11 },
+      ],
+      countries: {
+        FRA: { treasury: 5_000.4 },
+        DEU: { treasury: 70 },
+        CHE: { treasury: 300 },
+      },
+      army: { alsace: 2_000, lorraine: 3_500, saarland: 8_000, basel: 18_000 },
+      orders: [],
+      recruits: {},
+    },
+    battles: [
+      {
+        region: 'basel',
+        attacker: 'FRA',
+        defender: 'CHE',
+        attackers: 8_000,
+        defenders: 24_000,
+        attackersLeft: 0,
+        defendersLeft: 18_000,
+        captured: false,
+      },
+    ],
+    declarations: ['DEU'],
+    warRolls: [{ country: 'DEU', roll: 0.1304 }],
+    destroyed: [],
+    deserters: 1_200,
+  };
+
+  it("tells the player's input, what the turn did and where the sides stand after it", () => {
+    expect(describeTurn(world, before, { played, turn })).toEqual([
+      '## Turn 10',
+      'Peace: DEU',
+      'Orders: Alsace → Basel 8,000',
+      'Recruits: Lorraine 500',
+      'Battles, in the order fought:',
+      '- Basel: FRA 8,000 against CHE 24,000, held; 18,000 left',
+      'War rolls, declaring below 0.2: DEU 0.130 declares',
+      'Declarations: DEU',
+      'Deserters: 1,200',
+      'Standing:',
+      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins',
+      '- CHE: 1 region, 18,000 soldiers, 300 coins',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins',
+    ]);
+  });
+
+  it('leaves out what the turn did not have, and marks a capture and a country destroyed', () => {
+    const [repelled] = turn.battles;
+    if (!repelled) throw new Error('the turn has a battle');
+    const quiet: Turn = {
+      state: {
+        ...turn.state,
+        wars: [{ country: 'DEU', calmSince: 11 }],
+        ownership: { ...turn.state.ownership, basel: 'FRA' },
+        army: { ...turn.state.army, basel: 28_000 },
+      },
+      battles: [
+        {
+          ...repelled,
+          attackers: 100_000,
+          attackersLeft: 28_000,
+          defendersLeft: 0,
+          captured: true,
+        },
+      ],
+      declarations: [],
+      warRolls: [{ country: 'DEU', roll: 0.5 }],
+      destroyed: ['CHE'],
+      deserters: 0,
+    };
+    const idle = { ...played, orders: [], recruits: {} };
+
+    expect(describeTurn(world, played, { played: idle, turn: quiet })).toEqual([
+      '## Turn 10',
+      'Battles, in the order fought:',
+      '- Basel: FRA 100,000 against CHE 24,000, captured; 28,000 left',
+      'War rolls, declaring below 0.2: DEU 0.500',
+      'Destroyed: CHE',
+      'Standing:',
+      '- FRA: 3 regions, 33,500 soldiers, 5,000 coins',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins',
+    ]);
+  });
+});
+
+describe('commitWarning', () => {
+  it('says nothing when the checkout is the commit the part was played on', () => {
+    expect(commitWarning('abc123', 'abc123')).toBeUndefined();
+  });
+
+  it('leaves a part of another commit to a worktree at that commit', () => {
+    expect(commitWarning('abc123', 'def456')).toEqual({
+      text: 'Played on commit abc123, the checkout is def456: replay this part in a worktree at abc123.',
+      skip: true,
+    });
+  });
+
+  it('replays a part of a development build, with a warning', () => {
+    expect(commitWarning('dev', 'def456')).toEqual({
+      text: 'Played on a development build, whose rules may differ from any commit.',
+      skip: false,
+    });
+  });
+});

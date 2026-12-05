@@ -1,0 +1,196 @@
+import { giveOrder, makePeace, setRecruitment } from './game.ts';
+import type { GameState, Order } from './game.ts';
+import type { CountryId, RegionId, World } from './model.ts';
+import { isSeed } from './random.ts';
+import type { Seed } from './random.ts';
+import { fromSave, isRecord as isObject, toSave } from './save.ts';
+import type { SavedGame } from './save.ts';
+import { endTurn } from './turn.ts';
+import type { Turn } from './turn.ts';
+
+/** Raised whenever the shape of a game record changes; older records are then refused. */
+export const RECORD_VERSION = 1;
+
+/** The player's part of a turn as they ended it, and the seed the turn ended with. */
+export interface RecordedTurn {
+  /**
+   * The seed after every chance of the turn: with the seed it began with, the one the turn before
+   * ended with or the start's, it stands for all of them.
+   */
+  readonly seed: Seed;
+  /** The countries still at war with the player. */
+  readonly wars: readonly CountryId[];
+  readonly orders: readonly Order[];
+  readonly recruits: Readonly<Record<RegionId, number>>;
+}
+
+/** The turns of a game played on one commit, from the save of the turn they began on. */
+export interface RecordPart {
+  /** The commit the turns were played on, `dev` outside a release. */
+  readonly commit: string;
+  readonly start: SavedGame;
+  readonly turns: readonly RecordedTurn[];
+}
+
+/**
+ * A game as it can be played again: a part for each commit it was played on since the record began,
+ * in the order played, each to be replayed by the rules of its own commit.
+ */
+export interface GameRecord {
+  readonly version: number;
+  readonly parts: readonly RecordPart[];
+}
+
+const newPart = (state: GameState, commit: string): RecordPart => ({
+  commit,
+  start: toSave(state),
+  turns: [],
+});
+
+export function startRecord(state: GameState, commit: string): GameRecord {
+  return { version: RECORD_VERSION, parts: [newPart(state, commit)] };
+}
+
+/** Adds to the last part the turn the player ended in `played`, which ended in `ended`. */
+export function recordTurn(record: GameRecord, played: GameState, ended: GameState): GameRecord {
+  const last = record.parts.at(-1);
+  if (!last) throw new RangeError('A game record has no part');
+  const { wars, orders, recruits } = played;
+  const turn = { seed: ended.seed, wars: wars.map(({ country }) => country), orders, recruits };
+  return {
+    ...record,
+    parts: [...record.parts.slice(0, -1), { ...last, turns: [...last.turns, turn] }],
+  };
+}
+
+/**
+ * The record to go on with for the game in `state`, resumed on `commit`. The record is of the game
+ * when its last part is of the game's country and ends on the game's turn with the game's seed, a
+ * number that two games share by chance once in four billion: on this commit it goes on as it is,
+ * on another in a new part from `state`, since the rules of its own are not at hand. Any other
+ * record is of another game, and a new one starts from `state`.
+ */
+export function resumeRecord(
+  record: GameRecord | undefined,
+  state: GameState,
+  commit: string,
+): GameRecord {
+  const last = record?.parts.at(-1);
+  const ofGame =
+    last?.start.country === state.country &&
+    last.start.turn + last.turns.length === state.turn &&
+    (last.turns.at(-1)?.seed ?? last.start.seed) === state.seed;
+  if (!record || !last || !ofGame) return startRecord(state, commit);
+  if (last.commit === commit) return record;
+  return { ...record, parts: [...record.parts, newPart(state, commit)] };
+}
+
+/**
+ * The record a stored value holds, or `undefined` when it does not fit: another version, no part,
+ * or a part with no commit, a start `fromSave` refuses, or a turn not of the shape `RecordedTurn`
+ * gives, with countries and regions of the world. Whether the rules allow each turn's input only
+ * its replay tells.
+ */
+export function fromRecord(world: World, value: unknown): GameRecord | undefined {
+  if (!isObject(value) || value['version'] !== RECORD_VERSION) return undefined;
+  const { parts } = value;
+  if (!Array.isArray(parts) || parts.length === 0) return undefined;
+  const read = (parts as readonly unknown[]).map((part) => readPart(world, part));
+  if (!read.every((part): part is RecordPart => part !== undefined)) return undefined;
+  return { version: RECORD_VERSION, parts: read };
+}
+
+function readPart(world: World, value: unknown): RecordPart | undefined {
+  if (!isObject(value)) return undefined;
+  const { commit, start, turns } = value;
+  if (typeof commit !== 'string' || commit === '' || !fromSave(world, start)) return undefined;
+  if (!Array.isArray(turns)) return undefined;
+  const entries = turns as readonly unknown[];
+  if (!entries.every((turn): turn is RecordedTurn => isRecordedTurn(world, turn))) return undefined;
+  return { commit, start: start as SavedGame, turns: entries };
+}
+
+function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
+  if (!isObject(value)) return false;
+  const { seed, wars, orders, recruits } = value;
+  return (
+    isSeed(seed) &&
+    Array.isArray(wars) &&
+    wars.every((country) => typeof country === 'string' && world.countries.has(country)) &&
+    Array.isArray(orders) &&
+    orders.every(
+      (order) =>
+        isObject(order) &&
+        typeof order['from'] === 'string' &&
+        world.regions.has(order['from']) &&
+        typeof order['to'] === 'string' &&
+        world.regions.has(order['to']) &&
+        isSoldiers(order['size']),
+    ) &&
+    isObject(recruits) &&
+    Object.entries(recruits).every(
+      ([region, size]) => world.regions.has(region) && isSoldiers(size),
+    )
+  );
+}
+
+const isSoldiers = (value: unknown): boolean =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+
+/** A turn played again: the state the player ended it in, and what the turn did. */
+export interface ReplayedTurn {
+  readonly played: GameState;
+  readonly turn: Turn;
+}
+
+/** A turn of a record that cannot be played again as it was. */
+export class ReplayError extends Error {
+  readonly turn: number;
+
+  constructor(turn: number, reason: string) {
+    super(`Turn ${String(turn)}: ${reason}`);
+    this.name = 'ReplayError';
+    this.turn = turn;
+  }
+}
+
+/**
+ * Plays the turns of a part of a record again, one by one: from the state the last left, it makes peace with
+ * every country no longer at war, gives the orders in their order and sets the recruits, through
+ * the rules the client plays by, then ends the turn. Throws `ReplayError` at the first turn whose
+ * seed differs from the recorded one, which means the rules differ from those it was played by, or
+ * whose input the rules forbid.
+ */
+export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn, void, void> {
+  let state = fromSave(world, part.start);
+  if (!state) throw new ReplayError(part.start.turn, 'the start does not fit the world');
+  for (const entry of part.turns) {
+    const played = playInput({ ...state, orders: [], recruits: {} }, world, entry);
+    const turn = endTurn(played, world);
+    if (turn.state.seed !== entry.seed) {
+      throw new ReplayError(state.turn, 'the seed differs from the recorded one');
+    }
+    yield { played, turn };
+    state = turn.state;
+  }
+}
+
+function playInput(state: GameState, world: World, entry: RecordedTurn): GameState {
+  const strange = entry.wars.find((country) => !state.wars.some((war) => war.country === country));
+  if (strange !== undefined) {
+    throw new ReplayError(state.turn, `${strange} is not at war with ${state.country}`);
+  }
+  try {
+    let played = state.wars
+      .filter(({ country }) => !entry.wars.includes(country))
+      .reduce((now, { country }) => makePeace(now, country), state);
+    played = entry.orders.reduce((now, order) => giveOrder(now, world, order), played);
+    return Object.entries(entry.recruits).reduce(
+      (now, [region, size]) => setRecruitment(now, region, size),
+      played,
+    );
+  } catch (error) {
+    if (error instanceof RangeError) throw new ReplayError(state.turn, error.message);
+    throw error;
+  }
+}

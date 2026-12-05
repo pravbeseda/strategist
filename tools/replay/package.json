@@ -1,0 +1,17 @@
+{
+  "name": "@strategist/replay",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p . && tsc -p test"
+  },
+  "dependencies": {
+    "@strategist/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.8",
+    "typescript": "catalog:"
+  }
+}

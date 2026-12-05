@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { newGame } from '@strategist/core';
+import { fromRecord, isVictorious, newGame, replay } from '@strategist/core';
 
-import { openGame, pick, world } from './map-page.ts';
+import { openGame, pick, shareRecord, world } from './map-page.ts';
 
 /** Czechoslovakia at turn 30, holding every region but Upper Austria, the last of Austria's. */
 const lastStand = {
@@ -12,7 +12,7 @@ const lastStand = {
   ),
 };
 
-test('reports the last country destroyed, then the victory, and ends no more turns', async ({
+test('reports the last country destroyed, then the victory, shares its record and ends no more turns', async ({
   page,
   isMobile,
 }) => {
@@ -38,4 +38,14 @@ test('reports the last country destroyed, then the victory, and ends no more tur
   await expect(victory).toContainText('Czechoslovakia is victorious');
   await expect(victory).toContainText('Every other country is destroyed in 30 turns.');
   await expect(nextTurn).toHaveCount(0);
+
+  const { name, record } = await shareRecord(
+    page,
+    victory.getByRole('button', { name: 'Share game record' }),
+  );
+  expect(name).toBe('strategist-CSK-turn-31.json');
+  const part = fromRecord(world, record)?.parts.at(-1);
+  const won = part ? [...replay(world, part)].at(-1)?.turn.state : undefined;
+  expect(won && isVictorious(won)).toBe(true);
+  await expect(victory).toBeVisible();
 });

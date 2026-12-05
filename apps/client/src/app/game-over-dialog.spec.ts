@@ -2,12 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave } from '@strategist/core';
 import type { CountryId } from '@strategist/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { GameStore } from './game';
 import { GameOverDialog } from './game-over-dialog';
 import { Preferences } from './preferences';
+import { RecordSharing } from './record-sharing';
 import {
   loadTestWorld,
   MemoryGameStorage,
@@ -54,7 +55,7 @@ describe('GameOverDialog', () => {
     expect(dialog()?.open).toBe(true);
     expect(text('h2')).toBe('France has fallen');
     expect(text('p')).toBe('Every region is lost.');
-    const button = element.querySelector<HTMLButtonElement>('button');
+    const button = element.querySelector<HTMLButtonElement>('button.confirm');
     expect(button?.textContent.trim()).toBe(en.gameOver.newGame);
 
     button?.click();
@@ -70,7 +71,7 @@ describe('GameOverDialog', () => {
     expect(text('h2')).toBe('France is victorious');
     expect(text('p')).toBe('Every other country is destroyed in 4 turns.');
 
-    element.querySelector<HTMLButtonElement>('button')?.click();
+    element.querySelector<HTMLButtonElement>('button.confirm')?.click();
     await fixture.whenStable();
 
     expect(TestBed.inject(GameStore).choosing()).toBe(true);
@@ -86,7 +87,21 @@ describe('GameOverDialog', () => {
 
     expect(text('h2')).toBe('Победа: Франция');
     expect(text('p')).toBe('Все остальные страны уничтожены. Ходов: 4.');
-    expect(text('button')).toBe('Новая игра');
+    expect(text('button')).toBe('Поделиться записью партии');
+    expect(text('button.confirm')).toBe('Новая игра');
+  });
+
+  it('shares the record of the game that has ended, and stays open', async () => {
+    const { fixture, element, dialog } = await render('FRA');
+    const share = vi.spyOn(TestBed.inject(RecordSharing), 'share').mockResolvedValue(undefined);
+    const button = element.querySelector<HTMLButtonElement>('button:not(.confirm)');
+    expect(button?.textContent.trim()).toBe(en.gameOver.shareRecord);
+
+    button?.click();
+    await fixture.whenStable();
+
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(dialog()?.open).toBe(true);
   });
 
   it('stays closed while the game goes on', async () => {

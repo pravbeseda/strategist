@@ -48,6 +48,12 @@ export default {
       from: { path: '^tools/map-pipeline/' },
       to: { path: ['^apps/', '^packages/map-render/'] },
     },
+    {
+      name: 'replay-uses-core-only',
+      severity: 'error',
+      from: { path: '^tools/replay/' },
+      to: { path: ['^apps/', '^packages/map-render/', '^tools/map-pipeline/'] },
+    },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },

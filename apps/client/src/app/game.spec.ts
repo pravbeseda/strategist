@@ -1,19 +1,28 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { newGame, SAVE_VERSION, toSave } from '@strategist/core';
+import { endTurn, newGame, recordTurn, SAVE_VERSION, startRecord, toSave } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { GameStore } from './game';
 import { GAME_STORAGE } from './game-storage';
-import { loadTestWorld, MemoryGameStorage, TEST_DEVICE, TEST_SEED, TEST_WORLD } from './testing';
+import {
+  loadTestWorld,
+  MemoryGameStorage,
+  MemoryRecordStorage,
+  TEST_DEVICE,
+  TEST_SEED,
+  TEST_WORLD,
+} from './testing';
 
-async function start(saved?: unknown) {
+async function start(saved?: unknown, savedRecord?: unknown) {
   TestBed.configureTestingModule({ providers: TEST_DEVICE });
   const storage = TestBed.inject(MemoryGameStorage);
+  const recordStorage = TestBed.inject(MemoryRecordStorage);
   storage.saved = saved;
+  recordStorage.saved = savedRecord;
   const game = TestBed.inject(GameStore);
   await loadTestWorld();
-  return { game, storage };
+  return { game, storage, recordStorage };
 }
 
 describe('GameStore', () => {
@@ -229,5 +238,81 @@ describe('GameStore', () => {
     game.start('FRA');
 
     expect(game.outcome()).toBeUndefined();
+  });
+
+  it('records a new game from its first turn, and each turn as the player ends it', async () => {
+    const { game, recordStorage } = await start();
+    const order = { from: 'brittany', to: 'normandy', size: 6_800 };
+    game.start('FRA');
+    const first = game.state();
+    expect(game.record()).toEqual(first && startRecord(first, 'dev'));
+
+    game.order(order);
+    const ordered = game.state();
+    game.endTurn();
+    const ended = game.state();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    const recorded =
+      first && ordered && ended && recordTurn(startRecord(first, 'dev'), ordered, ended);
+    expect(game.record()).toEqual(recorded);
+    expect(recordStorage.saved).toEqual(recorded);
+  });
+
+  it('resumes the record of the stored game, which ends on its turn and seed', async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const ended = endTurn(fresh, TEST_WORLD).state;
+    const record = recordTurn(startRecord(fresh, 'dev'), fresh, ended);
+
+    const { game } = await start(toSave(ended), JSON.parse(JSON.stringify(record)));
+
+    expect(game.record()).toEqual(record);
+  });
+
+  it('goes on with the record of the stored game in a new part on another build', async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const ended = endTurn(fresh, TEST_WORLD).state;
+    const record = recordTurn(startRecord(fresh, 'abc123'), fresh, ended);
+
+    const { game } = await start(toSave(ended), JSON.parse(JSON.stringify(record)));
+
+    expect(game.record()?.parts).toEqual([
+      ...record.parts,
+      { commit: 'dev', start: toSave(ended), turns: [] },
+    ]);
+  });
+
+  it.each([
+    ['none was kept', undefined],
+    ['the one kept is of another country', startRecord(newGame(TEST_WORLD, 'DEU', 3), 'dev')],
+    [
+      'the one kept is of another game of the country',
+      startRecord({ ...newGame(TEST_WORLD, 'FRA', 3), turn: 5 }, 'dev'),
+    ],
+    ['the one kept does not fit the world', { version: 1, parts: [] }],
+  ])('records a resumed game from its turn when %s', async (_, savedRecord) => {
+    const stored = { ...newGame(TEST_WORLD, 'FRA', TEST_SEED), turn: 5 };
+    const { game, recordStorage } = await start(toSave(stored), savedRecord);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(game.record()).toEqual(startRecord(stored, 'dev'));
+    expect(recordStorage.saved).toEqual(startRecord(stored, 'dev'));
+  });
+
+  it('keeps the record stored while a new game waits for its country, and replaces it once one starts', async () => {
+    const { game, recordStorage } = await start();
+    game.start('FRA');
+    game.endTurn();
+    await TestBed.inject(ApplicationRef).whenStable();
+    const kept = recordStorage.saved;
+
+    game.newGame();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(game.record()).toBeUndefined();
+    expect(recordStorage.saved).toBe(kept);
+
+    game.start('DEU');
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(recordStorage.saved).toEqual(startRecord(newGame(TEST_WORLD, 'DEU', TEST_SEED), 'dev'));
   });
 });
