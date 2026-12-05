@@ -63,6 +63,7 @@
           },
           "defaultConfiguration": "development",
           "options": {
+            "port": 4280,
             "prebundle": false
           }
         },
