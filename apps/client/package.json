@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node scripts/sync-data.ts && ng serve",
     "build": "node scripts/sync-data.ts && node scripts/build.ts",
+    "icons": "node scripts/app-icons.ts",
     "test": "ng test --watch=false",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.spec.json && tsc -p e2e && tsc -p scripts",
     "e2e": "playwright test --config e2e/playwright.config.ts"
@@ -15,6 +16,7 @@
     "@angular/compiler": "^22.3.0",
     "@angular/core": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
+    "@angular/service-worker": "^22.3.0",
     "@jsverse/transloco": "^8.4.0",
     "@strategist/core": "workspace:*",
     "@strategist/map-render": "workspace:*",
