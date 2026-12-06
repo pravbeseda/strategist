@@ -15,8 +15,8 @@ export const VERSION = new InjectionToken<string>('version', {
 });
 
 /**
- * The settings, opened from the menu: the language and the theme switchers, the credit the icons'
- * license asks for, and the version of the client; Esc closes it.
+ * The settings, opened from the menu: the language and the theme switchers, the credits the icons'
+ * and the flags' licenses ask for, and the version of the client; Esc closes it.
  */
 @Component({
   selector: 'app-settings-dialog',
@@ -57,6 +57,7 @@ export const VERSION = new InjectionToken<string>('version', {
         </div>
       </div>
       <p class="credit">{{ 'settings.iconCredit' | transloco: { authors: iconAuthors } }}</p>
+      <p class="credit">{{ 'settings.flagCredit' | transloco }}</p>
       <p class="version">{{ 'settings.version' | transloco: { version } }}</p>
       <div class="actions">
         <button type="button" autofocus (click)="dialog.close()">

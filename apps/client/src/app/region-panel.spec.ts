@@ -208,7 +208,7 @@ describe('RegionPanel', () => {
     expect(button(element, en.panel.move)).toBeUndefined();
   });
 
-  it('shows the country a region belongs to in the game', async () => {
+  it('shows the country a region belongs to in the game, with its flag', async () => {
     TestBed.configureTestingModule({
       imports: [RegionPanel, TEST_TRANSLOCO],
       providers: TEST_DEVICE,
@@ -226,6 +226,9 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('.country')?.textContent.trim()).toBe('France');
+    expect(element.querySelector('.country img')?.getAttribute('src')).toBe(
+      'data/scenarios/europe-modern/flags/FRA.svg',
+    );
     expect(button(element, en.panel.move)).toBeDefined();
   });
 

@@ -29,6 +29,9 @@ test('chooses a country on the map and keeps it after a reload', async ({ page, 
 
   await pick(page, 'bohemia', isMobile);
   await expect(picker).toContainText('Czechoslovakia');
+  const flag = picker.locator('app-country-flag img');
+  await expect(flag).toHaveAttribute('src', /\/flags\/CSK\.svg$/);
+  await expect.poll(() => flag.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(512);
   await play.click();
 
   await expect(page.locator('app-turn-bar')).toContainText('Turn 1');

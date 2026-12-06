@@ -11,6 +11,7 @@ import {
 } from '@strategist/core';
 
 import { ConfirmDialog } from './confirm-dialog';
+import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
@@ -26,12 +27,12 @@ import { WorldStore } from './world';
  */
 @Component({
   selector: 'app-region-panel',
-  imports: [ConfirmDialog, TranslocoPipe],
+  imports: [ConfirmDialog, CountryFlag, TranslocoPipe],
   template: `
     @if (details(); as details) {
       <p class="region">{{ details.region }}</p>
       <p class="country">
-        <span class="swatch" [style.background]="details.colour"></span>{{ details.country }}
+        <app-country-flag class="flag" [country]="details.owner" />{{ details.country }}
         @if (details.turnsToPeace !== undefined) {
           <span class="war">{{ 'panel.atWar' | transloco }}</span>
         }
@@ -154,11 +155,9 @@ import { WorldStore } from './world';
       font-size: 12px;
       font-weight: 600;
     }
-    .swatch {
-      width: 10px;
-      height: 10px;
-      border-radius: 2px;
-      border: 1px solid var(--border);
+    .flag {
+      width: 16px;
+      height: 16px;
     }
     .peace,
     .wars,
@@ -251,7 +250,6 @@ export class RegionPanel {
       region: region.names[language],
       country: country.names[language],
       owner: country.id,
-      colour: country.color,
       turnsToPeace: state && turnsToPeace(state, country.id),
       wars: wars.length > 0 ? wars.join(', ') : undefined,
       cancelsOrders: state !== undefined && ordersAgainst(state, country.id).length > 0,

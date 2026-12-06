@@ -30,6 +30,7 @@
     "dark": "Тёмная тема",
     "close": "Закрыть",
     "iconCredit": "Иконки: {{authors}} (game-icons.net), CC BY 3.0",
+    "flagCredit": "Флаги: Circle Flags (HatScripts), MIT",
     "version": "Версия {{version}}"
   },
   "turn": {

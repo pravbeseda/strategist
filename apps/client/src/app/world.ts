@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { loadWorld } from '@strategist/core';
-import type { World } from '@strategist/core';
+import type { CountryId, World } from '@strategist/core';
 import type { Topology } from '@strategist/map-render';
 import { firstValueFrom } from 'rxjs';
 
@@ -12,6 +12,11 @@ export interface LoadedWorld {
 
 const MAP = 'data/maps/europe';
 const SCENARIO = 'data/scenarios/europe-modern';
+
+/** The country's round flag, which the map pipeline writes beside the scenario. */
+export function flagUrl(country: CountryId): string {
+  return `${SCENARIO}/flags/${country}.svg`;
+}
 
 /** The map and scenario the game shows, loaded once from the bundled data files. */
 @Injectable({ providedIn: 'root' })
