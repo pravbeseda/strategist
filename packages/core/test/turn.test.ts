@@ -839,6 +839,46 @@ describe('wars between countries in endTurn', () => {
     );
   });
 
+  describe("with the player's Alsace and Germany's Baden both against a weak Basel", () => {
+    // Alsace sends 15,000 and Baden 25,000 at Basel's 5,000 in one slice; the first takes it.
+    const raced = (wars: CountryId[]) =>
+      everySeed(
+        order(
+          swissWar({ alsace: 20_000, basel: 5_000, baden: 50_000 }, wars),
+          'alsace',
+          'basel',
+          15_000,
+        ),
+      );
+    const germanFirst = (outcomes: Turn[]) =>
+      outcomes.filter(({ battles }) => battles[0]?.attacker === 'DEU');
+
+    it("skips the player's order into a region that passed during the turn to a country at peace with the player", () => {
+      const outcomes = germanFirst(raced([]));
+
+      expect(outcomes).not.toEqual([]);
+      for (const { battles, state } of outcomes) {
+        expect(battles.map(({ region, attacker }) => [region, attacker])).toEqual([
+          ['basel', 'DEU'],
+        ]);
+        expect(state.army.alsace).toBe(20_000);
+        expect(war(state, 'DEU', 'FRA')).toBeUndefined();
+      }
+    });
+
+    it('fights for it when the player is at war with the new holder', () => {
+      const outcomes = germanFirst(raced(['DEU']));
+
+      expect(outcomes).not.toEqual([]);
+      for (const { battles } of outcomes) {
+        expect(battles.map(({ attacker, defender }) => [attacker, defender])).toEqual([
+          ['DEU', 'CHE'],
+          ['FRA', 'DEU'],
+        ]);
+      }
+    });
+  });
+
   describe('with Basel and Baden both against a weak Alsace', () => {
     // Basel sends 22,000 and Baden 25,000 at Alsace's 1,000 in one slice; the first takes it.
     const army = { alsace: 1_000, saarland: 0, baden: 50_000, basel: 44_000 };

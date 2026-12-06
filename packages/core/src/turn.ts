@@ -72,13 +72,14 @@ interface CountryOrder extends Order {
  * then: into a region of its own country it joins the garrison; into another it fights, each
  * defender worth `DEFENCE_FACTOR` attackers: a detachment above that many times the garrison
  * captures the region with what is left over, and a smaller one falls, taking a defender for every
- * `DEFENCE_FACTOR` attackers. The AI's order into another country's region is skipped unless the
- * two are at war by then; the player's starts a war. A war's calm begins with the next turn, and
- * begins anew whenever a side the AI plays takes a region of the other; a country that loses its
- * last region is destroyed, and a war with a country holding none ends. Each battle of the player's
- * gives a sighting of its region's garrison as the battle left it, the last battle for a region
- * deciding; a region taken in a battle between two other countries loses its sighting, and the
- * regions the player holds lose theirs. The recruits of the player and of every country at war,
+ * `DEFENCE_FACTOR` attackers. An order into another country's region is skipped unless the two
+ * are at war by then, save the player's into a region still held by whoever held it as the turn
+ * began, which starts a war. A war's calm begins with the next turn, and begins anew whenever a
+ * side the AI plays takes a region of the other; a country that loses its last region is
+ * destroyed, and a war with a country holding none ends. Each battle of the player's gives a
+ * sighting of its region's garrison as the battle left it, the last battle for a region deciding;
+ * a region taken in a battle between two other countries loses its sighting, and the regions the
+ * player holds lose theirs. The recruits of the player and of every country at war,
  * which the AI plans from the state as the turn began, join their garrisons before the queues run,
  * so they defend but march from the next turn. Once the battles are over, every country adds to its
  * treasury the income `budget` gives for the regions it holds. A treasury this leaves below 0 is
@@ -110,9 +111,9 @@ export function endTurn(state: GameState, world: World): Turn {
   const run = ({ country, from, to, size: ordered }: CountryOrder) => {
     const holder = ownership[to];
     if (changedHands.has(from) || holder === undefined) return;
-    if (holder !== country && country !== player && !wars.has(sidesOf(country, holder).join())) {
-      return;
-    }
+    // The player may start a war, but only with the country the order was given against.
+    const declares = country === player && holder === state.ownership[to];
+    if (holder !== country && !declares && !wars.has(sidesOf(country, holder).join())) return;
     const size = Math.min(ordered, army[from] ?? 0);
     if (size < 1) return;
     army[from] = (army[from] ?? 0) - size;
