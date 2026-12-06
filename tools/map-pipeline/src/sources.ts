@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 const NATURAL_EARTH =
   'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson';
+const CIRCLE_FLAGS_COMMIT = '379588b5da95482d6bbf10bd45644a35b0609ea6';
+const CIRCLE_FLAGS = `https://raw.githubusercontent.com/pravbeseda/circle-flags/${CIRCLE_FLAGS_COMMIT}`;
 
 export interface Source {
   readonly file: string;
@@ -52,6 +54,25 @@ export async function loadSource(
     throw new Error(`${source.file}: expected sha256 ${source.sha256}, got ${actual}`);
   }
   await mkdir(cacheDir, { recursive: true });
+  await writeFile(path, bytes);
+  return bytes;
+}
+
+/**
+ * Returns a file of circle-flags (`flags/cz.svg`, `LICENSE.md`) at the pinned commit, from the cache
+ * or downloaded; a commit cannot change, so no checksum.
+ */
+export async function loadFlagFile(
+  file: string,
+  cacheDir: string,
+  download: Download = fetchBytes,
+): Promise<Uint8Array> {
+  const path = join(cacheDir, 'circle-flags', CIRCLE_FLAGS_COMMIT, file);
+  const cached = await readIfPresent(path);
+  if (cached) return cached;
+
+  const bytes = await download(`${CIRCLE_FLAGS}/${file}`);
+  await mkdir(dirname(path), { recursive: true });
   await writeFile(path, bytes);
   return bytes;
 }

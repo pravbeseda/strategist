@@ -48,18 +48,18 @@ describe('GameMenu', () => {
     expect(element.textContent).toContain(en.menu.newGame);
   });
 
-  it("shows the player's country as a disk of its colour on the menu button", async () => {
+  it("shows the player's flag on the menu button", async () => {
     const { toggle } = await render();
 
-    expect(toggle()?.querySelector<HTMLElement>('.disk')?.style.background).toBe(
-      'rgb(127, 168, 209)',
-    );
+    const flag = toggle()?.querySelector('img');
+    expect(flag?.getAttribute('src')).toBe('data/scenarios/europe-modern/flags/FRA.svg');
+    expect(flag?.getAttribute('alt')).toBe('');
   });
 
   it('shows ☰ on the menu button before a game', async () => {
     const { toggle } = await render({ started: false });
 
-    expect(toggle()?.querySelector('.disk')).toBeNull();
+    expect(toggle()?.querySelector('img')).toBeNull();
     expect(toggle()?.textContent.trim()).toBe('☰');
   });
 

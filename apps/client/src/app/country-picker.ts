@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { CountryChoice } from './country-choice';
+import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
@@ -11,14 +12,14 @@ import { WorldStore } from './world';
 /** Asks the player for a country to govern, chosen on the map or at random, and starts the game. */
 @Component({
   selector: 'app-country-picker',
-  imports: [TranslocoPipe],
+  imports: [CountryFlag, TranslocoPipe],
   template: `
     <p class="hint">
       {{ (game.droppedSave() ? 'choose.saveDropped' : 'choose.hint') | transloco }}
     </p>
     @if (country(); as country) {
       <p class="country">
-        <span class="swatch" [style.background]="country.colour"></span>{{ country.name }}
+        <app-country-flag class="flag" [country]="country.id" />{{ country.name }}
       </p>
     }
     <div class="actions">
@@ -52,11 +53,9 @@ import { WorldStore } from './world';
       align-items: center;
       gap: 6px;
     }
-    .swatch {
-      width: 10px;
-      height: 10px;
-      border-radius: 2px;
-      border: 1px solid var(--border);
+    .flag {
+      width: 20px;
+      height: 20px;
     }
     .actions {
       margin-top: 10px;
@@ -102,7 +101,7 @@ export class CountryPicker {
   protected readonly country = computed(() => {
     const id = this.choice.country();
     const country = id === undefined ? undefined : this.world.loaded()?.world.countries.get(id);
-    return country && { name: country.names[this.preferences.language()], colour: country.color };
+    return country && { id: country.id, name: country.names[this.preferences.language()] };
   });
 
   protected play(): void {

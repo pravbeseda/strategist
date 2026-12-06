@@ -30,6 +30,7 @@
     "dark": "Dark theme",
     "close": "Close",
     "iconCredit": "Icons: {{authors}} (game-icons.net), CC BY 3.0",
+    "flagCredit": "Flags: Circle Flags (HatScripts), MIT",
     "version": "Version {{version}}"
   },
   "turn": {

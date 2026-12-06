@@ -2,6 +2,7 @@ import { Component, ElementRef, inject, signal, viewChild } from '@angular/core'
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { ConfirmDialog } from './confirm-dialog';
+import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import { Preferences } from './preferences';
 import { RecordSharing } from './record-sharing';
@@ -9,12 +10,12 @@ import { SelectionStore } from './selection';
 import { SettingsDialog } from './settings-dialog';
 
 /**
- * The menu behind the player's country, a disk of its colour (☰ before a game): the country on the
- * map, the record of the game to share, a new game and the settings.
+ * The menu behind the player's flag (☰ before a game): the country on the map, the record of the
+ * game to share, a new game and the settings.
  */
 @Component({
   selector: 'app-game-menu',
-  imports: [ConfirmDialog, SettingsDialog, TranslocoPipe],
+  imports: [ConfirmDialog, CountryFlag, SettingsDialog, TranslocoPipe],
   template: `
     <button
       type="button"
@@ -25,7 +26,7 @@ import { SettingsDialog } from './settings-dialog';
       (click)="open.set(!open())"
     >
       @if (game.country(); as country) {
-        <span class="disk" [style.background]="country.color"></span>
+        <app-country-flag class="flag" [country]="country.id" />
       } @else {
         ☰
       }
@@ -86,11 +87,9 @@ import { SettingsDialog } from './settings-dialog';
     .toggle[aria-expanded='true'] {
       background: var(--border);
     }
-    .disk {
+    .flag {
       width: 22px;
       height: 22px;
-      border-radius: 50%;
-      border: 1px solid var(--border);
     }
     /* Under the bar the menu button stands in. */
     .items {
