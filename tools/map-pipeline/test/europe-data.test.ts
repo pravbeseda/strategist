@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { loadWorld } from '@strategist/core';
@@ -85,5 +85,21 @@ describe('the committed Europe map and modern scenario', () => {
 
     const ids = (topology.objects.regions?.geometries ?? []).map((geometry) => geometry.id);
     expect([...ids].sort()).toEqual([...world.regions.keys()].sort());
+  });
+
+  it("hold every country's flag, and only those, beside the flags' license", async () => {
+    const world = loadWorld(
+      await readJson('maps', 'europe', 'map.json'),
+      await readJson('scenarios', 'europe-modern', 'scenario.json'),
+    );
+    const flags = join(DATA, 'scenarios', 'europe-modern', 'flags');
+
+    expect((await readdir(flags)).sort()).toEqual(
+      [...[...world.countries.keys()].map((id) => `${id}.svg`), 'LICENSE.md'].sort(),
+    );
+    for (const id of world.countries.keys()) {
+      expect(await readFile(join(flags, `${id}.svg`), 'utf8')).toMatch(/^<svg /);
+    }
+    expect(await readFile(join(flags, 'LICENSE.md'), 'utf8')).toContain('HatScripts');
   });
 });
