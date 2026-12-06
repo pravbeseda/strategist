@@ -1,4 +1,3 @@
-import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,14 +15,17 @@ function shareSheet(takesFiles: boolean, share = vi.fn(() => Promise.resolve()))
   return share;
 }
 
-describe('RecordSharing', () => {
-  let errors: ReturnType<typeof vi.fn>;
+/** Takes the downloads away, and returns the spies on the files they read and the clicks. */
+function downloads() {
+  const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:record');
+  vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
+  const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+  return { created, clicked };
+}
 
+describe('RecordSharing', () => {
   beforeEach(() => {
-    errors = vi.fn();
-    TestBed.configureTestingModule({
-      providers: [...TEST_DEVICE, { provide: ErrorHandler, useValue: { handleError: errors } }],
-    });
+    TestBed.configureTestingModule({ providers: TEST_DEVICE });
   });
 
   afterEach(() => {
@@ -40,7 +42,7 @@ describe('RecordSharing', () => {
     return game;
   }
 
-  it("shares the record as a file named after the player's country and the turn", async () => {
+  it("shares the record as a text file named after the player's country and the turn", async () => {
     const share = shareSheet(true);
     const game = await secondTurn();
 
@@ -48,16 +50,14 @@ describe('RecordSharing', () => {
 
     const [data] = share.mock.calls[0] as unknown as [ShareData];
     const [file] = data.files ?? [];
-    expect(file?.name).toBe('strategist-FRA-turn-2.json');
-    expect(file?.type).toBe('application/json');
+    expect(file?.name).toBe('strategist-FRA-turn-2.txt');
+    expect(file?.type).toBe('text/plain');
     expect(JSON.parse((await file?.text()) ?? '')).toEqual(game.record());
   });
 
   it('downloads the file where the browser cannot share it', async () => {
     shareSheet(false);
-    const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:record');
-    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
-    const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+    const { created, clicked } = downloads();
     await secondTurn();
 
     await TestBed.inject(RecordSharing).share();
@@ -65,13 +65,11 @@ describe('RecordSharing', () => {
     const link = clicked.mock.contexts[0] as HTMLAnchorElement;
     expect(link.download).toBe('strategist-FRA-turn-2.json');
     expect(link.href).toBe('blob:record');
-    expect((created.mock.calls[0]?.[0] as File).name).toBe('strategist-FRA-turn-2.json');
+    expect((created.mock.calls[0]?.[0] as File).type).toBe('application/json');
   });
 
   it('downloads it where the browser has no share sheet at all', async () => {
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:record');
-    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
-    const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+    const { clicked } = downloads();
     await secondTurn();
 
     await TestBed.inject(RecordSharing).share();
@@ -79,22 +77,23 @@ describe('RecordSharing', () => {
     expect(clicked).toHaveBeenCalledTimes(1);
   });
 
-  it('takes the player closing the share sheet for no error, and reports any other', async () => {
-    const closed = new DOMException('Share canceled', 'AbortError');
-    const failed = new DOMException('Permission denied', 'NotAllowedError');
+  it('downloads it where the share sheet refuses the file, and nothing where the player closes it', async () => {
     const share = shareSheet(
       true,
-      vi.fn(() => Promise.reject(closed)),
+      vi.fn(() => Promise.reject(new DOMException('Share canceled', 'AbortError'))),
     );
+    const { clicked } = downloads();
     await secondTurn();
     const sharing = TestBed.inject(RecordSharing);
 
     await sharing.share();
-    expect(errors).not.toHaveBeenCalled();
+    expect(clicked).not.toHaveBeenCalled();
 
-    share.mockImplementation(() => Promise.reject(failed));
+    share.mockImplementation(() =>
+      Promise.reject(new DOMException('Permission denied', 'NotAllowedError')),
+    );
     await sharing.share();
-    expect(errors).toHaveBeenCalledWith(failed);
+    expect(clicked).toHaveBeenCalledTimes(1);
   });
 
   it('shares nothing before a game has started', async () => {
