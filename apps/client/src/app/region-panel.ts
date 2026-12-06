@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  enemies,
   knownGarrison,
   orderedOut,
   ordersAgainst,
@@ -19,9 +20,9 @@ import { WorldStore } from './world';
 
 /**
  * The selected region and its country, in the player's language, with the turns to peace when at
- * war with the player, and at 0 the `Make peace` that asks to end the war; for a region of the
- * player's, its orders and recruitment, the `Move` that gives another order and the `Recruit` that
- * sets the recruitment.
+ * war with the player, and at 0 the `Make peace` that asks to end the war; for a foreign country,
+ * its wars with other countries; for a region of the player's, its orders and recruitment, the
+ * `Move` that gives another order and the `Recruit` that sets the recruitment.
  */
 @Component({
   selector: 'app-region-panel',
@@ -37,6 +38,9 @@ import { WorldStore } from './world';
       </p>
       @if (details.turnsToPeace; as turns) {
         <p class="peace">{{ 'panel.turnsToPeace' | transloco: { turns } }}</p>
+      }
+      @if (details.wars; as countries) {
+        <p class="wars">{{ 'panel.wars' | transloco: { countries } }}</p>
       }
       @if (details.population; as people) {
         <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
@@ -157,6 +161,7 @@ import { WorldStore } from './world';
       border: 1px solid var(--border);
     }
     .peace,
+    .wars,
     .population,
     .army,
     .ordered-out,
@@ -235,6 +240,12 @@ export class RegionPanel {
       count === undefined ? undefined : new Intl.NumberFormat(language).format(Math.round(count));
     const state = this.game.state();
     const ordered = state ? orderedOut(state, id) : 0;
+    const wars =
+      state && country.id !== state.country
+        ? enemies(state, country.id)
+            .filter((enemy) => enemy !== state.country)
+            .map((enemy) => loaded.world.countries.get(enemy)?.names[language] ?? enemy)
+        : [];
     return {
       id,
       region: region.names[language],
@@ -242,6 +253,7 @@ export class RegionPanel {
       owner: country.id,
       colour: country.color,
       turnsToPeace: state && turnsToPeace(state, country.id),
+      wars: wars.length > 0 ? wars.join(', ') : undefined,
       cancelsOrders: state !== undefined && ordersAgainst(state, country.id).length > 0,
       population: grouped(state?.population[id]),
       army: state && armyLine(knownGarrison(state, id), grouped),

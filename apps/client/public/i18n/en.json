@@ -19,6 +19,7 @@
     "cancelRecruitment": "Cancel the recruitment",
     "atWar": "At war",
     "turnsToPeace": "Turns to peace: {{turns}}",
+    "wars": "Wars: {{countries}}",
     "makePeace": "Make peace"
   },
   "settings": {
@@ -103,12 +104,14 @@
     "title": "Turn report",
     "close": "Close the report",
     "declared": "{{country}} declares war",
+    "war": "War: {{country}} – {{enemy}}",
     "captured": "{{region}} captured",
     "repelled": "Attack on {{region}} repelled",
     "lost": "{{region}} lost to {{country}}",
     "held": "{{region}} held against {{country}}",
     "sides": "Ours: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
     "destroyed": "{{country}} is destroyed",
+    "peace": "Peace: {{one}} – {{other}}",
     "deserted": "Unpaid soldiers deserted: {{soldiers}}"
   },
   "gameOver": {

@@ -1,9 +1,12 @@
-export { aiDeclarations, aiOrders, aiRecruits } from './ai.ts';
-export type { WarRoll } from './ai.ts';
+export { aiDeclarations, aiOrders, aiPeace, aiRecruits } from './ai.ts';
+export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 export {
+  AI_PEACE_CHANCE,
+  AI_WAR_CHANCE,
   availableSoldiers,
   budget,
   cancelOrder,
+  countriesAtWar,
   countryTotals,
   enemies,
   freeTreasury,

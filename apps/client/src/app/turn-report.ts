@@ -15,9 +15,10 @@ interface Line {
 }
 
 /**
- * What the turn just ended tells the player, over the map: the wars declared on them, the battles
- * they fought, each with both sides and how many of the player's soldiers survived it, the
- * countries destroyed, then how many soldiers deserted unpaid.
+ * What the turn just ended tells the player, over the map: the wars declared on them, then between
+ * two other countries, the battles they fought, each with both sides and how many of the player's
+ * soldiers survived it, the countries destroyed, the wars between two other countries ended in
+ * peace, then how many soldiers deserted unpaid.
  */
 @Component({
   selector: 'app-turn-report',
@@ -89,8 +90,8 @@ export class TurnReport {
   readonly closed = output();
 
   /**
-   * Each declaration of war, each battle from the player's side, each country destroyed, then the
-   * deserters.
+   * Each declaration of war on the player, each between two other countries, each battle from the
+   * player's side, each country destroyed, each peace made, then the deserters.
    */
   protected readonly lines = computed((): Line[] => {
     const report = this.report();
@@ -101,10 +102,18 @@ export class TurnReport {
     const grouped = new Intl.NumberFormat(language);
     const countryName = (country: CountryId) =>
       world?.countries.get(country)?.names[language] ?? country;
-    const declarations = report.declarations.map((country) => ({
-      key: 'report.declared',
-      params: { country: countryName(country) },
-    }));
+    const declarations = report.declarations
+      .filter(({ enemy }) => enemy === player)
+      .map(({ country }) => ({
+        key: 'report.declared',
+        params: { country: countryName(country) },
+      }));
+    const wars = report.declarations
+      .filter(({ enemy }) => enemy !== player)
+      .map(({ country, enemy }) => ({
+        key: 'report.war',
+        params: { country: countryName(country), enemy: countryName(enemy) },
+      }));
     const battles = report.battles.map((battle) => {
       const region = world?.regions.get(battle.region)?.names[language] ?? battle.region;
       const attacked = battle.attacker === player;
@@ -124,10 +133,14 @@ export class TurnReport {
       key: 'report.destroyed',
       params: { country: countryName(country) },
     }));
+    const peace = report.peace.map(([one, other]) => ({
+      key: 'report.peace',
+      params: { one: countryName(one), other: countryName(other) },
+    }));
     const deserters =
       report.deserters > 0
         ? [{ key: 'report.deserted', params: { soldiers: grouped.format(report.deserters) } }]
         : [];
-    return [...declarations, ...battles, ...destroyed, ...deserters];
+    return [...declarations, ...wars, ...battles, ...destroyed, ...peace, ...deserters];
   });
 }

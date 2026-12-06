@@ -30,7 +30,7 @@ async function render(report?: Partial<Report>) {
   const fixture = TestBed.createComponent(TurnReport);
   fixture.componentRef.setInput(
     'report',
-    report && { battles: [], declarations: [], destroyed: [], deserters: 0, ...report },
+    report && { battles: [], declarations: [], destroyed: [], peace: [], deserters: 0, ...report },
   );
   let closed = 0;
   fixture.componentInstance.closed.subscribe(() => closed++);
@@ -127,12 +127,15 @@ describe('TurnReport', () => {
   it('puts each declaration of war first, before the battles, in the active language', async () => {
     const { fixture, lines } = await render({
       battles: [battle({})],
-      declarations: ['DEU', 'FRA'],
+      declarations: [
+        { country: 'AUT', enemy: 'FRA' },
+        { country: 'DEU', enemy: 'FRA' },
+      ],
     });
 
     expect(lines()).toEqual([
+      'Austria declares war',
       'Germany declares war',
-      'France declares war',
       'Attack on Bavaria repelled Ours: 1 · enemy: 1 · survived: 0',
     ]);
 
@@ -140,8 +143,38 @@ describe('TurnReport', () => {
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
     expect(lines().slice(0, 2)).toEqual([
+      'Австрия: мы объявляем вам войну',
       'Германия: мы объявляем вам войну',
-      'Франция: мы объявляем вам войну',
+    ]);
+  });
+
+  it('names each war between two other countries after those on the player, the declaring country first, and each peace after the countries destroyed', async () => {
+    const { fixture, lines } = await render({
+      battles: [battle({ captured: true, attackersLeft: 1, defendersLeft: 0 })],
+      declarations: [
+        { country: 'DEU', enemy: 'AUT' },
+        { country: 'AUT', enemy: 'FRA' },
+      ],
+      destroyed: ['DEU'],
+      peace: [['AUT', 'DEU']],
+      deserters: 2_000,
+    });
+
+    expect(lines()).toEqual([
+      'Austria declares war',
+      'War: Germany – Austria',
+      'Bavaria captured Ours: 1 · enemy: 1 · survived: 1',
+      'Germany is destroyed',
+      'Peace: Austria – Germany',
+      `Unpaid soldiers deserted: ${grouped('en', 2_000)}`,
+    ]);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect([lines()[1], lines()[4]]).toEqual([
+      'Война: Германия — Австрия',
+      'Мир: Австрия — Германия',
     ]);
   });
 
@@ -165,7 +198,7 @@ describe('TurnReport', () => {
   });
 
   it('shows a declaration of war on a turn without battles', async () => {
-    const { element, lines } = await render({ declarations: ['DEU'] });
+    const { element, lines } = await render({ declarations: [{ country: 'DEU', enemy: 'FRA' }] });
 
     expect(element.hidden).toBe(false);
     expect(lines()).toEqual(['Germany declares war']);

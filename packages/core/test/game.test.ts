@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   availableSoldiers,
   cancelOrder,
+  countriesAtWar,
   countryTotals,
   enemies,
   giveOrder,
@@ -180,6 +181,21 @@ describe('enemies', () => {
     expect(enemies(wars, 'FRA')).toEqual(['CHE', 'DEU']);
     expect(enemies(wars, 'DEU')).toEqual(['CHE', 'FRA']);
     expect(enemies({ ...wars, wars: [] }, 'FRA')).toEqual([]);
+  });
+});
+
+describe('countriesAtWar', () => {
+  it('gives every country in a war once, in the order of ids', () => {
+    const wars: GameState = {
+      ...newGame(rhine, 'FRA', 7),
+      wars: [
+        { sides: ['DEU', 'FRA'], calmSince: 2 },
+        { sides: ['CHE', 'DEU'], calmSince: 2 },
+      ],
+    };
+
+    expect(countriesAtWar(wars)).toEqual(['CHE', 'DEU', 'FRA']);
+    expect(countriesAtWar({ ...wars, wars: [] })).toEqual([]);
   });
 });
 

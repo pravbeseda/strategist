@@ -32,7 +32,7 @@ async function render(owner?: CountryId) {
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
       turn: 5,
-      ownership: { brittany: owner, normandy: owner, bavaria: owner },
+      ownership: { brittany: owner, normandy: owner, bavaria: owner, tyrol: owner },
     });
     await loadTestWorld();
   } else {
@@ -121,7 +121,7 @@ describe('GameOverDialog', () => {
       ...fresh,
       turn: 2,
       wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
-      ownership: { brittany: 'DEU', normandy: 'FRA', bavaria: 'DEU' },
+      ownership: { ...fresh.ownership, brittany: 'DEU' },
       army: { ...fresh.army, normandy: 100 },
     });
     await loadTestWorld();

@@ -87,8 +87,13 @@ describe('describeTurn', () => {
         captured: false,
       },
     ],
-    declarations: ['DEU'],
-    warRolls: [{ country: 'DEU', roll: 0.1304 }],
+    declarations: [{ country: 'DEU', enemy: 'FRA' }],
+    warRolls: [
+      { country: 'CHE', enemy: 'DEU', roll: 0.5 },
+      { country: 'DEU', enemy: 'FRA', roll: 0.1304 },
+    ],
+    peace: [],
+    peaceRolls: [],
     destroyed: [],
     deserters: 1_200,
   };
@@ -101,13 +106,13 @@ describe('describeTurn', () => {
       'Recruits: Lorraine 500',
       'Battles, in the order fought:',
       '- Basel: FRA 8,000 against CHE 24,000, held; 18,000 left',
-      'War rolls, declaring below 0.2: DEU 0.130 declares',
-      'Declarations: DEU',
+      'War rolls, declaring below 0.2 on the player and 0.05 on another country: CHE on DEU 0.500; DEU on FRA 0.130 declares',
+      'Declarations: DEU on FRA',
       'Deserters: 1,200',
       'Standing:',
-      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins',
-      '- CHE: 1 region, 18,000 soldiers, 300 coins',
-      '- DEU: 1 region, 8,000 soldiers, 70 coins',
+      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins, at war with CHE, DEU',
+      '- CHE: 1 region, 18,000 soldiers, 300 coins, at war with FRA',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins, at war with FRA',
     ]);
   });
 
@@ -131,7 +136,9 @@ describe('describeTurn', () => {
         },
       ],
       declarations: [],
-      warRolls: [{ country: 'DEU', roll: 0.5 }],
+      warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.5 }],
+      peace: [],
+      peaceRolls: [],
       destroyed: ['CHE'],
       deserters: 0,
     };
@@ -141,12 +148,57 @@ describe('describeTurn', () => {
       '## Turn 10',
       'Battles, in the order fought:',
       '- Basel: FRA 100,000 against CHE 24,000, captured; 28,000 left',
-      'War rolls, declaring below 0.2: DEU 0.500',
+      'War rolls, declaring below 0.2 on the player and 0.05 on another country: DEU on FRA 0.500',
       'Destroyed: CHE',
       'Standing:',
-      '- FRA: 3 regions, 33,500 soldiers, 5,000 coins',
-      '- DEU: 1 region, 8,000 soldiers, 70 coins',
+      '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, at war with DEU',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins, at war with FRA',
     ]);
+  });
+
+  describe('between two other countries', () => {
+    const idle: GameState = { ...before, wars: [] };
+    const quiet = (changes: Partial<Turn>): Turn => ({
+      state: { ...idle, turn: 11 },
+      battles: [],
+      declarations: [],
+      warRolls: [],
+      peace: [],
+      peaceRolls: [],
+      destroyed: [],
+      deserters: 0,
+      ...changes,
+    });
+
+    it('tells a declaration of war, and every country at war in the standing', () => {
+      const turn = quiet({
+        state: { ...idle, turn: 11, wars: [{ sides: ['CHE', 'DEU'], calmSince: 11 }] },
+        declarations: [{ country: 'DEU', enemy: 'CHE' }],
+        warRolls: [{ country: 'DEU', enemy: 'CHE', roll: 0.0123 }],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn })).toEqual([
+        '## Turn 10',
+        'War rolls, declaring below 0.2 on the player and 0.05 on another country: DEU on CHE 0.012 declares',
+        'Declarations: DEU on CHE',
+        'Standing:',
+        '- FRA: 2 regions, 13,000 soldiers, 4,070,000 coins',
+        '- CHE: 1 region, 24,000 soldiers, 0 coins, at war with DEU',
+        '- DEU: 1 region, 8,000 soldiers, 920,000 coins, at war with CHE',
+      ]);
+    });
+
+    it('tells the rolls for peace, and the wars ended', () => {
+      const turn = quiet({
+        peace: [['CHE', 'DEU']],
+        peaceRolls: [{ sides: ['CHE', 'DEU'], roll: 0.15 }],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 3)).toEqual([
+        'Peace rolls, ending below 0.2: CHE–DEU 0.150 ends',
+        'Wars ended: CHE–DEU',
+      ]);
+    });
   });
 });
 

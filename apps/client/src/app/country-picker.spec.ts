@@ -74,7 +74,7 @@ describe('CountryPicker', () => {
     button(en.choose.random).click();
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('Germany');
+    expect(element.textContent).toContain('Austria');
     expect(button(en.choose.play).disabled).toBe(false);
   });
 
