@@ -300,6 +300,23 @@ test('switches the language and the theme in the settings', async ({ page, isMob
   await expect(settings).toBeHidden();
 });
 
+test('ranks the countries in the statistics, hiding foreign armies', async ({ page }) => {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Statistics' }).click();
+  const statistics = page.locator('app-statistics-dialog dialog');
+  const rows = statistics.locator('tbody tr');
+
+  await expect(rows).toHaveCount(51);
+  await expect(statistics.locator('tr.player')).toContainText('Czechoslovakia');
+
+  await statistics.getByRole('button', { name: 'Army' }).click();
+  await expect(statistics.locator('tr.player .value')).toHaveText(/\d/);
+  await expect(statistics.locator('tr:not(.player) .value').first()).toHaveText('?');
+
+  await statistics.getByRole('button', { name: 'Close' }).click();
+  await expect(statistics).toBeHidden();
+});
+
 test('ends a turn and grows the population', async ({ page, isMobile }) => {
   await pick(page, 'bohemia', isMobile);
   const population = page.locator('app-region-panel .population');
@@ -410,6 +427,30 @@ test.describe('on a narrow phone', () => {
       expect(box.x).toBeGreaterThanOrEqual(12);
       expect(box.x + box.width).toBeLessThanOrEqual(320 - 12);
     }
+  });
+
+  test('fits the statistics on the screen, the list scrolling under the switcher', async ({
+    page,
+  }) => {
+    const settings = await openSettings(page);
+    await settings.locator('[data-language="ru"]').click();
+    await settings.getByRole('button', { name: 'Закрыть' }).click();
+    await page.getByRole('button', { name: 'Меню' }).click();
+    await page.getByRole('button', { name: 'Статистика' }).click();
+    const statistics = page.locator('app-statistics-dialog dialog');
+    await expect(statistics.locator('tbody tr')).toHaveCount(51);
+
+    for (const part of ['.group', '.list']) {
+      expect(
+        await statistics
+          .locator(part)
+          .evaluate((element) => element.scrollWidth <= element.clientWidth),
+      ).toBe(true);
+    }
+    const box = await statistics.boundingBox();
+    if (!box) throw new Error('the statistics are not on screen');
+    expect(box.y + box.height).toBeLessThanOrEqual(640);
+    await expect(statistics.getByRole('button', { name: 'Закрыть' })).toBeInViewport();
   });
 
   test('keeps the turn report 12 px clear of the screen edges and below the country bar', async ({

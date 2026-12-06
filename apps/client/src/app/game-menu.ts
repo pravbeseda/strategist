@@ -8,14 +8,15 @@ import { Preferences } from './preferences';
 import { RecordSharing } from './record-sharing';
 import { SelectionStore } from './selection';
 import { SettingsDialog } from './settings-dialog';
+import { StatisticsDialog } from './statistics-dialog';
 
 /**
- * The menu behind the player's flag (☰ before a game): the country on the map, the record of the
- * game to share, a new game and the settings.
+ * The menu behind the player's flag (☰ before a game): the country on the map, the statistics, the
+ * record of the game to share, a new game and the settings.
  */
 @Component({
   selector: 'app-game-menu',
-  imports: [ConfirmDialog, CountryFlag, SettingsDialog, TranslocoPipe],
+  imports: [ConfirmDialog, CountryFlag, SettingsDialog, StatisticsDialog, TranslocoPipe],
   template: `
     <button
       type="button"
@@ -42,6 +43,9 @@ import { SettingsDialog } from './settings-dialog';
           >
             {{ 'menu.showCountry' | transloco }}
           </button>
+          <button type="button" (click)="openStatistics()">
+            {{ 'menu.statistics' | transloco }}
+          </button>
           <button type="button" (click)="shareRecord()">
             {{ 'menu.shareRecord' | transloco }}
           </button>
@@ -61,6 +65,7 @@ import { SettingsDialog } from './settings-dialog';
       [cancelLabel]="'newGame.cancel' | transloco"
       (confirmed)="game.newGame()"
     />
+    <app-statistics-dialog />
     <app-settings-dialog />
   `,
   styles: `
@@ -139,11 +144,17 @@ export class GameMenu {
   protected readonly open = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly confirm = viewChild.required(ConfirmDialog);
+  private readonly statistics = viewChild.required(StatisticsDialog);
   private readonly settings = viewChild.required(SettingsDialog);
 
   protected showCountry(): void {
     this.open.set(false);
     this.selection.toggleCountry();
+  }
+
+  protected openStatistics(): void {
+    this.open.set(false);
+    this.statistics().open();
   }
 
   protected shareRecord(): void {

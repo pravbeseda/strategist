@@ -33,6 +33,12 @@
     "flagCredit": "Флаги: Circle Flags (HatScripts), MIT",
     "version": "Версия {{version}}"
   },
+  "statistics": {
+    "title": "Статистика",
+    "indicator": "Показатель",
+    "unknown": "неизвестно",
+    "close": "Закрыть"
+  },
   "turn": {
     "number": "Ход {{turn}}",
     "next": "Следующий ход"
@@ -61,6 +67,7 @@
     "open": "Меню",
     "newGame": "Новая игра",
     "showCountry": "Моя страна на карте",
+    "statistics": "Статистика",
     "shareRecord": "Поделиться записью партии",
     "settings": "Настройки"
   },
