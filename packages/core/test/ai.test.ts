@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { WAR_CHANCE } from '../src/game.ts';
-import { aiDeclarations, aiOrders, aiRecruits, giveOrder, newGame } from '../src/index.ts';
-import type { GameState, RegionId } from '../src/index.ts';
+import { AI_PEACE_CHANCE, AI_WAR_CHANCE, WAR_CHANCE } from '../src/game.ts';
+import { aiDeclarations, aiOrders, aiPeace, aiRecruits, giveOrder, newGame } from '../src/index.ts';
+import type { CountryId, GameState, RegionId, War } from '../src/index.ts';
 import { draw } from '../src/random.ts';
 import { depth, rhine } from './worlds.ts';
 
@@ -85,6 +85,46 @@ describe('aiOrders behind the front', () => {
   });
 });
 
+/** France on the Rhine with `army` changed, and every pair of `wars` at war. */
+function warring(
+  wars: readonly (readonly [CountryId, CountryId])[],
+  army: Readonly<Record<RegionId, number>> = {},
+): GameState {
+  const start = newGame(rhine, 'FRA', 7);
+  return {
+    ...start,
+    wars: wars.map((sides): War => ({ sides, calmSince: 1 })),
+    army: { ...start.army, ...army },
+  };
+}
+
+describe('aiOrders against another country', () => {
+  it('attacks the weakest region of an enemy other than the player and brings soldiers to that front', () => {
+    // Half of Baden's 50,000 outnumbers Basel's 12,000 twice over; Saarland is a step behind Baden.
+    expect(
+      aiOrders(warring([['CHE', 'DEU']], { baden: 50_000, basel: 12_000 }), rhine, 'DEU'),
+    ).toEqual([
+      { from: 'baden', to: 'basel', size: 25_000 },
+      { from: 'saarland', to: 'baden', size: 4_000 },
+    ]);
+  });
+
+  it('fights the player at the same time, each front region at the weakest enemy region next to it', () => {
+    const state = warring(
+      [
+        ['CHE', 'DEU'],
+        ['DEU', 'FRA'],
+      ],
+      { saarland: 14_000, baden: 50_000, basel: 5_000 },
+    );
+
+    expect(aiOrders(state, rhine, 'DEU')).toEqual([
+      { from: 'saarland', to: 'lorraine', size: 7_000 },
+      { from: 'baden', to: 'basel', size: 25_000 },
+    ]);
+  });
+});
+
 describe('aiRecruits', () => {
   /** France on the Rhine at war with Germany, which holds `treasury` coins. */
   const funded = (treasury: number): GameState => {
@@ -113,7 +153,11 @@ describe('aiRecruits', () => {
     ).toEqual({ baden: 6_689 });
   });
 
-  it('recruits nothing without a region next to the player', () => {
+  it('recruits on the front against an enemy other than the player', () => {
+    expect(aiRecruits(warring([['CHE', 'DEU']]), rhine, 'DEU')).toEqual({ baden: 3_420 });
+  });
+
+  it('recruits nothing without a region next to an enemy', () => {
     const state = atWar();
     const swiss: GameState = {
       ...state,
@@ -135,47 +179,143 @@ describe('aiDeclarations', () => {
   };
   /** Half of Saarland's 8,000 outnumbers Lorraine's 1,000 twice over. */
   const open = atPeace({ lorraine: 1_000 });
-  const seeds = Array.from({ length: 64 }, (_, seed) => seed);
+  const seeds = Array.from({ length: 256 }, (_, seed) => seed);
 
-  it('declares war from a country at peace whose attacks find a target, when its draw falls below WAR_CHANCE', () => {
+  it('declares war on the player from a country whose attacks find a target there, when its draw falls below WAR_CHANCE', () => {
     for (const seed of seeds) {
       const drawn = draw(seed);
       expect(aiDeclarations({ ...open, seed }, rhine)).toEqual({
-        countries: drawn.value < WAR_CHANCE ? ['DEU'] : [],
-        rolls: [{ country: 'DEU', roll: drawn.value }],
+        declarations: drawn.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'FRA' }] : [],
+        rolls: [{ country: 'DEU', enemy: 'FRA', roll: drawn.value }],
         seed: drawn.seed,
       });
     }
-    const declared = seeds.map((seed) => aiDeclarations({ ...open, seed }, rhine).countries);
-    expect(declared).toContainEqual(['DEU']);
+    const declared = seeds.map((seed) => aiDeclarations({ ...open, seed }, rhine).declarations);
+    expect(declared).toContainEqual([{ country: 'DEU', enemy: 'FRA' }]);
     expect(declared).toContainEqual([]);
   });
 
-  it('draws nothing for a country whose attacks find no target, or one at war', () => {
-    const atWar: GameState = { ...open, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };
+  it('declares war on another neighbour when its draw falls below AI_WAR_CHANCE', () => {
+    // Half of Baden's 30,000 outnumbers Basel's 5,000 twice over.
+    const exposed = atPeace({ basel: 5_000 });
 
-    expect(aiDeclarations(atPeace({}), rhine)).toEqual({ countries: [], rolls: [], seed: 7 });
-    expect(aiDeclarations(atWar, rhine)).toEqual({ countries: [], rolls: [], seed: 7 });
+    for (const seed of seeds) {
+      const drawn = draw(seed);
+      expect(aiDeclarations({ ...exposed, seed }, rhine)).toEqual({
+        declarations: drawn.value < AI_WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : [],
+        rolls: [{ country: 'DEU', enemy: 'CHE', roll: drawn.value }],
+        seed: drawn.seed,
+      });
+    }
+    const declared = seeds.map((seed) => aiDeclarations({ ...exposed, seed }, rhine).declarations);
+    expect(declared).toContainEqual([{ country: 'DEU', enemy: 'CHE' }]);
+    expect(declared).toContainEqual([]);
   });
 
-  it('draws for each country with a target in the order of their ids', () => {
-    // Half of Basel's 24,000 and of Baden's 30,000 both outnumber Alsace's 5,000 twice over.
-    const exposed = atPeace({ alsace: 5_000 });
+  it('draws nothing for a pair without a target, or at war', () => {
+    const atWar: GameState = { ...open, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };
+
+    expect(aiDeclarations(atPeace({}), rhine)).toEqual({ declarations: [], rolls: [], seed: 7 });
+    expect(aiDeclarations(atWar, rhine)).toEqual({ declarations: [], rolls: [], seed: 7 });
+  });
+
+  it('draws for each pair with a target in the order of the declaring country, then of the target', () => {
+    // Half of Basel's 24,000 and of Baden's 100,000 outnumber Alsace's 5,000 twice over, and half
+    // of Baden's outnumbers Basel's twice over.
+    const exposed = atPeace({ alsace: 5_000, baden: 100_000 });
+
+    for (const seed of seeds) {
+      const swiss = draw(seed);
+      const onSwitzerland = draw(swiss.seed);
+      const onFrance = draw(onSwitzerland.seed);
+      expect(aiDeclarations({ ...exposed, seed }, rhine)).toEqual({
+        declarations: [
+          ...(swiss.value < WAR_CHANCE ? [{ country: 'CHE', enemy: 'FRA' }] : []),
+          ...(onSwitzerland.value < AI_WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : []),
+          ...(onFrance.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'FRA' }] : []),
+        ],
+        rolls: [
+          { country: 'CHE', enemy: 'FRA', roll: swiss.value },
+          { country: 'DEU', enemy: 'CHE', roll: onSwitzerland.value },
+          { country: 'DEU', enemy: 'FRA', roll: onFrance.value },
+        ],
+        seed: onFrance.seed,
+      });
+    }
+  });
+
+  it('draws nothing for a country against a neighbour that has just declared war on it', () => {
+    // Switzerland's Lorraine, half of whose 40,000 outnumbers Saarland's 8,000 twice over, faces
+    // Baden, half of whose 30,000 outnumbers Basel's 5,000 twice over.
+    const state = atPeace({ lorraine: 40_000, basel: 5_000 });
+    const mutual = { ...state, ownership: { ...state.ownership, lorraine: 'CHE' } };
 
     for (const seed of seeds) {
       const swiss = draw(seed);
       const german = draw(swiss.seed);
-      expect(aiDeclarations({ ...exposed, seed }, rhine)).toEqual({
-        countries: [
-          ...(swiss.value < WAR_CHANCE ? ['CHE'] : []),
-          ...(german.value < WAR_CHANCE ? ['DEU'] : []),
-        ],
-        rolls: [
-          { country: 'CHE', roll: swiss.value },
-          { country: 'DEU', roll: german.value },
-        ],
-        seed: german.seed,
+      expect(aiDeclarations({ ...mutual, seed }, rhine)).toEqual(
+        swiss.value < AI_WAR_CHANCE
+          ? {
+              declarations: [{ country: 'CHE', enemy: 'DEU' }],
+              rolls: [{ country: 'CHE', enemy: 'DEU', roll: swiss.value }],
+              seed: swiss.seed,
+            }
+          : {
+              declarations: german.value < AI_WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : [],
+              rolls: [
+                { country: 'CHE', enemy: 'DEU', roll: swiss.value },
+                { country: 'DEU', enemy: 'CHE', roll: german.value },
+              ],
+              seed: german.seed,
+            },
+      );
+    }
+    expect(seeds.some((seed) => draw(seed).value < AI_WAR_CHANCE)).toBe(true);
+  });
+});
+
+describe('aiPeace', () => {
+  /** France on the Rhine at turn 5, with `wars`. */
+  const at = (...wars: War[]): GameState => ({ ...newGame(rhine, 'FRA', 7), turn: 5, wars });
+  const seeds = Array.from({ length: 64 }, (_, seed) => seed);
+
+  it('ends a war between two countries calm for PEACE_CALM_TURNS when its draw falls below AI_PEACE_CHANCE', () => {
+    const calm = at({ sides: ['CHE', 'DEU'], calmSince: 3 });
+
+    for (const seed of seeds) {
+      const drawn = draw(seed);
+      expect(aiPeace({ ...calm, seed })).toEqual({
+        peace: drawn.value < AI_PEACE_CHANCE ? [['CHE', 'DEU']] : [],
+        rolls: [{ sides: ['CHE', 'DEU'], roll: drawn.value }],
+        seed: drawn.seed,
       });
     }
+    const ended = seeds.map((seed) => aiPeace({ ...calm, seed }).peace);
+    expect(ended).toContainEqual([['CHE', 'DEU']]);
+    expect(ended).toContainEqual([]);
+  });
+
+  it("draws nothing for a war calm for fewer turns, or for one of the player's", () => {
+    const state = at(
+      { sides: ['CHE', 'DEU'], calmSince: 4 },
+      { sides: ['DEU', 'FRA'], calmSince: 1 },
+    );
+
+    expect(aiPeace(state)).toEqual({ peace: [], rolls: [], seed: 7 });
+  });
+
+  it('draws for each calm war in the order of its pair', () => {
+    // The countries need not be the world's: peace looks at the wars alone.
+    const state = at(
+      { sides: ['DEU', 'POL'], calmSince: 1 },
+      { sides: ['AUT', 'HUN'], calmSince: 2 },
+      { sides: ['AUT', 'DEU'], calmSince: 3 },
+    );
+
+    expect(aiPeace(state).rolls.map(({ sides }) => sides)).toEqual([
+      ['AUT', 'DEU'],
+      ['AUT', 'HUN'],
+      ['DEU', 'POL'],
+    ]);
   });
 });

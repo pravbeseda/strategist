@@ -19,6 +19,7 @@
     "cancelRecruitment": "Отменить набор",
     "atWar": "Война",
     "turnsToPeace": "Ходов до мира: {{turns}}",
+    "wars": "Войны: {{countries}}",
     "makePeace": "Заключить мир"
   },
   "settings": {
@@ -103,12 +104,14 @@
     "title": "Итоги хода",
     "close": "Закрыть сводку",
     "declared": "{{country}}: мы объявляем вам войну",
+    "war": "Война: {{country}} — {{enemy}}",
     "captured": "Регион {{region}} захвачен",
     "repelled": "Атака на регион {{region}} отбита",
     "lost": "Регион {{region}} потерян, противник: {{country}}",
     "held": "Регион {{region}} удержан, противник: {{country}}",
     "sides": "Наши: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
     "destroyed": "Страна уничтожена: {{country}}",
+    "peace": "Мир: {{one}} — {{other}}",
     "deserted": "Дезертировали без жалованья: {{soldiers}}"
   },
   "gameOver": {

@@ -52,10 +52,10 @@ export const COMMIT = new InjectionToken<string>('commit', {
 });
 
 /**
- * What a turn tells the player: the wars declared, the battles fought, the countries destroyed, the
- * soldiers deserted.
+ * What a turn tells the player: the wars declared, the player's battles, the countries destroyed,
+ * the wars ended in peace, the soldiers deserted.
  */
-export type Report = Pick<Turn, 'battles' | 'declarations' | 'destroyed' | 'deserters'>;
+export type Report = Pick<Turn, 'battles' | 'declarations' | 'destroyed' | 'peace' | 'deserters'>;
 
 /**
  * The game in progress: resumed from storage when a world loads, started once the player has chosen
@@ -139,9 +139,13 @@ export class GameStore {
     const record = this.gameRecord();
     const turn = endTurn(state, loaded.world);
     this.play(turn.state, record && recordTurn(record, state, turn.state));
-    const { battles, declarations, destroyed, deserters } = turn;
-    const told = declarations.length > 0 || battles.length > 0 || deserters > 0;
-    this.lastReport.set(told ? { battles, declarations, destroyed, deserters } : undefined);
+    const { declarations, destroyed, peace, deserters } = turn;
+    const battles = turn.battles.filter(({ attacker, defender }) =>
+      [attacker, defender].includes(state.country),
+    );
+    const told =
+      deserters > 0 || [battles, declarations, destroyed, peace].some((part) => part.length > 0);
+    this.lastReport.set(told ? { battles, declarations, destroyed, peace, deserters } : undefined);
   }
 
   closeReport(): void {

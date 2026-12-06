@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sidesOf, WAR_CHANCE } from '../src/game.ts';
+import { AI_PEACE_CHANCE, AI_WAR_CHANCE, sidesOf, WAR_CHANCE } from '../src/game.ts';
 import {
   ANNUAL_GROWTH,
   budget,
@@ -326,9 +326,9 @@ function onTheRhine(
 const order = (state: GameState, from: RegionId, to: RegionId, size: number): GameState =>
   giveOrder(state, rhine, { from, to, size });
 
-/** The turn as each of 64 seeds plays it, so that every order of a small slice comes up. */
-const everySeed = (state: GameState): Turn[] =>
-  Array.from({ length: 64 }, (_, seed) => endTurn({ ...state, seed }, rhine));
+/** The turn as each of `count` seeds plays it, so that every order of a small slice comes up. */
+const everySeed = (state: GameState, count = 64): Turn[] =>
+  Array.from({ length: count }, (_, seed) => endTurn({ ...state, seed }, rhine));
 
 describe('war in endTurn', () => {
   const repelled = order(onTheRhine(), 'alsace', 'baden', 5_000);
@@ -356,7 +356,7 @@ describe('war in endTurn', () => {
     const answer = endTurn(endTurn(repelled, rhine).state, rhine);
 
     expect(answer.battles.filter(({ captured }) => captured)).not.toEqual([]);
-    expect(answer.state.wars).toEqual<War[]>([{ sides: ['DEU', 'FRA'], calmSince: 3 }]);
+    expect(answer.state.wars).toContainEqual<War>({ sides: ['DEU', 'FRA'], calmSince: 3 });
   });
 
   it('keeps the calm through an attack of its own repelled and a region the player takes', () => {
@@ -618,7 +618,7 @@ describe('declarations of war in endTurn', () => {
     const declared = outcomes.find(({ declarations }) => declarations.length > 0);
 
     it('declares war at the end of the turn under some seeds, calm from the next turn', () => {
-      expect(declared?.declarations).toEqual(['DEU']);
+      expect(declared?.declarations).toEqual([{ country: 'DEU', enemy: 'FRA' }]);
       expect(declared?.battles).toEqual([]);
       expect(declared?.state.wars).toEqual<War[]>([{ sides: ['DEU', 'FRA'], calmSince: 2 }]);
       expect(outcomes.find(({ declarations }) => declarations.length === 0)?.state.wars).toEqual(
@@ -629,7 +629,9 @@ describe('declarations of war in endTurn', () => {
     it('tells the roll that decided, below WAR_CHANCE when it declared and not otherwise', () => {
       const calm = outcomes.find(({ declarations }) => declarations.length === 0);
 
-      expect(declared?.warRolls.map(({ country }) => country)).toEqual(['DEU']);
+      expect(declared?.warRolls.map(({ country, enemy }) => [country, enemy])).toEqual([
+        ['DEU', 'FRA'],
+      ]);
       expect(declared?.warRolls[0]?.roll).toBeLessThan(WAR_CHANCE);
       expect(calm?.warRolls[0]?.roll).toBeGreaterThanOrEqual(WAR_CHANCE);
     });
@@ -654,9 +656,11 @@ describe('declarations of war in endTurn', () => {
     // Alsace's 6,000 fall at Baden, and half of Basel's 24,000 outnumbers the 4,000 left twice over.
     const outcomes = everySeed(order(onTheRhine(), 'alsace', 'baden', 6_000));
 
-    expect(new Set(outcomes.map(({ declarations }) => declarations.join()))).toEqual(
-      new Set(['CHE', '']),
-    );
+    expect(
+      new Set(
+        outcomes.map(({ declarations }) => declarations.map(({ country }) => country).join()),
+      ),
+    ).toEqual(new Set(['CHE', '']));
     expect(
       new Set(outcomes.map(({ warRolls }) => warRolls.map(({ country }) => country).join())),
     ).toEqual(new Set(['CHE']));
@@ -772,10 +776,228 @@ describe('the queue in endTurn', () => {
       ]);
     });
 
-    it('keeps them from fighting anyone but the player', () => {
+    it('keeps them from fighting each other while at peace', () => {
       for (const { battles } of everySeed(besieged)) {
         for (const { attacker, defender } of battles) expect([attacker, defender]).toContain('FRA');
       }
+    });
+  });
+});
+
+describe('wars between countries in endTurn', () => {
+  /** France on the Rhine with `army` changed, at war with `wars`, and Germany at war with Switzerland. */
+  const swissWar = (
+    army: Readonly<Record<RegionId, number>> = {},
+    wars: CountryId[] = [],
+  ): GameState => {
+    const state = onTheRhine(army, wars);
+    return { ...state, wars: [...state.wars, { sides: ['CHE', 'DEU'], calmSince: 1 }] };
+  };
+  const funded = (state: GameState, country: CountryId, treasury: number): GameState => ({
+    ...state,
+    countries: { ...state.countries, [country]: { treasury } },
+  });
+  const war = (state: GameState, one: CountryId, other: CountryId): War | undefined =>
+    state.wars.find(({ sides }) => sides.join() === sidesOf(one, other).join());
+
+  it('lets a country at war with another attack it, bring soldiers to that front and recruit there', () => {
+    // Half of Baden's 50,000 outnumbers Basel's 12,400 twice over, but not with the 1,000 recruits
+    // Switzerland pays for; Germany recruits its 3,420 in Baden, and Saarland sends 4,000 there.
+    const state = funded(swissWar({ baden: 50_000, basel: 12_400 }), 'CHE', 1_000_000);
+
+    const turn = endTurn(state, rhine);
+
+    expect(turn.battles).toEqual<Battle[]>([
+      {
+        region: 'basel',
+        attacker: 'DEU',
+        defender: 'CHE',
+        attackers: 25_000,
+        defenders: 13_400,
+        attackersLeft: 0,
+        defendersLeft: 900,
+        captured: false,
+      },
+    ]);
+    expect([turn.state.army.saarland, turn.state.army.baden]).toEqual([4_000, 32_420]);
+    expect(endTurn(state, rhine)).toEqual(turn);
+  });
+
+  it('lets it fight the player at the same time', () => {
+    const turn = endTurn(
+      swissWar({ saarland: 14_000, baden: 50_000, basel: 5_000 }, ['DEU']),
+      rhine,
+    );
+
+    expect(
+      turn.battles.map(({ region, attacker, defender }) => [region, attacker, defender]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['lorraine', 'DEU', 'FRA'],
+        ['basel', 'DEU', 'CHE'],
+      ]),
+    );
+  });
+
+  describe("with the player's Alsace and Germany's Baden both against a weak Basel", () => {
+    // Alsace sends 15,000 and Baden 25,000 at Basel's 5,000 in one slice; the first takes it.
+    const raced = (wars: CountryId[]) =>
+      everySeed(
+        order(
+          swissWar({ alsace: 20_000, basel: 5_000, baden: 50_000 }, wars),
+          'alsace',
+          'basel',
+          15_000,
+        ),
+      );
+    const germanFirst = (outcomes: Turn[]) =>
+      outcomes.filter(({ battles }) => battles[0]?.attacker === 'DEU');
+
+    it("skips the player's order into a region that passed during the turn to a country at peace with the player", () => {
+      const outcomes = germanFirst(raced([]));
+
+      expect(outcomes).not.toEqual([]);
+      for (const { battles, state } of outcomes) {
+        expect(battles.map(({ region, attacker }) => [region, attacker])).toEqual([
+          ['basel', 'DEU'],
+        ]);
+        expect(state.army.alsace).toBe(20_000);
+        expect(war(state, 'DEU', 'FRA')).toBeUndefined();
+      }
+    });
+
+    it('fights for it when the player is at war with the new holder', () => {
+      const outcomes = germanFirst(raced(['DEU']));
+
+      expect(outcomes).not.toEqual([]);
+      for (const { battles } of outcomes) {
+        expect(battles.map(({ attacker, defender }) => [attacker, defender])).toEqual([
+          ['DEU', 'CHE'],
+          ['FRA', 'DEU'],
+        ]);
+      }
+    });
+  });
+
+  describe('with Basel and Baden both against a weak Alsace', () => {
+    // Basel sends 22,000 and Baden 25,000 at Alsace's 1,000 in one slice; the first takes it.
+    const army = { alsace: 1_000, saarland: 0, baden: 50_000, basel: 44_000 };
+
+    it('skips an order into a region that passed during the turn to a country at peace with its own', () => {
+      const outcomes = everySeed(onTheRhine(army, ['CHE', 'DEU']));
+
+      expect(new Set(outcomes.map(({ battles }) => battles.length))).toEqual(new Set([1]));
+      expect(new Set(outcomes.map(({ battles }) => battles[0]?.attacker))).toEqual(
+        new Set(['CHE', 'DEU']),
+      );
+    });
+
+    it('fights for it when the two countries are at war', () => {
+      for (const { battles } of everySeed(swissWar(army, ['CHE', 'DEU']))) {
+        expect(battles.map(({ region }) => region)).toEqual(['alsace', 'alsace']);
+        expect(battles[1]?.defender).toBe(battles[0]?.attacker);
+      }
+    });
+  });
+
+  describe('with Lorraine Swiss', () => {
+    const swissLorraine = (army: Readonly<Record<RegionId, number>>): GameState => {
+      const state = swissWar(army);
+      return { ...state, ownership: { ...state.ownership, lorraine: 'CHE' } };
+    };
+
+    it('starts the calm anew when either country takes a region of the other', () => {
+      // Half of Saarland's 20,000 outnumbers Lorraine's 1,000 twice over; half of Basel's 44,000
+      // outnumbers Baden's 10,000 twice over while Germany has no coins for recruits.
+      const german = endTurn(swissLorraine({ saarland: 20_000, lorraine: 1_000 }), rhine);
+      const swiss = endTurn(
+        funded(swissLorraine({ basel: 44_000, baden: 10_000 }), 'DEU', 0),
+        rhine,
+      );
+
+      expect(german.battles.map(({ region, captured }) => [region, captured])).toEqual([
+        ['lorraine', true],
+      ]);
+      expect(swiss.battles.map(({ region, captured }) => [region, captured])).toEqual([
+        ['baden', true],
+      ]);
+      expect(war(german.state, 'CHE', 'DEU')?.calmSince).toBe(2);
+      expect(war(swiss.state, 'CHE', 'DEU')?.calmSince).toBe(2);
+    });
+
+    it('keeps the calm through an attack repelled', () => {
+      // Basel's 22,000 meet Baden's 10,000 and 2,520 recruits.
+      const turn = endTurn(swissLorraine({ basel: 44_000, baden: 10_000 }), rhine);
+
+      expect(turn.battles.map(({ region, captured }) => [region, captured])).toEqual([
+        ['baden', false],
+      ]);
+      expect(war(turn.state, 'CHE', 'DEU')?.calmSince).toBe(1);
+    });
+  });
+
+  it('names a country another destroys, and ends its wars', () => {
+    // Half of Baden's 50,000 outnumbers Basel's 5,000 twice over.
+    const turn = endTurn(swissWar({ baden: 50_000, basel: 5_000 }, ['CHE']), rhine);
+
+    expect(turn.battles.map(({ region, captured }) => [region, captured])).toEqual([
+      ['basel', true],
+    ]);
+    expect(turn.destroyed).toEqual(['CHE']);
+    expect(turn.state.wars).toEqual([]);
+  });
+
+  it('gives no sighting of a battle between two other countries, and drops the sighting of a region taken in one', () => {
+    const seen: GameState['intel'] = { basel: { turn: 1, soldiers: 24_000 } };
+    const repelled = funded(swissWar({ baden: 50_000, basel: 12_400 }), 'CHE', 1_000_000);
+    const captured = swissWar({ baden: 50_000, basel: 5_000 });
+
+    expect(endTurn({ ...repelled, turn: 2, intel: seen }, rhine).state.intel).toEqual(seen);
+    expect(endTurn({ ...captured, turn: 2, intel: seen }, rhine).state.intel).toEqual({});
+  });
+
+  describe('declarations', () => {
+    // Half of Baden's 30,000 outnumbers Basel's 5,000 twice over.
+    const outcomes = everySeed(onTheRhine({ basel: 5_000 }), 256);
+    const declared = outcomes.find(({ declarations }) => declarations.length > 0);
+
+    it('lets a country declare war on a neighbour other than the player below AI_WAR_CHANCE, calm from the next turn', () => {
+      expect(declared?.declarations).toEqual([{ country: 'DEU', enemy: 'CHE' }]);
+      expect(declared?.warRolls[0]?.roll).toBeLessThan(AI_WAR_CHANCE);
+      expect(declared?.state.wars).toEqual<War[]>([{ sides: ['CHE', 'DEU'], calmSince: 2 }]);
+      expect(outcomes.find(({ declarations }) => declarations.length === 0)?.state.wars).toEqual(
+        [],
+      );
+    });
+
+    it('draws nothing for peace for a war declared in the turn', () => {
+      expect(declared?.peaceRolls).toEqual([]);
+    });
+  });
+
+  describe('peace', () => {
+    // At the end of turn 2, the war has been calm for turns 1 and 2.
+    const calm = { ...swissWar(), turn: 2 };
+    const outcomes = everySeed(calm);
+
+    it('ends a war calm for PEACE_CALM_TURNS below AI_PEACE_CHANCE, each country keeping its regions', () => {
+      const ended = outcomes.find(({ peace }) => peace.length > 0);
+      const goesOn = outcomes.find(({ peace }) => peace.length === 0);
+
+      expect(ended?.peace).toEqual([['CHE', 'DEU']]);
+      expect(ended?.peaceRolls.map(({ sides }) => sides)).toEqual([['CHE', 'DEU']]);
+      expect(ended?.peaceRolls[0]?.roll).toBeLessThan(AI_PEACE_CHANCE);
+      expect(ended?.state.wars).toEqual([]);
+      expect(ended?.state.ownership).toEqual(calm.ownership);
+      expect(goesOn?.peaceRolls[0]?.roll).toBeGreaterThanOrEqual(AI_PEACE_CHANCE);
+      expect(goesOn?.state.wars).toEqual(calm.wars);
+    });
+
+    it('draws nothing for a war calm for fewer turns', () => {
+      const turn = endTurn({ ...calm, turn: 1 }, rhine);
+
+      expect(turn.peaceRolls).toEqual([]);
+      expect(turn.peace).toEqual([]);
     });
   });
 });

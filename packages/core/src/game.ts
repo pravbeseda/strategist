@@ -38,9 +38,9 @@ export interface GameState {
   readonly turn: number;
   /** The country the player governs. */
   readonly country: CountryId;
-  /** Every war, the player's among them; only the countries at war with the player act. */
+  /** Every war, the player's among them; every country at war acts. */
   readonly wars: readonly War[];
-  /** Decides the order within each slice of the queues and the AI's declarations of war. */
+  /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */
   readonly countries: Readonly<Record<CountryId, CountryState>>;
@@ -277,8 +277,14 @@ export const DEFENCE_FACTOR = 2;
 /** The chance a turn gives a country at peace that finds a target to declare war on the player. */
 export const WAR_CHANCE = 0.2;
 
-/** The turns a country at war must take no region of the player's before it agrees to peace. */
+/** The chance a turn gives a country at peace that finds a target to declare war on a neighbour. */
+export const AI_WAR_CHANCE = 0.05;
+
+/** The turns a war must stay calm before it may end in peace. */
 export const PEACE_CALM_TURNS = 2;
+
+/** The chance a turn gives a war between two countries the AI plays, calm long enough, to end. */
+export const AI_PEACE_CHANCE = 0.2;
 
 /** `one` and `other` in the order of their ids, as a war holds them. */
 export function sidesOf(one: CountryId, other: CountryId): readonly [CountryId, CountryId] {
@@ -295,6 +301,11 @@ export function warBetween(
   return state.wars.find(({ sides }) => sides[0] === first && sides[1] === second);
 }
 
+/** Every country at war, in the order of their ids. */
+export function countriesAtWar(state: Pick<GameState, 'wars'>): CountryId[] {
+  return [...new Set(state.wars.flatMap(({ sides }) => sides))].sort();
+}
+
 /** The countries at war with `country`, in the order of their ids. */
 export function enemies(state: Pick<GameState, 'wars'>, country: CountryId): CountryId[] {
   return state.wars
@@ -303,13 +314,18 @@ export function enemies(state: Pick<GameState, 'wars'>, country: CountryId): Cou
     .sort();
 }
 
+/** The calm turns `war` still needs at `turn` before it may end in peace. */
+export function calmTurnsLeft(war: War, turn: number): number {
+  return Math.max(0, war.calmSince + PEACE_CALM_TURNS - turn);
+}
+
 /** The calm turns `country` still needs before it agrees to peace; `undefined` at peace. */
 export function turnsToPeace(
   state: Pick<GameState, 'turn' | 'country' | 'wars'>,
   country: CountryId,
 ): number | undefined {
   const war = warBetween(state, state.country, country);
-  return war && Math.max(0, war.calmSince + PEACE_CALM_TURNS - state.turn);
+  return war && calmTurnsLeft(war, state.turn);
 }
 
 /** The player's orders into the regions of `country`. */

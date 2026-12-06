@@ -1,7 +1,25 @@
-import { countryTotals, enemies, WAR_CHANCE } from '@strategist/core';
-import type { CountryId, GameState, RecordPart, ReplayedTurn, World } from '@strategist/core';
+import {
+  AI_PEACE_CHANCE,
+  AI_WAR_CHANCE,
+  countriesAtWar,
+  countryTotals,
+  enemies,
+  WAR_CHANCE,
+} from '@strategist/core';
+import type {
+  Declaration,
+  GameState,
+  RecordPart,
+  ReplayedTurn,
+  War,
+  World,
+} from '@strategist/core';
 
 const count = (value: number): string => Math.round(value).toLocaleString('en-GB');
+
+const declaration = ({ country, enemy }: Declaration): string => `${country} on ${enemy}`;
+
+const pair = (sides: War['sides']): string => sides.join('–');
 
 /** The heading of a part of a record: whose game, from which turn, how long, on which commit. */
 export function describePart(part: RecordPart, index: number, parts: number): string {
@@ -14,9 +32,10 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 
 /**
  * A turn played again, for reading: the player's input, the battles in the order fought, the war
- * rolls, the declarations, the countries destroyed and the deserters, then where the player and
- * every country at war with them stand after it. `before` is the state the turn began in. A part
- * the turn did not have is left out.
+ * rolls of every pair, the declarations, the peace rolls of every war between two other countries,
+ * the wars they ended, the countries destroyed and the deserters, then where the player and every
+ * country at war stand after it, and with whom. `before` is the state the turn began in. A part the
+ * turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -50,26 +69,39 @@ export function describeTurn(
         `${count(defenders)}, ${captured ? 'captured' : 'held'}; ${count(left)} left`,
     );
   }
+  const declared = new Set(turn.declarations.map(declaration));
   add(
-    `War rolls, declaring below ${String(WAR_CHANCE)}`,
-    turn.warRolls.map(
-      ({ country, roll }) =>
-        `${country} ${roll.toFixed(3)}${turn.declarations.includes(country) ? ' declares' : ''}`,
-    ),
+    `War rolls, declaring below ${String(WAR_CHANCE)} on the player and ` +
+      `${String(AI_WAR_CHANCE)} on another country`,
+    turn.warRolls.map((roll) => {
+      const named = declaration(roll);
+      return `${named} ${roll.roll.toFixed(3)}${declared.has(named) ? ' declares' : ''}`;
+    }),
   );
-  add('Declarations', turn.declarations);
+  add('Declarations', turn.declarations.map(declaration));
+  const ended = new Set(turn.peace.map(pair));
+  add(
+    `Peace rolls, ending below ${String(AI_PEACE_CHANCE)}`,
+    turn.peaceRolls.map(({ sides, roll }) => {
+      const named = pair(sides);
+      return `${named} ${roll.toFixed(3)}${ended.has(named) ? ' ends' : ''}`;
+    }),
+  );
+  add('Wars ended', turn.peace.map(pair));
   add('Destroyed', turn.destroyed);
   if (turn.deserters > 0) lines.push(`Deserters: ${count(turn.deserters)}`);
   const { state } = turn;
-  const sides: CountryId[] = [state.country, ...enemies(state, state.country)];
+  const others = countriesAtWar(state).filter((country) => country !== state.country);
   lines.push('Standing:');
-  for (const country of sides) {
+  for (const country of [state.country, ...others]) {
     const regions = Object.values(state.ownership).filter((owner) => owner === country).length;
     const { army } = countryTotals(state, country);
     const treasury = state.countries[country]?.treasury ?? 0;
+    const foes = enemies(state, country);
     lines.push(
       `- ${country}: ${String(regions)} ${regions === 1 ? 'region' : 'regions'}, ` +
-        `${count(army)} soldiers, ${count(treasury)} coins`,
+        `${count(army)} soldiers, ${count(treasury)} coins` +
+        (foes.length > 0 ? `, at war with ${foes.join(', ')}` : ''),
     );
   }
   return lines;
