@@ -12,6 +12,7 @@ import {
   replay,
   ReplayError,
   resumeRecord,
+  SAVE_VERSION,
   setRecruitment,
   startRecord,
   toSave,
@@ -21,7 +22,7 @@ import { rhine } from './worlds.ts';
 
 /** France on the Rhine at turn 10, at war with Germany long enough to make peace, Lorraine's 1,000 ordered into Alsace. */
 const start: GameState = giveOrder(
-  { ...newGame(rhine, 'FRA', 7), turn: 10, wars: [{ country: 'DEU', calmSince: 2 }] },
+  { ...newGame(rhine, 'FRA', 7), turn: 10, wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }] },
   rhine,
   { from: 'lorraine', to: 'alsace', size: 1_000 },
 );
@@ -195,13 +196,27 @@ describe('fromRecord', () => {
     expect(fromRecord(rhine, stored)).toEqual(record);
   });
 
-  it('refuses another version, no part, or a part with no commit or a start that does not fit the world', () => {
+  it('reads a part that starts from a save of another version, which only its replay refuses', () => {
+    const older = { ...part.start, version: SAVE_VERSION - 1 };
+    const read = fromRecord(rhine, withPart({ start: older }));
+
+    expect(read?.parts[0]?.start).toEqual(older);
+    expect(() => [...replay(rhine, { ...part, start: older })]).toThrow(
+      new ReplayError(10, 'the start does not fit the world'),
+    );
+  });
+
+  it('refuses another version, no part, or a part with no commit or a start without a country of the world, a turn or a seed', () => {
     expect(fromRecord(rhine, { ...stored, version: RECORD_VERSION + 1 })).toBeUndefined();
     expect(fromRecord(rhine, { ...stored, parts: [] })).toBeUndefined();
     expect(fromRecord(rhine, withPart({ commit: '' }))).toBeUndefined();
+    expect(fromRecord(rhine, withPart({ start: 'save' }))).toBeUndefined();
+    expect(fromRecord(rhine, withPart({ start: { ...part.start, country: 7 } }))).toBeUndefined();
     expect(
       fromRecord(rhine, withPart({ start: { ...part.start, country: 'ITA' } })),
     ).toBeUndefined();
+    expect(fromRecord(rhine, withPart({ start: { ...part.start, turn: 0 } }))).toBeUndefined();
+    expect(fromRecord(rhine, withPart({ start: { ...part.start, seed: -1 } }))).toBeUndefined();
     expect(fromRecord(rhine, 'record')).toBeUndefined();
   });
 

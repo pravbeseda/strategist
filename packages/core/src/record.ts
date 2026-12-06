@@ -1,4 +1,4 @@
-import { giveOrder, makePeace, setRecruitment } from './game.ts';
+import { enemies, giveOrder, makePeace, setRecruitment, warBetween } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
@@ -28,7 +28,11 @@ export interface RecordedTurn {
 export interface RecordPart {
   /** The commit the turns were played on, `dev` outside a release. */
   readonly commit: string;
-  readonly start: SavedGame;
+  /**
+   * The save the turns began from, of the version of its own commit: a record reads its country,
+   * turn and seed alone, and only its replay checks the rest against the rules.
+   */
+  readonly start: Pick<SavedGame, 'country' | 'turn' | 'seed'>;
   readonly turns: readonly RecordedTurn[];
 }
 
@@ -55,8 +59,8 @@ export function startRecord(state: GameState, commit: string): GameRecord {
 export function recordTurn(record: GameRecord, played: GameState, ended: GameState): GameRecord {
   const last = record.parts.at(-1);
   if (!last) throw new RangeError('A game record has no part');
-  const { wars, orders, recruits } = played;
-  const turn = { seed: ended.seed, wars: wars.map(({ country }) => country), orders, recruits };
+  const { orders, recruits } = played;
+  const turn = { seed: ended.seed, wars: enemies(played, played.country), orders, recruits };
   return {
     ...record,
     parts: [...record.parts.slice(0, -1), { ...last, turns: [...last.turns, turn] }],
@@ -87,9 +91,9 @@ export function resumeRecord(
 
 /**
  * The record a stored value holds, or `undefined` when it does not fit: another version, no part,
- * or a part with no commit, a start `fromSave` refuses, or a turn not of the shape `RecordedTurn`
- * gives, with countries and regions of the world. Whether the rules allow each turn's input only
- * its replay tells.
+ * or a part with no commit, a start without a country of the world, a turn or a seed, or a turn not
+ * of the shape `RecordedTurn` gives, with countries and regions of the world. Whether the rules
+ * allow its start and each turn's input only its replay tells.
  */
 export function fromRecord(world: World, value: unknown): GameRecord | undefined {
   if (!isObject(value) || value['version'] !== RECORD_VERSION) return undefined;
@@ -103,11 +107,24 @@ export function fromRecord(world: World, value: unknown): GameRecord | undefined
 function readPart(world: World, value: unknown): RecordPart | undefined {
   if (!isObject(value)) return undefined;
   const { commit, start, turns } = value;
-  if (typeof commit !== 'string' || commit === '' || !fromSave(world, start)) return undefined;
+  if (typeof commit !== 'string' || commit === '' || !isStart(world, start)) return undefined;
   if (!Array.isArray(turns)) return undefined;
   const entries = turns as readonly unknown[];
   if (!entries.every((turn): turn is RecordedTurn => isRecordedTurn(world, turn))) return undefined;
-  return { commit, start: start as SavedGame, turns: entries };
+  return { commit, start, turns: entries };
+}
+
+function isStart(world: World, value: unknown): value is RecordPart['start'] {
+  if (!isObject(value)) return false;
+  const { country, turn, seed } = value;
+  return (
+    typeof country === 'string' &&
+    world.countries.has(country) &&
+    typeof turn === 'number' &&
+    Number.isSafeInteger(turn) &&
+    turn >= 1 &&
+    isSeed(seed)
+  );
 }
 
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
@@ -176,14 +193,14 @@ export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn,
 }
 
 function playInput(state: GameState, world: World, entry: RecordedTurn): GameState {
-  const strange = entry.wars.find((country) => !state.wars.some((war) => war.country === country));
+  const strange = entry.wars.find((country) => !warBetween(state, state.country, country));
   if (strange !== undefined) {
     throw new ReplayError(state.turn, `${strange} is not at war with ${state.country}`);
   }
   try {
-    let played = state.wars
-      .filter(({ country }) => !entry.wars.includes(country))
-      .reduce((now, { country }) => makePeace(now, country), state);
+    let played = enemies(state, state.country)
+      .filter((country) => !entry.wars.includes(country))
+      .reduce((now, country) => makePeace(now, country), state);
     played = entry.orders.reduce((now, order) => giveOrder(now, world, order), played);
     return Object.entries(entry.recruits).reduce(
       (now, [region, size]) => setRecruitment(now, region, size),

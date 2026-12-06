@@ -5,6 +5,7 @@ export {
   budget,
   cancelOrder,
   countryTotals,
+  enemies,
   freeTreasury,
   giveOrder,
   isDefeated,

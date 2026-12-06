@@ -1,6 +1,6 @@
 import { aiDeclarations, aiOrders, aiRecruits } from './ai.ts';
 import type { WarRoll } from './ai.ts';
-import { budget, DEFENCE_FACTOR, SOLDIER_UPKEEP, withRecruits } from './game.ts';
+import { budget, DEFENCE_FACTOR, enemies, sidesOf, SOLDIER_UPKEEP, withRecruits } from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { shuffle } from './random.ts';
@@ -74,21 +74,21 @@ interface CountryOrder extends Order {
  * `aiDeclarations` picks from the state the turn ended in declare war, calm from the next turn.
  */
 export function endTurn(state: GameState, world: World): Turn {
+  const atWar = enemies(state, state.country);
   const queues = [
     state.orders.map((order) => ({ ...order, country: state.country })),
-    ...state.wars
-      .map(({ country }) => country)
-      .sort()
-      .map((country) => aiOrders(state, world, country).map((order) => ({ ...order, country }))),
+    ...atWar.map((country) =>
+      aiOrders(state, world, country).map((order) => ({ ...order, country })),
+    ),
   ];
-  const recruits = state.wars.reduce(
-    (all, { country }) => ({ ...all, ...aiRecruits(state, world, country) }),
+  const recruits = atWar.reduce(
+    (all, country) => ({ ...all, ...aiRecruits(state, world, country) }),
     state.recruits,
   );
   const recruited = withRecruits(state, recruits);
   const army = { ...recruited.army };
   const ownership = { ...state.ownership };
-  const wars = new Map<CountryId, War>(state.wars.map((war) => [war.country, war]));
+  const wars = new Map<string, War>(state.wars.map((war) => [war.sides.join(), war]));
   const battles: Battle[] = [];
   // Whoever took or retook a region this turn did not start it there, so it sends no more orders.
   const changedHands = new Set<RegionId>();
@@ -123,9 +123,9 @@ export function endTurn(state: GameState, world: World): Turn {
       defendersLeft,
       captured,
     });
-    const enemy = country === state.country ? holder : country;
-    if (!wars.has(enemy) || (captured && enemy === country)) {
-      wars.set(enemy, { country: enemy, calmSince: state.turn + 1 });
+    const sides = sidesOf(country, holder);
+    if (!wars.has(sides.join()) || (captured && country !== state.country)) {
+      wars.set(sides.join(), { sides, calmSince: state.turn + 1 });
     }
   };
 
@@ -176,7 +176,10 @@ export function endTurn(state: GameState, world: World): Turn {
     ...state,
     turn: state.turn + 1,
     // Not only the countries destroyed this turn: an older save may hold a war with an earlier one.
-    wars: [...wars.values()].filter(({ country }) => holders.has(country)),
+    // The player's wars outlast their fall, so that the last turn still shows who took them.
+    wars: [...wars.values()].filter(({ sides }) =>
+      sides.every((side) => side === state.country || holders.has(side)),
+    ),
     seed,
     countries,
     ownership,
@@ -194,7 +197,10 @@ export function endTurn(state: GameState, world: World): Turn {
       ...ended,
       wars: [
         ...ended.wars,
-        ...declared.countries.map((country) => ({ country, calmSince: ended.turn })),
+        ...declared.countries.map((country) => ({
+          sides: sidesOf(country, state.country),
+          calmSince: ended.turn,
+        })),
       ],
       seed: declared.seed,
     },
