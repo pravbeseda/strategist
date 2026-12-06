@@ -206,12 +206,15 @@ describe('fromRecord', () => {
     );
   });
 
-  it('refuses another version, no part, or a part with no commit or a start without its country, turn or seed', () => {
+  it('refuses another version, no part, or a part with no commit or a start without a country of the world, a turn or a seed', () => {
     expect(fromRecord(rhine, { ...stored, version: RECORD_VERSION + 1 })).toBeUndefined();
     expect(fromRecord(rhine, { ...stored, parts: [] })).toBeUndefined();
     expect(fromRecord(rhine, withPart({ commit: '' }))).toBeUndefined();
     expect(fromRecord(rhine, withPart({ start: 'save' }))).toBeUndefined();
     expect(fromRecord(rhine, withPart({ start: { ...part.start, country: 7 } }))).toBeUndefined();
+    expect(
+      fromRecord(rhine, withPart({ start: { ...part.start, country: 'ITA' } })),
+    ).toBeUndefined();
     expect(fromRecord(rhine, withPart({ start: { ...part.start, turn: 0 } }))).toBeUndefined();
     expect(fromRecord(rhine, withPart({ start: { ...part.start, seed: -1 } }))).toBeUndefined();
     expect(fromRecord(rhine, 'record')).toBeUndefined();
