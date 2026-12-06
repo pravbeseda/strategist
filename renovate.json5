@@ -1,0 +1,7 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['local>pravbeseda/renovate-config'],
+  // pnpm-workspace.yaml refuses releases younger than 7 days, so a security fix waits as long as every
+  // other update instead of skipping the age, as Renovate's default would let it.
+  vulnerabilityAlerts: { minimumReleaseAge: '7 days' },
+}

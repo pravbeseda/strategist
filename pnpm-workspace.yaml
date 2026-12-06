@@ -6,6 +6,9 @@ packages:
 catalog:
   typescript: ~6.0.3
 
+# 7 days, in minutes: the same age the Renovate preset waits for.
+minimumReleaseAge: 10080
+
 # Install scripts of native add-ons are denied: mapshaper pulls in better-sqlite3 and msgpackr-extract for
 # formats the pipeline does not use; the Angular CLI works without the others, as its own defaults say.
 allowBuilds:
