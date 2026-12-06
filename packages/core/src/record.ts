@@ -28,7 +28,11 @@ export interface RecordedTurn {
 export interface RecordPart {
   /** The commit the turns were played on, `dev` outside a release. */
   readonly commit: string;
-  readonly start: SavedGame;
+  /**
+   * The save the turns began from, of the version of its own commit: a record reads its country,
+   * turn and seed alone, and only its replay checks the rest against the rules.
+   */
+  readonly start: Pick<SavedGame, 'country' | 'turn' | 'seed'>;
   readonly turns: readonly RecordedTurn[];
 }
 
@@ -87,9 +91,9 @@ export function resumeRecord(
 
 /**
  * The record a stored value holds, or `undefined` when it does not fit: another version, no part,
- * or a part with no commit, a start `fromSave` refuses, or a turn not of the shape `RecordedTurn`
- * gives, with countries and regions of the world. Whether the rules allow each turn's input only
- * its replay tells.
+ * or a part with no commit, a start without a country, a turn or a seed, or a turn not of the shape
+ * `RecordedTurn` gives, with countries and regions of the world. Whether the rules allow its start
+ * and each turn's input only its replay tells.
  */
 export function fromRecord(world: World, value: unknown): GameRecord | undefined {
   if (!isObject(value) || value['version'] !== RECORD_VERSION) return undefined;
@@ -103,11 +107,23 @@ export function fromRecord(world: World, value: unknown): GameRecord | undefined
 function readPart(world: World, value: unknown): RecordPart | undefined {
   if (!isObject(value)) return undefined;
   const { commit, start, turns } = value;
-  if (typeof commit !== 'string' || commit === '' || !fromSave(world, start)) return undefined;
+  if (typeof commit !== 'string' || commit === '' || !isStart(start)) return undefined;
   if (!Array.isArray(turns)) return undefined;
   const entries = turns as readonly unknown[];
   if (!entries.every((turn): turn is RecordedTurn => isRecordedTurn(world, turn))) return undefined;
-  return { commit, start: start as SavedGame, turns: entries };
+  return { commit, start, turns: entries };
+}
+
+function isStart(value: unknown): value is RecordPart['start'] {
+  if (!isObject(value)) return false;
+  const { country, turn, seed } = value;
+  return (
+    typeof country === 'string' &&
+    typeof turn === 'number' &&
+    Number.isSafeInteger(turn) &&
+    turn >= 1 &&
+    isSeed(seed)
+  );
 }
 
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {

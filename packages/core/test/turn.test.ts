@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { WAR_CHANCE } from '../src/game.ts';
+import { sidesOf, WAR_CHANCE } from '../src/game.ts';
 import {
   ANNUAL_GROWTH,
   budget,
@@ -318,10 +318,7 @@ function onTheRhine(
   const start = newGame(rhine, 'FRA', 7);
   return {
     ...start,
-    wars: wars.map((country) => ({
-      sides: country < 'FRA' ? [country, 'FRA'] : ['FRA', country],
-      calmSince: start.turn,
-    })),
+    wars: wars.map((country) => ({ sides: sidesOf(country, 'FRA'), calmSince: start.turn })),
     army: { ...start.army, ...army },
   };
 }
@@ -479,6 +476,7 @@ describe('war in endTurn', () => {
     ]);
     expect(isDefeated(answer.state)).toBe(true);
     expect(answer.destroyed).toEqual([]);
+    expect(enemies(answer.state, 'FRA')).toEqual(['DEU']);
   });
 });
 

@@ -176,7 +176,10 @@ export function endTurn(state: GameState, world: World): Turn {
     ...state,
     turn: state.turn + 1,
     // Not only the countries destroyed this turn: an older save may hold a war with an earlier one.
-    wars: [...wars.values()].filter(({ sides }) => sides.every((side) => holders.has(side))),
+    // The player's wars outlast their fall, so that the last turn still shows who took them.
+    wars: [...wars.values()].filter(({ sides }) =>
+      sides.every((side) => side === state.country || holders.has(side)),
+    ),
     seed,
     countries,
     ownership,
