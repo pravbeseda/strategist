@@ -1,6 +1,8 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
+import { AppUpdate } from './app-update';
+import type { UpdateStatus } from './app-update';
 import { ConfirmDialog } from './confirm-dialog';
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
@@ -11,7 +13,8 @@ import { SettingsDialog } from './settings-dialog';
 
 /**
  * The menu behind the player's flag (☰ before a game): the country on the map, the record of the
- * game to share, a new game and the settings.
+ * game to share, a new game, the settings and, where a service worker serves the page, a check for
+ * updates, which keeps the menu open to tell its outcome.
  */
 @Component({
   selector: 'app-game-menu',
@@ -23,7 +26,7 @@ import { SettingsDialog } from './settings-dialog';
       [attr.aria-label]="'menu.open' | transloco"
       [attr.aria-expanded]="open()"
       aria-controls="game-menu"
-      (click)="open.set(!open())"
+      (click)="toggle()"
     >
       @if (game.country(); as country) {
         <app-country-flag class="flag" [country]="country.id" />
@@ -52,6 +55,16 @@ import { SettingsDialog } from './settings-dialog';
         <button type="button" (click)="openSettings()">
           {{ 'menu.settings' | transloco }}
         </button>
+        @if (update.available) {
+          <button
+            type="button"
+            aria-live="polite"
+            [disabled]="update.status() === 'checking'"
+            (click)="update.check()"
+          >
+            {{ updateLabels[update.status()] | transloco }}
+          </button>
+        }
       </div>
     }
     <app-confirm-dialog
@@ -136,10 +149,23 @@ export class GameMenu {
   protected readonly preferences = inject(Preferences);
   protected readonly selection = inject(SelectionStore);
   private readonly sharing = inject(RecordSharing);
+  protected readonly update = inject(AppUpdate);
+  protected readonly updateLabels: Record<UpdateStatus, string> = {
+    idle: 'menu.checkUpdates',
+    checking: 'menu.checkingUpdates',
+    latest: 'menu.upToDate',
+    failed: 'menu.updateCheckFailed',
+  };
   protected readonly open = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly confirm = viewChild.required(ConfirmDialog);
   private readonly settings = viewChild.required(SettingsDialog);
+
+  protected toggle(): void {
+    this.open.update((open) => !open);
+    // The outcome of a check is told in the menu it was asked from.
+    this.update.forget();
+  }
 
   protected showCountry(): void {
     this.open.set(false);

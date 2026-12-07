@@ -72,7 +72,11 @@
     "newGame": "New game",
     "showCountry": "My country on the map",
     "shareRecord": "Share game record",
-    "settings": "Settings"
+    "settings": "Settings",
+    "checkUpdates": "Check for updates",
+    "checkingUpdates": "Checking for updates…",
+    "upToDate": "The latest version is installed",
+    "updateCheckFailed": "Could not check for updates"
   },
   "newGame": {
     "title": "Start a new game?",
