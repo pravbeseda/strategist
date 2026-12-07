@@ -1,6 +1,7 @@
 import { ApplicationRef, Injectable } from '@angular/core';
 import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { SwUpdate } from '@angular/service-worker';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { loadWorld } from '@strategist/core';
 import type { Topology } from '@strategist/map-render';
@@ -110,7 +111,7 @@ export class MemoryRecordStorage extends MemoryGameStorage {}
 /** The seed every test game starts with, so that its turns come out the same. */
 export const TEST_SEED = 1;
 
-/** A device in British English with a light theme and nothing saved. */
+/** A device in British English with a light theme, nothing saved and no service worker. */
 export const TEST_DEVICE: Provider[] = [
   { provide: DRAW_SEED, useValue: () => TEST_SEED },
   { provide: SYSTEM_PREFERENCES, useValue: { language: 'en-GB', prefersDark: false } },
@@ -119,6 +120,7 @@ export const TEST_DEVICE: Provider[] = [
   { provide: GAME_STORAGE, useExisting: MemoryGameStorage },
   MemoryRecordStorage,
   { provide: RECORD_STORAGE, useExisting: MemoryRecordStorage },
+  { provide: SwUpdate, useValue: { isEnabled: false } },
 ];
 
 /**
