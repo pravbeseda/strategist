@@ -35,11 +35,12 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 
 /**
  * A turn played again, for reading: the player's input, the battles in the order fought, each with
- * the garrison another country expected where it knew it wrong, the war rolls of every pair, the declarations, the peace rolls of every war between two other countries,
- * the wars they ended, the countries destroyed and the deserters, then where the player and every
- * country at war stand after it, and with whom, and the neighbours whose border garrisons the
- * player's spies see through the turn that begins, and those whose spies see the player's. `before`
- * is the state the turn began in. A part the turn did not have is left out.
+ * the garrison another country planned its attack against where it met another, the war rolls of
+ * every pair, the declarations, the peace rolls of every war between two other countries, the wars
+ * they ended, the countries destroyed and the deserters, then where the player and every country at
+ * war stand after it, and with whom, and the neighbours whose border garrisons the player's spies
+ * see through the turn that begins, and those whose spies see the player's. `before` is the state
+ * the turn began in. A part the turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -70,12 +71,12 @@ export function describeTurn(
   for (const battle of turn.battles) {
     const { attacker, defender, attackers, defenders, captured } = battle;
     const left = battle.attackersLeft + battle.defendersLeft;
-    // The garrison the AI planned its attack against, where it was not the one that stood there.
+    // The garrison the AI planned its attack against, where the attack met another.
     const expected = assumedGarrison(played, attacker, battle.region);
-    const blind = attacker !== played.country && expected !== played.army[battle.region];
+    const surprised = attacker !== played.country && expected !== defenders;
     lines.push(
       `- ${region(battle.region)}: ${attacker} ${count(attackers)} against ${defender} ` +
-        `${count(defenders)}${blind ? ` (expected ${count(expected)})` : ''}, ` +
+        `${count(defenders)}${surprised ? ` (expected ${count(expected)})` : ''}, ` +
         `${captured ? 'captured' : 'held'}; ${count(left)} left`,
     );
   }

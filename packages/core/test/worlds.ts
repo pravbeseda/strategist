@@ -8,7 +8,6 @@ export const funds = (treasury: number): CountryState => ({
   espionagePaid: 0,
 });
 
-/** France and Germany: Brittany and Normandy are neighbours, Corsica an island. */
 /**
  * The state with each of `countries` knowing every foreign garrison as it stands, as if its spies
  * saw them all this turn. Change the armies before, not after.
@@ -30,6 +29,7 @@ export const seeing = (state: GameState, ...countries: CountryId[]): GameState =
   },
 });
 
+/** France and Germany: Brittany and Normandy are neighbours, Corsica an island. */
 export const france = loadWorld(
   {
     regions: [
