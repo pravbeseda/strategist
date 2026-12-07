@@ -139,7 +139,7 @@ interface Line {
       color: var(--text);
     }
     /* The icon above the number between narrow sides, so that three numbers and the statistics fit
-       beside the menu on a 320 px phone. */
+       beside the menu on a 320 px phone: there the numbers are 12 px, and 14 px from 373 px on. */
     .stat {
       display: flex;
       flex-direction: column;
@@ -153,7 +153,7 @@ interface Line {
       background: transparent;
       color: inherit;
       font: inherit;
-      font-size: 14px;
+      font-size: min(14px, 3.75vw);
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
