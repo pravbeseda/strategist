@@ -36,7 +36,10 @@ const world = loadWorld(
   },
 );
 
-/** The same map with Tyrol beyond Bavaria: Austria's, in France's colour. */
+/**
+ * The same map with Tyrol beyond Bavaria: Austria's, in France's colour, and across a sea crossing
+ * from Normandy.
+ */
 const twins = loadWorld(
   {
     regions: [
@@ -47,9 +50,9 @@ const twins = loadWorld(
     ],
     neighbours: {
       brittany: ['normandy'],
-      normandy: ['brittany', 'bavaria'],
+      normandy: ['brittany', 'bavaria', 'tyrol'],
       bavaria: ['normandy', 'tyrol'],
-      tyrol: ['bavaria'],
+      tyrol: ['bavaria', 'normandy'],
     },
   },
   {
@@ -284,13 +287,17 @@ describe('MapHost', () => {
       return toSave({ ...game, ownership: { ...game.ownership, bavaria: 'FRA' } });
     };
 
-    expect((await render(undefined, twins)).fills().get('tyrol')).toBe('#7fa8d1');
-    TestBed.resetTestingModule();
     const asFrance = (await render(withBavaria('FRA'), twins)).fills();
     expect([asFrance.get('bavaria'), asFrance.get('tyrol')]).toEqual(['#7fa8d1', '#5f7e9d']);
     TestBed.resetTestingModule();
     const asAustria = (await render(withBavaria('AUT'), twins)).fills();
     expect([asAustria.get('bavaria'), asAustria.get('tyrol')]).toEqual(['#5f7e9d', '#7fa8d1']);
+  });
+
+  it('leaves its colour to a country that faces one of its colour across the sea only', async () => {
+    const { fills } = await render(undefined, twins);
+
+    expect(fills().get('tyrol')).toBe('#7fa8d1');
   });
 
   it('draws the border between two countries as one of war while they are at war', async () => {

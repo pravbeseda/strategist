@@ -14,7 +14,7 @@ const names = (name: string) => ({ en: name, ru: name });
 
 /**
  * France, Austria, Bohemia and Switzerland share a colour: France starts with two regions and the
- * others with one each. Normandy and Tyrol are neighbours across a sea crossing only.
+ * others with one each.
  */
 const world = loadWorld(
   {
@@ -24,9 +24,9 @@ const world = loadWorld(
     })),
     neighbours: {
       brittany: ['normandy'],
-      normandy: ['brittany', 'bavaria', 'tyrol'],
+      normandy: ['brittany', 'bavaria'],
       bavaria: ['normandy', 'tyrol'],
-      tyrol: ['bavaria', 'normandy'],
+      tyrol: ['bavaria'],
       bohemia: [],
       grisons: [],
     },
@@ -136,13 +136,5 @@ describe('countryColours', () => {
     expect(
       coloursOf(countryColours(world, world.ownership, chain, undefined), 'FRA', 'AUT', 'CZE'),
     ).toEqual([BLUE, SECOND, BLUE]);
-  });
-
-  it('takes a sea crossing for no border', () => {
-    expect(world.neighbours.get('normandy')?.has('tyrol')).toBe(true);
-
-    expect(coloursOf(countryColours(world, world.ownership, row, undefined), 'AUT')).toEqual([
-      BLUE,
-    ]);
   });
 });

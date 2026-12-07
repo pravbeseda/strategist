@@ -33,8 +33,8 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 ## Testing plan
 
 - **Renderer (unit):** regions that share a border are each other's land neighbours; a region with no border to share has none.
-- **Client (unit):** countries keep their colours while no two of a colour share a border; of two that do, the one that started smaller is a quarter darker, whatever they hold now; the player's country keeps its colour; three and four that all border each other take the four shades; a country whose neighbours of its colour are all darker keeps its colour; a sea crossing is no border.
-- **Client (component):** `MapHost` fills a country that borders one of its colour with the darker shade, and the other one when that country is the player's; the scenario's colours before a game.
+- **Client (unit):** countries keep their colours while no two of a colour share a border; of two that do, the one that started smaller is a quarter darker, whatever they hold now; the player's country keeps its colour; three and four that all border each other take the four shades; a country whose neighbours of its colour are all darker keeps its colour.
+- **Client (component):** `MapHost` fills a country that borders one of its colour with the darker shade, and the other one when that country is the player's; a country that faces one of its colour across a sea crossing only keeps its colour.
 - **Smoke:** none added. The tests cannot see the canvas, and a shade is left to the owner's eye.
 
 ## Risks
