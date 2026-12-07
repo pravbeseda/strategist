@@ -26,7 +26,7 @@ import { layoutArrows } from './arrows.ts';
 import type { MapTheme } from './theme.ts';
 
 /** On-screen widths in CSS pixels, kept constant at every zoom level. */
-const LINE_WIDTH: Record<BorderKind, number> = { coast: 0.8, region: 0.7, country: 1.8, war: 1.8 };
+const LINE_WIDTH: Record<BorderKind, number> = { coast: 0.8, region: 0.7, country: 1.8, war: 3 };
 const SELECTION_WIDTH = 2.5;
 /** How far the regions outside the focus fade towards the theme's dim colour. */
 const DIM_ALPHA = 0.6;
