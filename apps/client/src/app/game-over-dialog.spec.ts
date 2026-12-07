@@ -123,6 +123,8 @@ describe('GameOverDialog', () => {
       wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
       ownership: { ...fresh.ownership, brittany: 'DEU' },
       army: { ...fresh.army, normandy: 100 },
+      // Germany has seen how few hold Normandy, and marches on it.
+      intel: { DEU: { normandy: { turn: 1, soldiers: 100 } } },
     });
     await loadTestWorld();
     const fixture = TestBed.createComponent(GameOverDialog);

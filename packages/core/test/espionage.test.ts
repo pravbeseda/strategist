@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  assumedGarrison,
   borderRegions,
   endTurn,
   espionageBudget,
@@ -158,11 +159,19 @@ describe('espionage in endTurn', () => {
     const next = play(setEspionage(start, 100_000));
 
     // Germany starts at 11,400 coins a border, and Switzerland's 4,000 unpaid soldiers deserted.
-    expect(next.intel).toEqual({
+    expect(next.intel.FRA).toEqual({
       saarland: { turn: 2, soldiers: 8_000 },
       baden: { turn: 2, soldiers: 30_000 },
       basel: { turn: 2, soldiers: 20_000 },
     });
+  });
+
+  it('gives every country the sightings of its own spies, and none to one that paid the least', () => {
+    const next = play(setEspionage(start, 100_000));
+
+    // Germany's 11,400 coins a border see Switzerland, which pays nothing, and not France.
+    expect(next.intel.DEU).toEqual({ basel: { turn: 2, soldiers: 20_000 } });
+    expect(next.intel.CHE).toBeUndefined();
   });
 
   it('shows the garrison of the turn as it stands, and as a dated sighting afterwards', () => {
@@ -177,7 +186,8 @@ describe('espionage in endTurn', () => {
     const next = play(setEspionage(start, 11_400));
 
     expect(next.countries.DEU?.espionagePaid).toBe(11_400);
-    expect(next.intel).toEqual({ basel: { turn: 2, soldiers: 20_000 } });
+    expect(next.intel.FRA).toEqual({ basel: { turn: 2, soldiers: 20_000 } });
+    expect(next.intel.DEU).toEqual({ basel: { turn: 2, soldiers: 20_000 } });
   });
 
   it('shows nothing of a region away from the border', () => {
@@ -185,12 +195,37 @@ describe('espionage in endTurn', () => {
 
     const next = endTurn(setEspionage(game, 1_000_000), france).state;
 
-    expect(Object.keys(next.intel)).toEqual(['normandy', 'alsace']);
+    expect(Object.keys(next.intel.DEU ?? {})).toEqual(['normandy', 'alsace']);
   });
 
   it("replaces a battle's sighting with the spies'", () => {
-    const fought = { ...start, intel: { baden: { turn: 1, soldiers: 1 } } };
+    const fought = { ...start, intel: { FRA: { baden: { turn: 1, soldiers: 1 } } } };
 
-    expect(play(setEspionage(fought, 100_000)).intel.baden).toEqual({ turn: 2, soldiers: 30_000 });
+    expect(play(setEspionage(fought, 100_000)).intel.FRA?.baden).toEqual({
+      turn: 2,
+      soldiers: 30_000,
+    });
+  });
+});
+
+describe('assumedGarrison', () => {
+  const state: GameState = {
+    ...start,
+    turn: 9,
+    intel: { DEU: { alsace: { turn: 2, soldiers: 77 } } },
+  };
+
+  it("is the garrison of a country's own region as it stands", () => {
+    expect(assumedGarrison(state, 'DEU', 'baden')).toBe(30_000);
+  });
+
+  it('is its sighting of a foreign region, however old', () => {
+    expect(assumedGarrison(state, 'DEU', 'alsace')).toBe(77);
+  });
+
+  it("is 0.4 % of the region's people where it has no sighting of its own", () => {
+    // Lorraine's 2,300,000 people, and Alsace's 1,900,000 for a Switzerland that never saw it.
+    expect(assumedGarrison(state, 'DEU', 'lorraine')).toBe(9_200);
+    expect(assumedGarrison(state, 'CHE', 'alsace')).toBe(7_600);
   });
 });

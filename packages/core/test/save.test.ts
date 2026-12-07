@@ -50,13 +50,17 @@ const save = {
   army: { brittany: 6_800, normandy: 13_200, bavaria: 52_400 },
   orders: [{ from: 'brittany', to: 'normandy', size: 6_800 }],
   recruits: {},
-  intel: { bavaria: { turn: 2, soldiers: 27_500 } },
+  intel: {
+    FRA: { bavaria: { turn: 2, soldiers: 27_500 } },
+    DEU: { normandy: { turn: 1, soldiers: 9_000 } },
+  },
 };
 const order = save.orders[0];
 const war = (sides: unknown, calmSince: unknown) => ({ sides, calmSince });
-const sighting = (region: string, turn: unknown, soldiers: unknown) => ({
+/** The save with one sighting, France's unless another `country` is given. */
+const sighting = (region: string, turn: unknown, soldiers: unknown, country = 'FRA') => ({
   ...save,
-  intel: { [region]: { turn, soldiers } },
+  intel: { [country]: { [region]: { turn, soldiers } } },
 });
 /** The save with France holding `treasury` coins and recruiting `recruits`. */
 const recruiting = (treasury: number, recruits: unknown) => ({
@@ -106,15 +110,24 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, saved)?.recruits).toEqual(saved.recruits);
   });
 
-  it('load the sightings of foreign regions from the turns before', () => {
+  it("load every country's sightings of foreign regions from the turns before", () => {
     expect(fromSave(world, save)?.intel).toEqual(save.intel);
   });
 
-  it("load a sighting of the game's turn of a region the player's spies see, with its garrison", () => {
+  it("load a sighting of the game's turn of a region its country's spies see, with its garrison", () => {
     // France paid 400 coins a border and Germany 300, and Bavaria holds 52,400.
     const spied = sighting('bavaria', 3, 52_400);
+    // With the sums the other way round, Germany's spies see Normandy's 13,200.
+    const german = {
+      ...sighting('normandy', 3, 13_200, 'DEU'),
+      countries: {
+        FRA: { ...save.countries.FRA, espionagePaid: 300 },
+        DEU: { ...save.countries.DEU, espionagePaid: 400 },
+      },
+    };
 
     expect(fromSave(world, spied)?.intel).toEqual(spied.intel);
+    expect(fromSave(world, german)?.intel).toEqual(german.intel);
   });
 
   it('load the sums for the spies, set aside and paid', () => {
@@ -229,7 +242,14 @@ describe('toSave and fromSave', () => {
     ['a calm begun within a turn', { ...save, wars: [war(['DEU', 'FRA'], 2.5)] }],
     ['no sightings', { ...save, intel: undefined }],
     ['sightings that are not an object', { ...save, intel: [] }],
-    ['a sighting that is not an object', { ...save, intel: { bavaria: 27_500 } }],
+    ['the sightings of a country not in the scenario', sighting('bavaria', 2, 1, 'ATL')],
+    ["a country's sightings that are not an object", { ...save, intel: { FRA: [] } }],
+    ['a sighting that is not an object', { ...save, intel: { FRA: { bavaria: 27_500 } } }],
+    ["a sighting of another country's own region", sighting('bavaria', 2, 1, 'DEU')],
+    [
+      "another country's sighting from the save's turn of a region its spies do not see",
+      sighting('normandy', 3, 13_200, 'DEU'),
+    ],
     ['a sighting of a region not on the map', sighting('atlantis', 2, 1)],
     ["a sighting of the player's region", sighting('normandy', 2, 1)],
     ['a sighting from turn 0', sighting('bavaria', 0, 1)],

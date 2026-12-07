@@ -1,4 +1,4 @@
-import { budget } from './game.ts';
+import { budget, knownGarrison } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 
@@ -13,6 +13,14 @@ export const AI_ESPIONAGE_PEACE = 0.05;
 
 /** The same with an enemy next to it. */
 export const AI_ESPIONAGE_WAR = 0.2;
+
+/**
+ * The share of a region's people a country takes for a garrison it has never seen: the share the
+ * scenario starts with.
+ */
+// shortcut: one estimate for every unseen region; the analysis of played games may bring an
+// estimate that follows a country's recruitment.
+export const GARRISON_ESTIMATE = 0.004;
 
 /**
  * The borders of `country`, which its spies watch: the regions other countries hold next to one of
@@ -75,7 +83,9 @@ export function outspies(
   return paid(country) > paid(other);
 }
 
-/** The border regions whose garrisons the spies of `country` see this turn, in the order of the map. */
+/**
+ * The border regions whose garrisons the spies of `country` see this turn, in the order of the map.
+ */
 export function spiedRegions(
   state: Pick<GameState, 'countries' | 'ownership'>,
   world: World,
@@ -85,6 +95,19 @@ export function spiedRegions(
     const holder = state.ownership[region];
     return holder !== undefined && outspies(state, country, holder);
   });
+}
+
+/**
+ * The garrison `country` takes `region` to hold: what it knows of it, however old its sighting, or
+ * `GARRISON_ESTIMATE` of the region's people when it has none.
+ */
+export function assumedGarrison(
+  state: Pick<GameState, 'turn' | 'country' | 'ownership' | 'population' | 'army' | 'intel'>,
+  country: CountryId,
+  region: RegionId,
+): number {
+  const known = knownGarrison(state, region, country);
+  return known ? known.soldiers : Math.round((state.population[region] ?? 0) * GARRISON_ESTIMATE);
 }
 
 /**

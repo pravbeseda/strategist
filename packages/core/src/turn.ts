@@ -77,20 +77,20 @@ interface CountryOrder extends Order {
  * are at war by then, save the player's into a region still held by whoever held it as the turn
  * began, which starts a war. A war's calm begins with the next turn, and begins anew whenever a
  * side the AI plays takes a region of the other; a country that loses its last region is
- * destroyed, and a war with a country holding none ends. Each battle of the player's gives a
+ * destroyed, and a war with a country holding none ends. Each battle gives both its sides a
  * sighting of its region's garrison as the battle left it, the last battle for a region deciding;
- * a region taken in a battle between two other countries loses its sighting, and the regions the
- * player holds lose theirs. The recruits of the player and of every country at war,
- * which the AI plans from the state as the turn began, join their garrisons before the queues run,
- * so they defend but march from the next turn. Once the battles are over, every country adds to its
- * treasury the income `budget` gives for the regions it holds, less what `espionageBudget` gives
- * for its spies: the sum the player set aside for a border, or the one `aiEspionage` plans from the
- * state as the turn began. A treasury this leaves below 0 is cleared by the soldiers it cannot pay,
- * who desert to the people of their regions before the people grow. Then the spies report: each
- * border region of the player's whose holder paid less for a border gets a sighting of its garrison,
- * dated by the turn that begins. Last, from the state the turn ended in, the countries
- * `aiDeclarations` picks declare war, calm from the next turn, and then the wars `aiPeace` picks
- * end.
+ * a region taken in a battle loses the sightings of every other country, a country keeps none of a
+ * region it holds, and a country destroyed keeps none, save the player. The recruits of the player
+ * and of every country at war, which the AI plans from the state as the turn began, join their
+ * garrisons before the queues run, so they defend but march from the next turn. Once the battles
+ * are over, every country adds to its treasury the income `budget` gives for the regions it holds,
+ * less what `espionageBudget` gives for its spies: the sum the player set aside for a border, or
+ * the one `aiEspionage` plans from the state as the turn began. A treasury this leaves below 0 is
+ * cleared by the soldiers it cannot pay, who desert to the people of their regions before the
+ * people grow. Then the spies report: each country gets a sighting of the garrison of each of its
+ * border regions whose holder paid less for a border, dated by the turn that begins. Last, from the
+ * state the turn ended in, the countries `aiDeclarations` picks declare war, calm from the next
+ * turn, and then the wars `aiPeace` picks end.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const player = state.country;
@@ -162,14 +162,22 @@ export function endTurn(state: GameState, world: World): Turn {
     slice.items.forEach(run);
   }
 
-  const sightings = new Map<RegionId, Sighting>(Object.entries(state.intel));
+  const sightings = new Map<CountryId, Map<RegionId, Sighting>>(
+    Object.entries(state.intel).map(([country, seen]) => [country, new Map(Object.entries(seen))]),
+  );
+  const seenBy = (country: CountryId): Map<RegionId, Sighting> => {
+    const seen = sightings.get(country) ?? new Map<RegionId, Sighting>();
+    sightings.set(country, seen);
+    return seen;
+  };
   for (const { region, attacker, defender, attackersLeft, defendersLeft, captured } of battles) {
-    if (attacker === player || defender === player) {
-      sightings.set(region, { turn: state.turn, soldiers: attackersLeft + defendersLeft });
-    } else if (captured) {
-      sightings.delete(region);
+    // The garrison a captured region held was another country's, so only its battle tells of it.
+    if (captured) for (const seen of sightings.values()) seen.delete(region);
+    for (const side of [attacker, defender]) {
+      seenBy(side).set(region, { turn: state.turn, soldiers: attackersLeft + defendersLeft });
     }
   }
+
   const holders = new Set(Object.values(ownership));
   const destroyed = [...new Set(Object.values(state.ownership))]
     .filter((country) => country !== player && !holders.has(country))
@@ -191,11 +199,21 @@ export function endTurn(state: GameState, world: World): Turn {
     const regions = [...world.regions.keys()].filter((region) => ownership[region] === country);
     desert(regions, deserters, army, population);
   }
-  for (const region of spiedRegions({ countries, ownership }, world, player)) {
-    sightings.set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
+  for (const country of holders) {
+    for (const region of spiedRegions({ countries, ownership }, world, country)) {
+      seenBy(country).set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
+    }
   }
+  // A country keeps no sighting of a region it holds, and a country destroyed keeps none at all;
+  // the player's outlast their fall, as their wars do.
   const intel = Object.fromEntries(
-    [...sightings].filter(([region]) => ownership[region] !== player),
+    [...sightings]
+      .filter(([country]) => country === player || holders.has(country))
+      .map(([country, seen]): [CountryId, Record<RegionId, Sighting>] => [
+        country,
+        Object.fromEntries([...seen].filter(([region]) => ownership[region] !== country)),
+      ])
+      .filter(([, seen]) => Object.keys(seen).length > 0),
   );
 
   const ended: GameState = {

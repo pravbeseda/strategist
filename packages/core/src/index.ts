@@ -1,6 +1,12 @@
 export { aiDeclarations, aiEspionage, aiOrders, aiPeace, aiRecruits } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
-export { borderRegions, espionageBudget, outspies, setEspionage } from './espionage.ts';
+export {
+  assumedGarrison,
+  borderRegions,
+  espionageBudget,
+  outspies,
+  setEspionage,
+} from './espionage.ts';
 export type { EspionageBudget } from './espionage.ts';
 export {
   AI_PEACE_CHANCE,

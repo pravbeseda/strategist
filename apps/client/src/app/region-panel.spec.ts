@@ -176,7 +176,7 @@ describe('RegionPanel', () => {
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
       turn: 2,
-      intel: { bavaria: { turn: 1, soldiers: 6_300 } },
+      intel: { FRA: { bavaria: { turn: 1, soldiers: 6_300 } } },
     });
     await loadTestWorld();
     const fixture = TestBed.createComponent(RegionPanel);

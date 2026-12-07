@@ -198,6 +198,43 @@ describe('describeTurn', () => {
       ]);
     });
 
+    it('tells what an attacker took a garrison for when it knew it wrong', () => {
+      // Germany saw 1,000 in Lorraine at turn 2; its 3,000 are still there. It never saw Alsace,
+      // whose 1,900,000 people stand for 7,600 soldiers, and knows Basel's 24,000 as they are.
+      const blind: GameState = {
+        ...idle,
+        intel: {
+          DEU: { lorraine: { turn: 2, soldiers: 1_000 }, basel: { turn: 10, soldiers: 24_000 } },
+        },
+      };
+      const battle = {
+        attacker: 'DEU',
+        attackers: 4_000,
+        attackersLeft: 0,
+        captured: false,
+      };
+      const turn = quiet({
+        battles: [
+          {
+            ...battle,
+            region: 'lorraine',
+            defender: 'FRA',
+            defenders: 3_000,
+            defendersLeft: 1_000,
+          },
+          { ...battle, region: 'alsace', defender: 'FRA', defenders: 10_000, defendersLeft: 8_000 },
+          { ...battle, region: 'basel', defender: 'CHE', defenders: 24_000, defendersLeft: 22_000 },
+        ],
+      });
+
+      expect(describeTurn(world, blind, { played: blind, turn }).slice(1, 5)).toEqual([
+        'Battles, in the order fought:',
+        '- Lorraine: DEU 4,000 against FRA 3,000 (expected 1,000), held; 1,000 left',
+        '- Alsace: DEU 4,000 against FRA 10,000 (expected 7,600), held; 8,000 left',
+        '- Basel: DEU 4,000 against CHE 24,000, held; 22,000 left',
+      ]);
+    });
+
     it('tells the rolls for peace, and the wars ended', () => {
       const turn = quiet({
         peace: [['CHE', 'DEU']],

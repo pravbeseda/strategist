@@ -6,7 +6,7 @@ import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -21,7 +21,7 @@ export interface SavedGame {
   readonly army: Readonly<Record<RegionId, number>>;
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
-  readonly intel: Readonly<Record<RegionId, Sighting>>;
+  readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
 }
 
 export function toSave(state: GameState): SavedGame {
@@ -45,9 +45,9 @@ export function toSave(state: GameState): SavedGame {
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
  * a set of countries or regions other than the world's, wars not of two different countries of the
  * world or calm since a turn no war could, orders or recruitment its ownership, people or treasury
- * forbid, spies paid before a turn has ended, sightings of the player's own regions, of a turn not
- * yet played or of this turn where the player's spies see nothing, or values no game can have or
- * keep. Saves come from outside the code.
+ * forbid, spies paid before a turn has ended, a country's sightings of its own regions, of a turn
+ * not yet played or of this turn where its spies see nothing, or values no game can have or keep.
+ * Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -76,7 +76,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!countries || !ownership || !population || !army) return undefined;
   const orders = readOrders(world, { country, ownership, army }, saved['orders']);
   const recruits = readRecruits({ country, countries, ownership, population }, saved['recruits']);
-  const intel = readIntel(world, { turn, country, countries, ownership, army }, saved['intel']);
+  const intel = readIntel(world, { turn, countries, ownership, army }, saved['intel']);
   if (!orders || !recruits || !intel) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
@@ -207,31 +207,36 @@ function readRecruits(
 }
 
 /**
- * Sightings of regions of the world the player does not hold, each of a whole number of soldiers,
- * from a turn before the game's, or from the game's own for a region the player's spies see, with
- * its garrison.
+ * The sightings of countries of the world, each of a region its country does not hold and of a
+ * whole number of soldiers, from a turn before the game's, or from the game's own for a region the
+ * country's spies see, with its garrison.
  */
 function readIntel(
   world: World,
-  state: Pick<GameState, 'turn' | 'country' | 'countries' | 'ownership' | 'army'>,
+  state: Pick<GameState, 'turn' | 'countries' | 'ownership' | 'army'>,
   value: unknown,
-): Record<RegionId, Sighting> | undefined {
+): Record<CountryId, Record<RegionId, Sighting>> | undefined {
   if (!isRecord(value)) return undefined;
-  const spied = new Set(spiedRegions(state, world, state.country));
-  const intel: Record<RegionId, Sighting> = {};
-  for (const [region, sighting] of Object.entries(value)) {
-    if (!isRecord(sighting)) return undefined;
-    const { turn, soldiers } = sighting;
-    const fits =
-      world.regions.has(region) &&
-      state.ownership[region] !== state.country &&
-      isCount(turn) &&
-      turn >= 1 &&
-      isCount(soldiers) &&
-      (turn < state.turn ||
-        (turn === state.turn && spied.has(region) && soldiers === state.army[region]));
-    if (!fits) return undefined;
-    intel[region] = { turn, soldiers };
+  const intel: Record<CountryId, Record<RegionId, Sighting>> = {};
+  for (const [country, sightings] of Object.entries(value)) {
+    if (!world.countries.has(country) || !isRecord(sightings)) return undefined;
+    const spied = new Set(spiedRegions(state, world, country));
+    const seen: Record<RegionId, Sighting> = {};
+    for (const [region, sighting] of Object.entries(sightings)) {
+      if (!isRecord(sighting)) return undefined;
+      const { turn, soldiers } = sighting;
+      const fits =
+        world.regions.has(region) &&
+        state.ownership[region] !== country &&
+        isCount(turn) &&
+        turn >= 1 &&
+        isCount(soldiers) &&
+        (turn < state.turn ||
+          (turn === state.turn && spied.has(region) && soldiers === state.army[region]));
+      if (!fits) return undefined;
+      seen[region] = { turn, soldiers };
+    }
+    intel[country] = seen;
   }
   return intel;
 }

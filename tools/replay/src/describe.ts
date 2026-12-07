@@ -1,6 +1,7 @@
 import {
   AI_PEACE_CHANCE,
   AI_WAR_CHANCE,
+  assumedGarrison,
   borderRegions,
   countriesAtWar,
   countryTotals,
@@ -33,8 +34,8 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 }
 
 /**
- * A turn played again, for reading: the player's input, the battles in the order fought, the war
- * rolls of every pair, the declarations, the peace rolls of every war between two other countries,
+ * A turn played again, for reading: the player's input, the battles in the order fought, each with
+ * the garrison another country expected where it knew it wrong, the war rolls of every pair, the declarations, the peace rolls of every war between two other countries,
  * the wars they ended, the countries destroyed and the deserters, then where the player and every
  * country at war stand after it, and with whom, and the neighbours whose border garrisons the
  * player's spies see through the turn that begins, and those whose spies see the player's. `before`
@@ -69,9 +70,13 @@ export function describeTurn(
   for (const battle of turn.battles) {
     const { attacker, defender, attackers, defenders, captured } = battle;
     const left = battle.attackersLeft + battle.defendersLeft;
+    // The garrison the AI planned its attack against, where it was not the one that stood there.
+    const expected = assumedGarrison(played, attacker, battle.region);
+    const blind = attacker !== played.country && expected !== played.army[battle.region];
     lines.push(
       `- ${region(battle.region)}: ${attacker} ${count(attackers)} against ${defender} ` +
-        `${count(defenders)}, ${captured ? 'captured' : 'held'}; ${count(left)} left`,
+        `${count(defenders)}${blind ? ` (expected ${count(expected)})` : ''}, ` +
+        `${captured ? 'captured' : 'held'}; ${count(left)} left`,
     );
   }
   const declared = new Set(turn.declarations.map(declaration));
