@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import { AI_PEACE_CHANCE, AI_WAR_CHANCE, WAR_CHANCE } from '../src/game.ts';
-import { aiDeclarations, aiOrders, aiPeace, aiRecruits, giveOrder, newGame } from '../src/index.ts';
+import {
+  aiDeclarations,
+  aiEspionage,
+  aiOrders,
+  aiPeace,
+  aiRecruits,
+  giveOrder,
+  newGame,
+} from '../src/index.ts';
 import type { CountryId, GameState, RegionId, War } from '../src/index.ts';
 import { draw } from '../src/random.ts';
-import { depth, rhine } from './worlds.ts';
+import { depth, funds, rhine } from './worlds.ts';
 
 /** France on the Rhine at war with Germany, with `army` changed. */
 function atWar(army: Readonly<Record<RegionId, number>> = {}): GameState {
@@ -129,7 +137,7 @@ describe('aiRecruits', () => {
   /** France on the Rhine at war with Germany, which holds `treasury` coins. */
   const funded = (treasury: number): GameState => {
     const state = atWar();
-    return { ...state, countries: { ...state.countries, DEU: { treasury } } };
+    return { ...state, countries: { ...state.countries, DEU: funds(treasury) } };
   };
 
   it('spends the treasury on recruits in the regions next to the player, in proportion to their people', () => {
@@ -162,12 +170,112 @@ describe('aiRecruits', () => {
     const swiss: GameState = {
       ...state,
       wars: [{ sides: ['CHE', 'FRA'], calmSince: 1 }],
-      countries: { ...state.countries, CHE: { treasury: 1e9 } },
+      countries: { ...state.countries, CHE: funds(1e9) },
     };
     const cutOff = { ...swiss, ownership: { ...swiss.ownership, alsace: 'DEU' } };
 
     expect(aiRecruits(swiss, rhine, 'CHE')).toEqual({ basel: 2_000 });
     expect(aiRecruits(cutOff, rhine, 'CHE')).toEqual({});
+  });
+});
+
+describe('aiEspionage', () => {
+  /**
+   * France on the Rhine with Germany's sum for a border at `sum`, already paid, and what France and
+   * Switzerland paid for one; Germany's 3,420,000 coins of income are spread over three borders.
+   */
+  const spying = (
+    sum: number,
+    paid: { FRA: number; CHE: number },
+    wars: readonly War[] = [],
+    treasury = 3_420_000,
+  ): GameState => {
+    const start = newGame(rhine, 'FRA', 7);
+    return {
+      ...start,
+      wars,
+      countries: {
+        FRA: { treasury: 0, espionage: paid.FRA, espionagePaid: paid.FRA },
+        DEU: { treasury, espionage: sum, espionagePaid: sum },
+        CHE: { treasury: 0, espionage: paid.CHE, espionagePaid: paid.CHE },
+      },
+    };
+  };
+  const withSwitzerland: readonly War[] = [{ sides: ['CHE', 'DEU'], calmSince: 1 }];
+
+  it('starts from AI_ESPIONAGE_START of its income spread over its borders', () => {
+    expect(aiEspionage(newGame(rhine, 'FRA', 7), rhine, 'DEU')).toBe(11_400);
+  });
+
+  it('raises its sum by AI_ESPIONAGE_STEP while a neighbour pays as much or more', () => {
+    expect(aiEspionage(spying(20_000, { FRA: 30_000, CHE: 0 }), rhine, 'DEU')).toBe(25_000);
+    expect(aiEspionage(spying(20_000, { FRA: 0, CHE: 20_000 }), rhine, 'DEU')).toBe(25_000);
+  });
+
+  it('rounds a raised sum up, so that a single coin grows', () => {
+    expect(aiEspionage(spying(1, { FRA: 5, CHE: 0 }), rhine, 'DEU')).toBe(2);
+  });
+
+  it('keeps its sum while it sees every neighbour at peace', () => {
+    expect(aiEspionage(spying(20_000, { FRA: 10_000, CHE: 0 }), rhine, 'DEU')).toBe(20_000);
+  });
+
+  it('stays within AI_ESPIONAGE_PEACE of its income with no enemy next to it', () => {
+    expect(aiEspionage(spying(50_000, { FRA: 90_000, CHE: 0 }), rhine, 'DEU')).toBe(57_000);
+    expect(aiEspionage(spying(200_000, { FRA: 0, CHE: 0 }), rhine, 'DEU')).toBe(57_000);
+  });
+
+  it('needs to see only its enemies next to it once it has one', () => {
+    const state = spying(20_000, { FRA: 30_000, CHE: 0 }, withSwitzerland, 1e9);
+
+    expect(aiEspionage(state, rhine, 'DEU')).toBe(20_000);
+  });
+
+  it('lowers its sum by the step while it sees its enemies and cannot pay the recruits of its front', () => {
+    // Baden, the front against Switzerland, may recruit 28,000; the treasury pays for 3,420.
+    const state = spying(20_000, { FRA: 30_000, CHE: 0 }, withSwitzerland);
+
+    expect(aiEspionage(state, rhine, 'DEU')).toBe(15_000);
+  });
+
+  it('raises its sum against an enemy it does not see, up to AI_ESPIONAGE_WAR of its income', () => {
+    expect(
+      aiEspionage(spying(20_000, { FRA: 0, CHE: 20_000 }, withSwitzerland), rhine, 'DEU'),
+    ).toBe(25_000);
+    expect(
+      aiEspionage(spying(200_000, { FRA: 0, CHE: 300_000 }, withSwitzerland), rhine, 'DEU'),
+    ).toBe(228_000);
+  });
+
+  it('counts an enemy away from its borders as peace', () => {
+    // Switzerland borders Alsace and Baden; at war with a France that lost Alsace, it has no front.
+    const state = spying(0, { FRA: 0, CHE: 0 }, [{ sides: ['CHE', 'FRA'], calmSince: 1 }]);
+    const cutOff = { ...state, ownership: { ...state.ownership, alsace: 'DEU', basel: 'CHE' } };
+    const armed = { ...cutOff, army: { ...cutOff.army, basel: 0 } };
+
+    // Basel's 200,000 coins of income over two borders, Alsace and Baden.
+    expect(aiEspionage(armed, rhine, 'CHE')).toBe(1_000);
+    expect(
+      aiEspionage(
+        {
+          ...armed,
+          countries: {
+            ...armed.countries,
+            CHE: { treasury: 0, espionage: 9_000, espionagePaid: 0 },
+          },
+        },
+        rhine,
+        'CHE',
+      ),
+    ).toBe(5_000);
+  });
+
+  it('sets nothing aside without an income or without borders', () => {
+    const start = newGame(rhine, 'FRA', 7);
+    const conquered = { ...start, ownership: { ...start.ownership, basel: 'DEU' } };
+
+    expect(aiEspionage(start, rhine, 'CHE')).toBe(0);
+    expect(aiEspionage(conquered, rhine, 'CHE')).toBe(0);
   });
 });
 

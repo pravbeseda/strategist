@@ -1,9 +1,11 @@
 import {
   AI_PEACE_CHANCE,
   AI_WAR_CHANCE,
+  borderRegions,
   countriesAtWar,
   countryTotals,
   enemies,
+  outspies,
   WAR_CHANCE,
 } from '@strategist/core';
 import type {
@@ -34,8 +36,9 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * A turn played again, for reading: the player's input, the battles in the order fought, the war
  * rolls of every pair, the declarations, the peace rolls of every war between two other countries,
  * the wars they ended, the countries destroyed and the deserters, then where the player and every
- * country at war stand after it, and with whom. `before` is the state the turn began in. A part the
- * turn did not have is left out.
+ * country at war stand after it, and with whom, and the neighbours whose border garrisons the
+ * player's spies see through the turn that begins, and those whose spies see the player's. `before`
+ * is the state the turn began in. A part the turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -60,6 +63,8 @@ export function describeTurn(
     'Recruits',
     Object.entries(played.recruits).map(([id, size]) => `${region(id)} ${count(size)}`),
   );
+  const espionage = played.countries[played.country]?.espionage ?? 0;
+  if (espionage > 0) lines.push(`Espionage: ${count(espionage)} a border`);
   if (turn.battles.length > 0) lines.push('Battles, in the order fought:');
   for (const battle of turn.battles) {
     const { attacker, defender, attackers, defenders, captured } = battle;
@@ -96,14 +101,28 @@ export function describeTurn(
   for (const country of [state.country, ...others]) {
     const regions = Object.values(state.ownership).filter((owner) => owner === country).length;
     const { army } = countryTotals(state, country);
-    const treasury = state.countries[country]?.treasury ?? 0;
+    const { treasury = 0, espionagePaid = 0 } = state.countries[country] ?? {};
     const foes = enemies(state, country);
     lines.push(
       `- ${country}: ${String(regions)} ${regions === 1 ? 'region' : 'regions'}, ` +
         `${count(army)} soldiers, ${count(treasury)} coins` +
+        (espionagePaid > 0 ? `, spies ${count(espionagePaid)} a border` : '') +
         (foes.length > 0 ? `, at war with ${foes.join(', ')}` : ''),
     );
   }
+  const neighbours = [
+    ...new Set(
+      borderRegions(state, world, state.country).flatMap((id) => state.ownership[id] ?? []),
+    ),
+  ].sort();
+  add(
+    'Sees',
+    neighbours.filter((country) => outspies(state, state.country, country)),
+  );
+  add(
+    'Seen by',
+    neighbours.filter((country) => outspies(state, country, state.country)),
+  );
   return lines;
 }
 

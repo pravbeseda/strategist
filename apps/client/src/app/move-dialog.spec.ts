@@ -76,6 +76,20 @@ describe('MoveDialog', () => {
     expect(defenders()).toBe(`Defenders: ${new Intl.NumberFormat('en').format(52_400)} (turn 1)`);
   });
 
+  it("shows the defenders the player's spies see this turn, without a turn", async () => {
+    // France pays a million coins for its border, and Germany starts at 62,880.
+    const { defenders } = await render(
+      () => {
+        const game = TestBed.inject(GameStore);
+        game.setEspionage(1_000_000);
+        game.endTurn();
+      },
+      { from: 'normandy', to: 'bavaria' },
+    );
+
+    expect(defenders()).toBe(`Defenders: ${new Intl.NumberFormat('en').format(52_400)}`);
+  });
+
   it('sends the size set on the slider', async () => {
     const { fixture, button, dialog, slider } = await render();
     const input = slider();

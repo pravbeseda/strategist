@@ -1,5 +1,6 @@
-import { aiDeclarations, aiOrders, aiPeace, aiRecruits } from './ai.ts';
+import { aiDeclarations, aiEspionage, aiOrders, aiPeace, aiRecruits } from './ai.ts';
 import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
+import { espionageBudget, spiedRegions } from './espionage.ts';
 import {
   budget,
   countriesAtWar,
@@ -82,10 +83,14 @@ interface CountryOrder extends Order {
  * player holds lose theirs. The recruits of the player and of every country at war,
  * which the AI plans from the state as the turn began, join their garrisons before the queues run,
  * so they defend but march from the next turn. Once the battles are over, every country adds to its
- * treasury the income `budget` gives for the regions it holds. A treasury this leaves below 0 is
- * cleared by the soldiers it cannot pay, who desert to the people of their regions before the
- * people grow. Last, from the state the turn ended in, the countries `aiDeclarations` picks declare
- * war, calm from the next turn, and then the wars `aiPeace` picks end.
+ * treasury the income `budget` gives for the regions it holds, less what `espionageBudget` gives
+ * for its spies: the sum the player set aside for a border, or the one `aiEspionage` plans from the
+ * state as the turn began. A treasury this leaves below 0 is cleared by the soldiers it cannot pay,
+ * who desert to the people of their regions before the people grow. Then the spies report: each
+ * border region of the player's whose holder paid less for a border gets a sighting of its garrison,
+ * dated by the turn that begins. Last, from the state the turn ended in, the countries
+ * `aiDeclarations` picks declare war, calm from the next turn, and then the wars `aiPeace` picks
+ * end.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const player = state.country;
@@ -165,10 +170,6 @@ export function endTurn(state: GameState, world: World): Turn {
       sightings.delete(region);
     }
   }
-  const intel = Object.fromEntries(
-    [...sightings].filter(([region]) => ownership[region] !== player),
-  );
-
   const holders = new Set(Object.values(ownership));
   const destroyed = [...new Set(Object.values(state.ownership))]
     .filter((country) => country !== player && !holders.has(country))
@@ -178,8 +179,11 @@ export function endTurn(state: GameState, world: World): Turn {
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
   for (const [country, values] of Object.entries(recruited.countries)) {
-    const treasury = values.treasury + budget(afterBattles, country).income;
-    countries[country] = { ...values, treasury: Math.max(0, treasury) };
+    const espionage = country === player ? values.espionage : aiEspionage(state, world, country);
+    const spies = espionageBudget(afterBattles, world, country, espionage);
+    // The spies are paid from an income above 0 alone, so they leave no treasury in debt.
+    const treasury = values.treasury + budget(afterBattles, country).income - spies.total;
+    countries[country] = { treasury: Math.max(0, treasury), espionage, espionagePaid: spies.sum };
     if (treasury < 0) unpaid.push([country, Math.ceil(-treasury / SOLDIER_UPKEEP)]);
   }
   const population = { ...recruited.population };
@@ -187,6 +191,12 @@ export function endTurn(state: GameState, world: World): Turn {
     const regions = [...world.regions.keys()].filter((region) => ownership[region] === country);
     desert(regions, deserters, army, population);
   }
+  for (const region of spiedRegions({ countries, ownership }, world, player)) {
+    sightings.set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
+  }
+  const intel = Object.fromEntries(
+    [...sightings].filter(([region]) => ownership[region] !== player),
+  );
 
   const ended: GameState = {
     ...state,

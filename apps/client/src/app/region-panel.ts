@@ -277,7 +277,10 @@ export class RegionPanel {
   });
 }
 
-/** The panel's line for a garrison: the player's own, a sighting with its turn, or unknown. */
+/**
+ * The panel's line for a garrison: the player's own or one their spies see, a sighting with its
+ * turn, or unknown.
+ */
 function armyLine(
   known: ReturnType<typeof knownGarrison>,
   grouped: (count: number) => string | undefined,

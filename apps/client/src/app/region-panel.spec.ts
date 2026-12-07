@@ -147,6 +147,27 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.army')?.textContent).toBe('Гарнизон: неизвестно');
   });
 
+  it("shows the army of a foreign region the player's spies see this turn as it stands", async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const game = TestBed.inject(GameStore);
+    // France pays a million coins for its border, and Germany starts at 62,880.
+    game.setEspionage(1_000_000);
+    game.endTurn();
+
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 52_400)}`);
+
+    // Outbid from the next turn, France keeps what its spies saw, dated.
+    game.setEspionage(0);
+    game.endTurn();
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe(
+      `Army: ${grouped('en', 52_400)} (turn 2)`,
+    );
+  });
+
   it('shows the sighting of a foreign region with the turn it dates from', async () => {
     TestBed.configureTestingModule({
       imports: [RegionPanel, TEST_TRANSLOCO],

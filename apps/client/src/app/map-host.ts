@@ -112,9 +112,9 @@ export class MapHost {
     { equal: sameRelations },
   );
   /**
-   * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, and each
-   * foreign one as last sighted, behind a tilde; none before a game. The panel shows the exact
-   * number.
+   * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, each
+   * foreign one their spies see, and each other foreign one as last sighted, behind a tilde; none
+   * before a game. The panel shows the exact number.
    */
   private readonly markers = computed(() => {
     const state = this.game.state();
@@ -125,7 +125,10 @@ export class MapHost {
       const known = knownGarrison(state, region);
       if (!known) continue;
       if (known.turn !== undefined) markers.set(region, `~${format.format(known.soldiers)}`);
-      else if (known.soldiers > 0) markers.set(region, format.format(known.soldiers));
+      // An empty foreign region keeps its plate, since no plate reads as unknown.
+      else if (known.soldiers > 0 || state.ownership[region] !== state.country) {
+        markers.set(region, format.format(known.soldiers));
+      }
     }
     return markers;
   });

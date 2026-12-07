@@ -20,16 +20,16 @@ import {
   turnsToPeace,
 } from '../src/index.ts';
 import type { GameState, Order, RegionId } from '../src/index.ts';
-import { france as world, rhine } from './worlds.ts';
+import { france as world, funds, rhine } from './worlds.ts';
 
 describe('newGame', () => {
-  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no sightings, every treasury holding a turn's income", () => {
+  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no sightings, every treasury holding a turn's income, no spy paid", () => {
     expect(newGame(world, 'DEU', 7)).toEqual({
       turn: 1,
       country: 'DEU',
       wars: [],
       seed: 7,
-      countries: { FRA: { treasury: 8_490_000 }, DEU: { treasury: 12_576_000 } },
+      countries: { FRA: funds(8_490_000), DEU: funds(12_576_000) },
       ownership: {
         brittany: 'FRA',
         normandy: 'FRA',
@@ -55,7 +55,7 @@ describe('newGame', () => {
 describe('newGame treasuries', () => {
   it('start at 0 for a country whose army costs more than its people pay', () => {
     // Basel's 200,000 people pay 200,000 coins for 24,000 soldiers who cost 240,000.
-    expect(newGame(rhine, 'FRA', 7).countries.CHE).toEqual({ treasury: 0 });
+    expect(newGame(rhine, 'FRA', 7).countries.CHE).toEqual(funds(0));
   });
 });
 

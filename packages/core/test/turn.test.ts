@@ -17,7 +17,7 @@ import {
   withRecruits,
 } from '../src/index.ts';
 import type { Battle, CountryId, GameState, RegionId, Turn, War } from '../src/index.ts';
-import { france as world, rhine } from './worlds.ts';
+import { france as world, funds, rhine } from './worlds.ts';
 
 /** The state a turn of the France world ends in. */
 const play = (state: GameState): GameState => endTurn(state, world).state;
@@ -172,19 +172,21 @@ describe('battles in endTurn', () => {
 
 describe('income in endTurn', () => {
   const start = newGame(world, 'FRA', 7);
-  const broke = { FRA: { treasury: 0 }, DEU: { treasury: 0 } };
+  const broke = { FRA: funds(0), DEU: funds(0) };
 
-  it("adds every country's income to its treasury, the countries at peace too", () => {
+  it("adds every country's income to its treasury, less its spies', the countries at peace too", () => {
     const peace = guarded();
     const next = play(peace);
+    // Germany's spies start at 1 % of its income, 62,880 coins for each of its two borders, and
+    // see France, which pays none.
+    const spies = 2 * 62_880;
 
-    for (const country of ['FRA', 'DEU']) {
-      expect(next.countries[country]?.treasury).toBe(
-        (peace.countries[country]?.treasury ?? 0) + budget(peace, country).income,
-      );
-    }
+    expect(next.countries.FRA?.treasury).toBe(
+      (peace.countries.FRA?.treasury ?? 0) + budget(peace, 'FRA').income,
+    );
+    expect(next.countries.DEU?.treasury).toBe(2 * budget(peace, 'DEU').income - spies);
     expect(play(next).countries.DEU?.treasury).toBe(
-      2 * budget(peace, 'DEU').income + budget(next, 'DEU').income,
+      2 * budget(peace, 'DEU').income + budget(next, 'DEU').income - 2 * spies,
     );
   });
 
@@ -194,16 +196,14 @@ describe('income in endTurn', () => {
     const next = play(giveOrder(armed, world, { from: 'normandy', to: 'bavaria', size: 110_000 }));
 
     // Bavaria's 13,100,000 people pay France, and the 110,000 who took it cost the 5,200 left.
-    expect(next.countries).toEqual({
-      FRA: { treasury: 8_940_000 + 13_100_000 - (45_000 + 5_200) * 10 },
-      DEU: { treasury: 0 },
-    });
+    expect(next.countries.FRA).toEqual(funds(8_940_000 + 13_100_000 - (45_000 + 5_200) * 10));
+    expect(next.countries.DEU).toMatchObject({ treasury: 0, espionagePaid: 0 });
   });
 });
 
 describe('desertion in endTurn', () => {
   const start = newGame(world, 'FRA', 7);
-  const broke = { FRA: { treasury: 0 }, DEU: { treasury: 0 } };
+  const broke = { FRA: funds(0), DEU: funds(0) };
   // France's 8,940,000 coins of taxes against 10,450,000 of upkeep: 151,000 soldiers go unpaid.
   const armed = { ...start, countries: broke, army: { ...start.army, normandy: 1_000_000 } };
 
@@ -211,7 +211,8 @@ describe('desertion in endTurn', () => {
     const turn = endTurn(armed, world);
 
     expect(turn.deserters).toBe(151_000);
-    expect(turn.state.countries).toEqual({ FRA: { treasury: 0 }, DEU: { treasury: 12_576_000 } });
+    expect(turn.state.countries.FRA).toEqual(funds(0));
+    expect(turn.state.countries.DEU?.treasury).toBe(12_576_000 - 2 * 62_880);
     expect(turn.state.army).toEqual({
       brittany: 13_600 - 1_965,
       normandy: 1_000_000 - 144_498,
@@ -234,12 +235,12 @@ describe('desertion in endTurn', () => {
   });
 
   it('pays the whole debt with deserters when the treasury had some coins left', () => {
-    const saved = { ...armed, countries: { ...broke, FRA: { treasury: 10_005 } } };
+    const saved = { ...armed, countries: { ...broke, FRA: funds(10_005) } };
 
     const turn = endTurn(saved, world);
 
     expect(turn.deserters).toBe(150_000);
-    expect(turn.state.countries.FRA).toEqual({ treasury: 0 });
+    expect(turn.state.countries.FRA).toEqual(funds(0));
   });
 
   it("lets every country in debt lose its own soldiers, and counts the player's only", () => {
@@ -249,7 +250,7 @@ describe('desertion in endTurn', () => {
 
     expect(turn.deserters).toBe(0);
     expect(turn.state.army.bavaria).toBe(2_000_000 - 690_000);
-    expect(turn.state.countries.DEU).toEqual({ treasury: 0 });
+    expect(turn.state.countries.DEU).toEqual(funds(0));
   });
 
   it('sends no one home from a treasury that pays its army', () => {
@@ -259,7 +260,7 @@ describe('desertion in endTurn', () => {
 
 describe('recruitment in endTurn', () => {
   const start = newGame(world, 'FRA', 7);
-  const rich = { ...start, countries: { ...start.countries, FRA: { treasury: 40_000_000 } } };
+  const rich = { ...start, countries: { ...start.countries, FRA: funds(40_000_000) } };
 
   it('moves the recruits from the people into the garrison, pays for them and clears the order', () => {
     const next = play(setRecruitment(rich, 'brittany', 30_000));
@@ -363,7 +364,7 @@ describe('war in endTurn', () => {
     // Baden's 25,000 planned against twice Alsace's 10,000 meet the 6,000 recruits who join it
     // first; Lorraine's 20,000 take twice Saarland's 8,000 and its 900 recruits.
     const funded = onTheRhine({ lorraine: 20_000, baden: 50_000 }, ['DEU']);
-    const rich = { ...funded, countries: { ...funded.countries, FRA: { treasury: 6_000_000 } } };
+    const rich = { ...funded, countries: { ...funded.countries, FRA: funds(6_000_000) } };
     const ordered = order(setRecruitment(rich, 'alsace', 6_000), 'lorraine', 'saarland', 20_000);
 
     const turn = endTurn(ordered, rhine);
@@ -396,7 +397,8 @@ describe('war in endTurn', () => {
 
     expect(turn.battles).toEqual([]);
     expect([turn.state.army.saarland, turn.state.army.baden]).toEqual([8_900, 32_520]);
-    expect(turn.state.countries.DEU?.treasury).toBe(budget(recruited, 'DEU').income);
+    // Its spies start at 1 % of the income the turn began with: 11,400 coins for each border.
+    expect(turn.state.countries.DEU?.treasury).toBe(budget(recruited, 'DEU').income - 3 * 11_400);
     expect(turn.state.recruits).toEqual({});
   });
 
@@ -571,7 +573,7 @@ describe('sightings in endTurn', () => {
   it('gives none to a region the player holds or takes', () => {
     // Baden's 25,000 fall at Alsace and the 6,000 recruits who join it; Lorraine takes Saarland.
     const funded = onTheRhine({ lorraine: 20_000, baden: 50_000 }, ['DEU']);
-    const rich = { ...funded, countries: { ...funded.countries, FRA: { treasury: 6_000_000 } } };
+    const rich = { ...funded, countries: { ...funded.countries, FRA: funds(6_000_000) } };
     const ordered = order(setRecruitment(rich, 'alsace', 6_000), 'lorraine', 'saarland', 20_000);
 
     const turn = endTurn(ordered, rhine);
@@ -795,7 +797,7 @@ describe('wars between countries in endTurn', () => {
   };
   const funded = (state: GameState, country: CountryId, treasury: number): GameState => ({
     ...state,
-    countries: { ...state.countries, [country]: { treasury } },
+    countries: { ...state.countries, [country]: funds(treasury) },
   });
   const war = (state: GameState, one: CountryId, other: CountryId): War | undefined =>
     state.wars.find(({ sides }) => sides.join() === sidesOf(one, other).join());

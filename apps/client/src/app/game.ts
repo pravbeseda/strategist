@@ -20,6 +20,7 @@ import {
   newGame,
   recordTurn,
   resumeRecord,
+  setEspionage,
   setRecruitment,
   startRecord,
   toSave,
@@ -169,6 +170,12 @@ export class GameStore {
   recruit(region: RegionId, size: number): void {
     const state = this.game();
     if (state) this.play(setRecruitment(state, region, size));
+  }
+
+  /** Sets aside `sum` whole coins each turn for the spies on each border. */
+  setEspionage(sum: number): void {
+    const state = this.game();
+    if (state) this.play(setEspionage(state, sum));
   }
 
   /** Makes peace with `country`, which `turnsToPeace` must give 0. */

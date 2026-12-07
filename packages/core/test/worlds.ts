@@ -1,4 +1,12 @@
 import { loadWorld } from '../src/index.ts';
+import type { CountryState } from '../src/index.ts';
+
+/** A country holding `treasury` coins that sets nothing aside for spies and has paid none. */
+export const funds = (treasury: number): CountryState => ({
+  treasury,
+  espionage: 0,
+  espionagePaid: 0,
+});
 
 /** France and Germany: Brittany and Normandy are neighbours, Corsica an island. */
 export const france = loadWorld(

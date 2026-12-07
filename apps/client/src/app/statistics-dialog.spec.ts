@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
+import { GameStore } from './game';
 import { Preferences } from './preferences';
 import { StatisticsDialog } from './statistics-dialog';
 import { playTestGame, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
@@ -26,11 +27,26 @@ async function render() {
     button.click();
     await fixture.whenStable();
   };
+  const pick = async (stat: string) => {
+    const select = element.querySelector('select');
+    if (!select) throw new Error('no indicator to pick');
+    select.value = stat;
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  };
   const rows = () =>
     [...element.querySelectorAll('tbody tr')].map((row) =>
       [...row.querySelectorAll('td')].map((cell) => cell.textContent.trim()),
     );
-  return { fixture, element, open, click, rows, dialog: () => element.querySelector('dialog') };
+  return {
+    fixture,
+    element,
+    open,
+    click,
+    pick,
+    rows,
+    dialog: () => element.querySelector('dialog'),
+  };
 }
 
 describe('StatisticsDialog', () => {
@@ -62,9 +78,15 @@ describe('StatisticsDialog', () => {
 
     await open();
 
-    expect(element.querySelector('[data-stat="treasury"]')?.getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    const select = element.querySelector('select');
+    expect(select?.getAttribute('aria-label')).toBe(en.statistics.indicator);
+    expect(select?.value).toBe('treasury');
+    expect([...(select?.options ?? [])].map((option) => option.textContent.trim())).toEqual([
+      en.country.treasury,
+      en.country.population,
+      en.country.army,
+      en.country.espionage,
+    ]);
     expect(rows()).toEqual([
       ['1', 'Germany'],
       ['2', 'France'],
@@ -83,10 +105,10 @@ describe('StatisticsDialog', () => {
   });
 
   it('ranks the countries by population, each with its people', async () => {
-    const { open, click, rows } = await render();
+    const { open, pick, rows } = await render();
 
     await open();
-    await click('[data-stat="population"]');
+    await pick('population');
 
     expect(rows()).toEqual([
       ['1', 'Germany', '13M'],
@@ -96,10 +118,10 @@ describe('StatisticsDialog', () => {
   });
 
   it('ranks the countries by army without the soldiers', async () => {
-    const { open, click, rows } = await render();
+    const { open, pick, rows } = await render();
 
     await open();
-    await click('[data-stat="army"]');
+    await pick('army');
 
     expect(rows()).toEqual([
       ['1', 'Germany'],
@@ -108,8 +130,26 @@ describe('StatisticsDialog', () => {
     ]);
   });
 
+  it('ranks the countries by what their spies were paid as the last turn ended, without the coins', async () => {
+    const { open, pick, rows } = await render();
+    const game = TestBed.inject(GameStore);
+    // France pays 200,000 coins for its one border; Germany starts at 62,880 for each of its two,
+    // Austria at 4,600 for its one.
+    game.setEspionage(200_000);
+    game.endTurn();
+
+    await open();
+    await pick('espionage');
+
+    expect(rows()).toEqual([
+      ['1', 'France'],
+      ['2', 'Germany'],
+      ['3', 'Austria'],
+    ]);
+  });
+
   it('names the columns for a screen reader, the values where the ranking gives them', async () => {
-    const { element, open, click } = await render();
+    const { element, open, pick } = await render();
     const headers = () =>
       [...element.querySelectorAll('thead th[scope="col"]')].map((header) =>
         header.textContent.trim(),
@@ -118,7 +158,7 @@ describe('StatisticsDialog', () => {
     await open();
     expect(headers()).toEqual([en.statistics.place, en.statistics.country]);
 
-    await click('[data-stat="population"]');
+    await pick('population');
     expect(headers()).toEqual([en.statistics.place, en.statistics.country, en.country.population]);
   });
 

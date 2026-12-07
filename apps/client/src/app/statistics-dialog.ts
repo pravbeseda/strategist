@@ -5,7 +5,6 @@ import type { RankedStat } from '@strategist/core';
 
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
-import { ICONS } from './icons';
 import { Preferences } from './preferences';
 import { WorldStore } from './world';
 
@@ -21,21 +20,17 @@ import { WorldStore } from './world';
     <dialog #dialog aria-labelledby="statistics-title" (close)="opened.set(false)">
       <h2 id="statistics-title">{{ 'statistics.title' | transloco }}</h2>
       @if (opened()) {
-        <div class="group" role="group" [attr.aria-label]="'statistics.indicator' | transloco">
-          @for (stat of stats; track stat.key) {
-            <button
-              type="button"
-              [attr.data-stat]="stat.key"
-              [attr.aria-pressed]="shown() === stat.key"
-              (click)="shown.set(stat.key)"
-            >
-              <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
-                <path [attr.d]="stat.icon" />
-              </svg>
-              {{ 'country.' + stat.key | transloco }}
-            </button>
+        <select
+          class="indicator"
+          [attr.aria-label]="'statistics.indicator' | transloco"
+          (change)="show($event)"
+        >
+          @for (stat of stats; track stat) {
+            <option [value]="stat" [selected]="shown() === stat">
+              {{ 'country.' + stat | transloco }}
+            </option>
           }
-        </div>
+        </select>
         <div class="list">
           <table [attr.aria-label]="'country.' + shown() | transloco">
             <thead>
@@ -80,7 +75,7 @@ import { WorldStore } from './world';
   `,
   styleUrl: './dialog.css',
   styles: `
-    /* As wide as the screen lets, whichever indicator is shown; the list scrolls under the switcher. */
+    /* As wide as the screen lets, whichever indicator is shown; the list scrolls under the select. */
     dialog[open] {
       display: flex;
       flex-direction: column;
@@ -90,26 +85,20 @@ import { WorldStore } from './world';
     dialog h2 {
       margin-bottom: 12px;
     }
-    .group {
+    .indicator {
       flex: none;
+      min-height: 40px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-weight: 600;
     }
-    /* The icon above the name, so that three indicators fit a 320 px screen. */
-    .group button {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      padding: 4px 2px;
-      font-size: 13px;
-    }
-    .group button + button {
-      border-left: 1px solid var(--border);
-    }
-    .icon {
-      width: 18px;
-      height: 18px;
-      fill: currentColor;
+    .indicator:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     .list {
       min-height: 0;
@@ -124,7 +113,7 @@ import { WorldStore } from './world';
     td {
       padding: 4px;
     }
-    /* The columns' names are read out, not shown: the switcher and the rows speak for them. */
+    /* The columns' names are read out, not shown: the select and the rows speak for them. */
     th {
       padding: 0;
     }
@@ -170,7 +159,7 @@ export class StatisticsDialog {
   private readonly preferences = inject(Preferences);
   protected readonly opened = signal(false);
   protected readonly shown = signal<RankedStat>('treasury');
-  protected readonly stats = RANKED_STATS.map((key) => ({ key, icon: ICONS[key].path }));
+  protected readonly stats = RANKED_STATS;
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly rows = computed(() => {
@@ -179,7 +168,7 @@ export class StatisticsDialog {
     if (!state || !loaded) return [];
     const language = this.preferences.language();
     const compact = new Intl.NumberFormat(language, { notation: 'compact' });
-    return ranking(state, this.shown()).map(({ country, value }, index) => ({
+    return ranking(state, loaded.world, this.shown()).map(({ country, value }, index) => ({
       country,
       place: index + 1,
       name: loaded.world.countries.get(country)?.names[language] ?? country,
@@ -188,8 +177,14 @@ export class StatisticsDialog {
     }));
   });
 
-  /** Whether the ranking shown gives values: the population does, the treasury and the army do not. */
+  /** Whether the ranking shown gives values: the population does, the others give places alone. */
   protected readonly valued = computed(() => this.rows().some((row) => row.value !== undefined));
+
+  protected show(event: Event): void {
+    const { value } = event.target as HTMLSelectElement;
+    const stat = RANKED_STATS.find((ranked) => ranked === value);
+    if (stat) this.shown.set(stat);
+  }
 
   open(): void {
     this.opened.set(true);

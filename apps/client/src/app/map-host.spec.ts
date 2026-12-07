@@ -207,6 +207,26 @@ describe('MapHost', () => {
     expect((await render(sighted(0))).markers()?.get('bavaria')).toBe('~0');
   });
 
+  it("marks a foreign region the player's spies see this turn without a tilde, an empty one too", async () => {
+    const start = newGame(world, 'FRA', 1);
+    /** France at turn 3, having paid its spies more than Germany, which holds `soldiers` in Bavaria. */
+    const spied = (soldiers: number) =>
+      toSave({
+        ...start,
+        turn: 3,
+        countries: {
+          FRA: { treasury: 0, espionage: 2, espionagePaid: 2 },
+          DEU: { treasury: 0, espionage: 1, espionagePaid: 1 },
+        },
+        army: { ...start.army, bavaria: soldiers },
+        intel: { bavaria: { turn: 3, soldiers } },
+      });
+
+    expect((await render(spied(6_300))).markers()?.get('bavaria')).toBe(compact('en', 6_300));
+    TestBed.resetTestingModule();
+    expect((await render(spied(0))).markers()?.get('bavaria')).toBe('0');
+  });
+
   it('chooses a country with a tap while choosing, and focuses the map on it', async () => {
     const { tap, focus, selection } = await render();
 

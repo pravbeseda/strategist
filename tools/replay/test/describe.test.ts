@@ -52,8 +52,10 @@ describe('describePart', () => {
 });
 
 describe('describeTurn', () => {
+  const unspied = { espionage: 0, espionagePaid: 0 };
   const played: GameState = {
     ...before,
+    countries: { ...before.countries, FRA: { treasury: 4_070_000, ...unspied, espionage: 50_000 } },
     wars: [{ sides: ['CHE', 'FRA'], calmSince: 3 }],
     orders: [{ from: 'alsace', to: 'basel', size: 8_000 }],
     recruits: { lorraine: 500 },
@@ -67,9 +69,9 @@ describe('describeTurn', () => {
         { sides: ['DEU', 'FRA'], calmSince: 11 },
       ],
       countries: {
-        FRA: { treasury: 5_000.4 },
-        DEU: { treasury: 70 },
-        CHE: { treasury: 300 },
+        FRA: { treasury: 5_000.4, espionage: 50_000, espionagePaid: 50_000 },
+        DEU: { treasury: 70, espionage: 70_000, espionagePaid: 70_000 },
+        CHE: { treasury: 300, ...unspied },
       },
       army: { alsace: 2_000, lorraine: 3_500, saarland: 8_000, basel: 18_000 },
       orders: [],
@@ -104,15 +106,18 @@ describe('describeTurn', () => {
       'Peace: DEU',
       'Orders: Alsace → Basel 8,000',
       'Recruits: Lorraine 500',
+      'Espionage: 50,000 a border',
       'Battles, in the order fought:',
       '- Basel: FRA 8,000 against CHE 24,000, held; 18,000 left',
       'War rolls, declaring below 0.2 on the player and 0.05 on another country: CHE on DEU 0.500; DEU on FRA 0.130 declares',
       'Declarations: DEU on FRA',
       'Deserters: 1,200',
       'Standing:',
-      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins, at war with CHE, DEU',
+      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins, spies 50,000 a border, at war with CHE, DEU',
       '- CHE: 1 region, 18,000 soldiers, 300 coins, at war with FRA',
-      '- DEU: 1 region, 8,000 soldiers, 70 coins, at war with FRA',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins, spies 70,000 a border, at war with FRA',
+      'Sees: CHE',
+      'Seen by: DEU',
     ]);
   });
 
@@ -123,6 +128,11 @@ describe('describeTurn', () => {
       state: {
         ...turn.state,
         wars: [{ sides: ['DEU', 'FRA'], calmSince: 11 }],
+        countries: {
+          FRA: { treasury: 5_000.4, ...unspied },
+          DEU: { treasury: 70, ...unspied },
+          CHE: { treasury: 300, ...unspied },
+        },
         ownership: { ...turn.state.ownership, basel: 'FRA' },
         army: { ...turn.state.army, basel: 28_000 },
       },
@@ -142,7 +152,7 @@ describe('describeTurn', () => {
       destroyed: ['CHE'],
       deserters: 0,
     };
-    const idle = { ...played, orders: [], recruits: {} };
+    const idle = { ...played, countries: before.countries, orders: [], recruits: {} };
 
     expect(describeTurn(world, played, { played: idle, turn: quiet })).toEqual([
       '## Turn 10',

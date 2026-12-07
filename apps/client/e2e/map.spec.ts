@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { newGame } from '@strategist/core';
 
 import {
@@ -314,16 +315,39 @@ test('ranks the countries in the statistics, with values for the population only
 
   await expect(statistics.locator('.value')).toHaveCount(0);
 
-  await statistics.getByRole('button', { name: 'Population' }).click();
+  const indicator = statistics.getByRole('combobox', { name: 'Indicator' });
+  await indicator.selectOption('population');
   await expect(statistics.locator('.value')).toHaveCount(51);
   await expect(statistics.locator('tr.player .value')).toHaveText(/\d/);
 
-  await statistics.getByRole('button', { name: 'Army' }).click();
-  await expect(rows).toHaveCount(51);
-  await expect(statistics.locator('.value')).toHaveCount(0);
+  for (const placesOnly of ['army', 'espionage']) {
+    await indicator.selectOption(placesOnly);
+    await expect(rows).toHaveCount(51);
+    await expect(statistics.locator('.value')).toHaveCount(0);
+  }
 
   await statistics.getByRole('button', { name: 'Close' }).click();
   await expect(statistics).toBeHidden();
+});
+
+test('pays spies more for a border than a neighbour and sees its garrison', async ({
+  page,
+  isMobile,
+}) => {
+  const panel = page.locator('app-region-panel');
+  const bar = page.locator('app-country-bar');
+  await pick(page, 'saxony', isMobile);
+  await expect(panel.locator('.army')).toHaveText('Army: unknown');
+
+  // Czechoslovakia has nine borders; Germany starts at a hundredth of its income over its fifteen.
+  await bar.getByRole('button', { name: /^Treasury: / }).click();
+  await bar.getByRole('slider').fill('500000');
+  await expect(bar.locator('[data-line="espionage"]')).toContainText('Borders: 9 × 500,000');
+  await expect(bar.locator('[data-line="espionage"] .number')).toHaveText('-4,500,000');
+
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
+  await expect(panel.locator('.army')).toHaveText('Army: 15,104');
 });
 
 test('ends a turn and grows the population', async ({ page, isMobile }) => {
@@ -433,14 +457,23 @@ test.describe('on a narrow phone', () => {
 
     const card = bar.locator('.details');
     await expect(card).toContainText('По регионам');
-    for (const box of await Promise.all([bar.locator('.bar').boundingBox(), card.boundingBox()])) {
-      if (!box) throw new Error('the bar or its card is not on screen');
-      expect(box.x).toBeGreaterThanOrEqual(12);
-      expect(box.x + box.width).toBeLessThanOrEqual(320 - 12);
-    }
+    const clear = async (parts: readonly Locator[]) => {
+      for (const box of await Promise.all(parts.map((part) => part.boundingBox()))) {
+        if (!box) throw new Error('the bar or its card is not on screen');
+        expect(box.x).toBeGreaterThanOrEqual(12);
+        expect(box.x + box.width).toBeLessThanOrEqual(320 - 12);
+      }
+    };
+    await clear([bar.locator('.bar'), card]);
+
+    // The treasury's card holds the widest line, the spies', and their slider.
+    await bar.getByRole('button', { name: /^Казна: / }).click();
+    await expect(card).toContainText('Шпионаж');
+    await clear([card, card.getByRole('slider')]);
+    expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   });
 
-  test('fits the statistics on the screen, the list scrolling under the switcher', async ({
+  test('fits the statistics on the screen, the list scrolling under the select', async ({
     page,
   }) => {
     const settings = await openSettings(page);
@@ -450,15 +483,18 @@ test.describe('on a narrow phone', () => {
     const statistics = page.locator('app-statistics-dialog dialog');
     await expect(statistics.locator('tbody tr')).toHaveCount(51);
 
-    for (const part of ['.group', '.list']) {
-      expect(
-        await statistics
-          .locator(part)
-          .evaluate((element) => element.scrollWidth <= element.clientWidth),
-      ).toBe(true);
-    }
-    const box = await statistics.boundingBox();
-    if (!box) throw new Error('the statistics are not on screen');
+    expect(
+      await statistics
+        .locator('.list')
+        .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true);
+    const [box, select] = await Promise.all([
+      statistics.boundingBox(),
+      statistics.getByRole('combobox').boundingBox(),
+    ]);
+    if (!box || !select) throw new Error('the statistics are not on screen');
+    expect(select.x).toBeGreaterThanOrEqual(box.x);
+    expect(select.x + select.width).toBeLessThanOrEqual(box.x + box.width);
     expect(box.y + box.height).toBeLessThanOrEqual(640);
     await expect(statistics.getByRole('button', { name: 'Закрыть' })).toBeInViewport();
   });

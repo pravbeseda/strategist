@@ -31,7 +31,9 @@ async function render({
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
       countries:
-        treasury === undefined ? fresh.countries : { ...fresh.countries, FRA: { treasury } },
+        treasury === undefined
+          ? fresh.countries
+          : { ...fresh.countries, FRA: { treasury, espionage: 0, espionagePaid: 0 } },
       army: { ...fresh.army, ...army },
     });
     await loadTestWorld();
@@ -55,6 +57,15 @@ async function render({
     stat,
     click,
     card: () => element.querySelector<HTMLElement>('.details'),
+    slider: () => element.querySelector<HTMLInputElement>('.slider input'),
+    /** Moves the slider to `value`, and lets it go when `released`. */
+    slide: async (value: number, released: boolean) => {
+      const slider = element.querySelector<HTMLInputElement>('.slider input');
+      if (!slider) throw new Error('no slider');
+      slider.value = String(value);
+      slider.dispatchEvent(new Event(released ? 'change' : 'input'));
+      await fixture.whenStable();
+    },
     /** The lines above the regions: what each counts, and how much. */
     lines: () =>
       [...element.querySelectorAll('.details [data-line]')].map((row) =>
@@ -118,7 +129,7 @@ describe('CountryBar', () => {
     expect(card()).toBeNull();
   });
 
-  it('opens the treasury card with the taxes, the army upkeep and the income per turn', async () => {
+  it('opens the treasury card with the taxes, the army upkeep, the espionage and the income per turn', async () => {
     const { stat, click, card, lines, rows } = await render({ treasury: 1_234.6 });
 
     await click(stat('treasury'));
@@ -128,6 +139,7 @@ describe('CountryBar', () => {
     expect(lines()).toEqual([
       ['Taxes People: 6,700,000 × 1', '+6,700,000'],
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
+      ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
       ['Income per turn', '+6,432,000'],
     ]);
     expect(rows()).toEqual([]);
@@ -178,6 +190,7 @@ describe('CountryBar', () => {
     expect(lines()).toEqual([
       ['Taxes People: 6,699,000 × 1', '+6,699,000'],
       ['Army upkeep Soldiers: 27,800 × 10', '-278,000'],
+      ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
       ['Income per turn', '+6,421,000'],
       ['Recruitment Recruits: 1,000 × 1,000', '-1,000,000'],
     ]);
@@ -194,7 +207,69 @@ describe('CountryBar', () => {
     await fixture.whenStable();
     expect(lines()[0]?.[0]).toBe('Рекруты');
     await click(stat('treasury'));
-    expect(lines()[3]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
+    expect(lines()[4]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
+  });
+
+  it('sets the coins for the spies on each border with a slider, the numbers following it as it moves', async () => {
+    const { stat, click, slider, slide, lines } = await render();
+    const game = TestBed.inject(GameStore);
+    await click(stat('treasury'));
+
+    // France's budget of 6,432,000 coins may all go to its one border, Bavaria.
+    expect([slider()?.min, slider()?.max, slider()?.step, slider()?.value]).toEqual([
+      '0',
+      '6432000',
+      '100000',
+      '0',
+    ]);
+    expect(slider()?.getAttribute('aria-label')).toBe(en.country.espionageSum);
+
+    await slide(600_000, false);
+    expect(lines().slice(2, 4)).toEqual([
+      ['Espionage Borders: 1 × 600,000 (9% of the budget)', '-600,000'],
+      ['Income per turn', '+5,832,000'],
+    ]);
+    expect(game.state()?.countries['FRA']?.espionage).toBe(0);
+
+    await slide(600_000, true);
+    expect(game.state()?.countries['FRA']?.espionage).toBe(600_000);
+    expect(lines()[2]).toEqual(['Espionage Borders: 1 × 600,000 (9% of the budget)', '-600,000']);
+    expect(slider()?.value).toBe('600000');
+  });
+
+  it('drops a sum the slider was not let go at once the card closes', async () => {
+    const { stat, click, slide, slider, lines } = await render();
+    await click(stat('treasury'));
+    await slide(600_000, false);
+
+    await click(stat('treasury'));
+    await click(stat('treasury'));
+
+    expect(lines()[2]).toEqual(['Espionage Borders: 1 × 0 (0% of the budget)', '0']);
+    expect(slider()?.value).toBe('0');
+  });
+
+  it('shows what the budget pays of a sum set past it', async () => {
+    const { fixture, stat, click, slider, lines } = await render();
+    TestBed.inject(GameStore).setEspionage(9_000_000);
+    await fixture.whenStable();
+
+    await click(stat('treasury'));
+
+    expect(lines().slice(2, 4)).toEqual([
+      ['Espionage Borders: 1 × 6,432,000 (100% of the budget)', '-6,432,000'],
+      ['Income per turn', '0'],
+    ]);
+    expect(slider()?.max).toBe('6432000');
+  });
+
+  it('offers no slider while the army costs all the taxes', async () => {
+    const { stat, click, slider, lines } = await render({ army: { normandy: 1_000_000 } });
+
+    await click(stat('treasury'));
+
+    expect(slider()).toBeNull();
+    expect(lines()[2]).toEqual(['Espionage Borders: 1 × 0 (0% of the budget)', '0']);
   });
 
   it('shows no sign on an upkeep of 0', async () => {
@@ -250,6 +325,7 @@ describe('CountryBar', () => {
     expect(lines().map(([label]) => label)).toEqual([
       'Налоги Жителей: 6 700 000 × 1',
       'Содержание армии Солдат: 26 800 × 10',
+      'Шпионаж Границ: 1 × 0 (0 % бюджета)',
       'Доход за ход',
     ]);
 

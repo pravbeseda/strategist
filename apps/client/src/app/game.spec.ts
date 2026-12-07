@@ -1,6 +1,14 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { endTurn, newGame, recordTurn, SAVE_VERSION, startRecord, toSave } from '@strategist/core';
+import {
+  endTurn,
+  newGame,
+  recordTurn,
+  SAVE_VERSION,
+  setEspionage,
+  startRecord,
+  toSave,
+} from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { GameStore } from './game';
@@ -52,7 +60,11 @@ describe('GameStore', () => {
       country: 'FRA',
       wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
       seed: 9,
-      countries: { FRA: { treasury: 12_345.6 }, DEU: { treasury: 78.9 }, AUT: { treasury: 0 } },
+      countries: {
+        FRA: { treasury: 12_345.6, espionage: 700, espionagePaid: 600 },
+        DEU: { treasury: 78.9, espionage: 0, espionagePaid: 0 },
+        AUT: { treasury: 0, espionage: 0, espionagePaid: 0 },
+      },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
       population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7, tyrol: 7.6e5 },
       army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400, tyrol: 30_000 },
@@ -146,6 +158,19 @@ describe('GameStore', () => {
     expect((storage.saved as { orders: unknown }).orders).toEqual([]);
   });
 
+  it('saves the sum set aside for the spies', async () => {
+    const { game, storage } = await start();
+    game.start('FRA');
+
+    game.setEspionage(50_000);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(game.state()?.countries['FRA']?.espionage).toBe(50_000);
+    expect(storage.saved).toEqual(
+      toSave(setEspionage(newGame(TEST_WORLD, 'FRA', TEST_SEED), 50_000)),
+    );
+  });
+
   it('reports the battles of the turn just ended, until closed or a new game asks for a country', async () => {
     const { game } = await start();
     game.start('FRA');
@@ -186,7 +211,7 @@ describe('GameStore', () => {
     const { game } = await start(
       toSave({
         ...fresh,
-        countries: { ...fresh.countries, FRA: { treasury: 0 } },
+        countries: { ...fresh.countries, FRA: { treasury: 0, espionage: 0, espionagePaid: 0 } },
         // On the border, so that what desertion leaves there still gives Germany no target.
         army: { ...fresh.army, normandy: 1_000_000 },
       }),

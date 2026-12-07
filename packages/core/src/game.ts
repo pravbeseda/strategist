@@ -16,6 +16,10 @@ export interface Order {
 export interface CountryState {
   /** Coins, unrounded; never below 0, since the soldiers a country cannot pay desert. */
   readonly treasury: number;
+  /** The whole coins it sets aside each turn for its spies on each of its borders. */
+  readonly espionage: number;
+  /** The whole coins a border was paid as the last turn ended; the spies work on them this turn. */
+  readonly espionagePaid: number;
 }
 
 /** A war between two countries, which the AI agrees to end once it has been calm long enough. */
@@ -26,9 +30,12 @@ export interface War {
   readonly calmSince: number;
 }
 
-/** The player's last look at a foreign garrison: as a battle for its region left it. */
+/**
+ * The player's last look at a foreign garrison: as a battle for its region left it, or as their
+ * spies found it.
+ */
 export interface Sighting {
-  /** The turn the battle was fought in. */
+  /** The turn the battle was fought in, or the turn the spies saw the garrison through. */
   readonly turn: number;
   readonly soldiers: number;
 }
@@ -58,7 +65,10 @@ export interface GameState {
   readonly intel: Readonly<Record<RegionId, Sighting>>;
 }
 
-/** A game at its first turn, every treasury already holding that turn's income, if any. */
+/**
+ * A game at its first turn, every treasury already holding that turn's income, if any, and no spy
+ * paid yet.
+ */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
   const regions = {
     ownership: Object.fromEntries(world.ownership),
@@ -73,7 +83,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     countries: Object.fromEntries(
       [...world.countries.keys()].map((id) => [
         id,
-        { treasury: Math.max(0, budget(regions, id).income) },
+        { treasury: Math.max(0, budget(regions, id).income), espionage: 0, espionagePaid: 0 },
       ]),
     ),
     ...regions,
@@ -148,16 +158,17 @@ export function cancelOrder(state: GameState, from: RegionId, to: RegionId): Gam
 }
 
 /**
- * What the player knows of the garrison of `region`: all of it in a region of theirs, the sighting
- * of a foreign one, dated by its turn, or nothing.
+ * What the player knows of the garrison of `region`: all of it in a region of theirs or in one
+ * their spies see this turn, the sighting of another, dated by its turn, or nothing.
  */
 export function knownGarrison(
-  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'intel'>,
+  state: Pick<GameState, 'turn' | 'country' | 'ownership' | 'army' | 'intel'>,
   region: RegionId,
 ): { readonly soldiers: number; readonly turn?: number } | undefined {
-  return state.ownership[region] === state.country
-    ? { soldiers: state.army[region] ?? 0 }
-    : state.intel[region];
+  if (state.ownership[region] === state.country) return { soldiers: state.army[region] ?? 0 };
+  const sighting = state.intel[region];
+  // Foreign garrisons move only as a turn ends, so a sighting of this turn is the garrison.
+  return sighting?.turn === state.turn ? { soldiers: sighting.soldiers } : sighting;
 }
 
 /** The people and soldiers in the regions `country` holds. */

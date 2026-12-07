@@ -11,14 +11,14 @@ import {
   withRecruits,
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
-import { france as world } from './worlds.ts';
+import { france as world, funds } from './worlds.ts';
 
 const start = newGame(world, 'FRA', 7);
 
 /** France with `treasury` coins. */
 const funded = (treasury: number): GameState => ({
   ...start,
-  countries: { ...start.countries, FRA: { treasury } },
+  countries: { ...start.countries, FRA: funds(treasury) },
 });
 
 describe('recruitable', () => {
@@ -103,8 +103,8 @@ describe('withRecruits', () => {
     expect(next.population.bavaria).toBe(13_099_500);
     expect(next.army.bavaria).toBe(52_900);
     expect(next.countries).toEqual({
-      FRA: { treasury: 8_490_000 - 1_000_000 },
-      DEU: { treasury: 12_576_000 - 500_000 },
+      FRA: funds(8_490_000 - 1_000_000),
+      DEU: funds(12_576_000 - 500_000),
     });
   });
 
