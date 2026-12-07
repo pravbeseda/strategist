@@ -92,11 +92,11 @@ export class MapHost {
     }
     return fills;
   });
-  /** The game's wars; an order leaves them as they are, and so the borders the renderer traced. */
-  private readonly wars = computed(() => this.game.state()?.wars);
   /** Every war, the player's or not: the border between its two countries is drawn as one of war. */
-  private readonly relations = computed((): Relation[] =>
-    (this.wars() ?? []).map(({ sides }) => ({ sides, kind: 'war' })),
+  private readonly relations = computed(
+    (): Relation[] => (this.game.state()?.wars ?? []).map(({ sides }) => ({ sides, kind: 'war' })),
+    // Every turn lists the wars anew; one that changes none keeps the renderer's borders.
+    { equal: sameRelations },
   );
   /**
    * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, and each
@@ -237,4 +237,14 @@ export class MapHost {
       if (isDevMode()) delete window.strategistMap;
     });
   }
+}
+
+function sameRelations(a: readonly Relation[], b: readonly Relation[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(({ sides, kind }, index) => {
+      const other = b[index];
+      return other?.kind === kind && other.sides[0] === sides[0] && other.sides[1] === sides[1];
+    })
+  );
 }

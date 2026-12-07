@@ -45,6 +45,7 @@ async function render(saved?: unknown) {
   let fills: ReadonlyMap<string, string> = new Map();
   let ownership: ReadonlyMap<string, string> = new Map();
   let relations: readonly Relation[] = [];
+  let relationsSet = 0;
   let focus: ReadonlySet<string> | undefined;
   let selection: string | undefined;
   const shown: ReadonlySet<string>[] = [];
@@ -60,6 +61,7 @@ async function render(saved?: unknown) {
     },
     setRelations: (next: readonly Relation[]) => {
       relations = next;
+      relationsSet += 1;
     },
     setMarkers: (next: ReadonlyMap<string, string>) => markers.push(next),
     setTheme: () => undefined,
@@ -106,6 +108,7 @@ async function render(saved?: unknown) {
     fills: () => fills,
     ownership: () => ownership,
     relations: () => relations,
+    relationsSet: () => relationsSet,
     focus: () => focus,
     selection: () => selection,
     shown: () => shown.at(-1),
@@ -117,6 +120,13 @@ async function render(saved?: unknown) {
     },
   };
 }
+
+/** France at turn 4 of a war with Germany. */
+const atWar = toSave({
+  ...newGame(world, 'FRA', 1),
+  turn: 4,
+  wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+});
 
 const compact = (language: string, soldiers: number) =>
   new Intl.NumberFormat(language, { notation: 'compact' }).format(soldiers);
@@ -238,11 +248,6 @@ describe('MapHost', () => {
   });
 
   it('draws the border between two countries as one of war while they are at war', async () => {
-    const atWar = toSave({
-      ...newGame(world, 'FRA', 1),
-      turn: 4,
-      wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
-    });
     const { fixture, relations } = await render(atWar);
 
     expect(relations()).toEqual([{ sides: ['DEU', 'FRA'], kind: 'war' }]);
@@ -250,6 +255,17 @@ describe('MapHost', () => {
     TestBed.inject(GameStore).makePeace('DEU');
     await fixture.whenStable();
     expect(relations()).toEqual([]);
+  });
+
+  it('leaves the borders as traced through a turn that changes no war', async () => {
+    const { fixture, relations, relationsSet } = await render(atWar);
+    const before = relationsSet();
+
+    TestBed.inject(GameStore).endTurn();
+    await fixture.whenStable();
+
+    expect(relations()).toEqual([{ sides: ['DEU', 'FRA'], kind: 'war' }]);
+    expect(relationsSet()).toBe(before);
   });
 
   it('draws no border as one of war before a game', async () => {
