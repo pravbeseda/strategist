@@ -12,16 +12,32 @@ import {
 } from '../src/index.ts';
 import type { CountryId, GameState, RegionId, War } from '../src/index.ts';
 import { draw } from '../src/random.ts';
-import { depth, funds, rhine } from './worlds.ts';
+import { depth, funds, rhine, seeing } from './worlds.ts';
 
-/** France on the Rhine at war with Germany, with `army` changed. */
+/** France on the Rhine at war with Germany, with `army` changed and known to every country. */
 function atWar(army: Readonly<Record<RegionId, number>> = {}): GameState {
+  return warring([['DEU', 'FRA']], army);
+}
+
+/**
+ * France on the Rhine with `army` changed and known to every country, and every pair of `wars` at
+ * war.
+ */
+function warring(
+  wars: readonly (readonly [CountryId, CountryId])[],
+  army: Readonly<Record<RegionId, number>> = {},
+): GameState {
   const start = newGame(rhine, 'FRA', 7);
-  return {
-    ...start,
-    wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }],
-    army: { ...start.army, ...army },
-  };
+  return seeing(
+    {
+      ...start,
+      wars: wars.map((sides): War => ({ sides, calmSince: 1 })),
+      army: { ...start.army, ...army },
+    },
+    'FRA',
+    'DEU',
+    'CHE',
+  );
 }
 
 describe('aiOrders', () => {
@@ -66,6 +82,59 @@ describe('aiOrders', () => {
   });
 });
 
+describe('aiOrders in the fog', () => {
+  /**
+   * France on the Rhine at turn 5 of a war with Germany, which has seen only `seen` of the French
+   * garrisons; `army` changes the garrisons as they stand.
+   */
+  const blind = (
+    seen: GameState['intel'][CountryId] = {},
+    army: Readonly<Record<RegionId, number>> = {},
+  ): GameState => {
+    const start = newGame(rhine, 'FRA', 7);
+    return {
+      ...start,
+      turn: 5,
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+      army: { ...start.army, ...army },
+      intel: { DEU: seen },
+    };
+  };
+
+  it("takes a garrison it has never seen for 0.4 % of the region's people", () => {
+    // Alsace's 1,900,000 people stand for 7,600 soldiers, whatever its 10,000 are.
+    expect(aiOrders(blind({}, { baden: 30_400 }), rhine, 'DEU')).toEqual([]);
+    expect(aiOrders(blind({}, { baden: 30_402 }), rhine, 'DEU')).toEqual([
+      { from: 'baden', to: 'alsace', size: 15_201 },
+    ]);
+  });
+
+  it('attacks by an old sighting where the garrison has since grown', () => {
+    // Lorraine held 1,000 at turn 2 and holds 3,000 now: half of Saarland's 8,000 will fall there.
+    expect(aiOrders(blind({ lorraine: { turn: 2, soldiers: 1_000 } }), rhine, 'DEU')).toEqual([
+      { from: 'saarland', to: 'lorraine', size: 4_000 },
+    ]);
+  });
+
+  it('stays out of a region it saw reinforced, though the soldiers have since left', () => {
+    const state = blind(
+      { lorraine: { turn: 2, soldiers: 9_000 } },
+      { saarland: 14_000, lorraine: 0 },
+    );
+
+    expect(aiOrders(state, rhine, 'DEU')).toEqual([]);
+  });
+
+  it('picks the weakest region by what it knows, not by what stands there', () => {
+    // Alsace's 10,000 were 1,000 when last seen, fewer than the 4,000 seen in Lorraine's 3,000.
+    const seen = { lorraine: { turn: 2, soldiers: 4_000 }, alsace: { turn: 3, soldiers: 1_000 } };
+
+    expect(aiOrders(blind(seen, { saarland: 20_000, baden: 0 }), rhine, 'DEU')).toEqual([
+      { from: 'saarland', to: 'alsace', size: 10_000 },
+    ]);
+  });
+});
+
 describe('aiOrders behind the front', () => {
   const start = newGame(depth, 'FRA', 7);
   const atWar: GameState = { ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };
@@ -92,19 +161,6 @@ describe('aiOrders behind the front', () => {
     expect(orders.map(({ from }) => from)).not.toContain('baden');
   });
 });
-
-/** France on the Rhine with `army` changed, and every pair of `wars` at war. */
-function warring(
-  wars: readonly (readonly [CountryId, CountryId])[],
-  army: Readonly<Record<RegionId, number>> = {},
-): GameState {
-  const start = newGame(rhine, 'FRA', 7);
-  return {
-    ...start,
-    wars: wars.map((sides): War => ({ sides, calmSince: 1 })),
-    army: { ...start.army, ...army },
-  };
-}
 
 describe('aiOrders against another country', () => {
   it('attacks the weakest region of an enemy other than the player and brings soldiers to that front', () => {
@@ -280,11 +336,8 @@ describe('aiEspionage', () => {
 });
 
 describe('aiDeclarations', () => {
-  /** France on the Rhine at peace, with `army` changed. */
-  const atPeace = (army: Readonly<Record<RegionId, number>>): GameState => {
-    const start = newGame(rhine, 'FRA', 7);
-    return { ...start, army: { ...start.army, ...army } };
-  };
+  /** France on the Rhine at peace, with `army` changed and known to every country. */
+  const atPeace = (army: Readonly<Record<RegionId, number>>): GameState => warring([], army);
   /** Half of Saarland's 8,000 outnumbers Lorraine's 1,000 twice over. */
   const open = atPeace({ lorraine: 1_000 });
   const seeds = Array.from({ length: 256 }, (_, seed) => seed);
@@ -379,6 +432,28 @@ describe('aiDeclarations', () => {
       );
     }
     expect(seeds.some((seed) => draw(seed).value < AI_WAR_CHANCE)).toBe(true);
+  });
+});
+
+describe('aiDeclarations in the fog', () => {
+  const start = newGame(rhine, 'FRA', 7);
+  /** Half of Saarland's 8,000 outnumbers Lorraine's 1,000 twice over, for whoever knows of it. */
+  const open: GameState = { ...start, army: { ...start.army, lorraine: 1_000 } };
+  const pairs = (state: GameState) =>
+    aiDeclarations(state, rhine).rolls.map(({ country, enemy }) => [country, enemy]);
+
+  it('draws for a neighbour it takes for weak by its people, not for a breach it has not seen', () => {
+    // Unseen, Lorraine stands for 9,200 soldiers, and Basel's 24,000 for the 800 of its people.
+    expect(pairs(open)).toEqual([['DEU', 'CHE']]);
+  });
+
+  it('draws for the breach it has seen, and not for a neighbour it has seen strong', () => {
+    const seen = {
+      lorraine: { turn: 1, soldiers: 1_000 },
+      basel: { turn: 1, soldiers: 24_000 },
+    };
+
+    expect(pairs({ ...open, intel: { DEU: seen } })).toEqual([['DEU', 'FRA']]);
   });
 });
 

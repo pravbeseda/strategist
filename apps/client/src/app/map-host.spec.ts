@@ -194,7 +194,7 @@ describe('MapHost', () => {
       toSave({
         ...newGame(world, 'FRA', 1),
         turn: 3,
-        intel: { bavaria: { turn: 2, soldiers } },
+        intel: { FRA: { bavaria: { turn: 2, soldiers } } },
       });
 
     expect((await render(sighted(6_300))).markers()).toEqual(
@@ -219,7 +219,7 @@ describe('MapHost', () => {
           DEU: { treasury: 0, espionage: 1, espionagePaid: 1 },
         },
         army: { ...start.army, bavaria: soldiers },
-        intel: { bavaria: { turn: 3, soldiers } },
+        intel: { FRA: { bavaria: { turn: 3, soldiers } } },
       });
 
     expect((await render(spied(6_300))).markers()?.get('bavaria')).toBe(compact('en', 6_300));

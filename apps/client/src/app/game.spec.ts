@@ -70,7 +70,7 @@ describe('GameStore', () => {
       army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400, tyrol: 30_000 },
       orders: [],
       recruits: { normandy: 12 },
-      intel: { bavaria: { turn: 3, soldiers: 40_000 } },
+      intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },
     };
     const { game } = await start({ version: SAVE_VERSION, ...stored });
 

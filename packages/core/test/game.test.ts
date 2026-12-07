@@ -264,7 +264,10 @@ describe('knownGarrison', () => {
   const sighted: GameState = {
     ...newGame(world, 'FRA', 7),
     turn: 2,
-    intel: { bavaria: { turn: 1, soldiers: 22_400 } },
+    intel: {
+      FRA: { bavaria: { turn: 1, soldiers: 22_400 } },
+      DEU: { alsace: { turn: 2, soldiers: 30_000 }, normandy: { turn: 1, soldiers: 5 } },
+    },
   };
 
   it("gives the whole garrison of a region of the player's, undated", () => {
@@ -277,6 +280,16 @@ describe('knownGarrison', () => {
 
   it('gives nothing for a foreign region never sighted', () => {
     expect(knownGarrison(newGame(world, 'FRA', 7), 'bavaria')).toBeUndefined();
+  });
+
+  it("gives what another country knows: its own garrisons, its sightings and no one else's", () => {
+    expect(knownGarrison(sighted, 'bavaria', 'DEU')).toEqual({ soldiers: 52_400 });
+    expect(knownGarrison(sighted, 'normandy', 'DEU')).toEqual({ turn: 1, soldiers: 5 });
+    expect(knownGarrison(sighted, 'brittany', 'DEU')).toBeUndefined();
+  });
+
+  it('gives a sighting of the turn itself as the garrison, undated', () => {
+    expect(knownGarrison(sighted, 'alsace', 'DEU')).toEqual({ soldiers: 30_000 });
   });
 });
 

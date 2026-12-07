@@ -1,6 +1,7 @@
 import {
   AI_PEACE_CHANCE,
   AI_WAR_CHANCE,
+  assumedGarrison,
   borderRegions,
   countriesAtWar,
   countryTotals,
@@ -33,12 +34,13 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 }
 
 /**
- * A turn played again, for reading: the player's input, the battles in the order fought, the war
- * rolls of every pair, the declarations, the peace rolls of every war between two other countries,
- * the wars they ended, the countries destroyed and the deserters, then where the player and every
- * country at war stand after it, and with whom, and the neighbours whose border garrisons the
- * player's spies see through the turn that begins, and those whose spies see the player's. `before`
- * is the state the turn began in. A part the turn did not have is left out.
+ * A turn played again, for reading: the player's input, the battles in the order fought, each with
+ * the garrison another country planned its attack against where it met another, the war rolls of
+ * every pair, the declarations, the peace rolls of every war between two other countries, the wars
+ * they ended, the countries destroyed and the deserters, then where the player and every country at
+ * war stand after it, and with whom, and the neighbours whose border garrisons the player's spies
+ * see through the turn that begins, and those whose spies see the player's. `before` is the state
+ * the turn began in. A part the turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -69,9 +71,15 @@ export function describeTurn(
   for (const battle of turn.battles) {
     const { attacker, defender, attackers, defenders, captured } = battle;
     const left = battle.attackersLeft + battle.defendersLeft;
+    // The garrison the AI planned its attack against, where the attack met another. Soldiers it
+    // sent to a region of its own that fell before they came planned no attack.
+    const expected = assumedGarrison(played, attacker, battle.region);
+    const planned = attacker !== played.country && played.ownership[battle.region] !== attacker;
+    const surprised = planned && expected !== defenders;
     lines.push(
       `- ${region(battle.region)}: ${attacker} ${count(attackers)} against ${defender} ` +
-        `${count(defenders)}, ${captured ? 'captured' : 'held'}; ${count(left)} left`,
+        `${count(defenders)}${surprised ? ` (expected ${count(expected)})` : ''}, ` +
+        `${captured ? 'captured' : 'held'}; ${count(left)} left`,
     );
   }
   const declared = new Set(turn.declarations.map(declaration));

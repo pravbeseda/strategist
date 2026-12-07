@@ -198,6 +198,69 @@ describe('describeTurn', () => {
       ]);
     });
 
+    it('tells what an attacker expected where it met another garrison', () => {
+      // Germany saw 1,000 in Lorraine at turn 2, and its spies see Basel and Alsace this turn.
+      const planning: GameState = {
+        ...idle,
+        intel: {
+          DEU: {
+            lorraine: { turn: 2, soldiers: 1_000 },
+            basel: { turn: 10, soldiers: 24_000 },
+            alsace: { turn: 10, soldiers: 10_000 },
+          },
+        },
+      };
+      const battle = {
+        attacker: 'DEU',
+        attackers: 4_000,
+        attackersLeft: 0,
+        captured: false,
+      };
+      const turn = quiet({
+        battles: [
+          {
+            ...battle,
+            region: 'lorraine',
+            defender: 'FRA',
+            defenders: 3_000,
+            defendersLeft: 1_000,
+          },
+          // Basel's 24,000 and the 500 recruits who joined them before the battle.
+          { ...battle, region: 'basel', defender: 'CHE', defenders: 24_500, defendersLeft: 22_500 },
+          { ...battle, region: 'alsace', defender: 'FRA', defenders: 10_000, defendersLeft: 8_000 },
+        ],
+      });
+
+      expect(describeTurn(world, planning, { played: planning, turn }).slice(1, 5)).toEqual([
+        'Battles, in the order fought:',
+        '- Lorraine: DEU 4,000 against FRA 3,000 (expected 1,000), held; 1,000 left',
+        '- Basel: DEU 4,000 against CHE 24,500 (expected 24,000), held; 22,500 left',
+        '- Alsace: DEU 4,000 against FRA 10,000, held; 8,000 left',
+      ]);
+    });
+
+    it('tells no expectation for soldiers sent to a region of their own that fell before they came', () => {
+      // Germany held Saarland with 8,000 as the turn began; France took it before they arrived.
+      const turn = quiet({
+        battles: [
+          {
+            region: 'saarland',
+            attacker: 'DEU',
+            defender: 'FRA',
+            attackers: 2_000,
+            defenders: 12_000,
+            attackersLeft: 0,
+            defendersLeft: 11_000,
+            captured: false,
+          },
+        ],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn })[2]).toBe(
+        '- Saarland: DEU 2,000 against FRA 12,000, held; 11,000 left',
+      );
+    });
+
     it('tells the rolls for peace, and the wars ended', () => {
       const turn = quiet({
         peace: [['CHE', 'DEU']],

@@ -1,11 +1,32 @@
 import { loadWorld } from '../src/index.ts';
-import type { CountryState } from '../src/index.ts';
+import type { CountryId, CountryState, GameState } from '../src/index.ts';
 
 /** A country holding `treasury` coins that sets nothing aside for spies and has paid none. */
 export const funds = (treasury: number): CountryState => ({
   treasury,
   espionage: 0,
   espionagePaid: 0,
+});
+
+/**
+ * The state with each of `countries` knowing every foreign garrison as it stands, as if its spies
+ * saw them all this turn. Change the armies before, not after.
+ */
+export const seeing = (state: GameState, ...countries: CountryId[]): GameState => ({
+  ...state,
+  intel: {
+    ...state.intel,
+    ...Object.fromEntries(
+      countries.map((country) => [
+        country,
+        Object.fromEntries(
+          Object.entries(state.army)
+            .filter(([region]) => state.ownership[region] !== country)
+            .map(([region, soldiers]) => [region, { turn: state.turn, soldiers }]),
+        ),
+      ]),
+    ),
+  },
 });
 
 /** France and Germany: Brittany and Normandy are neighbours, Corsica an island. */

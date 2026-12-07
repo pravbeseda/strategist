@@ -31,8 +31,8 @@ export interface War {
 }
 
 /**
- * The player's last look at a foreign garrison: as a battle for its region left it, or as their
- * spies found it.
+ * A country's last look at a foreign garrison: as a battle for its region left it, or as its spies
+ * found it.
  */
 export interface Sighting {
   /** The turn the battle was fought in, or the turn the spies saw the garrison through. */
@@ -61,8 +61,8 @@ export interface GameState {
   readonly orders: readonly Order[];
   /** The soldiers each region of the player's recruits at the end of the turn; recruiting ones only. */
   readonly recruits: Readonly<Record<RegionId, number>>;
-  /** The player's sightings of foreign garrisons; a region the player holds has none. */
-  readonly intel: Readonly<Record<RegionId, Sighting>>;
+  /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
+  readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
 }
 
 /**
@@ -158,15 +158,17 @@ export function cancelOrder(state: GameState, from: RegionId, to: RegionId): Gam
 }
 
 /**
- * What the player knows of the garrison of `region`: all of it in a region of theirs or in one
- * their spies see this turn, the sighting of another, dated by its turn, or nothing.
+ * What `country`, the player's unless given, knows of the garrison of `region`: all of it in a
+ * region of its own or in one its spies see this turn, the sighting of another, dated by its turn,
+ * or nothing.
  */
 export function knownGarrison(
   state: Pick<GameState, 'turn' | 'country' | 'ownership' | 'army' | 'intel'>,
   region: RegionId,
+  country: CountryId = state.country,
 ): { readonly soldiers: number; readonly turn?: number } | undefined {
-  if (state.ownership[region] === state.country) return { soldiers: state.army[region] ?? 0 };
-  const sighting = state.intel[region];
+  if (state.ownership[region] === country) return { soldiers: state.army[region] ?? 0 };
+  const sighting = state.intel[country]?.[region];
   // Foreign garrisons move only as a turn ends, so a sighting of this turn is the garrison.
   return sighting?.turn === state.turn ? { soldiers: sighting.soldiers } : sighting;
 }

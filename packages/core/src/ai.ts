@@ -3,6 +3,7 @@ import {
   AI_ESPIONAGE_START,
   AI_ESPIONAGE_STEP,
   AI_ESPIONAGE_WAR,
+  assumedGarrison,
   borderRegions,
   outspies,
 } from './espionage.ts';
@@ -24,8 +25,9 @@ import { draw } from './random.ts';
 import type { Seed } from './random.ts';
 
 /**
- * The orders of `country`, planned from the garrisons as they stand against every country at war
- * with it. Each of its regions next to an enemy sends half its garrison, rounded up, at the weakest
+ * The orders of `country` against every country at war with it, planned from its own garrisons as
+ * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
+ * Each of its regions next to an enemy sends half its garrison, rounded up, at the weakest
  * neighbouring region of any enemy that half outnumbers `DEFENCE_FACTOR` times over, the first of
  * its neighbours among equals, and otherwise stays. Then each of its regions away from the enemy
  * sends half its garrison one step towards the nearest region next to one, counted over the
@@ -43,8 +45,11 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
     steps.set(region, 0);
     let target: RegionId | undefined;
     for (const neighbour of neighboursOf(world, region)) {
-      if (!isFoe(neighbour) || !outnumbers(state, region, neighbour)) continue;
-      if (target === undefined || (state.army[neighbour] ?? 0) < (state.army[target] ?? 0)) {
+      if (!isFoe(neighbour) || !outnumbers(state, country, region, neighbour)) continue;
+      if (
+        target === undefined ||
+        assumedGarrison(state, country, neighbour) < assumedGarrison(state, country, target)
+      ) {
         target = neighbour;
       }
     }
@@ -99,10 +104,10 @@ export function aiRecruits(
  * The coins `country` sets aside for its spies on each of its borders, planned from the state as
  * the turn began. The borders it needs to see are those of its enemies next to it, or of every
  * neighbour when no enemy is next to it. Blind to one of them, it raises its sum by
- * `AI_ESPIONAGE_STEP`, from 0 to `AI_ESPIONAGE_START` of its income spread over its borders. Seeing
- * them all while its treasury does not pay for the recruits its front may take, it lowers the sum by
- * the step. Otherwise the sum stays. All its borders together get at most `AI_ESPIONAGE_PEACE` of
- * its income, or `AI_ESPIONAGE_WAR` with an enemy next to it.
+ * `AI_ESPIONAGE_STEP`, from 0 to `AI_ESPIONAGE_START` of its income spread over its borders.
+ * Seeing them all while its treasury does not pay for the recruits its front may take, it lowers
+ * the sum by the step. Otherwise the sum stays. All its borders together get at most
+ * `AI_ESPIONAGE_PEACE` of its income, or `AI_ESPIONAGE_WAR` with an enemy next to it.
  */
 export function aiEspionage(state: GameState, world: World, country: CountryId): number {
   const borders = borderRegions(state, world, country);
@@ -138,7 +143,8 @@ export interface WarRoll extends Declaration {
  * The declarations of war the AI makes as `state` stands, the rolls that decided, and the seed after
  * the rolls. Each country other than the player's draws a number from the seed for each neighbour at
  * peace with it on which its attacks find a target, a region that half the garrison of one of its
- * own outnumbers `DEFENCE_FACTOR` times over, and declares war when the number falls below
+ * own outnumbers `DEFENCE_FACTOR` times over as far as it knows, and declares war when the number
+ * falls below
  * `WAR_CHANCE` against the player and `AI_WAR_CHANCE` against another country. Pairs draw in the
  * order of the declaring country's id, then the target's, and a war declared counts at once.
  */
@@ -199,15 +205,19 @@ export function aiPeace(state: GameState): {
 
 /**
  * The countries on which the attacks of `country` find a target: a neighbouring region of theirs
- * that half the garrison of one of its own outnumbers `DEFENCE_FACTOR` times over, in the order of
- * their ids.
+ * that half the garrison of one of its own outnumbers `DEFENCE_FACTOR` times over as far as it
+ * knows, in the order of their ids.
  */
 function targets(state: GameState, world: World, country: CountryId): CountryId[] {
   const found = new Set<CountryId>();
   for (const region of regionsOf(state, world, country)) {
     for (const neighbour of neighboursOf(world, region)) {
       const holder = state.ownership[neighbour];
-      if (holder !== undefined && holder !== country && outnumbers(state, region, neighbour)) {
+      if (
+        holder !== undefined &&
+        holder !== country &&
+        outnumbers(state, country, region, neighbour)
+      ) {
         found.add(holder);
       }
     }
@@ -259,7 +269,10 @@ function half(state: GameState, region: RegionId): number {
   return Math.ceil((state.army[region] ?? 0) / 2);
 }
 
-/** Whether half the garrison of `from` outnumbers that of `to` `DEFENCE_FACTOR` times over. */
-function outnumbers(state: GameState, from: RegionId, to: RegionId): boolean {
-  return half(state, from) > (state.army[to] ?? 0) * DEFENCE_FACTOR;
+/**
+ * Whether half the garrison of `from`, a region of `country`, outnumbers `DEFENCE_FACTOR` times
+ * over the garrison the country takes `to` to hold.
+ */
+function outnumbers(state: GameState, country: CountryId, from: RegionId, to: RegionId): boolean {
+  return half(state, from) > assumedGarrison(state, country, to) * DEFENCE_FACTOR;
 }
