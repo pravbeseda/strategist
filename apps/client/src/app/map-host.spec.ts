@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { loadWorld, newGame, toSave } from '@strategist/core';
-import type { MapArrow, MapView, MapViewInput, Topology } from '@strategist/map-render';
+import type { MapArrow, MapView, MapViewInput, Relation, Topology } from '@strategist/map-render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CountryChoice } from './country-choice';
@@ -44,6 +44,7 @@ async function render(saved?: unknown) {
   const markers: ReadonlyMap<string, string>[] = [];
   let fills: ReadonlyMap<string, string> = new Map();
   let ownership: ReadonlyMap<string, string> = new Map();
+  let relations: readonly Relation[] = [];
   let focus: ReadonlySet<string> | undefined;
   let selection: string | undefined;
   const shown: ReadonlySet<string>[] = [];
@@ -56,6 +57,9 @@ async function render(saved?: unknown) {
     },
     setOwnership: (next: ReadonlyMap<string, string>) => {
       ownership = next;
+    },
+    setRelations: (next: readonly Relation[]) => {
+      relations = next;
     },
     setMarkers: (next: ReadonlyMap<string, string>) => markers.push(next),
     setTheme: () => undefined,
@@ -85,7 +89,7 @@ async function render(saved?: unknown) {
       {
         provide: CREATE_MAP_VIEW,
         useValue: (_: HTMLElement, input: MapViewInput) => {
-          ({ fills, ownership } = input);
+          ({ fills, ownership, relations } = input);
           markers.push(input.markers);
           return Promise.resolve(view);
         },
@@ -101,6 +105,7 @@ async function render(saved?: unknown) {
     markers: () => markers.at(-1),
     fills: () => fills,
     ownership: () => ownership,
+    relations: () => relations,
     focus: () => focus,
     selection: () => selection,
     shown: () => shown.at(-1),
@@ -230,6 +235,27 @@ describe('MapHost', () => {
     await fixture.whenStable();
     expect(fills().get('bavaria')).toBe('#c9a227');
     expect(ownership().get('bavaria')).toBe('DEU');
+  });
+
+  it('draws the border between two countries as one of war while they are at war', async () => {
+    const atWar = toSave({
+      ...newGame(world, 'FRA', 1),
+      turn: 4,
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+    });
+    const { fixture, relations } = await render(atWar);
+
+    expect(relations()).toEqual([{ sides: ['DEU', 'FRA'], kind: 'war' }]);
+
+    TestBed.inject(GameStore).makePeace('DEU');
+    await fixture.whenStable();
+    expect(relations()).toEqual([]);
+  });
+
+  it('draws no border as one of war before a game', async () => {
+    const { relations } = await render();
+
+    expect(relations()).toEqual([]);
   });
 
   it('focuses the map on where a detachment may go, and takes a tap there as its target', async () => {

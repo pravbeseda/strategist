@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { knownGarrison } from '@strategist/core';
 import { createMapView, DARK_THEME, LIGHT_THEME } from '@strategist/map-render';
-import type { MapView, Point } from '@strategist/map-render';
+import type { MapView, Point, Relation } from '@strategist/map-render';
 
 import { CountryChoice } from './country-choice';
 import { GameStore } from './game';
@@ -92,6 +92,12 @@ export class MapHost {
     }
     return fills;
   });
+  /** The game's wars; an order leaves them as they are, and so the borders the renderer traced. */
+  private readonly wars = computed(() => this.game.state()?.wars);
+  /** Every war, the player's or not: the border between its two countries is drawn as one of war. */
+  private readonly relations = computed((): Relation[] =>
+    (this.wars() ?? []).map(({ sides }) => ({ sides, kind: 'war' })),
+  );
   /**
    * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, and each
    * foreign one as last sighted, behind a tilde; none before a game. The panel shows the exact
@@ -155,6 +161,7 @@ export class MapHost {
         // Untracked: a change of the game, the theme or the language during start-up must not
         // create a second view.
         ownership: untracked(this.game.ownership) ?? loaded.world.ownership,
+        relations: untracked(this.relations),
         fills: untracked(this.fills),
         markers: untracked(this.markers),
         theme: untracked(this.mapTheme),
@@ -199,6 +206,9 @@ export class MapHost {
     effect(() => {
       const ownership = this.game.ownership();
       if (ownership) this.view()?.setOwnership(ownership);
+    });
+    effect(() => {
+      this.view()?.setRelations(this.relations());
     });
     effect(() => {
       this.view()?.setMarkers(this.markers());
