@@ -99,6 +99,23 @@ describe('CountryBar', () => {
 
     expect(element.querySelector('app-game-menu')).not.toBeNull();
     expect(element.querySelectorAll('[data-stat]')).toHaveLength(0);
+    expect(element.querySelector('.statistics')).toBeNull();
+  });
+
+  it('opens the statistics from the button right of the army, which closes the card', async () => {
+    const { element, stat, click, card } = await render();
+    const button = element.querySelector<HTMLButtonElement>('.statistics');
+    await click(stat('army'));
+
+    await click(button);
+
+    expect(stat('army')?.nextElementSibling).toBe(button);
+    expect(button?.getAttribute('aria-label')).toBe(en.statistics.title);
+    expect(button?.querySelector('svg path')?.getAttribute('d')).toBe(ICONS.statistics.path);
+    expect(element.querySelector<HTMLDialogElement>('app-statistics-dialog dialog')?.open).toBe(
+      true,
+    );
+    expect(card()).toBeNull();
   });
 
   it('opens the treasury card with the taxes, the army upkeep and the income per turn', async () => {
