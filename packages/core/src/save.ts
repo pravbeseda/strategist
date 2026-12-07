@@ -1,3 +1,4 @@
+import { spiedRegions } from './espionage.ts';
 import { isOrderRoute, orderedOut, recruitable, warBetween } from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -5,7 +6,7 @@ import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -44,8 +45,8 @@ export function toSave(state: GameState): SavedGame {
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
  * a set of countries or regions other than the world's, wars not of two different countries of the
  * world or calm since a turn no war could, orders or recruitment its ownership, people or treasury
- * forbid, sightings of the player's own regions or of a turn not yet played, or values no game can
- * have or keep. Saves come from outside the code.
+ * forbid, sightings of the player's own regions, of a turn not yet played or of this turn where the
+ * player's spies see nothing, or values no game can have or keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -74,7 +75,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!countries || !ownership || !population || !army) return undefined;
   const orders = readOrders(world, { country, ownership, army }, saved['orders']);
   const recruits = readRecruits({ country, countries, ownership, population }, saved['recruits']);
-  const intel = readIntel(world, { turn, country, ownership }, saved['intel']);
+  const intel = readIntel(world, { turn, country, countries, ownership, army }, saved['intel']);
   if (!orders || !recruits || !intel) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
@@ -122,12 +123,16 @@ function readCountries(world: World, value: unknown): Record<CountryId, CountryS
   const countries: Record<CountryId, CountryState> = {};
   for (const [country, state] of Object.entries(value)) {
     if (!world.countries.has(country) || !isRecord(state)) return undefined;
-    const { treasury } = state;
+    const { treasury, espionage, espionagePaid } = state;
     // Past the safe integers a treasury could no longer count single coins.
     const fits =
-      typeof treasury === 'number' && treasury >= 0 && treasury <= Number.MAX_SAFE_INTEGER;
+      typeof treasury === 'number' &&
+      treasury >= 0 &&
+      treasury <= Number.MAX_SAFE_INTEGER &&
+      isCount(espionage) &&
+      isCount(espionagePaid);
     if (!fits) return undefined;
-    countries[country] = { treasury };
+    countries[country] = { treasury, espionage, espionagePaid };
   }
   return countries;
 }
@@ -193,15 +198,17 @@ function readRecruits(
 }
 
 /**
- * Sightings of regions of the world the player does not hold, each from a turn before the game's
- * and of a whole number of soldiers.
+ * Sightings of regions of the world the player does not hold, each of a whole number of soldiers,
+ * from a turn before the game's, or from the game's own for a region the player's spies see, with
+ * its garrison.
  */
 function readIntel(
   world: World,
-  state: Pick<GameState, 'turn' | 'country' | 'ownership'>,
+  state: Pick<GameState, 'turn' | 'country' | 'countries' | 'ownership' | 'army'>,
   value: unknown,
 ): Record<RegionId, Sighting> | undefined {
   if (!isRecord(value)) return undefined;
+  const spied = new Set(spiedRegions(state, world, state.country));
   const intel: Record<RegionId, Sighting> = {};
   for (const [region, sighting] of Object.entries(value)) {
     if (!isRecord(sighting)) return undefined;
@@ -209,18 +216,20 @@ function readIntel(
     const fits =
       world.regions.has(region) &&
       state.ownership[region] !== state.country &&
-      typeof turn === 'number' &&
-      Number.isSafeInteger(turn) &&
+      isCount(turn) &&
       turn >= 1 &&
-      turn < state.turn &&
-      typeof soldiers === 'number' &&
-      Number.isSafeInteger(soldiers) &&
-      soldiers >= 0;
+      isCount(soldiers) &&
+      (turn < state.turn ||
+        (turn === state.turn && spied.has(region) && soldiers === state.army[region]));
     if (!fits) return undefined;
     intel[region] = { turn, soldiers };
   }
   return intel;
 }
+
+/** A whole number from 0 that keeps every unit apart: coins, soldiers, turns. */
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

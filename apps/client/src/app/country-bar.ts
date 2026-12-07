@@ -1,9 +1,18 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ANNUAL_GROWTH,
   budget,
   countryTotals,
+  espionageBudget,
   freeTreasury,
   growthPerTurn,
   RECRUIT_PRICE,
@@ -29,13 +38,21 @@ interface Line {
   readonly label: string;
   readonly note?: { readonly key: string; readonly params: Readonly<Record<string, string>> };
   readonly value: string;
+  /** The slider that sets the line's sum, in the row under it. */
+  readonly slider?: { readonly max: number; readonly step: number; readonly value: number };
+}
+
+/** A power of ten that takes a slider to `max` in fifty steps or more. */
+function sliderStep(max: number): number {
+  return 10 ** Math.max(0, Math.floor(Math.log10(max / 50)));
 }
 
 /**
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
  * country's numbers in compact notation, each opening a card of its details, and the statistics.
  * The treasury is what is left once the recruitment ordered is paid, and the budget counts the
- * recruits.
+ * recruits. The treasury's card sets the coins for the spies on each border with a slider: its
+ * numbers follow the slider as it moves, and the game takes the sum when it is let go.
  */
 @Component({
   selector: 'app-country-bar',
@@ -106,6 +123,22 @@ interface Line {
                 </td>
                 <td class="number">{{ line.value }}</td>
               </tr>
+              @if (line.slider; as slider) {
+                <tr class="slider">
+                  <td colspan="2">
+                    <input
+                      type="range"
+                      min="0"
+                      [max]="slider.max"
+                      [step]="slider.step"
+                      [value]="slider.value"
+                      [attr.aria-label]="'country.espionageSum' | transloco"
+                      (input)="espionageDraft.set(sliderValue($event))"
+                      (change)="setEspionage(sliderValue($event))"
+                    />
+                  </td>
+                </tr>
+              }
             }
             @if (details.regions.length > 0) {
               <tr class="section">
@@ -222,6 +255,12 @@ interface Line {
       color: var(--muted);
       font-size: 13px;
     }
+    .slider input {
+      box-sizing: border-box;
+      width: 100%;
+      margin: 2px 0 4px;
+      accent-color: var(--accent);
+    }
     [data-line='income'] td {
       padding-top: 4px;
       border-top: 1px solid var(--border);
@@ -247,6 +286,14 @@ export class CountryBar {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly statistics = viewChild.required(StatisticsDialog);
   protected readonly shown = signal<Stat | undefined>(undefined);
+  /**
+   * The sum for the spies under the slider while it moves, before the game takes it; a card that
+   * closes or changes drops it.
+   */
+  protected readonly espionageDraft = linkedSignal<Stat | undefined, number | undefined>({
+    source: this.shown,
+    computation: () => undefined,
+  });
   protected readonly statisticsIcon = ICONS.statistics.path;
 
   protected readonly stats = computed(() => {
@@ -281,6 +328,12 @@ export class CountryBar {
     const recruited = withRecruits(state, state.recruits);
     const next = countryTotals(recruited, state.country);
     const { taxes, upkeep, income } = budget(recruited, state.country);
+    const spies = espionageBudget(
+      recruited,
+      loaded.world,
+      state.country,
+      this.espionageDraft() ?? state.countries[state.country]?.espionage ?? 0,
+    );
     const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
     const lines: Record<Stat, Line[]> = {
       treasury: [
@@ -305,7 +358,25 @@ export class CountryBar {
           },
           value: amount(-upkeep),
         },
-        { key: 'income', label: 'country.income', value: amount(income) },
+        {
+          key: 'espionage',
+          label: 'country.espionage',
+          note: {
+            key: 'country.espionageBase',
+            params: {
+              borders: whole.format(spies.borders),
+              sum: whole.format(spies.sum),
+              share: new Intl.NumberFormat(language, { style: 'percent' }).format(
+                income > 0 ? spies.total / income : 0,
+              ),
+            },
+          },
+          value: amount(-spies.total),
+          ...(spies.limit > 0
+            ? { slider: { max: spies.limit, step: sliderStep(spies.limit), value: spies.sum } }
+            : {}),
+        },
+        { key: 'income', label: 'country.income', value: amount(income - spies.total) },
         ...(recruits > 0
           ? [
               {
@@ -372,6 +443,15 @@ export class CountryBar {
 
   protected toggle(stat: Stat): void {
     this.shown.update((shown) => (shown === stat ? undefined : stat));
+  }
+
+  protected sliderValue(event: Event): number {
+    return Number((event.target as HTMLInputElement).value);
+  }
+
+  protected setEspionage(sum: number): void {
+    this.game.setEspionage(sum);
+    this.espionageDraft.set(undefined);
   }
 
   protected openStatistics(): void {

@@ -13,6 +13,7 @@ import {
   ReplayError,
   resumeRecord,
   SAVE_VERSION,
+  setEspionage,
   setRecruitment,
   startRecord,
   toSave,
@@ -32,10 +33,10 @@ const moves: readonly ((state: GameState) => GameState)[] = [
   (state) => {
     const peaceful = makePeace(cancelOrder(state, 'lorraine', 'alsace'), 'DEU');
     const ordered = giveOrder(peaceful, rhine, { from: 'alsace', to: 'lorraine', size: 2_000 });
-    return setRecruitment(ordered, 'alsace', 500);
+    return setEspionage(setRecruitment(ordered, 'alsace', 500), 50_000);
   },
   (state) => giveOrder(state, rhine, { from: 'alsace', to: 'basel', size: 8_000 }),
-  (state) => state,
+  (state) => setEspionage(state, 0),
 ];
 
 /** The game played from `start` on one commit, recorded as the client records it. */
@@ -63,7 +64,7 @@ describe('the game record', () => {
     });
   });
 
-  it('adds the wars, the orders and the recruits as the player ends each turn, and the seed it ends with', () => {
+  it('adds the wars, the orders, the recruits and the sum for the spies as the player ends each turn, and the seed it ends with', () => {
     const { part, turns } = play();
 
     expect(part.turns[0]).toEqual({
@@ -71,8 +72,9 @@ describe('the game record', () => {
       wars: [],
       orders: [{ from: 'alsace', to: 'lorraine', size: 2_000 }],
       recruits: { alsace: 500 },
+      espionage: 50_000,
     });
-    expect(part.turns).toHaveLength(3);
+    expect(part.turns.map(({ espionage }) => espionage)).toEqual([50_000, 50_000, 0]);
   });
 
   it('adds a turn to the last part only', () => {
@@ -151,6 +153,7 @@ describe('replay', () => {
 
     expect(first?.played.orders).toEqual([{ from: 'alsace', to: 'lorraine', size: 2_000 }]);
     expect(first?.played.recruits).toEqual({ alsace: 500 });
+    expect(first?.played.countries.FRA?.espionage).toBe(50_000);
     expect(first?.played.wars).toEqual([]);
   });
 
@@ -233,5 +236,8 @@ describe('fromRecord', () => {
     ).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ recruits: { rome: 500 } }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ recruits: { alsace: 0.5 } }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ espionage: undefined }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ espionage: -1 }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ espionage: 0.5 }))).toBeUndefined();
   });
 });

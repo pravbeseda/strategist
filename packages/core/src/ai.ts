@@ -1,6 +1,15 @@
 import {
+  AI_ESPIONAGE_PEACE,
+  AI_ESPIONAGE_START,
+  AI_ESPIONAGE_STEP,
+  AI_ESPIONAGE_WAR,
+  borderRegions,
+  outspies,
+} from './espionage.ts';
+import {
   AI_PEACE_CHANCE,
   AI_WAR_CHANCE,
+  budget,
   calmTurnsLeft,
   DEFENCE_FACTOR,
   enemies,
@@ -74,12 +83,9 @@ export function aiRecruits(
   world: World,
   country: CountryId,
 ): Record<RegionId, number> {
-  const isFoe = enemyRegion(state, country);
-  const front = regionsOf(state, world, country).filter((region) =>
-    [...neighboursOf(world, region)].some(isFoe),
-  );
+  const front = frontOf(state, world, country);
   const people = front.reduce((sum, region) => sum + (state.population[region] ?? 0), 0);
-  const affordable = Math.floor((state.countries[country]?.treasury ?? 0) / RECRUIT_PRICE);
+  const affordable = affordableRecruits(state, country);
   const recruits: Record<RegionId, number> = {};
   for (const region of front) {
     const share = Math.floor((affordable * (state.population[region] ?? 0)) / people);
@@ -87,6 +93,34 @@ export function aiRecruits(
     if (size > 0) recruits[region] = size;
   }
   return recruits;
+}
+
+/**
+ * The coins `country` sets aside for its spies on each of its borders, planned from the state as
+ * the turn began. The borders it needs to see are those of its enemies next to it, or of every
+ * neighbour when no enemy is next to it. Blind to one of them, it raises its sum by
+ * `AI_ESPIONAGE_STEP`, from 0 to `AI_ESPIONAGE_START` of its income spread over its borders. Seeing
+ * them all while its treasury does not pay for the recruits its front may take, it lowers the sum by
+ * the step. Otherwise the sum stays. All its borders together get at most `AI_ESPIONAGE_PEACE` of
+ * its income, or `AI_ESPIONAGE_WAR` with an enemy next to it.
+ */
+export function aiEspionage(state: GameState, world: World, country: CountryId): number {
+  const borders = borderRegions(state, world, country);
+  if (borders.length === 0) return 0;
+  const neighbours = new Set(borders.flatMap((region) => state.ownership[region] ?? []));
+  const foes = enemies(state, country).filter((enemy) => neighbours.has(enemy));
+  const atWar = foes.length > 0;
+  const income = Math.max(0, budget(state, country).income);
+  const share = (part: number) => Math.floor((income * part) / borders.length);
+  const sum = state.countries[country]?.espionage ?? 0;
+  const blind = (atWar ? foes : [...neighbours]).some((other) => !outspies(state, country, other));
+  let planned = sum;
+  if (blind) {
+    planned = sum > 0 ? Math.ceil(sum * (1 + AI_ESPIONAGE_STEP)) : share(AI_ESPIONAGE_START);
+  } else if (atWar && affordableRecruits(state, country) < frontLimit(state, world, country)) {
+    planned = Math.floor(sum * (1 - AI_ESPIONAGE_STEP));
+  }
+  return Math.min(planned, share(atWar ? AI_ESPIONAGE_WAR : AI_ESPIONAGE_PEACE));
 }
 
 /** A declaration of war by `country` on `enemy`. */
@@ -188,6 +222,27 @@ function enemyRegion(state: GameState, country: CountryId): (region: RegionId) =
     const holder = state.ownership[region];
     return holder !== undefined && foes.has(holder);
   };
+}
+
+/** The regions of `country` next to one of a country at war with it, in the order of the map. */
+function frontOf(state: GameState, world: World, country: CountryId): RegionId[] {
+  const isFoe = enemyRegion(state, country);
+  return regionsOf(state, world, country).filter((region) =>
+    [...neighboursOf(world, region)].some(isFoe),
+  );
+}
+
+/** The most the front of `country` recruits in a turn. */
+function frontLimit(state: GameState, world: World, country: CountryId): number {
+  return frontOf(state, world, country).reduce(
+    (sum, region) => sum + recruitLimit(state, region),
+    0,
+  );
+}
+
+/** The recruits the treasury of `country` pays for. */
+function affordableRecruits(state: GameState, country: CountryId): number {
+  return Math.floor((state.countries[country]?.treasury ?? 0) / RECRUIT_PRICE);
 }
 
 /** The regions `country` holds, in the order of the map. */

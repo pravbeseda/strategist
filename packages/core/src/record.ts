@@ -1,3 +1,4 @@
+import { setEspionage } from './espionage.ts';
 import { enemies, giveOrder, makePeace, setRecruitment, warBetween } from './game.ts';
 import type { GameState, Order } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -9,7 +10,7 @@ import { endTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 
 /** Raised whenever the shape of a game record changes; older records are then refused. */
-export const RECORD_VERSION = 1;
+export const RECORD_VERSION = 2;
 
 /** The player's part of a turn as they ended it, and the seed the turn ended with. */
 export interface RecordedTurn {
@@ -22,6 +23,8 @@ export interface RecordedTurn {
   readonly wars: readonly CountryId[];
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
+  /** The coins set aside for the spies on each border. */
+  readonly espionage: number;
 }
 
 /** The turns of a game played on one commit, from the save of the turn they began on. */
@@ -60,7 +63,13 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
   const last = record.parts.at(-1);
   if (!last) throw new RangeError('A game record has no part');
   const { orders, recruits } = played;
-  const turn = { seed: ended.seed, wars: enemies(played, played.country), orders, recruits };
+  const turn = {
+    seed: ended.seed,
+    wars: enemies(played, played.country),
+    orders,
+    recruits,
+    espionage: played.countries[played.country]?.espionage ?? 0,
+  };
   return {
     ...record,
     parts: [...record.parts.slice(0, -1), { ...last, turns: [...last.turns, turn] }],
@@ -129,9 +138,12 @@ function isStart(world: World, value: unknown): value is RecordPart['start'] {
 
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
-  const { seed, wars, orders, recruits } = value;
+  const { seed, wars, orders, recruits, espionage } = value;
   return (
     isSeed(seed) &&
+    typeof espionage === 'number' &&
+    Number.isSafeInteger(espionage) &&
+    espionage >= 0 &&
     Array.isArray(wars) &&
     wars.every((country) => typeof country === 'string' && world.countries.has(country)) &&
     Array.isArray(orders) &&
@@ -172,11 +184,11 @@ export class ReplayError extends Error {
 }
 
 /**
- * Plays the turns of a part of a record again, one by one: from the state the last left, it makes peace with
- * every country no longer at war, gives the orders in their order and sets the recruits, through
- * the rules the client plays by, then ends the turn. Throws `ReplayError` at the first turn whose
- * seed differs from the recorded one, which means the rules differ from those it was played by, or
- * whose input the rules forbid.
+ * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
+ * peace with every country no longer at war, gives the orders in their order and sets the recruits
+ * and the sum for the spies, through the rules the client plays by, then ends the turn. Throws
+ * `ReplayError` at the first turn whose seed differs from the recorded one, which means the rules
+ * differ from those it was played by, or whose input the rules forbid.
  */
 export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn, void, void> {
   let state = fromSave(world, part.start);
@@ -202,10 +214,11 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
       .filter((country) => !entry.wars.includes(country))
       .reduce((now, country) => makePeace(now, country), state);
     played = entry.orders.reduce((now, order) => giveOrder(now, world, order), played);
-    return Object.entries(entry.recruits).reduce(
+    played = Object.entries(entry.recruits).reduce(
       (now, [region, size]) => setRecruitment(now, region, size),
       played,
     );
+    return setEspionage(played, entry.espionage);
   } catch (error) {
     if (error instanceof RangeError) throw new ReplayError(state.turn, error.message);
     throw error;

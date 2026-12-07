@@ -41,7 +41,10 @@ const save = {
   country: 'FRA',
   wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
   seed: 42,
-  countries: { FRA: { treasury: 1_234.5 }, DEU: { treasury: 98_765_432.1 } },
+  countries: {
+    FRA: { treasury: 1_234.5, espionage: 500, espionagePaid: 400 },
+    DEU: { treasury: 98_765_432.1, espionage: 0, espionagePaid: 300 },
+  },
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
   army: { brittany: 6_800, normandy: 13_200, bavaria: 52_400 },
@@ -58,8 +61,13 @@ const sighting = (region: string, turn: unknown, soldiers: unknown) => ({
 /** The save with France holding `treasury` coins and recruiting `recruits`. */
 const recruiting = (treasury: number, recruits: unknown) => ({
   ...save,
-  countries: { ...save.countries, FRA: { treasury } },
+  countries: { ...save.countries, FRA: { ...save.countries.FRA, treasury } },
   recruits,
+});
+/** The save with Germany's state changed by `values`. */
+const germany = (values: Record<string, unknown>) => ({
+  ...save,
+  countries: { ...save.countries, DEU: { ...save.countries.DEU, ...values } },
 });
 
 describe('toSave and fromSave', () => {
@@ -98,6 +106,17 @@ describe('toSave and fromSave', () => {
 
   it('load the sightings of foreign regions from the turns before', () => {
     expect(fromSave(world, save)?.intel).toEqual(save.intel);
+  });
+
+  it("load a sighting of the game's turn of a region the player's spies see, with its garrison", () => {
+    // France paid 400 coins a border and Germany 300, and Bavaria holds 52,400.
+    const spied = sighting('bavaria', 3, 52_400);
+
+    expect(fromSave(world, spied)?.intel).toEqual(spied.intel);
+  });
+
+  it('load the sums for the spies, set aside and paid', () => {
+    expect(fromSave(world, save)?.countries).toEqual(save.countries);
   });
 
   it('load an order from a region the save gives the player', () => {
@@ -202,37 +221,52 @@ describe('toSave and fromSave', () => {
     ['a sighting of a region not on the map', sighting('atlantis', 2, 1)],
     ["a sighting of the player's region", sighting('normandy', 2, 1)],
     ['a sighting from turn 0', sighting('bavaria', 0, 1)],
-    ["a sighting from the save's turn", sighting('bavaria', 3, 1)],
+    [
+      "a sighting from the save's turn of other soldiers than the garrison",
+      sighting('bavaria', 3, 1),
+    ],
+    [
+      "a sighting from the save's turn of a region whose holder paid its spies as much",
+      { ...sighting('bavaria', 3, 52_400), countries: germany({ espionagePaid: 400 }).countries },
+    ],
+    [
+      "a sighting from the save's turn of a region away from the border",
+      {
+        ...sighting('bavaria', 3, 52_400),
+        ownership: { ...save.ownership, normandy: 'DEU' },
+        orders: [],
+      },
+    ],
+    ["a sighting from a turn after the save's", sighting('bavaria', 4, 52_400)],
     ['a sighting from within a turn', sighting('bavaria', 1.5, 1)],
     ['a sighting without a turn', sighting('bavaria', undefined, 1)],
     ['a sighting of negative soldiers', sighting('bavaria', 2, -1)],
     ['a sighting of a fraction of a soldier', sighting('bavaria', 2, 0.5)],
     ['a sighting past the safe integers', sighting('bavaria', 2, Number.MAX_SAFE_INTEGER + 1)],
     ['no countries', { ...save, countries: undefined }],
-    ['a missing country', { ...save, countries: { FRA: { treasury: 0 } } }],
+    ['a missing country', { ...save, countries: { FRA: save.countries.FRA } }],
     [
       'the state of a country not in the scenario',
-      { ...save, countries: { ...save.countries, ATL: { treasury: 0 } } },
+      { ...save, countries: { ...save.countries, ATL: save.countries.DEU } },
     ],
     [
       'a country state that is not an object',
       { ...save, countries: { ...save.countries, DEU: 0 } },
     ],
-    ['a missing treasury', { ...save, countries: { ...save.countries, DEU: {} } }],
-    [
-      'a treasury that is not a number',
-      { ...save, countries: { ...save.countries, DEU: { treasury: '0' } } },
-    ],
-    ['a treasury below 0', { ...save, countries: { ...save.countries, DEU: { treasury: -0.1 } } }],
-    ['a treasury of NaN', { ...save, countries: { ...save.countries, DEU: { treasury: NaN } } }],
-    [
-      'an infinite treasury',
-      { ...save, countries: { ...save.countries, DEU: { treasury: -Infinity } } },
-    ],
-    [
-      'a treasury past the safe integers',
-      { ...save, countries: { ...save.countries, DEU: { treasury: 2 ** 53 } } },
-    ],
+    ['a missing treasury', germany({ treasury: undefined })],
+    ['a treasury that is not a number', germany({ treasury: '0' })],
+    ['a treasury below 0', germany({ treasury: -0.1 })],
+    ['a treasury of NaN', germany({ treasury: NaN })],
+    ['an infinite treasury', germany({ treasury: -Infinity })],
+    ['a treasury past the safe integers', germany({ treasury: 2 ** 53 })],
+    ['no sum for the spies', germany({ espionage: undefined })],
+    ['a sum for the spies that is not a number', germany({ espionage: '0' })],
+    ['a sum for the spies below 0', germany({ espionage: -1 })],
+    ['a sum for the spies of a fraction of a coin', germany({ espionage: 0.5 })],
+    ['a sum for the spies past the safe integers', germany({ espionage: 2 ** 53 })],
+    ['no sum paid to the spies', germany({ espionagePaid: undefined })],
+    ['a sum paid to the spies below 0', germany({ espionagePaid: -1 })],
+    ['a sum paid to the spies of a fraction of a coin', germany({ espionagePaid: 0.5 })],
     ['no seed', { ...save, seed: undefined }],
     ['a negative seed', { ...save, seed: -1 }],
     ['a fractional seed', { ...save, seed: 0.5 }],
