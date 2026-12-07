@@ -1,4 +1,4 @@
-import { countryTotals, freeTreasury } from './game.ts';
+import { countryTotals } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId } from './model.ts';
 
@@ -15,23 +15,19 @@ export interface RankingEntry {
 
 /**
  * The countries that hold a region, from the most of `stat`, equal values in the order of the ids.
- * The player's treasury is what is left once the recruitment ordered is paid. Only the population
- * comes with its values: an army gives away the garrison of a country of one region, and a treasury
- * gives away the army, which its income and the recruits it pays for follow. Those two rankings
- * give the order alone.
+ * Only the population comes with its values: an army gives away the garrison of a country of one
+ * region, and a treasury gives away the army, which its income and the recruits it pays for follow.
+ * Those two rankings give the order alone. A treasury is the one the turn began with, the player's
+ * too: placed by what the recruitment ordered leaves, the player would move their own place with
+ * every order and read a neighbour's coins from the order of the countries.
  */
 export function ranking(
-  state: Pick<
-    GameState,
-    'country' | 'countries' | 'ownership' | 'population' | 'army' | 'recruits'
-  >,
+  state: Pick<GameState, 'countries' | 'ownership' | 'population' | 'army'>,
   stat: RankedStat,
 ): RankingEntry[] {
   const value = (country: CountryId): number =>
     stat === 'treasury'
-      ? country === state.country
-        ? freeTreasury(state)
-        : (state.countries[country]?.treasury ?? 0)
+      ? (state.countries[country]?.treasury ?? 0)
       : countryTotals(state, country)[stat];
   return [...new Set(Object.values(state.ownership))]
     .map((country) => ({ country, value: value(country) }))

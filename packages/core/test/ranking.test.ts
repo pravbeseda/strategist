@@ -14,14 +14,10 @@ describe('ranking', () => {
     ]);
   });
 
-  it("counts the player's treasury less the recruitment ordered", () => {
+  it("keeps the player's place by treasury whatever recruitment they order", () => {
     const recruiting = setRecruitment(start, 'alsace', 1_000);
 
-    expect(ranking(recruiting, 'treasury').map(({ country }) => country)).toEqual([
-      'DEU',
-      'FRA',
-      'CHE',
-    ]);
+    expect(ranking(recruiting, 'treasury')).toEqual(ranking(start, 'treasury'));
   });
 
   it('orders the countries by population from the most people, each with its people', () => {
