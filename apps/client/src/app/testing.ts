@@ -45,6 +45,43 @@ export const TEST_WORLD = loadWorld(
   },
 );
 
+/** A map of unit squares in a row, one for each region given, each sharing a side with the next. */
+export function squaresInARow(regions: readonly string[]): Topology {
+  // Arc `x` is the side at `x`, shared by the squares either side of it; after the sides come each
+  // square's top and bottom.
+  const sides = regions.length + 1;
+  return {
+    type: 'Topology',
+    arcs: [
+      ...Array.from({ length: sides }, (_, x) => [
+        [x, 0],
+        [x, 1],
+      ]),
+      ...regions.flatMap((_, x) => [
+        [
+          [x, 1],
+          [x + 1, 1],
+        ],
+        [
+          [x + 1, 0],
+          [x, 0],
+        ],
+      ]),
+    ],
+    objects: {
+      regions: {
+        type: 'GeometryCollection',
+        geometries: regions.map((id, x) => ({
+          type: 'Polygon',
+          id,
+          arcs: [[x, sides + 2 * x, ~(x + 1), sides + 2 * x + 1]],
+        })),
+      },
+      background: { type: 'GeometryCollection', geometries: [] },
+    },
+  };
+}
+
 /** The app's translations, starting in English and re-rendered on a language switch, as in the app. */
 export const TEST_TRANSLOCO = TranslocoTestingModule.forRoot({
   langs: { en, ru },
@@ -90,7 +127,10 @@ export const TEST_DEVICE: Provider[] = [
  */
 export async function loadTestWorld(): Promise<void> {
   TestBed.inject(GameStore);
-  TestBed.inject(WorldStore).loaded.set({ world: TEST_WORLD, topology: {} as Topology });
+  TestBed.inject(WorldStore).loaded.set({
+    world: TEST_WORLD,
+    topology: squaresInARow(['brittany', 'normandy', 'bavaria', 'tyrol']),
+  });
   await TestBed.inject(ApplicationRef).whenStable();
 }
 

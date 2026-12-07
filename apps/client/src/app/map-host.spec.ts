@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { loadWorld, newGame, toSave } from '@strategist/core';
-import type { MapArrow, MapView, MapViewInput, Relation, Topology } from '@strategist/map-render';
+import type { MapArrow, MapView, MapViewInput, Relation } from '@strategist/map-render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CountryChoice } from './country-choice';
@@ -9,7 +9,7 @@ import { CREATE_MAP_VIEW, MapHost } from './map-host';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
-import { MemoryGameStorage, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import { MemoryGameStorage, TEST_DEVICE, TEST_TRANSLOCO, squaresInARow } from './testing';
 import { WorldStore } from './world';
 
 const world = loadWorld(
@@ -36,11 +36,39 @@ const world = loadWorld(
   },
 );
 
+/** The same map with Tyrol beyond Bavaria: Austria's, in France's colour. */
+const twins = loadWorld(
+  {
+    regions: [
+      { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
+      { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
+      { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
+      { id: 'tyrol', names: { en: 'Tyrol', ru: 'Тироль' } },
+    ],
+    neighbours: {
+      brittany: ['normandy'],
+      normandy: ['brittany', 'bavaria'],
+      bavaria: ['normandy', 'tyrol'],
+      tyrol: ['bavaria'],
+    },
+  },
+  {
+    countries: [
+      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' },
+      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+      { id: 'AUT', names: { en: 'Austria', ru: 'Австрия' }, color: '#7fa8d1' },
+    ],
+    ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
+    population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000, tyrol: 760_000 },
+    army: { brittany: 13_600, normandy: 0, bavaria: 0, tyrol: 0 },
+  },
+);
+
 /**
  * Starts the host on a stand-in renderer that records what it is given, and can be tapped, with
- * `saved` as the stored game.
+ * `saved` as the stored game of `played`.
  */
-async function render(saved?: unknown) {
+async function render(saved?: unknown, played = world) {
   const markers: ReadonlyMap<string, string>[] = [];
   let fills: ReadonlyMap<string, string> = new Map();
   let ownership: ReadonlyMap<string, string> = new Map();
@@ -99,7 +127,10 @@ async function render(saved?: unknown) {
     ],
   });
   TestBed.inject(MemoryGameStorage).saved = saved;
-  TestBed.inject(WorldStore).loaded.set({ world, topology: {} as Topology });
+  TestBed.inject(WorldStore).loaded.set({
+    world: played,
+    topology: squaresInARow([...played.regions.keys()]),
+  });
   const fixture = TestBed.createComponent(MapHost);
   await fixture.whenStable();
   return {
@@ -245,6 +276,21 @@ describe('MapHost', () => {
     await fixture.whenStable();
     expect(fills().get('bavaria')).toBe('#c9a227');
     expect(ownership().get('bavaria')).toBe('DEU');
+  });
+
+  it("darkens a country that comes to border one of its colour, and never the player's", async () => {
+    const withBavaria = (player: string) => {
+      const game = newGame(twins, player, 1);
+      return toSave({ ...game, ownership: { ...game.ownership, bavaria: 'FRA' } });
+    };
+
+    expect((await render(undefined, twins)).fills().get('tyrol')).toBe('#7fa8d1');
+    TestBed.resetTestingModule();
+    const asFrance = (await render(withBavaria('FRA'), twins)).fills();
+    expect([asFrance.get('bavaria'), asFrance.get('tyrol')]).toEqual(['#7fa8d1', '#5f7e9d']);
+    TestBed.resetTestingModule();
+    const asAustria = (await render(withBavaria('AUT'), twins)).fills();
+    expect([asAustria.get('bavaria'), asAustria.get('tyrol')]).toEqual(['#5f7e9d', '#7fa8d1']);
   });
 
   it('draws the border between two countries as one of war while they are at war', async () => {

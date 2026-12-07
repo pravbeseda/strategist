@@ -14,10 +14,11 @@ import {
   untracked,
 } from '@angular/core';
 import { knownGarrison } from '@strategist/core';
-import { createMapView, DARK_THEME, LIGHT_THEME } from '@strategist/map-render';
+import { createMapView, DARK_THEME, landNeighbours, LIGHT_THEME } from '@strategist/map-render';
 import type { MapView, Point, Relation } from '@strategist/map-render';
 
 import { CountryChoice } from './country-choice';
+import { countryColours } from './country-colours';
 import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
@@ -82,12 +83,24 @@ export class MapHost {
   private readonly compact = computed(
     () => new Intl.NumberFormat(this.preferences.language(), { notation: 'compact' }),
   );
-  /** Every region in its owner's colour. */
+  /** The regions each region shares a land border with. */
+  private readonly borders = computed(() => {
+    const loaded = this.world.loaded();
+    return loaded && landNeighbours(loaded.topology);
+  });
+  /**
+   * Every region in its owner's colour, a darker shade of it where the owner borders a country of
+   * the same colour.
+   */
   private readonly fills = computed(() => {
-    const countries = this.world.loaded()?.world.countries;
+    const loaded = this.world.loaded();
+    const ownership = this.game.ownership();
+    const borders = this.borders();
     const fills = new Map<string, string>();
-    for (const [region, owner] of this.game.ownership() ?? []) {
-      const colour = countries?.get(owner)?.color;
+    if (!loaded || !ownership || !borders) return fills;
+    const colours = countryColours(loaded.world, ownership, borders, this.game.country()?.id);
+    for (const [region, owner] of ownership) {
+      const colour = colours.get(owner);
       if (colour) fills.set(region, colour);
     }
     return fills;

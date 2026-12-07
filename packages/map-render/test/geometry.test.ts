@@ -8,6 +8,7 @@ import {
   frameOf,
   hitTest,
   interiorPoint,
+  landNeighbours,
   roomAround,
   viewCentredOn,
 } from '../src/geometry.ts';
@@ -95,6 +96,30 @@ describe('borderLines', () => {
 
     expect(lines.region).toEqual([[0, 0, 0, -1]]);
     expect(lines.country).toEqual([]);
+  });
+});
+
+describe('landNeighbours', () => {
+  it('names the regions that share a border, each for the other', () => {
+    expect(landNeighbours(twoSquares)).toEqual(
+      new Map([
+        ['west', ['east']],
+        ['east', ['west']],
+      ]),
+    );
+  });
+
+  it('gives a region with no border to share no neighbours', () => {
+    const { regions } = twoSquares.objects;
+    const island = {
+      ...twoSquares,
+      objects: {
+        ...twoSquares.objects,
+        regions: { ...regions, geometries: regions.geometries.slice(0, 1) },
+      },
+    };
+
+    expect(landNeighbours(island)).toEqual(new Map([['west', []]]));
   });
 });
 
