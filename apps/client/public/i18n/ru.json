@@ -36,7 +36,8 @@
   "statistics": {
     "title": "Статистика",
     "indicator": "Показатель",
-    "unknown": "неизвестно",
+    "place": "Место",
+    "country": "Страна",
     "close": "Закрыть"
   },
   "turn": {

@@ -36,7 +36,8 @@
   "statistics": {
     "title": "Statistics",
     "indicator": "Indicator",
-    "unknown": "unknown",
+    "place": "Place",
+    "country": "Country",
     "close": "Close"
   },
   "turn": {

@@ -300,7 +300,9 @@ test('switches the language and the theme in the settings', async ({ page, isMob
   await expect(settings).toBeHidden();
 });
 
-test('ranks the countries in the statistics, hiding foreign armies', async ({ page }) => {
+test('ranks the countries in the statistics, with values for the population only', async ({
+  page,
+}) => {
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Statistics' }).click();
   const statistics = page.locator('app-statistics-dialog dialog');
@@ -309,9 +311,15 @@ test('ranks the countries in the statistics, hiding foreign armies', async ({ pa
   await expect(rows).toHaveCount(51);
   await expect(statistics.locator('tr.player')).toContainText('Czechoslovakia');
 
-  await statistics.getByRole('button', { name: 'Army' }).click();
+  await expect(statistics.locator('.value')).toHaveCount(0);
+
+  await statistics.getByRole('button', { name: 'Population' }).click();
+  await expect(statistics.locator('.value')).toHaveCount(51);
   await expect(statistics.locator('tr.player .value')).toHaveText(/\d/);
-  await expect(statistics.locator('tr:not(.player) .value').first()).toHaveText('?');
+
+  await statistics.getByRole('button', { name: 'Army' }).click();
+  await expect(rows).toHaveCount(51);
+  await expect(statistics.locator('.value')).toHaveCount(0);
 
   await statistics.getByRole('button', { name: 'Close' }).click();
   await expect(statistics).toBeHidden();

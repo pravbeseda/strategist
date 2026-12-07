@@ -57,7 +57,7 @@ describe('StatisticsDialog', () => {
     expect(rows()).toEqual([]);
   });
 
-  it('ranks the countries by treasury, each by its flag, the player marked', async () => {
+  it('ranks the countries by treasury without the coins, each by its flag, the player marked', async () => {
     const { element, open, rows } = await render();
 
     await open();
@@ -66,9 +66,9 @@ describe('StatisticsDialog', () => {
       'true',
     );
     expect(rows()).toEqual([
-      ['1', 'Germany', '13M'],
-      ['2', 'France', '6.4M'],
-      ['3', 'Austria', '460K'],
+      ['1', 'Germany'],
+      ['2', 'France'],
+      ['3', 'Austria'],
     ]);
     expect(
       [...element.querySelectorAll('tbody img')].map((flag) => flag.getAttribute('src')),
@@ -82,7 +82,7 @@ describe('StatisticsDialog', () => {
     ]);
   });
 
-  it('ranks the countries by population', async () => {
+  it('ranks the countries by population, each with its people', async () => {
     const { open, click, rows } = await render();
 
     await open();
@@ -95,18 +95,31 @@ describe('StatisticsDialog', () => {
     ]);
   });
 
-  it('ranks the countries by army, showing the soldiers of the player only', async () => {
-    const { element, open, click, rows } = await render();
+  it('ranks the countries by army without the soldiers', async () => {
+    const { open, click, rows } = await render();
 
     await open();
     await click('[data-stat="army"]');
 
     expect(rows()).toEqual([
-      ['1', 'Germany', '?'],
-      ['2', 'Austria', '?'],
-      ['3', 'France', '27K'],
+      ['1', 'Germany'],
+      ['2', 'Austria'],
+      ['3', 'France'],
     ]);
-    expect(element.querySelector('tbody abbr')?.getAttribute('title')).toBe(en.statistics.unknown);
+  });
+
+  it('names the columns for a screen reader, the values where the ranking gives them', async () => {
+    const { element, open, click } = await render();
+    const headers = () =>
+      [...element.querySelectorAll('thead th[scope="col"]')].map((header) =>
+        header.textContent.trim(),
+      );
+
+    await open();
+    expect(headers()).toEqual([en.statistics.place, en.statistics.country]);
+
+    await click('[data-stat="population"]');
+    expect(headers()).toEqual([en.statistics.place, en.statistics.country, en.country.population]);
   });
 
   it('names the countries in the language chosen', async () => {
