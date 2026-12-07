@@ -64,6 +64,8 @@ const recruiting = (treasury: number, recruits: unknown) => ({
   countries: { ...save.countries, FRA: { ...save.countries.FRA, treasury } },
   recruits,
 });
+/** The save at its first turn: no war has started, and no battle has given a sighting. */
+const firstTurn = { ...save, turn: 1, wars: [], intel: {} };
 /** The save with Germany's state changed by `values`. */
 const germany = (values: Record<string, unknown>) => ({
   ...save,
@@ -117,6 +119,16 @@ describe('toSave and fromSave', () => {
 
   it('load the sums for the spies, set aside and paid', () => {
     expect(fromSave(world, save)?.countries).toEqual(save.countries);
+  });
+
+  it('load a game of the first turn, whose spies no one has paid yet', () => {
+    const unpaid = { ...firstTurn, countries: germany({ espionagePaid: 0 }).countries };
+    const first = {
+      ...unpaid,
+      countries: { ...unpaid.countries, FRA: { ...save.countries.FRA, espionagePaid: 0 } },
+    };
+
+    expect(fromSave(world, first)?.countries).toEqual(first.countries);
   });
 
   it('load an order from a region the save gives the player', () => {
@@ -267,6 +279,7 @@ describe('toSave and fromSave', () => {
     ['no sum paid to the spies', germany({ espionagePaid: undefined })],
     ['a sum paid to the spies below 0', germany({ espionagePaid: -1 })],
     ['a sum paid to the spies of a fraction of a coin', germany({ espionagePaid: 0.5 })],
+    ['a sum paid to the spies before any turn has ended', firstTurn],
     ['no seed', { ...save, seed: undefined }],
     ['a negative seed', { ...save, seed: -1 }],
     ['a fractional seed', { ...save, seed: 0.5 }],

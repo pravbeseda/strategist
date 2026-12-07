@@ -45,8 +45,9 @@ export function toSave(state: GameState): SavedGame {
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
  * a set of countries or regions other than the world's, wars not of two different countries of the
  * world or calm since a turn no war could, orders or recruitment its ownership, people or treasury
- * forbid, sightings of the player's own regions, of a turn not yet played or of this turn where the
- * player's spies see nothing, or values no game can have or keep. Saves come from outside the code.
+ * forbid, spies paid before a turn has ended, sightings of the player's own regions, of a turn not
+ * yet played or of this turn where the player's spies see nothing, or values no game can have or
+ * keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -55,7 +56,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (typeof country !== 'string' || !world.countries.has(country)) return undefined;
   const wars = readWars(world, turn, saved['wars']);
   if (!isSeed(seed) || !wars) return undefined;
-  const countries = readCountries(world, saved['countries']);
+  const countries = readCountries(world, turn, saved['countries']);
   const ownership = readRegions<CountryId>(
     world,
     saved['ownership'],
@@ -117,8 +118,15 @@ function readWars(world: World, turn: number, value: unknown): War[] | undefined
   return wars;
 }
 
-/** A state for exactly every country of the world. */
-function readCountries(world: World, value: unknown): Record<CountryId, CountryState> | undefined {
+/**
+ * A state for exactly every country of the world, with no spy paid at turn 1, since the spies are
+ * first paid as it ends.
+ */
+function readCountries(
+  world: World,
+  turn: number,
+  value: unknown,
+): Record<CountryId, CountryState> | undefined {
   if (!isRecord(value) || Object.keys(value).length !== world.countries.size) return undefined;
   const countries: Record<CountryId, CountryState> = {};
   for (const [country, state] of Object.entries(value)) {
@@ -130,7 +138,8 @@ function readCountries(world: World, value: unknown): Record<CountryId, CountryS
       treasury >= 0 &&
       treasury <= Number.MAX_SAFE_INTEGER &&
       isCount(espionage) &&
-      isCount(espionagePaid);
+      isCount(espionagePaid) &&
+      (turn > 1 || espionagePaid === 0);
     if (!fits) return undefined;
     countries[country] = { treasury, espionage, espionagePaid };
   }
