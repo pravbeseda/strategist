@@ -97,6 +97,26 @@ describe('GameMenu', () => {
     expect(element.textContent).not.toContain(en.menu.shareRecord);
   });
 
+  it('opens the statistics from the menu, which closes', async () => {
+    const { element, click } = await render();
+
+    await click(en.menu.open);
+    await click(en.menu.statistics);
+
+    expect(element.querySelector<HTMLDialogElement>('app-statistics-dialog dialog')?.open).toBe(
+      true,
+    );
+    expect(element.textContent).not.toContain(en.menu.newGame);
+  });
+
+  it('offers the statistics only once the game has started', async () => {
+    const { element, click } = await render({ started: false });
+
+    await click(en.menu.open);
+
+    expect(element.querySelector('.items')?.textContent).not.toContain(en.menu.statistics);
+  });
+
   it('opens the settings from the menu, which closes', async () => {
     const { element, click } = await render();
 

@@ -78,25 +78,9 @@ export const VERSION = new InjectionToken<string>('version', {
       gap: 16px;
       margin-bottom: 12px;
     }
-    .group {
-      display: flex;
-      border-radius: 10px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-    }
     .group button {
       min-width: 44px;
       padding: 0;
-      border: 0;
-      border-radius: 0;
-      color: var(--muted);
-    }
-    .group button[aria-pressed='true'] {
-      background: var(--accent);
-      color: var(--on-accent);
-    }
-    .group button:focus-visible {
-      outline-offset: -2px;
     }
     .credit,
     .version {

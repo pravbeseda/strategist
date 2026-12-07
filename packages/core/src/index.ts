@@ -33,6 +33,8 @@ export {
 export type { Budget, CountryState, GameState, Order, Sighting, War } from './game.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
 export type { Seed } from './random.ts';
+export { RANKED_STATS, ranking } from './ranking.ts';
+export type { RankedStat, RankingEntry } from './ranking.ts';
 export {
   fromRecord,
   RECORD_VERSION,

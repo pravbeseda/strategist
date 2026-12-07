@@ -33,6 +33,13 @@
     "flagCredit": "Flags: Circle Flags (HatScripts), MIT",
     "version": "Version {{version}}"
   },
+  "statistics": {
+    "title": "Statistics",
+    "indicator": "Indicator",
+    "place": "Place",
+    "country": "Country",
+    "close": "Close"
+  },
   "turn": {
     "number": "Turn {{turn}}",
     "next": "Next turn"
@@ -61,6 +68,7 @@
     "open": "Menu",
     "newGame": "New game",
     "showCountry": "My country on the map",
+    "statistics": "Statistics",
     "shareRecord": "Share game record",
     "settings": "Settings"
   },
