@@ -239,6 +239,28 @@ describe('describeTurn', () => {
       ]);
     });
 
+    it('tells no expectation for soldiers sent to a region of their own that fell before they came', () => {
+      // Germany held Saarland with 8,000 as the turn began; France took it before they arrived.
+      const turn = quiet({
+        battles: [
+          {
+            region: 'saarland',
+            attacker: 'DEU',
+            defender: 'FRA',
+            attackers: 2_000,
+            defenders: 12_000,
+            attackersLeft: 0,
+            defendersLeft: 11_000,
+            captured: false,
+          },
+        ],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn })[2]).toBe(
+        '- Saarland: DEU 2,000 against FRA 12,000, held; 11,000 left',
+      );
+    });
+
     it('tells the rolls for peace, and the wars ended', () => {
       const turn = quiet({
         peace: [['CHE', 'DEU']],

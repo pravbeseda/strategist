@@ -71,9 +71,11 @@ export function describeTurn(
   for (const battle of turn.battles) {
     const { attacker, defender, attackers, defenders, captured } = battle;
     const left = battle.attackersLeft + battle.defendersLeft;
-    // The garrison the AI planned its attack against, where the attack met another.
+    // The garrison the AI planned its attack against, where the attack met another. Soldiers it
+    // sent to a region of its own that fell before they came planned no attack.
     const expected = assumedGarrison(played, attacker, battle.region);
-    const surprised = attacker !== played.country && expected !== defenders;
+    const planned = attacker !== played.country && played.ownership[battle.region] !== attacker;
+    const surprised = planned && expected !== defenders;
     lines.push(
       `- ${region(battle.region)}: ${attacker} ${count(attackers)} against ${defender} ` +
         `${count(defenders)}${surprised ? ` (expected ${count(expected)})` : ''}, ` +
