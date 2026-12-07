@@ -1,6 +1,6 @@
 import type { CountryId, RegionId } from '@strategist/core';
 import type { Position } from 'geojson';
-import { feature, mesh } from 'topojson-client';
+import { feature, mesh, neighbors } from 'topojson-client';
 import type { GeometryCollection, Topology as TopologyOf } from 'topojson-specification';
 
 /** The map geometry as the pipeline writes it: playable regions keyed by id, and non-playable land. */
@@ -106,6 +106,13 @@ export function borderLines(
     country: lines('country'),
     war: lines('war'),
   };
+}
+
+/** The regions each region shares a border with; one it faces across the sea is not among them. */
+export function landNeighbours(topology: Topology): Map<RegionId, RegionId[]> {
+  const { geometries } = topology.objects.regions;
+  const id = (index: number) => String(geometries[index]?.id ?? '');
+  return new Map(neighbors(geometries).map((sharing, index) => [id(index), sharing.map(id)]));
 }
 
 /** The map frame — the pipeline writes it as the topology's bbox — in world units. */
