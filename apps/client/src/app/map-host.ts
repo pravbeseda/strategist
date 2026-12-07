@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { knownGarrison } from '@strategist/core';
 import { createMapView, DARK_THEME, LIGHT_THEME } from '@strategist/map-render';
-import type { MapView, Point } from '@strategist/map-render';
+import type { MapView, Point, Relation } from '@strategist/map-render';
 
 import { CountryChoice } from './country-choice';
 import { GameStore } from './game';
@@ -92,6 +92,12 @@ export class MapHost {
     }
     return fills;
   });
+  /** Every war, the player's or not: the border between its two countries is drawn as one of war. */
+  private readonly relations = computed(
+    (): Relation[] => (this.game.state()?.wars ?? []).map(({ sides }) => ({ sides, kind: 'war' })),
+    // Every turn lists the wars anew; one that changes none keeps the renderer's borders.
+    { equal: sameRelations },
+  );
   /**
    * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, and each
    * foreign one as last sighted, behind a tilde; none before a game. The panel shows the exact
@@ -155,6 +161,7 @@ export class MapHost {
         // Untracked: a change of the game, the theme or the language during start-up must not
         // create a second view.
         ownership: untracked(this.game.ownership) ?? loaded.world.ownership,
+        relations: untracked(this.relations),
         fills: untracked(this.fills),
         markers: untracked(this.markers),
         theme: untracked(this.mapTheme),
@@ -201,6 +208,9 @@ export class MapHost {
       if (ownership) this.view()?.setOwnership(ownership);
     });
     effect(() => {
+      this.view()?.setRelations(this.relations());
+    });
+    effect(() => {
       this.view()?.setMarkers(this.markers());
     });
     effect(() => {
@@ -227,4 +237,14 @@ export class MapHost {
       if (isDevMode()) delete window.strategistMap;
     });
   }
+}
+
+function sameRelations(a: readonly Relation[], b: readonly Relation[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(({ sides, kind }, index) => {
+      const other = b[index];
+      return other?.kind === kind && other.sides[0] === sides[0] && other.sides[1] === sides[1];
+    })
+  );
 }
