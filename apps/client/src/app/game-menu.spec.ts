@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../public/i18n/en.json';
+import { SERVICE_WORKER_CONTAINER } from './app-update';
 import { GameMenu } from './game-menu';
 import { GameStore } from './game';
 import { RecordSharing } from './record-sharing';
@@ -25,7 +26,15 @@ async function render({
   stubDialogs();
   TestBed.configureTestingModule({
     imports: [GameMenu, TEST_TRANSLOCO],
-    providers: [...TEST_DEVICE, worker ? { provide: SwUpdate, useValue: worker } : []],
+    providers: [
+      ...TEST_DEVICE,
+      worker
+        ? [
+            { provide: SwUpdate, useValue: worker },
+            { provide: SERVICE_WORKER_CONTAINER, useValue: { controller: {} } },
+          ]
+        : [],
+    ],
   });
   const game = TestBed.inject(GameStore);
   if (started) {

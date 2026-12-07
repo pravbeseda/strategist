@@ -4,7 +4,7 @@ import type { VersionEvent } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AppUpdate, RELOAD_PAGE } from './app-update';
+import { AppUpdate, RELOAD_PAGE, SERVICE_WORKER_CONTAINER } from './app-update';
 
 interface Worker {
   /**
@@ -14,10 +14,12 @@ interface Worker {
   readonly server: 'newer' | 'broken' | 'same' | 'unreachable';
   /** Whether the worker holds a build newer than the page runs, downloaded when the page loaded. */
   readonly holdsNewer?: boolean;
+  /** Whether the worker serves the page: not one loaded past it, as a forced reload does. */
+  readonly servesPage?: boolean;
 }
 
 /** A service worker that answers a check as Angular's does, and the spy on the page's reload. */
-function setUp({ server, holdsNewer = false }: Worker) {
+function setUp({ server, holdsNewer = false, servesPage = true }: Worker) {
   const versionUpdates = new Subject<VersionEvent>();
   const version = { hash: 'build' };
   const worker: Pick<
@@ -39,6 +41,7 @@ function setUp({ server, holdsNewer = false }: Worker) {
   TestBed.configureTestingModule({
     providers: [
       { provide: SwUpdate, useValue: worker },
+      { provide: SERVICE_WORKER_CONTAINER, useValue: { controller: servesPage ? {} : null } },
       { provide: RELOAD_PAGE, useValue: reload },
     ],
   });
@@ -129,14 +132,19 @@ describe('AppUpdate', () => {
     expect(update.status()).toBe('idle');
   });
 
-  it('is available only where a service worker serves the page', () => {
-    const { update } = setUp({ server: 'same' });
-    expect(update.available).toBe(true);
+  it('is available where a service worker serves the page', () => {
+    expect(setUp({ server: 'same' }).update.available).toBe(true);
+  });
 
-    TestBed.resetTestingModule();
+  it('is not available on a page loaded past the service worker', () => {
+    expect(setUp({ server: 'same', servesPage: false }).update.available).toBe(false);
+  });
+
+  it('is not available where no service worker is registered', () => {
     TestBed.configureTestingModule({
       providers: [{ provide: SwUpdate, useValue: { isEnabled: false } }],
     });
+
     expect(TestBed.inject(AppUpdate).available).toBe(false);
   });
 });

@@ -19,7 +19,7 @@ Plan 0015 left the update to the service worker: it looks for a build when the p
 - **The item tells the outcome.** It reads `Checking for updates…` and is disabled while the check runs, then reads `The latest version is installed` or `Could not check for updates`; the menu stays open to show it, and a menu opened anew offers the check again. Rejected: a dialog (a component for one line), a line in the settings beside the version (the owner asked for a menu item).
 - **`activateUpdate` tells whether the page is behind, not `checkForUpdate`.** Angular's worker answers a check with `false` when the server has nothing newer than the worker holds. That is also the case once the worker has downloaded the newer build at a page load while the page still runs the one before, which is how an installed app usually stands. So `AppUpdate` runs the check for its download only, then asks the worker to move the page to the newest build it holds: `true` means the page was behind, and it reloads.
 - **Only the worker's `NO_NEW_VERSION_DETECTED` means the latest build.** The worker answers `false` as well when the server did not answer or the download failed. It sends that event only after the server answered with a build it holds; without it the check failed.
-- **The item shows only where a worker serves the page.** `SwUpdate.isEnabled` follows the registration of plan 0015: the web, and neither the desktop and mobile apps nor the development server.
+- **The item shows only where a worker serves the page.** `SwUpdate.isEnabled` follows the registration of plan 0015: the web, and neither the desktop and mobile apps nor the development server. It tells only that a worker may be registered, so the page must also have one as its controller. A page loaded past the worker, as a forced reload does, has none, and Angular would keep its check waiting for a worker without end; that page came from the server, so it is the newest build already. Rejected: telling such a check failed (the network is fine, and the item would never work there), a limit on the wait (a slow download would be told as a failure).
 
 ## Implementation steps
 
@@ -33,9 +33,9 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 
 ## Testing plan
 
-- **Client (unit):** the page reloads into a newer build from the server, and into one the worker holds already, with or without a network; the latest build is told, without a reload; a check fails when the server does not answer, when the download fails and when the worker refuses; the outcome of a finished check is forgotten, a check in flight is not; no check without a worker.
+- **Client (unit):** the page reloads into a newer build from the server, and into one the worker holds already, with or without a network; the latest build is told, without a reload; a check fails when the server does not answer, when the download fails and when the worker refuses; the outcome of a finished check is forgotten, a check in flight is not; no check without a registered worker, nor on a page loaded past it.
 - **Client (component):** the menu has no item without a worker; the item tells the outcome and keeps the menu open; it names a check in flight and is disabled until it ends; it tells a failed check; a menu opened anew offers the check again.
-- **Manual, before the PR:** three production builds served locally in turn to Chromium with the real worker: the latest build is told; a newer build on the server reloads the page into it; a build the worker downloaded at a page load reloads the page into it; a stopped server is told as a failed check.
+- **Manual, before the PR:** three production builds served locally in turn to Chromium with the real worker: the latest build is told; a newer build on the server reloads the page into it; a build the worker downloaded at a page load reloads the page into it; a stopped server is told as a failed check; a page reloaded past the worker has no item, and has it again once reloaded as usual.
 - **Smoke:** none added. The smoke tests run on the development server, which has no worker.
 
 ## Risks

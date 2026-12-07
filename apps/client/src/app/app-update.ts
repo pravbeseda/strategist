@@ -2,6 +2,13 @@ import { DOCUMENT, Injectable, InjectionToken, inject, signal } from '@angular/c
 import { SwUpdate } from '@angular/service-worker';
 import type { VersionEvent } from '@angular/service-worker';
 
+/** The browser's service workers, the page's `controller` among them; none where it has no such. */
+export const SERVICE_WORKER_CONTAINER = new InjectionToken<
+  Pick<ServiceWorkerContainer, 'controller'> | undefined
+>('service worker container', {
+  factory: () => inject(DOCUMENT).defaultView?.navigator.serviceWorker,
+});
+
 /** Loads the page again, from the newest build the service worker holds. */
 export const RELOAD_PAGE = new InjectionToken<() => void>('reload page', {
   factory: () => {
@@ -23,12 +30,20 @@ export type UpdateStatus = 'idle' | 'checking' | 'latest' | 'failed';
 @Injectable({ providedIn: 'root' })
 export class AppUpdate {
   private readonly worker = inject(SwUpdate);
+  private readonly container = inject(SERVICE_WORKER_CONTAINER);
   private readonly reloadPage = inject(RELOAD_PAGE);
   private readonly state = signal<UpdateStatus>('idle');
 
-  /** Whether a service worker serves the page: on the web only, and not from the dev server. */
-  readonly available = this.worker.isEnabled;
   readonly status = this.state.asReadonly();
+
+  /**
+   * Whether a service worker serves the page, to be asked for a build: on the web only, not from
+   * the dev server, and not on a page loaded past the worker, as a forced reload does. Such a page
+   * would wait for an answer without end.
+   */
+  get available(): boolean {
+    return this.worker.isEnabled && Boolean(this.container?.controller);
+  }
 
   /** Asks the server for a newer build and reloads the page into one; tells the outcome otherwise. */
   async check(): Promise<void> {
