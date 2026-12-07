@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
+import { newGame } from '@strategist/core';
 
 import {
   expectCanvas,
   onScreen,
+  openGame,
   openMap,
   openSettings,
   pick,
@@ -303,7 +305,6 @@ test('switches the language and the theme in the settings', async ({ page, isMob
 test('ranks the countries in the statistics, with values for the population only', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Statistics' }).click();
   const statistics = page.locator('app-statistics-dialog dialog');
   const rows = statistics.locator('tbody tr');
@@ -421,6 +422,8 @@ test.describe('on a narrow phone', () => {
   });
 
   test('keeps the country bar and its card 12 px clear of the screen edges', async ({ page }) => {
+    // Iceland begins with the bar's widest numbers in Russian: thousands in all three.
+    await openGame(page, newGame(world, 'ISL', 96));
     const settings = await openSettings(page);
     await settings.locator('[data-language="ru"]').click();
     await settings.getByRole('button', { name: 'Закрыть' }).click();
@@ -443,7 +446,6 @@ test.describe('on a narrow phone', () => {
     const settings = await openSettings(page);
     await settings.locator('[data-language="ru"]').click();
     await settings.getByRole('button', { name: 'Закрыть' }).click();
-    await page.getByRole('button', { name: 'Меню' }).click();
     await page.getByRole('button', { name: 'Статистика' }).click();
     const statistics = page.locator('app-statistics-dialog dialog');
     await expect(statistics.locator('tbody tr')).toHaveCount(51);

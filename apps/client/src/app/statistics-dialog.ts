@@ -10,9 +10,9 @@ import { Preferences } from './preferences';
 import { WorldStore } from './world';
 
 /**
- * The statistics, opened from the menu: the countries ranked by the indicator the player picks,
- * with their values where the core gives them, the player's row marked; the list renders only while
- * the dialog is open. Esc closes it.
+ * The statistics, opened from the country bar: the countries ranked by the indicator the player
+ * picks, with their values where the core gives them, the player's row marked; the list renders
+ * only while the dialog is open. Esc closes it.
  */
 @Component({
   selector: 'app-statistics-dialog',

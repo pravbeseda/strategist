@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ANNUAL_GROWTH,
@@ -16,6 +16,7 @@ import { GameStore } from './game';
 import { GameMenu } from './game-menu';
 import { ICONS } from './icons';
 import { Preferences } from './preferences';
+import { StatisticsDialog } from './statistics-dialog';
 import { WorldStore } from './world';
 
 type Stat = 'treasury' | 'population' | 'army';
@@ -32,12 +33,13 @@ interface Line {
 
 /**
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
- * country's numbers in compact notation, each opening a card of its details. The treasury is what
- * is left once the recruitment ordered is paid, and the budget counts the recruits.
+ * country's numbers in compact notation, each opening a card of its details, and the statistics.
+ * The treasury is what is left once the recruitment ordered is paid, and the budget counts the
+ * recruits.
  */
 @Component({
   selector: 'app-country-bar',
-  imports: [GameMenu, TranslocoPipe],
+  imports: [GameMenu, StatisticsDialog, TranslocoPipe],
   template: `
     <div class="bar">
       <app-game-menu />
@@ -58,6 +60,18 @@ interface Line {
             <path [attr.d]="stat.icon" />
           </svg>
           {{ stat.compact }}
+        </button>
+      }
+      @if (game.state()) {
+        <button
+          type="button"
+          class="stat statistics"
+          [attr.aria-label]="'statistics.title' | transloco"
+          (click)="openStatistics()"
+        >
+          <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
+            <path [attr.d]="statisticsIcon" />
+          </svg>
         </button>
       }
     </div>
@@ -108,6 +122,7 @@ interface Line {
         </table>
       </section>
     }
+    <app-statistics-dialog />
   `,
   styleUrl: './card.css',
   styles: `
@@ -123,7 +138,8 @@ interface Line {
       box-shadow: var(--shadow);
       color: var(--text);
     }
-    /* The icon above the number, so that three numbers fit beside the menu on a 320 px phone. */
+    /* The icon above the number between narrow sides, so that three numbers and the statistics fit
+       beside the menu on a 320 px phone: there the numbers are 12 px, and 14 px from 373 px on. */
     .stat {
       display: flex;
       flex-direction: column;
@@ -131,13 +147,13 @@ interface Line {
       justify-content: center;
       gap: 2px;
       min-height: 40px;
-      padding: 4px 8px;
+      padding: 4px 5px;
       border: 0;
       border-left: 1px solid var(--border);
       background: transparent;
       color: inherit;
       font: inherit;
-      font-size: 14px;
+      font-size: min(14px, 3.75vw);
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
@@ -226,10 +242,12 @@ interface Line {
 })
 export class CountryBar {
   private readonly world = inject(WorldStore);
-  private readonly game = inject(GameStore);
+  protected readonly game = inject(GameStore);
   private readonly preferences = inject(Preferences);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly statistics = viewChild.required(StatisticsDialog);
   protected readonly shown = signal<Stat | undefined>(undefined);
+  protected readonly statisticsIcon = ICONS.statistics.path;
 
   protected readonly stats = computed(() => {
     const state = this.game.state();
@@ -356,7 +374,15 @@ export class CountryBar {
     this.shown.update((shown) => (shown === stat ? undefined : stat));
   }
 
-  /** Closes the card on a click anywhere but on the numbers and the card, the menu included. */
+  protected openStatistics(): void {
+    this.shown.set(undefined);
+    this.statistics().open();
+  }
+
+  /**
+   * Closes the card on a click anywhere but on the numbers, the statistics and the card, the menu
+   * included.
+   */
   protected closeOnOutsideClick(event: MouseEvent): void {
     const target = event.target;
     const onBar =
