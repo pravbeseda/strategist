@@ -291,17 +291,17 @@ importers:
   apps/mobile:
     dependencies:
       '@capacitor/android':
-        specifier: ^8.6.3
+        specifier: 8.6.3
         version: 8.6.3(@capacitor/core@8.6.3)
       '@capacitor/core':
-        specifier: ^8.6.3
+        specifier: 8.6.3
         version: 8.6.3
       '@capacitor/ios':
-        specifier: ^8.6.3
+        specifier: 8.6.3
         version: 8.6.3(@capacitor/core@8.6.3)
     devDependencies:
       '@capacitor/cli':
-        specifier: ^8.6.3
+        specifier: 8.6.3
         version: 8.6.3(supports-color@7.2.0)
       typescript:
         specifier: 'catalog:'

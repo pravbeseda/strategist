@@ -1,0 +1,23 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['local>pravbeseda/renovate-config'],
+  // pnpm-workspace.yaml refuses releases younger than 7 days, so a security fix waits as long as every
+  // other update instead of skipping the age, as Renovate's default would let it.
+  vulnerabilityAlerts: { minimumReleaseAge: '7 days' },
+  packageRules: [
+    {
+      // The native projects are committed as Capacitor generates them. `cap sync` writes the iOS
+      // package file anew before every build, and the Android toolchain is that of Capacitor's
+      // template, which `cap migrate` moves with a new major.
+      matchFileNames: ['apps/mobile/android/**', 'apps/mobile/ios/**'],
+      enabled: false,
+    },
+    {
+      // A new Capacitor regenerates the iOS package files, which a person does with `build:ios`, for
+      // Xcode to resolve the packages after `cap sync`, and commits.
+      matchPackageNames: ['@capacitor/**'],
+      groupName: 'capacitor',
+      automerge: false,
+    },
+  ],
+}
