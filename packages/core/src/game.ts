@@ -30,6 +30,14 @@ export interface War {
   readonly calmSince: number;
 }
 
+/** The relations of two countries, which their wars spoil and an enemy they share mends. */
+export interface Relation {
+  /** The two countries, in the order of their ids. */
+  readonly sides: readonly [CountryId, CountryId];
+  /** A whole number from the worst to the best `RELATIONS_LIMIT` allows, and never 0. */
+  readonly value: number;
+}
+
 /**
  * A country's last look at a foreign garrison: as a battle for its region left it, or as its spies
  * found it.
@@ -47,6 +55,8 @@ export interface GameState {
   readonly country: CountryId;
   /** Every war, the player's among them; every country at war acts. */
   readonly wars: readonly War[];
+  /** The relations of every pair that has some; the rest are at 0. */
+  readonly relations: readonly Relation[];
   /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */
@@ -79,6 +89,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     turn: 1,
     country,
     wars: [],
+    relations: [],
     seed,
     countries: Object.fromEntries(
       [...world.countries.keys()].map((id) => [

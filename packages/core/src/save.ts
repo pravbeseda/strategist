@@ -1,12 +1,13 @@
 import { spiedRegions } from './espionage.ts';
 import { isOrderRoute, orderedOut, recruitable, warBetween } from './game.ts';
-import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
+import type { CountryState, GameState, Order, Relation, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
+import { RELATIONS_LIMIT } from './relations.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -14,6 +15,7 @@ export interface SavedGame {
   readonly turn: number;
   readonly country: CountryId;
   readonly wars: readonly War[];
+  readonly relations: readonly Relation[];
   readonly seed: Seed;
   readonly countries: Readonly<Record<CountryId, CountryState>>;
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
@@ -30,6 +32,7 @@ export function toSave(state: GameState): SavedGame {
     turn: state.turn,
     country: state.country,
     wars: state.wars,
+    relations: state.relations,
     seed: state.seed,
     countries: state.countries,
     ownership: state.ownership,
@@ -44,7 +47,8 @@ export function toSave(state: GameState): SavedGame {
 /**
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
  * a set of countries or regions other than the world's, wars not of two different countries of the
- * world or calm since a turn no war could, orders or recruitment its ownership, people or treasury
+ * world or calm since a turn no war could, relations not of two such countries, out of their
+ * bounds or moved before a turn has ended, orders or recruitment its ownership, people or treasury
  * forbid, spies paid before a turn has ended, a country's sightings of its own regions, of a turn
  * not yet played or of this turn where its spies see nothing, or values no game can have or keep.
  * Saves come from outside the code.
@@ -55,7 +59,8 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (typeof turn !== 'number' || !Number.isSafeInteger(turn) || turn < 1) return undefined;
   if (typeof country !== 'string' || !world.countries.has(country)) return undefined;
   const wars = readWars(world, turn, saved['wars']);
-  if (!isSeed(seed) || !wars) return undefined;
+  const relations = readRelations(world, turn, saved['relations']);
+  if (!isSeed(seed) || !wars || !relations) return undefined;
   const countries = readCountries(world, turn, saved['countries']);
   const ownership = readRegions<CountryId>(
     world,
@@ -84,9 +89,21 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     (sum, count) => sum + count,
     0,
   );
-  return Number.isSafeInteger(soldiers)
-    ? { turn, country, wars, seed, countries, ownership, population, army, orders, recruits, intel }
-    : undefined;
+  if (!Number.isSafeInteger(soldiers)) return undefined;
+  return {
+    turn,
+    country,
+    wars,
+    relations,
+    seed,
+    countries,
+    ownership,
+    population,
+    army,
+    orders,
+    recruits,
+    intel,
+  };
 }
 
 /**
@@ -98,24 +115,59 @@ function readWars(world: World, turn: number, value: unknown): War[] | undefined
   const wars: War[] = [];
   for (const entry of value as readonly unknown[]) {
     if (!isRecord(entry)) return undefined;
-    const { sides, calmSince } = entry;
-    if (!Array.isArray(sides) || sides.length !== 2) return undefined;
-    const [first, second] = sides as readonly unknown[];
+    const sides = readSides(world, entry['sides']);
+    const { calmSince } = entry;
     const fits =
-      typeof first === 'string' &&
-      typeof second === 'string' &&
-      first < second &&
-      world.countries.has(first) &&
-      world.countries.has(second) &&
-      !warBetween({ wars }, first, second) &&
+      sides !== undefined &&
+      !warBetween({ wars }, ...sides) &&
       typeof calmSince === 'number' &&
       Number.isSafeInteger(calmSince) &&
       calmSince >= 2 &&
       calmSince <= turn;
     if (!fits) return undefined;
-    wars.push({ sides: [first, second], calmSince });
+    wars.push({ sides, calmSince });
   }
   return wars;
+}
+
+/**
+ * Relations of two different countries of the world, in the order of their ids, each pair once, a
+ * whole number within `RELATIONS_LIMIT` other than 0, and none at turn 1, since a turn's end first
+ * moves them.
+ */
+function readRelations(world: World, turn: number, value: unknown): Relation[] | undefined {
+  if (!Array.isArray(value) || (turn === 1 && value.length > 0)) return undefined;
+  const relations: Relation[] = [];
+  const pairs = new Set<string>();
+  for (const entry of value as readonly unknown[]) {
+    if (!isRecord(entry)) return undefined;
+    const sides = readSides(world, entry['sides']);
+    const relation = entry['value'];
+    const fits =
+      sides !== undefined &&
+      !pairs.has(sides.join()) &&
+      typeof relation === 'number' &&
+      Number.isSafeInteger(relation) &&
+      relation !== 0 &&
+      Math.abs(relation) <= RELATIONS_LIMIT;
+    if (!fits) return undefined;
+    pairs.add(sides.join());
+    relations.push({ sides, value: relation });
+  }
+  return relations;
+}
+
+/** Two different countries of the world, in the order of their ids. */
+function readSides(world: World, value: unknown): [CountryId, CountryId] | undefined {
+  if (!Array.isArray(value) || value.length !== 2) return undefined;
+  const [first, second] = value as readonly unknown[];
+  return typeof first === 'string' &&
+    typeof second === 'string' &&
+    first < second &&
+    world.countries.has(first) &&
+    world.countries.has(second)
+    ? [first, second]
+    : undefined;
 }
 
 /**

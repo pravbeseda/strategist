@@ -40,6 +40,7 @@ const save = {
   turn: 3,
   country: 'FRA',
   wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+  relations: [{ sides: ['DEU', 'FRA'], value: -45 }],
   seed: 42,
   countries: {
     FRA: { treasury: 1_234.5, espionage: 500, espionagePaid: 400 },
@@ -57,6 +58,11 @@ const save = {
 };
 const order = save.orders[0];
 const war = (sides: unknown, calmSince: unknown) => ({ sides, calmSince });
+/** The save with `relations` alone. */
+const related = (...relations: [sides: unknown, value: unknown][]) => ({
+  ...save,
+  relations: relations.map(([sides, value]) => ({ sides, value })),
+});
 /** The save with one sighting, France's unless another `country` is given. */
 const sighting = (region: string, turn: unknown, soldiers: unknown, country = 'FRA') => ({
   ...save,
@@ -68,13 +74,24 @@ const recruiting = (treasury: number, recruits: unknown) => ({
   countries: { ...save.countries, FRA: { ...save.countries.FRA, treasury } },
   recruits,
 });
-/** The save at its first turn: no war has started, and no battle has given a sighting. */
-const firstTurn = { ...save, turn: 1, wars: [], intel: {} };
+/**
+ * The save at its first turn: no war has started or moved relations, and no battle has given a
+ * sighting.
+ */
+const firstTurn = { ...save, turn: 1, wars: [], relations: [], intel: {} };
 /** The save with Germany's state changed by `values`. */
 const germany = (values: Record<string, unknown>) => ({
   ...save,
   countries: { ...save.countries, DEU: { ...save.countries.DEU, ...values } },
 });
+/** The save at its first turn, whose spies no one has paid yet. */
+const unpaidFirstTurn = {
+  ...firstTurn,
+  countries: {
+    FRA: { ...save.countries.FRA, espionagePaid: 0 },
+    DEU: { ...save.countries.DEU, espionagePaid: 0 },
+  },
+};
 
 describe('toSave and fromSave', () => {
   it('round-trip a game through JSON', () => {
@@ -135,13 +152,14 @@ describe('toSave and fromSave', () => {
   });
 
   it('load a game of the first turn, whose spies no one has paid yet', () => {
-    const unpaid = { ...firstTurn, countries: germany({ espionagePaid: 0 }).countries };
-    const first = {
-      ...unpaid,
-      countries: { ...unpaid.countries, FRA: { ...save.countries.FRA, espionagePaid: 0 } },
-    };
+    expect(fromSave(world, unpaidFirstTurn)?.countries).toEqual(unpaidFirstTurn.countries);
+  });
 
-    expect(fromSave(world, first)?.countries).toEqual(first.countries);
+  it('load the relations of a pair, down to the worst and up to the best', () => {
+    expect(fromSave(world, save)?.relations).toEqual(save.relations);
+    expect(fromSave(world, related([['DEU', 'FRA'], -100]))?.relations[0]?.value).toBe(-100);
+    expect(fromSave(world, related([['DEU', 'FRA'], 100]))?.relations[0]?.value).toBe(100);
+    expect(fromSave(world, related())?.relations).toEqual([]);
   });
 
   it('load an order from a region the save gives the player', () => {
@@ -240,6 +258,23 @@ describe('toSave and fromSave', () => {
     ['a calm begun before any war could start', { ...save, wars: [war(['DEU', 'FRA'], 1)] }],
     ['a calm begun after the turn', { ...save, wars: [war(['DEU', 'FRA'], 4)] }],
     ['a calm begun within a turn', { ...save, wars: [war(['DEU', 'FRA'], 2.5)] }],
+    ['no relations', { ...save, relations: undefined }],
+    ['relations that are not a list', { ...save, relations: {} }],
+    ['relations of a pair that are not a record', { ...save, relations: [-45] }],
+    ['relations with no sides', { ...save, relations: [{ value: -45 }] }],
+    ['relations of one side', related([['DEU'], -45])],
+    ['relations of three sides', related([['DEU', 'FRA', 'ITA'], -45])],
+    ['relations with a country not in the scenario', related([['ATL', 'FRA'], -45])],
+    ['relations of a country with itself', related([['FRA', 'FRA'], -45])],
+    ['relations with their sides out of order', related([['FRA', 'DEU'], -45])],
+    ['relations of a pair listed twice', related([['DEU', 'FRA'], -45], [['DEU', 'FRA'], 3])],
+    ['relations with no value', related([['DEU', 'FRA'], undefined])],
+    ['relations that are not a number', related([['DEU', 'FRA'], '-45'])],
+    ['relations at 0', related([['DEU', 'FRA'], 0])],
+    ['relations below the worst', related([['DEU', 'FRA'], -101])],
+    ['relations above the best', related([['DEU', 'FRA'], 101])],
+    ['relations of a fraction', related([['DEU', 'FRA'], -4.5])],
+    ['relations before any turn has ended', { ...unpaidFirstTurn, relations: save.relations }],
     ['no sightings', { ...save, intel: undefined }],
     ['sightings that are not an object', { ...save, intel: [] }],
     ['the sightings of a country not in the scenario', sighting('bavaria', 2, 1, 'ATL')],

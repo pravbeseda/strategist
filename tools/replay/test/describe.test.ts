@@ -166,6 +166,69 @@ describe('describeTurn', () => {
     ]);
   });
 
+  describe("of the player's relations", () => {
+    const strained: GameState = {
+      ...before,
+      wars: [],
+      relations: [
+        { sides: ['CHE', 'DEU'], value: 12 },
+        { sides: ['CHE', 'FRA'], value: 1 },
+        { sides: ['DEU', 'FRA'], value: 3 },
+      ],
+    };
+    const ending = (relations: GameState['relations']): Turn => ({
+      state: { ...strained, turn: 11, relations },
+      battles: [],
+      declarations: [],
+      warRolls: [],
+      peace: [],
+      peaceRolls: [],
+      destroyed: [],
+      deserters: 0,
+    });
+
+    it('tells those that moved, each country with its new value, before the standing', () => {
+      // With Switzerland they heal to 0 and with Germany they fall with a war; those of the two
+      // with each other are not the player's.
+      const turn = ending([
+        { sides: ['CHE', 'DEU'], value: 11 },
+        { sides: ['DEU', 'FRA'], value: -37 },
+      ]);
+
+      expect(describeTurn(world, strained, { played: strained, turn }).slice(1, 3)).toEqual([
+        'Relations: CHE 0; DEU -37',
+        'Standing:',
+      ]);
+    });
+
+    it('marks relations above 0 with a plus, and leaves out those that stayed', () => {
+      const turn = ending([
+        { sides: ['CHE', 'DEU'], value: 12 },
+        { sides: ['CHE', 'FRA'], value: 4 },
+        { sides: ['DEU', 'FRA'], value: 3 },
+      ]);
+
+      expect(describeTurn(world, strained, { played: strained, turn })[1]).toBe(
+        'Relations: CHE +4',
+      );
+    });
+
+    it('tells nothing when none moved, or of a country that holds no region', () => {
+      const still = ending(strained.relations);
+      const fallen = ending([{ sides: ['CHE', 'DEU'], value: 12 }]);
+      const taken: Turn = {
+        ...fallen,
+        state: {
+          ...fallen.state,
+          ownership: { ...fallen.state.ownership, saarland: 'FRA', basel: 'FRA' },
+        },
+      };
+
+      expect(describeTurn(world, strained, { played: strained, turn: still })[1]).toBe('Standing:');
+      expect(describeTurn(world, strained, { played: strained, turn: taken })[1]).toBe('Standing:');
+    });
+  });
+
   describe('between two other countries', () => {
     const idle: GameState = { ...before, wars: [] };
     const quiet = (changes: Partial<Turn>): Turn => ({

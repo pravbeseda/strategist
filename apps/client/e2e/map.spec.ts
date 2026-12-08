@@ -255,6 +255,7 @@ test('answers an attack with a war, and reports the battles of each turn', async
   const nextTurn = page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' });
   await pick(page, 'saxony', isMobile);
   await expect(panel.locator('.army')).toHaveText('Army: unknown');
+  await expect(panel.locator('.relations')).toHaveText('Relations: neutral (0)');
   await pick(page, 'bohemia', isMobile);
   await expect(panel.locator('.region')).toHaveText('Bohemia');
 
@@ -276,6 +277,8 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await pick(page, 'saxony', isMobile);
   await expect(panel.locator('.war')).toHaveText('At war');
   await expect(panel.locator('.peace')).toHaveText('Turns to peace: 2');
+  // The war the attack started took 40 from the relations.
+  await expect(panel.locator('.relations')).toHaveText('Relations: strained (−40)');
   // The 13,251 attackers took 6,625 of the 15,104 defenders with them.
   await expect(panel.locator('.army')).toHaveText('Army: 8,479 (turn 1)');
 
