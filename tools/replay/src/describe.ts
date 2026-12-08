@@ -39,11 +39,11 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * the garrison another country planned its attack against where it met another, the war rolls of
  * every pair, each with the chance it drew against and the relations of the pair as the turn began,
  * the declarations, the peace rolls of every war between two other countries, the wars they ended,
- * the countries destroyed, the deserters and the player's relations that moved, each country with
- * its new value, then where the player and every country at war stand after it, and with whom, and
- * the neighbours whose border garrisons the player's spies see through the turn that begins, and
- * those whose spies see the player's. `before` is the state the turn began in. A part the turn did
- * not have is left out.
+ * the countries destroyed, the deserters, the player's relations that moved, each country with its
+ * new value, and the reputations that fell, then where the player and every country at war stand
+ * after it, with what reputation and at war with whom, and the neighbours whose border garrisons
+ * the player's spies see through the turn that begins, and those whose spies see the player's.
+ * `before` is the state the turn began in. A part the turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -119,6 +119,15 @@ export function describeTurn(
       .sort()
       .map((country) => `${country} ${signed(withPlayer(state, country))}`),
   );
+  const reputation = (of: GameState, country: string): number =>
+    of.countries[country]?.reputation ?? 0;
+  add(
+    'Reputations',
+    Object.keys(state.countries)
+      .filter((country) => reputation(state, country) < reputation(played, country))
+      .sort()
+      .map((country) => `${country} ${signed(reputation(state, country))}`),
+  );
   const others = countriesAtWar(state).filter((country) => country !== state.country);
   lines.push('Standing:');
   for (const country of [state.country, ...others]) {
@@ -130,6 +139,9 @@ export function describeTurn(
       `- ${country}: ${String(regions)} ${regions === 1 ? 'region' : 'regions'}, ` +
         `${count(army)} soldiers, ${count(treasury)} coins` +
         (espionagePaid > 0 ? `, spies ${count(espionagePaid)} a border` : '') +
+        (reputation(state, country) < 0
+          ? `, reputation ${signed(reputation(state, country))}`
+          : '') +
         (foes.length > 0 ? `, at war with ${foes.join(', ')}` : ''),
     );
   }

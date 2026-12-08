@@ -1,11 +1,15 @@
 import { loadWorld } from '../src/index.ts';
 import type { CountryId, CountryState, GameState } from '../src/index.ts';
 
-/** A country holding `treasury` coins that sets nothing aside for spies and has paid none. */
+/**
+ * A country holding `treasury` coins that sets nothing aside for spies, has paid none, and has a
+ * clean reputation.
+ */
 export const funds = (treasury: number): CountryState => ({
   treasury,
   espionage: 0,
   espionagePaid: 0,
+  reputation: 0,
 });
 
 /**

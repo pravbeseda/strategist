@@ -52,10 +52,11 @@ describe('describePart', () => {
 });
 
 describe('describeTurn', () => {
-  const unspied = { espionage: 0, espionagePaid: 0 };
+  /** A country that pays no spies and has a clean reputation. */
+  const plain = { espionage: 0, espionagePaid: 0, reputation: 0 };
   const played: GameState = {
     ...before,
-    countries: { ...before.countries, FRA: { treasury: 4_070_000, ...unspied, espionage: 50_000 } },
+    countries: { ...before.countries, FRA: { treasury: 4_070_000, ...plain, espionage: 50_000 } },
     wars: [{ sides: ['CHE', 'FRA'], calmSince: 3 }],
     orders: [{ from: 'alsace', to: 'basel', size: 8_000 }],
     recruits: { lorraine: 500 },
@@ -69,9 +70,9 @@ describe('describeTurn', () => {
         { sides: ['DEU', 'FRA'], calmSince: 11 },
       ],
       countries: {
-        FRA: { treasury: 5_000.4, espionage: 50_000, espionagePaid: 50_000 },
-        DEU: { treasury: 70, espionage: 70_000, espionagePaid: 70_000 },
-        CHE: { treasury: 300, ...unspied },
+        FRA: { treasury: 5_000.4, espionage: 50_000, espionagePaid: 50_000, reputation: 0 },
+        DEU: { treasury: 70, espionage: 70_000, espionagePaid: 70_000, reputation: 0 },
+        CHE: { treasury: 300, ...plain },
       },
       army: { alsace: 2_000, lorraine: 3_500, saarland: 8_000, basel: 18_000 },
       orders: [],
@@ -129,9 +130,9 @@ describe('describeTurn', () => {
         ...turn.state,
         wars: [{ sides: ['DEU', 'FRA'], calmSince: 11 }],
         countries: {
-          FRA: { treasury: 5_000.4, ...unspied },
-          DEU: { treasury: 70, ...unspied },
-          CHE: { treasury: 300, ...unspied },
+          FRA: { treasury: 5_000.4, ...plain },
+          DEU: { treasury: 70, ...plain },
+          CHE: { treasury: 300, ...plain },
         },
         ownership: { ...turn.state.ownership, basel: 'FRA' },
         army: { ...turn.state.army, basel: 28_000 },
@@ -164,6 +165,53 @@ describe('describeTurn', () => {
       '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, at war with DEU',
       '- DEU: 1 region, 8,000 soldiers, 70 coins, at war with FRA',
     ]);
+  });
+
+  describe('of reputations', () => {
+    /** The turn's state with each reputation given, the rest clean. */
+    const reputed = (state: GameState, reputations: Record<string, number>): GameState => ({
+      ...state,
+      countries: Object.fromEntries(
+        Object.entries(state.countries).map(([country, values]) => [
+          country,
+          { ...values, reputation: reputations[country] ?? 0 },
+        ]),
+      ),
+    });
+    const peaceful: GameState = { ...before, wars: [] };
+    const ending = (state: GameState): Turn => ({
+      state: { ...state, turn: 11 },
+      battles: [],
+      declarations: [],
+      warRolls: [],
+      peace: [],
+      peaceRolls: [],
+      destroyed: [],
+      deserters: 0,
+    });
+
+    it('tells those that fell, each country with its new value, and not those that mended', () => {
+      // Germany's falls with a war it started, France's mends, Switzerland's stays clean.
+      const began = reputed(peaceful, { FRA: -5, DEU: -3 });
+      const turn = ending(reputed(began, { FRA: -4, DEU: -13 }));
+
+      expect(describeTurn(world, began, { played: began, turn }).slice(1, 3)).toEqual([
+        'Reputations: DEU -13',
+        'Standing:',
+      ]);
+    });
+
+    it('tells the reputation of each country in the standing, where it is not clean', () => {
+      const began = reputed({ ...before, wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }] }, {});
+      const turn = ending(reputed(began, { FRA: -12 }));
+
+      expect(describeTurn(world, began, { played: began, turn }).slice(1)).toEqual([
+        'Reputations: FRA -12',
+        'Standing:',
+        '- FRA: 2 regions, 13,000 soldiers, 4,070,000 coins, reputation -12, at war with DEU',
+        '- DEU: 1 region, 8,000 soldiers, 920,000 coins, at war with FRA',
+      ]);
+    });
   });
 
   describe("of the player's relations", () => {

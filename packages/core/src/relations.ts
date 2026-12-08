@@ -56,13 +56,33 @@ export function declarationChance(base: number, relations: number): number {
 }
 
 /** What a turn did between two countries, as far as their relations follow it. */
-interface TurnEvents {
+export interface TurnEvents {
   readonly battles: readonly {
     readonly attacker: CountryId;
     readonly defender: CountryId;
     readonly captured: boolean;
   }[];
   readonly declarations: readonly { readonly country: CountryId; readonly enemy: CountryId }[];
+}
+
+/**
+ * The wars a turn started, each once, with the country that started it: whoever first attacked a
+ * country at peace with it as the turn began, then whoever declared a war.
+ */
+export function warsStarted(
+  before: Pick<GameState, 'wars'>,
+  turn: TurnEvents,
+): { aggressor: CountryId; target: CountryId }[] {
+  const started = new Map<string, { aggressor: CountryId; target: CountryId }>();
+  const start = (aggressor: CountryId, target: CountryId) => {
+    const pair = sidesOf(aggressor, target).join();
+    if (!started.has(pair)) started.set(pair, { aggressor, target });
+  };
+  for (const { attacker, defender } of turn.battles) {
+    if (!warBetween(before, attacker, defender)) start(attacker, defender);
+  }
+  for (const { country, enemy } of turn.declarations) start(country, enemy);
+  return [...started.values()];
 }
 
 /**
@@ -91,17 +111,12 @@ export function relationsAfter(
     });
   };
 
-  const started = new Map<string, Relation['sides']>();
   for (const { attacker, defender, captured } of turn.battles) {
-    const sides = sidesOf(attacker, defender);
-    if (!warBetween(before, attacker, defender)) started.set(sides.join(), sides);
-    if (captured) move(sides, -CAPTURE_GRIEVANCE);
+    if (captured) move(sidesOf(attacker, defender), -CAPTURE_GRIEVANCE);
   }
-  for (const { country, enemy } of turn.declarations) {
-    const sides = sidesOf(country, enemy);
-    started.set(sides.join(), sides);
+  for (const { aggressor, target } of warsStarted(before, turn)) {
+    move(sidesOf(aggressor, target), -WAR_GRIEVANCE);
   }
-  for (const sides of started.values()) move(sides, -WAR_GRIEVANCE);
 
   const atWar = new Set(after.wars.map(({ sides }) => sides.join()));
   const sharing = new Map<string, Relation['sides']>();

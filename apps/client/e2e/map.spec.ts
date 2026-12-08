@@ -279,6 +279,11 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(panel.locator('.peace')).toHaveText('Turns to peace: 2');
   // The war the attack started took 40 from the relations.
   await expect(panel.locator('.relations')).toHaveText('Relations: strained (−40)');
+  // It cost Czechoslovakia's reputation 10, and Germany's nothing.
+  await expect(panel.locator('.reputation')).toHaveCount(0);
+  await pick(page, 'bohemia', isMobile);
+  await expect(panel.locator('.reputation')).toHaveText('Reputation: −10');
+  await pick(page, 'saxony', isMobile);
   // The 13,251 attackers took 6,625 of the 15,104 defenders with them.
   await expect(panel.locator('.army')).toHaveText('Army: 8,479 (turn 1)');
 

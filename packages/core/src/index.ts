@@ -57,6 +57,13 @@ export {
 } from './relations.ts';
 export type { RelationsLevel } from './relations.ts';
 export {
+  REPUTATION_CONQUEST_COST,
+  REPUTATION_HEALING,
+  REPUTATION_LIMIT,
+  REPUTATION_WAR_COST,
+  withReputations,
+} from './reputation.ts';
+export {
   fromRecord,
   RECORD_VERSION,
   recordTurn,

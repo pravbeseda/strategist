@@ -6,6 +6,7 @@ import type { RankedStat } from '@strategist/core';
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import { Preferences } from './preferences';
+import { signed } from './signed';
 import { WorldStore } from './world';
 
 /**
@@ -160,16 +161,20 @@ export class StatisticsDialog {
     if (!state || !loaded) return [];
     const language = this.preferences.language();
     const compact = new Intl.NumberFormat(language, { notation: 'compact' });
-    return ranking(state, loaded.world, this.shown()).map(({ country, value }, index) => ({
+    const stat = this.shown();
+    // A reputation is a small number below 0, told whole with its sign.
+    const amount = (value: number) =>
+      stat === 'reputation' ? signed(value, language) : compact.format(value);
+    return ranking(state, loaded.world, stat).map(({ country, value }, index) => ({
       country,
       place: index + 1,
       name: loaded.world.countries.get(country)?.names[language] ?? country,
-      value: value === undefined ? undefined : compact.format(value),
+      value: value === undefined ? undefined : amount(value),
       player: country === state.country,
     }));
   });
 
-  /** Whether the ranking shown gives values: the population does, the others give places alone. */
+  /** Whether the ranking shown gives values: the population and the reputation do. */
   protected readonly valued = computed(() => this.rows().some((row) => row.value !== undefined));
 
   protected show(event: Event): void {

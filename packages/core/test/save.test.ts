@@ -43,8 +43,8 @@ const save = {
   relations: [{ sides: ['DEU', 'FRA'], value: -45 }],
   seed: 42,
   countries: {
-    FRA: { treasury: 1_234.5, espionage: 500, espionagePaid: 400 },
-    DEU: { treasury: 98_765_432.1, espionage: 0, espionagePaid: 300 },
+    FRA: { treasury: 1_234.5, espionage: 500, espionagePaid: 400, reputation: -40 },
+    DEU: { treasury: 98_765_432.1, espionage: 0, espionagePaid: 300, reputation: 0 },
   },
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
@@ -78,7 +78,14 @@ const recruiting = (treasury: number, recruits: unknown) => ({
  * The save at its first turn: no war has started or moved relations, and no battle has given a
  * sighting.
  */
-const firstTurn = { ...save, turn: 1, wars: [], relations: [], intel: {} };
+const firstTurn = {
+  ...save,
+  turn: 1,
+  wars: [],
+  relations: [],
+  intel: {},
+  countries: { ...save.countries, FRA: { ...save.countries.FRA, reputation: 0 } },
+};
 /** The save with Germany's state changed by `values`. */
 const germany = (values: Record<string, unknown>) => ({
   ...save,
@@ -88,8 +95,8 @@ const germany = (values: Record<string, unknown>) => ({
 const unpaidFirstTurn = {
   ...firstTurn,
   countries: {
-    FRA: { ...save.countries.FRA, espionagePaid: 0 },
-    DEU: { ...save.countries.DEU, espionagePaid: 0 },
+    FRA: { ...firstTurn.countries.FRA, espionagePaid: 0 },
+    DEU: { ...firstTurn.countries.DEU, espionagePaid: 0 },
   },
 };
 
@@ -153,6 +160,11 @@ describe('toSave and fromSave', () => {
 
   it('load a game of the first turn, whose spies no one has paid yet', () => {
     expect(fromSave(world, unpaidFirstTurn)?.countries).toEqual(unpaidFirstTurn.countries);
+  });
+
+  it('load the reputation of each country, down to the worst', () => {
+    expect(fromSave(world, save)?.countries.FRA?.reputation).toBe(-40);
+    expect(fromSave(world, germany({ reputation: -100 }))?.countries.DEU?.reputation).toBe(-100);
   });
 
   it('load the relations of a pair, down to the worst and up to the best', () => {
@@ -335,6 +347,21 @@ describe('toSave and fromSave', () => {
     ['a sum paid to the spies below 0', germany({ espionagePaid: -1 })],
     ['a sum paid to the spies of a fraction of a coin', germany({ espionagePaid: 0.5 })],
     ['a sum paid to the spies before any turn has ended', firstTurn],
+    ['no reputation', germany({ reputation: undefined })],
+    ['a reputation that is not a number', germany({ reputation: '0' })],
+    ['a reputation above 0', germany({ reputation: 1 })],
+    ['a reputation below the worst', germany({ reputation: -101 })],
+    ['a reputation of a fraction', germany({ reputation: -0.5 })],
+    [
+      'a reputation lost before any turn has ended',
+      {
+        ...unpaidFirstTurn,
+        countries: {
+          ...unpaidFirstTurn.countries,
+          DEU: { ...unpaidFirstTurn.countries.DEU, reputation: -10 },
+        },
+      },
+    ],
     ['no seed', { ...save, seed: undefined }],
     ['a negative seed', { ...save, seed: -1 }],
     ['a fractional seed', { ...save, seed: 0.5 }],

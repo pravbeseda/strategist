@@ -77,4 +77,23 @@ describe('ranking', () => {
       { country: 'DEU' },
     ]);
   });
+
+  it('orders the countries by reputation from the cleanest, each with its reputation', () => {
+    const reputations = { FRA: -40, DEU: 0, CHE: -40 };
+    const reputed = {
+      ...start,
+      countries: Object.fromEntries(
+        Object.entries(reputations).map(([country, reputation]) => [
+          country,
+          { ...funds(0), reputation },
+        ]),
+      ),
+    };
+
+    expect(ranking(reputed, world, 'reputation')).toEqual([
+      { country: 'DEU', value: 0 },
+      { country: 'CHE', value: -40 },
+      { country: 'FRA', value: -40 },
+    ]);
+  });
 });

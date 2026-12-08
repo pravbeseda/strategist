@@ -62,9 +62,9 @@ describe('GameStore', () => {
       relations: [{ sides: ['DEU', 'FRA'], value: -45 }],
       seed: 9,
       countries: {
-        FRA: { treasury: 12_345.6, espionage: 700, espionagePaid: 600 },
-        DEU: { treasury: 78.9, espionage: 0, espionagePaid: 0 },
-        AUT: { treasury: 0, espionage: 0, espionagePaid: 0 },
+        FRA: { treasury: 12_345.6, espionage: 700, espionagePaid: 600, reputation: -12 },
+        DEU: { treasury: 78.9, espionage: 0, espionagePaid: 0, reputation: 0 },
+        AUT: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0 },
       },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
       population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7, tyrol: 7.6e5 },
@@ -212,7 +212,10 @@ describe('GameStore', () => {
     const { game } = await start(
       toSave({
         ...fresh,
-        countries: { ...fresh.countries, FRA: { treasury: 0, espionage: 0, espionagePaid: 0 } },
+        countries: {
+          ...fresh.countries,
+          FRA: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0 },
+        },
         // On the border, so that what desertion leaves there still gives Germany no target.
         army: { ...fresh.army, normandy: 1_000_000 },
       }),

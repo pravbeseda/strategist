@@ -33,7 +33,10 @@ async function render({
       countries:
         treasury === undefined
           ? fresh.countries
-          : { ...fresh.countries, FRA: { treasury, espionage: 0, espionagePaid: 0 } },
+          : {
+              ...fresh.countries,
+              FRA: { treasury, espionage: 0, espionagePaid: 0, reputation: 0 },
+            },
       army: { ...fresh.army, ...army },
     });
     await loadTestWorld();

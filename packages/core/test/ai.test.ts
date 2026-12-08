@@ -252,9 +252,9 @@ describe('aiEspionage', () => {
       ...start,
       wars,
       countries: {
-        FRA: { treasury: 0, espionage: paid.FRA, espionagePaid: paid.FRA },
-        DEU: { treasury, espionage: sum, espionagePaid: sum },
-        CHE: { treasury: 0, espionage: paid.CHE, espionagePaid: paid.CHE },
+        FRA: { ...funds(0), espionage: paid.FRA, espionagePaid: paid.FRA },
+        DEU: { ...funds(treasury), espionage: sum, espionagePaid: sum },
+        CHE: { ...funds(0), espionage: paid.CHE, espionagePaid: paid.CHE },
       },
     };
   };
@@ -318,7 +318,7 @@ describe('aiEspionage', () => {
           ...armed,
           countries: {
             ...armed.countries,
-            CHE: { treasury: 0, espionage: 9_000, espionagePaid: 0 },
+            CHE: { ...funds(0), espionage: 9_000 },
           },
         },
         rhine,

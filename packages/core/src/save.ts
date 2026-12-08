@@ -5,9 +5,10 @@ import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 import { RELATIONS_LIMIT } from './relations.ts';
+import { REPUTATION_LIMIT } from './reputation.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -49,9 +50,9 @@ export function toSave(state: GameState): SavedGame {
  * a set of countries or regions other than the world's, wars not of two different countries of the
  * world or calm since a turn no war could, relations not of two such countries, out of their
  * bounds or moved before a turn has ended, orders or recruitment its ownership, people or treasury
- * forbid, spies paid before a turn has ended, a country's sightings of its own regions, of a turn
- * not yet played or of this turn where its spies see nothing, or values no game can have or keep.
- * Saves come from outside the code.
+ * forbid, spies paid or a reputation lost before a turn has ended, a reputation out of its bounds,
+ * a country's sightings of its own regions, of a turn not yet played or of this turn where its
+ * spies see nothing, or values no game can have or keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -171,8 +172,8 @@ function readSides(world: World, value: unknown): [CountryId, CountryId] | undef
 }
 
 /**
- * A state for exactly every country of the world, with no spy paid at turn 1, since the spies are
- * first paid as it ends.
+ * A state for exactly every country of the world, with no spy paid and no reputation lost at turn
+ * 1, since the spies are first paid and a reputation first moves as it ends.
  */
 function readCountries(
   world: World,
@@ -183,7 +184,7 @@ function readCountries(
   const countries: Record<CountryId, CountryState> = {};
   for (const [country, state] of Object.entries(value)) {
     if (!world.countries.has(country) || !isRecord(state)) return undefined;
-    const { treasury, espionage, espionagePaid } = state;
+    const { treasury, espionage, espionagePaid, reputation } = state;
     // Past the safe integers a treasury could no longer count single coins.
     const fits =
       typeof treasury === 'number' &&
@@ -191,9 +192,13 @@ function readCountries(
       treasury <= Number.MAX_SAFE_INTEGER &&
       isCount(espionage) &&
       isCount(espionagePaid) &&
-      (turn > 1 || espionagePaid === 0);
+      typeof reputation === 'number' &&
+      Number.isSafeInteger(reputation) &&
+      reputation <= 0 &&
+      reputation >= -REPUTATION_LIMIT &&
+      (turn > 1 || (espionagePaid === 0 && reputation === 0));
     if (!fits) return undefined;
-    countries[country] = { treasury, espionage, espionagePaid };
+    countries[country] = { treasury, espionage, espionagePaid, reputation };
   }
   return countries;
 }

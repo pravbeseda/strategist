@@ -20,6 +20,8 @@ export interface CountryState {
   readonly espionage: number;
   /** The whole coins a border was paid as the last turn ended; the spies work on them this turn. */
   readonly espionagePaid: number;
+  /** What everyone thinks of it: a whole number from the worst `REPUTATION_LIMIT` allows to 0. */
+  readonly reputation: number;
 }
 
 /** A war between two countries, which the AI agrees to end once it has been calm long enough. */
@@ -76,8 +78,8 @@ export interface GameState {
 }
 
 /**
- * A game at its first turn, every treasury already holding that turn's income, if any, and no spy
- * paid yet.
+ * A game at its first turn, every treasury already holding that turn's income, if any, no spy paid
+ * yet and every reputation clean.
  */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
   const regions = {
@@ -94,7 +96,12 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     countries: Object.fromEntries(
       [...world.countries.keys()].map((id) => [
         id,
-        { treasury: Math.max(0, budget(regions, id).income), espionage: 0, espionagePaid: 0 },
+        {
+          treasury: Math.max(0, budget(regions, id).income),
+          espionage: 0,
+          espionagePaid: 0,
+          reputation: 0,
+        },
       ]),
     ),
     ...regions,
