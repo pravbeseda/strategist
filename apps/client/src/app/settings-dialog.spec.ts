@@ -38,12 +38,15 @@ describe('SettingsDialog', () => {
     expect(dialog()?.open).toBe(false);
   });
 
-  it('credits the authors of the icons', async () => {
+  it('credits the authors of the icons and of the flags', async () => {
     const { element } = await render();
 
-    expect(element.querySelector('.credit')?.textContent.trim()).toBe(
-      'Icons: Delapouite, Sbed (game-icons.net), CC BY 3.0',
-    );
+    expect(
+      [...element.querySelectorAll('.credit')].map((credit) => credit.textContent.trim()),
+    ).toEqual([
+      'Icons: Delapouite, Lorc, Sbed (game-icons.net), CC BY 3.0',
+      'Flags: Circle Flags (HatScripts), MIT',
+    ]);
   });
 
   it('shows the version of the build', async () => {

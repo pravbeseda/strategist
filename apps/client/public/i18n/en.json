@@ -19,7 +19,16 @@
     "cancelRecruitment": "Cancel the recruitment",
     "atWar": "At war",
     "turnsToPeace": "Turns to peace: {{turns}}",
+    "relations": "Relations: {{level}} ({{value}})",
+    "wars": "Wars: {{countries}}",
     "makePeace": "Make peace"
+  },
+  "relations": {
+    "hostile": "hostile",
+    "strained": "strained",
+    "neutral": "neutral",
+    "warm": "warm",
+    "friendly": "friendly"
   },
   "settings": {
     "title": "Settings",
@@ -29,7 +38,15 @@
     "dark": "Dark theme",
     "close": "Close",
     "iconCredit": "Icons: {{authors}} (game-icons.net), CC BY 3.0",
+    "flagCredit": "Flags: Circle Flags (HatScripts), MIT",
     "version": "Version {{version}}"
+  },
+  "statistics": {
+    "title": "Statistics",
+    "indicator": "Indicator",
+    "place": "Place",
+    "country": "Country",
+    "close": "Close"
   },
   "turn": {
     "number": "Turn {{turn}}",
@@ -44,6 +61,9 @@
     "taxBase": "People: {{people}} × {{rate}}",
     "armyUpkeep": "Army upkeep",
     "upkeepBase": "Soldiers: {{soldiers}} × {{rate}}",
+    "espionage": "Espionage",
+    "espionageBase": "Borders: {{borders}} × {{sum}} ({{share}} of the budget)",
+    "espionageSum": "Espionage: coins for a border",
     "income": "Income per turn",
     "recruitment": "Recruitment",
     "recruitBase": "Recruits: {{soldiers}} × {{price}}",
@@ -60,7 +80,11 @@
     "newGame": "New game",
     "showCountry": "My country on the map",
     "shareRecord": "Share game record",
-    "settings": "Settings"
+    "settings": "Settings",
+    "checkUpdates": "Check for updates",
+    "checkingUpdates": "Checking for updates…",
+    "upToDate": "The latest version is installed",
+    "updateCheckFailed": "Could not check for updates"
   },
   "newGame": {
     "title": "Start a new game?",
@@ -86,6 +110,7 @@
     "cancel": "Cancel",
     "title": "Send soldiers to {{region}}",
     "attack": "Attack {{region}}",
+    "defenders": "Defenders: {{soldiers}}",
     "defendersSeen": "Defenders: {{soldiers}} (turn {{turn}})",
     "defendersUnknown": "Defenders: unknown",
     "size": "{{soldiers}} of {{available}}",
@@ -103,13 +128,17 @@
     "title": "Turn report",
     "close": "Close the report",
     "declared": "{{country}} declares war",
+    "war": "War: {{country}} – {{enemy}}",
     "captured": "{{region}} captured",
     "repelled": "Attack on {{region}} repelled",
     "lost": "{{region}} lost to {{country}}",
     "held": "{{region}} held against {{country}}",
     "sides": "Ours: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
     "destroyed": "{{country}} is destroyed",
-    "deserted": "Unpaid soldiers deserted: {{soldiers}}"
+    "peace": "Peace: {{one}} – {{other}}",
+    "deserted": "Unpaid soldiers deserted: {{soldiers}}",
+    "deserters": "Deserters",
+    "warOnYou": "war on you"
   },
   "gameOver": {
     "fallen": {

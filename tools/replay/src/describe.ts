@@ -1,7 +1,29 @@
-import { countryTotals, enemies, WAR_CHANCE } from '@strategist/core';
-import type { CountryId, GameState, RecordPart, ReplayedTurn, World } from '@strategist/core';
+import {
+  AI_PEACE_CHANCE,
+  assumedGarrison,
+  borderRegions,
+  countriesAtWar,
+  countryTotals,
+  enemies,
+  outspies,
+  relationsBetween,
+} from '@strategist/core';
+import type {
+  Declaration,
+  GameState,
+  RecordPart,
+  ReplayedTurn,
+  War,
+  World,
+} from '@strategist/core';
 
 const count = (value: number): string => Math.round(value).toLocaleString('en-GB');
+
+const signed = (value: number): string => `${value > 0 ? '+' : ''}${String(value)}`;
+
+const declaration = ({ country, enemy }: Declaration): string => `${country} on ${enemy}`;
+
+const pair = (sides: War['sides']): string => sides.join('–');
 
 /** The heading of a part of a record: whose game, from which turn, how long, on which commit. */
 export function describePart(part: RecordPart, index: number, parts: number): string {
@@ -13,10 +35,15 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 }
 
 /**
- * A turn played again, for reading: the player's input, the battles in the order fought, the war
- * rolls, the declarations, the countries destroyed and the deserters, then where the player and
- * every country at war with them stand after it. `before` is the state the turn began in. A part
- * the turn did not have is left out.
+ * A turn played again, for reading: the player's input, the battles in the order fought, each with
+ * the garrison another country planned its attack against where it met another, the war rolls of
+ * every pair, each with the chance it drew against and the relations of the pair as the turn began,
+ * the declarations, the peace rolls of every war between two other countries, the wars they ended,
+ * the countries destroyed, the deserters and the player's relations that moved, each country with
+ * its new value, then where the player and every country at war stand after it, and with whom, and
+ * the neighbours whose border garrisons the player's spies see through the turn that begins, and
+ * those whose spies see the player's. `before` is the state the turn began in. A part the turn did
+ * not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -41,37 +68,84 @@ export function describeTurn(
     'Recruits',
     Object.entries(played.recruits).map(([id, size]) => `${region(id)} ${count(size)}`),
   );
+  const espionage = played.countries[played.country]?.espionage ?? 0;
+  if (espionage > 0) lines.push(`Espionage: ${count(espionage)} a border`);
   if (turn.battles.length > 0) lines.push('Battles, in the order fought:');
   for (const battle of turn.battles) {
     const { attacker, defender, attackers, defenders, captured } = battle;
     const left = battle.attackersLeft + battle.defendersLeft;
+    // The garrison the AI planned its attack against, where the attack met another. Soldiers it
+    // sent to a region of its own that fell before they came planned no attack.
+    const expected = assumedGarrison(played, attacker, battle.region);
+    const planned = attacker !== played.country && played.ownership[battle.region] !== attacker;
+    const surprised = planned && expected !== defenders;
     lines.push(
       `- ${region(battle.region)}: ${attacker} ${count(attackers)} against ${defender} ` +
-        `${count(defenders)}, ${captured ? 'captured' : 'held'}; ${count(left)} left`,
+        `${count(defenders)}${surprised ? ` (expected ${count(expected)})` : ''}, ` +
+        `${captured ? 'captured' : 'held'}; ${count(left)} left`,
     );
   }
+  const declared = new Set(turn.declarations.map(declaration));
   add(
-    `War rolls, declaring below ${String(WAR_CHANCE)}`,
-    turn.warRolls.map(
-      ({ country, roll }) =>
-        `${country} ${roll.toFixed(3)}${turn.declarations.includes(country) ? ' declares' : ''}`,
-    ),
+    'War rolls, declaring below the chance the relations give',
+    turn.warRolls.map((roll) => {
+      const named = declaration(roll);
+      const relations = relationsBetween(played, roll.country, roll.enemy);
+      return (
+        `${named} ${roll.roll.toFixed(3)} of ${roll.chance.toFixed(3)} at ${signed(relations)}` +
+        (declared.has(named) ? ' declares' : '')
+      );
+    }),
   );
-  add('Declarations', turn.declarations);
+  add('Declarations', turn.declarations.map(declaration));
+  const ended = new Set(turn.peace.map(pair));
+  add(
+    `Peace rolls, ending below ${String(AI_PEACE_CHANCE)}`,
+    turn.peaceRolls.map(({ sides, roll }) => {
+      const named = pair(sides);
+      return `${named} ${roll.toFixed(3)}${ended.has(named) ? ' ends' : ''}`;
+    }),
+  );
+  add('Wars ended', turn.peace.map(pair));
   add('Destroyed', turn.destroyed);
   if (turn.deserters > 0) lines.push(`Deserters: ${count(turn.deserters)}`);
   const { state } = turn;
-  const sides: CountryId[] = [state.country, ...enemies(state, state.country)];
+  const withPlayer = (of: GameState, country: string): number =>
+    relationsBetween(of, state.country, country);
+  add(
+    'Relations',
+    [...new Set(Object.values(state.ownership))]
+      .filter((country) => withPlayer(state, country) !== withPlayer(played, country))
+      .sort()
+      .map((country) => `${country} ${signed(withPlayer(state, country))}`),
+  );
+  const others = countriesAtWar(state).filter((country) => country !== state.country);
   lines.push('Standing:');
-  for (const country of sides) {
+  for (const country of [state.country, ...others]) {
     const regions = Object.values(state.ownership).filter((owner) => owner === country).length;
     const { army } = countryTotals(state, country);
-    const treasury = state.countries[country]?.treasury ?? 0;
+    const { treasury = 0, espionagePaid = 0 } = state.countries[country] ?? {};
+    const foes = enemies(state, country);
     lines.push(
       `- ${country}: ${String(regions)} ${regions === 1 ? 'region' : 'regions'}, ` +
-        `${count(army)} soldiers, ${count(treasury)} coins`,
+        `${count(army)} soldiers, ${count(treasury)} coins` +
+        (espionagePaid > 0 ? `, spies ${count(espionagePaid)} a border` : '') +
+        (foes.length > 0 ? `, at war with ${foes.join(', ')}` : ''),
     );
   }
+  const neighbours = [
+    ...new Set(
+      borderRegions(state, world, state.country).flatMap((id) => state.ownership[id] ?? []),
+    ),
+  ].sort();
+  add(
+    'Sees',
+    neighbours.filter((country) => outspies(state, state.country, country)),
+  );
+  add(
+    'Seen by',
+    neighbours.filter((country) => outspies(state, country, state.country)),
+  );
   return lines;
 }
 

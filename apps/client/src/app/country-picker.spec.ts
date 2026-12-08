@@ -48,7 +48,7 @@ describe('CountryPicker', () => {
     expect(element.textContent).toContain(en.choose.saveDropped);
   });
 
-  it('shows the chosen country and starts the game as it with Play', async () => {
+  it('shows the chosen country with its flag, and starts the game as it with Play', async () => {
     const { fixture, element, button } = await render();
 
     TestBed.inject(SelectionStore).pick('brittany');
@@ -56,6 +56,9 @@ describe('CountryPicker', () => {
     TestBed.inject(CountryChoice).pickRegion('bavaria');
     await fixture.whenStable();
     expect(element.textContent).toContain('Germany');
+    expect(element.querySelector('.country img')?.getAttribute('src')).toBe(
+      'data/scenarios/europe-modern/flags/DEU.svg',
+    );
 
     button(en.choose.play).click();
     await fixture.whenStable();
@@ -74,7 +77,7 @@ describe('CountryPicker', () => {
     button(en.choose.random).click();
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('Germany');
+    expect(element.textContent).toContain('Austria');
     expect(button(en.choose.play).disabled).toBe(false);
   });
 

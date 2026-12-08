@@ -1,6 +1,7 @@
 import { ApplicationRef, Injectable } from '@angular/core';
 import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { SwUpdate } from '@angular/service-worker';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { loadWorld } from '@strategist/core';
 import type { Topology } from '@strategist/map-render';
@@ -13,30 +14,74 @@ import type { GameStorage } from './game-storage';
 import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
 import { WorldStore } from './world';
 
-/** A world of three regions and two countries for component tests: two of France's are neighbours. */
+/**
+ * A world of four regions and three countries for component tests: two of France's are neighbours,
+ * and Germany's Bavaria lies between France's Normandy and Austria's Tyrol, too strong for Germany
+ * to find a target.
+ */
 export const TEST_WORLD = loadWorld(
   {
     regions: [
       { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
       { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
       { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
+      { id: 'tyrol', names: { en: 'Tyrol', ru: 'Тироль' } },
     ],
     neighbours: {
       brittany: ['normandy'],
       normandy: ['brittany', 'bavaria'],
-      bavaria: ['normandy'],
+      bavaria: ['normandy', 'tyrol'],
+      tyrol: ['bavaria'],
     },
   },
   {
     countries: [
       { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' },
       { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+      { id: 'AUT', names: { en: 'Austria', ru: 'Австрия' }, color: '#b3474b' },
     ],
-    ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
-    population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000 },
-    army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },
+    ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
+    population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000, tyrol: 760_000 },
+    army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400, tyrol: 30_000 },
   },
 );
+
+/** A map of unit squares in a row, one for each region given, each sharing a side with the next. */
+export function squaresInARow(regions: readonly string[]): Topology {
+  // Arc `x` is the side at `x`, shared by the squares either side of it; after the sides come each
+  // square's top and bottom.
+  const sides = regions.length + 1;
+  return {
+    type: 'Topology',
+    arcs: [
+      ...Array.from({ length: sides }, (_, x) => [
+        [x, 0],
+        [x, 1],
+      ]),
+      ...regions.flatMap((_, x) => [
+        [
+          [x, 1],
+          [x + 1, 1],
+        ],
+        [
+          [x + 1, 0],
+          [x, 0],
+        ],
+      ]),
+    ],
+    objects: {
+      regions: {
+        type: 'GeometryCollection',
+        geometries: regions.map((id, x) => ({
+          type: 'Polygon',
+          id,
+          arcs: [[x, sides + 2 * x, ~(x + 1), sides + 2 * x + 1]],
+        })),
+      },
+      background: { type: 'GeometryCollection', geometries: [] },
+    },
+  };
+}
 
 /** The app's translations, starting in English and re-rendered on a language switch, as in the app. */
 export const TEST_TRANSLOCO = TranslocoTestingModule.forRoot({
@@ -66,7 +111,7 @@ export class MemoryRecordStorage extends MemoryGameStorage {}
 /** The seed every test game starts with, so that its turns come out the same. */
 export const TEST_SEED = 1;
 
-/** A device in British English with a light theme and nothing saved. */
+/** A device in British English with a light theme, nothing saved and no service worker. */
 export const TEST_DEVICE: Provider[] = [
   { provide: DRAW_SEED, useValue: () => TEST_SEED },
   { provide: SYSTEM_PREFERENCES, useValue: { language: 'en-GB', prefersDark: false } },
@@ -75,6 +120,7 @@ export const TEST_DEVICE: Provider[] = [
   { provide: GAME_STORAGE, useExisting: MemoryGameStorage },
   MemoryRecordStorage,
   { provide: RECORD_STORAGE, useExisting: MemoryRecordStorage },
+  { provide: SwUpdate, useValue: { isEnabled: false } },
 ];
 
 /**
@@ -83,7 +129,10 @@ export const TEST_DEVICE: Provider[] = [
  */
 export async function loadTestWorld(): Promise<void> {
   TestBed.inject(GameStore);
-  TestBed.inject(WorldStore).loaded.set({ world: TEST_WORLD, topology: {} as Topology });
+  TestBed.inject(WorldStore).loaded.set({
+    world: TEST_WORLD,
+    topology: squaresInARow(['brittany', 'normandy', 'bavaria', 'tyrol']),
+  });
   await TestBed.inject(ApplicationRef).whenStable();
 }
 

@@ -52,8 +52,10 @@ describe('describePart', () => {
 });
 
 describe('describeTurn', () => {
+  const unspied = { espionage: 0, espionagePaid: 0 };
   const played: GameState = {
     ...before,
+    countries: { ...before.countries, FRA: { treasury: 4_070_000, ...unspied, espionage: 50_000 } },
     wars: [{ sides: ['CHE', 'FRA'], calmSince: 3 }],
     orders: [{ from: 'alsace', to: 'basel', size: 8_000 }],
     recruits: { lorraine: 500 },
@@ -67,9 +69,9 @@ describe('describeTurn', () => {
         { sides: ['DEU', 'FRA'], calmSince: 11 },
       ],
       countries: {
-        FRA: { treasury: 5_000.4 },
-        DEU: { treasury: 70 },
-        CHE: { treasury: 300 },
+        FRA: { treasury: 5_000.4, espionage: 50_000, espionagePaid: 50_000 },
+        DEU: { treasury: 70, espionage: 70_000, espionagePaid: 70_000 },
+        CHE: { treasury: 300, ...unspied },
       },
       army: { alsace: 2_000, lorraine: 3_500, saarland: 8_000, basel: 18_000 },
       orders: [],
@@ -87,8 +89,13 @@ describe('describeTurn', () => {
         captured: false,
       },
     ],
-    declarations: ['DEU'],
-    warRolls: [{ country: 'DEU', roll: 0.1304 }],
+    declarations: [{ country: 'DEU', enemy: 'FRA' }],
+    warRolls: [
+      { country: 'CHE', enemy: 'DEU', roll: 0.5, chance: 0.05 },
+      { country: 'DEU', enemy: 'FRA', roll: 0.1304, chance: 0.2 },
+    ],
+    peace: [],
+    peaceRolls: [],
     destroyed: [],
     deserters: 1_200,
   };
@@ -99,15 +106,18 @@ describe('describeTurn', () => {
       'Peace: DEU',
       'Orders: Alsace → Basel 8,000',
       'Recruits: Lorraine 500',
+      'Espionage: 50,000 a border',
       'Battles, in the order fought:',
       '- Basel: FRA 8,000 against CHE 24,000, held; 18,000 left',
-      'War rolls, declaring below 0.2: DEU 0.130 declares',
-      'Declarations: DEU',
+      'War rolls, declaring below the chance the relations give: CHE on DEU 0.500 of 0.050 at 0; DEU on FRA 0.130 of 0.200 at 0 declares',
+      'Declarations: DEU on FRA',
       'Deserters: 1,200',
       'Standing:',
-      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins',
-      '- CHE: 1 region, 18,000 soldiers, 300 coins',
-      '- DEU: 1 region, 8,000 soldiers, 70 coins',
+      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins, spies 50,000 a border, at war with CHE, DEU',
+      '- CHE: 1 region, 18,000 soldiers, 300 coins, at war with FRA',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins, spies 70,000 a border, at war with FRA',
+      'Sees: CHE',
+      'Seen by: DEU',
     ]);
   });
 
@@ -118,6 +128,11 @@ describe('describeTurn', () => {
       state: {
         ...turn.state,
         wars: [{ sides: ['DEU', 'FRA'], calmSince: 11 }],
+        countries: {
+          FRA: { treasury: 5_000.4, ...unspied },
+          DEU: { treasury: 70, ...unspied },
+          CHE: { treasury: 300, ...unspied },
+        },
         ownership: { ...turn.state.ownership, basel: 'FRA' },
         army: { ...turn.state.army, basel: 28_000 },
       },
@@ -131,22 +146,219 @@ describe('describeTurn', () => {
         },
       ],
       declarations: [],
-      warRolls: [{ country: 'DEU', roll: 0.5 }],
+      warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.5, chance: 0.2 }],
+      peace: [],
+      peaceRolls: [],
       destroyed: ['CHE'],
       deserters: 0,
     };
-    const idle = { ...played, orders: [], recruits: {} };
+    const idle = { ...played, countries: before.countries, orders: [], recruits: {} };
 
     expect(describeTurn(world, played, { played: idle, turn: quiet })).toEqual([
       '## Turn 10',
       'Battles, in the order fought:',
       '- Basel: FRA 100,000 against CHE 24,000, captured; 28,000 left',
-      'War rolls, declaring below 0.2: DEU 0.500',
+      'War rolls, declaring below the chance the relations give: DEU on FRA 0.500 of 0.200 at 0',
       'Destroyed: CHE',
       'Standing:',
-      '- FRA: 3 regions, 33,500 soldiers, 5,000 coins',
-      '- DEU: 1 region, 8,000 soldiers, 70 coins',
+      '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, at war with DEU',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins, at war with FRA',
     ]);
+  });
+
+  describe("of the player's relations", () => {
+    const strained: GameState = {
+      ...before,
+      wars: [],
+      relations: [
+        { sides: ['CHE', 'DEU'], value: 12 },
+        { sides: ['CHE', 'FRA'], value: 1 },
+        { sides: ['DEU', 'FRA'], value: 3 },
+      ],
+    };
+    const ending = (relations: GameState['relations']): Turn => ({
+      state: { ...strained, turn: 11, relations },
+      battles: [],
+      declarations: [],
+      warRolls: [],
+      peace: [],
+      peaceRolls: [],
+      destroyed: [],
+      deserters: 0,
+    });
+
+    it('tells those that moved, each country with its new value, before the standing', () => {
+      // With Switzerland they heal to 0 and with Germany they fall with a war; those of the two
+      // with each other are not the player's.
+      const turn = ending([
+        { sides: ['CHE', 'DEU'], value: 11 },
+        { sides: ['DEU', 'FRA'], value: -37 },
+      ]);
+
+      expect(describeTurn(world, strained, { played: strained, turn }).slice(1, 3)).toEqual([
+        'Relations: CHE 0; DEU -37',
+        'Standing:',
+      ]);
+    });
+
+    it('marks relations above 0 with a plus, and leaves out those that stayed', () => {
+      const turn = ending([
+        { sides: ['CHE', 'DEU'], value: 12 },
+        { sides: ['CHE', 'FRA'], value: 4 },
+        { sides: ['DEU', 'FRA'], value: 3 },
+      ]);
+
+      expect(describeTurn(world, strained, { played: strained, turn })[1]).toBe(
+        'Relations: CHE +4',
+      );
+    });
+
+    it('tells beside a war roll the relations of its pair as the turn began, and its chance', () => {
+      const turn: Turn = {
+        ...ending(strained.relations),
+        warRolls: [
+          { country: 'CHE', enemy: 'DEU', roll: 0.04, chance: 0.038 },
+          { country: 'DEU', enemy: 'FRA', roll: 0.25, chance: 0.188 },
+        ],
+      };
+      const hostile: GameState = {
+        ...strained,
+        relations: [
+          { sides: ['CHE', 'DEU'], value: 12 },
+          { sides: ['DEU', 'FRA'], value: -60 },
+        ],
+      };
+
+      expect(describeTurn(world, strained, { played: strained, turn })[1]).toBe(
+        'War rolls, declaring below the chance the relations give: CHE on DEU 0.040 of 0.038 at +12; DEU on FRA 0.250 of 0.188 at +3',
+      );
+      expect(describeTurn(world, hostile, { played: hostile, turn })[1]).toContain(
+        'DEU on FRA 0.250 of 0.188 at -60',
+      );
+    });
+
+    it('tells nothing when none moved, or of a country that holds no region', () => {
+      const still = ending(strained.relations);
+      const fallen = ending([{ sides: ['CHE', 'DEU'], value: 12 }]);
+      const taken: Turn = {
+        ...fallen,
+        state: {
+          ...fallen.state,
+          ownership: { ...fallen.state.ownership, saarland: 'FRA', basel: 'FRA' },
+        },
+      };
+
+      expect(describeTurn(world, strained, { played: strained, turn: still })[1]).toBe('Standing:');
+      expect(describeTurn(world, strained, { played: strained, turn: taken })[1]).toBe('Standing:');
+    });
+  });
+
+  describe('between two other countries', () => {
+    const idle: GameState = { ...before, wars: [] };
+    const quiet = (changes: Partial<Turn>): Turn => ({
+      state: { ...idle, turn: 11 },
+      battles: [],
+      declarations: [],
+      warRolls: [],
+      peace: [],
+      peaceRolls: [],
+      destroyed: [],
+      deserters: 0,
+      ...changes,
+    });
+
+    it('tells a declaration of war, and every country at war in the standing', () => {
+      const turn = quiet({
+        state: { ...idle, turn: 11, wars: [{ sides: ['CHE', 'DEU'], calmSince: 11 }] },
+        declarations: [{ country: 'DEU', enemy: 'CHE' }],
+        warRolls: [{ country: 'DEU', enemy: 'CHE', roll: 0.0123, chance: 0.05 }],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn })).toEqual([
+        '## Turn 10',
+        'War rolls, declaring below the chance the relations give: DEU on CHE 0.012 of 0.050 at 0 declares',
+        'Declarations: DEU on CHE',
+        'Standing:',
+        '- FRA: 2 regions, 13,000 soldiers, 4,070,000 coins',
+        '- CHE: 1 region, 24,000 soldiers, 0 coins, at war with DEU',
+        '- DEU: 1 region, 8,000 soldiers, 920,000 coins, at war with CHE',
+      ]);
+    });
+
+    it('tells what an attacker expected where it met another garrison', () => {
+      // Germany saw 1,000 in Lorraine at turn 2, and its spies see Basel and Alsace this turn.
+      const planning: GameState = {
+        ...idle,
+        intel: {
+          DEU: {
+            lorraine: { turn: 2, soldiers: 1_000 },
+            basel: { turn: 10, soldiers: 24_000 },
+            alsace: { turn: 10, soldiers: 10_000 },
+          },
+        },
+      };
+      const battle = {
+        attacker: 'DEU',
+        attackers: 4_000,
+        attackersLeft: 0,
+        captured: false,
+      };
+      const turn = quiet({
+        battles: [
+          {
+            ...battle,
+            region: 'lorraine',
+            defender: 'FRA',
+            defenders: 3_000,
+            defendersLeft: 1_000,
+          },
+          // Basel's 24,000 and the 500 recruits who joined them before the battle.
+          { ...battle, region: 'basel', defender: 'CHE', defenders: 24_500, defendersLeft: 22_500 },
+          { ...battle, region: 'alsace', defender: 'FRA', defenders: 10_000, defendersLeft: 8_000 },
+        ],
+      });
+
+      expect(describeTurn(world, planning, { played: planning, turn }).slice(1, 5)).toEqual([
+        'Battles, in the order fought:',
+        '- Lorraine: DEU 4,000 against FRA 3,000 (expected 1,000), held; 1,000 left',
+        '- Basel: DEU 4,000 against CHE 24,500 (expected 24,000), held; 22,500 left',
+        '- Alsace: DEU 4,000 against FRA 10,000, held; 8,000 left',
+      ]);
+    });
+
+    it('tells no expectation for soldiers sent to a region of their own that fell before they came', () => {
+      // Germany held Saarland with 8,000 as the turn began; France took it before they arrived.
+      const turn = quiet({
+        battles: [
+          {
+            region: 'saarland',
+            attacker: 'DEU',
+            defender: 'FRA',
+            attackers: 2_000,
+            defenders: 12_000,
+            attackersLeft: 0,
+            defendersLeft: 11_000,
+            captured: false,
+          },
+        ],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn })[2]).toBe(
+        '- Saarland: DEU 2,000 against FRA 12,000, held; 11,000 left',
+      );
+    });
+
+    it('tells the rolls for peace, and the wars ended', () => {
+      const turn = quiet({
+        peace: [['CHE', 'DEU']],
+        peaceRolls: [{ sides: ['CHE', 'DEU'], roll: 0.15 }],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 3)).toEqual([
+        'Peace rolls, ending below 0.2: CHE–DEU 0.150 ends',
+        'Wars ended: CHE–DEU',
+      ]);
+    });
   });
 });
 

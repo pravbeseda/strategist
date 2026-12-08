@@ -1,9 +1,18 @@
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ANNUAL_GROWTH,
   budget,
   countryTotals,
+  espionageBudget,
   freeTreasury,
   growthPerTurn,
   RECRUIT_PRICE,
@@ -16,6 +25,7 @@ import { GameStore } from './game';
 import { GameMenu } from './game-menu';
 import { ICONS } from './icons';
 import { Preferences } from './preferences';
+import { StatisticsDialog } from './statistics-dialog';
 import { WorldStore } from './world';
 
 type Stat = 'treasury' | 'population' | 'army';
@@ -28,16 +38,25 @@ interface Line {
   readonly label: string;
   readonly note?: { readonly key: string; readonly params: Readonly<Record<string, string>> };
   readonly value: string;
+  /** The slider that sets the line's sum, in the row under it. */
+  readonly slider?: { readonly max: number; readonly step: number; readonly value: number };
+}
+
+/** A power of ten that takes a slider to `max` in fifty steps or more. */
+function sliderStep(max: number): number {
+  return 10 ** Math.max(0, Math.floor(Math.log10(max / 50)));
 }
 
 /**
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
- * country's numbers in compact notation, each opening a card of its details. The treasury is what
- * is left once the recruitment ordered is paid, and the budget counts the recruits.
+ * country's numbers in compact notation, each opening a card of its details, and the statistics.
+ * The treasury is what is left once the recruitment ordered is paid, and the budget counts the
+ * recruits. The treasury's card sets the coins for the spies on each border with a slider: its
+ * numbers follow the slider as it moves, and the game takes the sum when it is let go.
  */
 @Component({
   selector: 'app-country-bar',
-  imports: [GameMenu, TranslocoPipe],
+  imports: [GameMenu, StatisticsDialog, TranslocoPipe],
   template: `
     <div class="bar">
       <app-game-menu />
@@ -58,6 +77,18 @@ interface Line {
             <path [attr.d]="stat.icon" />
           </svg>
           {{ stat.compact }}
+        </button>
+      }
+      @if (game.state()) {
+        <button
+          type="button"
+          class="stat statistics"
+          [attr.aria-label]="'statistics.title' | transloco"
+          (click)="openStatistics()"
+        >
+          <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
+            <path [attr.d]="statisticsIcon" />
+          </svg>
         </button>
       }
     </div>
@@ -92,6 +123,22 @@ interface Line {
                 </td>
                 <td class="number">{{ line.value }}</td>
               </tr>
+              @if (line.slider; as slider) {
+                <tr class="slider">
+                  <td colspan="2">
+                    <input
+                      type="range"
+                      min="0"
+                      [max]="slider.max"
+                      [step]="slider.step"
+                      [value]="slider.value"
+                      [attr.aria-label]="'country.espionageSum' | transloco"
+                      (input)="espionageDraft.set(sliderValue($event))"
+                      (change)="setEspionage(sliderValue($event))"
+                    />
+                  </td>
+                </tr>
+              }
             }
             @if (details.regions.length > 0) {
               <tr class="section">
@@ -108,6 +155,7 @@ interface Line {
         </table>
       </section>
     }
+    <app-statistics-dialog />
   `,
   styleUrl: './card.css',
   styles: `
@@ -123,7 +171,8 @@ interface Line {
       box-shadow: var(--shadow);
       color: var(--text);
     }
-    /* The icon above the number, so that three numbers fit beside the menu on a 320 px phone. */
+    /* The icon above the number between narrow sides, so that three numbers and the statistics fit
+       beside the menu on a 320 px phone: there the numbers are 12 px, and 14 px from 373 px on. */
     .stat {
       display: flex;
       flex-direction: column;
@@ -131,13 +180,13 @@ interface Line {
       justify-content: center;
       gap: 2px;
       min-height: 40px;
-      padding: 4px 8px;
+      padding: 4px 5px;
       border: 0;
       border-left: 1px solid var(--border);
       background: transparent;
       color: inherit;
       font: inherit;
-      font-size: 14px;
+      font-size: min(14px, 3.75vw);
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
@@ -206,6 +255,12 @@ interface Line {
       color: var(--muted);
       font-size: 13px;
     }
+    .slider input {
+      box-sizing: border-box;
+      width: 100%;
+      margin: 2px 0 4px;
+      accent-color: var(--accent);
+    }
     [data-line='income'] td {
       padding-top: 4px;
       border-top: 1px solid var(--border);
@@ -226,10 +281,20 @@ interface Line {
 })
 export class CountryBar {
   private readonly world = inject(WorldStore);
-  private readonly game = inject(GameStore);
+  protected readonly game = inject(GameStore);
   private readonly preferences = inject(Preferences);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly statistics = viewChild.required(StatisticsDialog);
   protected readonly shown = signal<Stat | undefined>(undefined);
+  /**
+   * The sum for the spies under the slider while it moves, before the game takes it; a card that
+   * closes or changes drops it.
+   */
+  protected readonly espionageDraft = linkedSignal<Stat | undefined, number | undefined>({
+    source: this.shown,
+    computation: () => undefined,
+  });
+  protected readonly statisticsIcon = ICONS.statistics.path;
 
   protected readonly stats = computed(() => {
     const state = this.game.state();
@@ -263,6 +328,12 @@ export class CountryBar {
     const recruited = withRecruits(state, state.recruits);
     const next = countryTotals(recruited, state.country);
     const { taxes, upkeep, income } = budget(recruited, state.country);
+    const spies = espionageBudget(
+      recruited,
+      loaded.world,
+      state.country,
+      this.espionageDraft() ?? state.countries[state.country]?.espionage ?? 0,
+    );
     const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
     const lines: Record<Stat, Line[]> = {
       treasury: [
@@ -287,7 +358,25 @@ export class CountryBar {
           },
           value: amount(-upkeep),
         },
-        { key: 'income', label: 'country.income', value: amount(income) },
+        {
+          key: 'espionage',
+          label: 'country.espionage',
+          note: {
+            key: 'country.espionageBase',
+            params: {
+              borders: whole.format(spies.borders),
+              sum: whole.format(spies.sum),
+              share: new Intl.NumberFormat(language, { style: 'percent' }).format(
+                income > 0 ? spies.total / income : 0,
+              ),
+            },
+          },
+          value: amount(-spies.total),
+          ...(spies.limit > 0
+            ? { slider: { max: spies.limit, step: sliderStep(spies.limit), value: spies.sum } }
+            : {}),
+        },
+        { key: 'income', label: 'country.income', value: amount(income - spies.total) },
         ...(recruits > 0
           ? [
               {
@@ -356,7 +445,24 @@ export class CountryBar {
     this.shown.update((shown) => (shown === stat ? undefined : stat));
   }
 
-  /** Closes the card on a click anywhere but on the numbers and the card, the menu included. */
+  protected sliderValue(event: Event): number {
+    return Number((event.target as HTMLInputElement).value);
+  }
+
+  protected setEspionage(sum: number): void {
+    this.game.setEspionage(sum);
+    this.espionageDraft.set(undefined);
+  }
+
+  protected openStatistics(): void {
+    this.shown.set(undefined);
+    this.statistics().open();
+  }
+
+  /**
+   * Closes the card on a click anywhere but on the numbers, the statistics and the card, the menu
+   * included.
+   */
   protected closeOnOutsideClick(event: MouseEvent): void {
     const target = event.target;
     const onBar =

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave } from '@strategist/core';
-import type { Order } from '@strategist/core';
+import type { Order, Relation, War } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -58,6 +58,25 @@ async function renderPeace(orders: Order[] = []) {
   const dialog = () => element.querySelector<HTMLDialogElement>('app-confirm-dialog dialog');
   const makePeace = () => element.querySelector<HTMLButtonElement>('.make-peace');
   return { fixture, element, dialog, makePeace };
+}
+
+/** The panel over Bavaria in a stored game of France at turn 2 with `wars` and `relations`. */
+async function renderWars(wars: War[], relations: Relation[] = []) {
+  TestBed.configureTestingModule({
+    imports: [RegionPanel, TEST_TRANSLOCO],
+    providers: TEST_DEVICE,
+  });
+  TestBed.inject(MemoryGameStorage).saved = toSave({
+    ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+    turn: 2,
+    wars,
+    relations,
+  });
+  await loadTestWorld();
+  const fixture = TestBed.createComponent(RegionPanel);
+  TestBed.inject(SelectionStore).pick('bavaria');
+  await fixture.whenStable();
+  return { fixture, element: fixture.nativeElement as HTMLElement };
 }
 
 const grouped = (language: string, people: number) =>
@@ -129,6 +148,27 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.army')?.textContent).toBe('Гарнизон: неизвестно');
   });
 
+  it("shows the army of a foreign region the player's spies see this turn as it stands", async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const game = TestBed.inject(GameStore);
+    // France pays a million coins for its border, and Germany starts at 62,880.
+    game.setEspionage(1_000_000);
+    game.endTurn();
+
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 52_400)}`);
+
+    // Outbid from the next turn, France keeps what its spies saw, dated.
+    game.setEspionage(0);
+    game.endTurn();
+    await fixture.whenStable();
+    expect(element.querySelector('.army')?.textContent).toBe(
+      `Army: ${grouped('en', 52_400)} (turn 2)`,
+    );
+  });
+
   it('shows the sighting of a foreign region with the turn it dates from', async () => {
     TestBed.configureTestingModule({
       imports: [RegionPanel, TEST_TRANSLOCO],
@@ -137,7 +177,7 @@ describe('RegionPanel', () => {
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
       turn: 2,
-      intel: { bavaria: { turn: 1, soldiers: 6_300 } },
+      intel: { FRA: { bavaria: { turn: 1, soldiers: 6_300 } } },
     });
     await loadTestWorld();
     const fixture = TestBed.createComponent(RegionPanel);
@@ -190,7 +230,7 @@ describe('RegionPanel', () => {
     expect(button(element, en.panel.move)).toBeUndefined();
   });
 
-  it('shows the country a region belongs to in the game', async () => {
+  it('shows the country a region belongs to in the game, with its flag', async () => {
     TestBed.configureTestingModule({
       imports: [RegionPanel, TEST_TRANSLOCO],
       providers: TEST_DEVICE,
@@ -208,6 +248,9 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('.country')?.textContent.trim()).toBe('France');
+    expect(element.querySelector('.country img')?.getAttribute('src')).toBe(
+      'data/scenarios/europe-modern/flags/FRA.svg',
+    );
     expect(button(element, en.panel.move)).toBeDefined();
   });
 
@@ -328,6 +371,92 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
     expect(text('.war')).toBe('Война');
     expect(text('.peace')).toBe('Ходов до мира: 2');
+  });
+
+  it('lists the wars of a foreign country with other countries, in the chosen language', async () => {
+    const { element, fixture } = await renderWars([
+      { sides: ['AUT', 'DEU'], calmSince: 2 },
+      { sides: ['DEU', 'FRA'], calmSince: 2 },
+    ]);
+    const text = (selector: string) => element.querySelector(selector)?.textContent.trim();
+
+    expect(text('.war')).toBe(en.panel.atWar);
+    expect(text('.wars')).toBe('Wars: Austria');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(text('.wars')).toBe('Войны: Австрия');
+  });
+
+  it('lists no wars for a country at peace', async () => {
+    const { element } = await renderWars([]);
+
+    expect(element.querySelector('.wars')).toBeNull();
+  });
+
+  it("lists no wars for a country at war with the player alone, or for the player's own", async () => {
+    const { element, fixture } = await renderWars([{ sides: ['DEU', 'FRA'], calmSince: 2 }]);
+    expect(element.querySelector('.wars')).toBeNull();
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    expect(element.querySelector('.region')?.textContent).toBe('Brittany');
+    expect(element.querySelector('.wars')).toBeNull();
+  });
+
+  it.each([
+    [-100, 'hostile (−100)', 'враждебные (−100)'],
+    [-50, 'hostile (−50)', 'враждебные (−50)'],
+    [-49, 'strained (−49)', 'натянутые (−49)'],
+    [-10, 'strained (−10)', 'натянутые (−10)'],
+    [-9, 'neutral (−9)', 'нейтральные (−9)'],
+    [9, 'neutral (+9)', 'нейтральные (+9)'],
+    [10, 'warm (+10)', 'тёплые (+10)'],
+    [49, 'warm (+49)', 'тёплые (+49)'],
+    [50, 'friendly (+50)', 'дружественные (+50)'],
+    [100, 'friendly (+100)', 'дружественные (+100)'],
+  ])(
+    "tells a foreign country's relations of %i with the player in a word and the number, in the chosen language",
+    async (value, english, russian) => {
+      const { element, fixture } = await renderWars([], [{ sides: ['DEU', 'FRA'], value }]);
+      const relations = () => element.querySelector('.relations')?.textContent.trim();
+
+      expect(relations()).toBe(`Relations: ${english}`);
+
+      TestBed.inject(Preferences).setLanguage('ru');
+      TestBed.inject(TranslocoService).setActiveLang('ru');
+      await fixture.whenStable();
+      expect(relations()).toBe(`Отношения: ${russian}`);
+    },
+  );
+
+  it('tells neutral relations of 0 for a country nothing has moved them with', async () => {
+    const { element } = await renderWars([], [{ sides: ['AUT', 'DEU'], value: -45 }]);
+
+    expect(element.querySelector('.relations')?.textContent.trim()).toBe('Relations: neutral (0)');
+  });
+
+  it('tells the relations of a country at war with the player, under the turns to peace', async () => {
+    const { element } = await renderWars(
+      [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+      [{ sides: ['DEU', 'FRA'], value: -45 }],
+    );
+
+    expect(element.querySelector('.war')?.textContent.trim()).toBe(en.panel.atWar);
+    expect(element.querySelector('.peace + .relations')?.textContent.trim()).toBe(
+      'Relations: strained (−45)',
+    );
+  });
+
+  it("tells no relations for a region of the player's", async () => {
+    const { element, fixture } = await renderWars([], [{ sides: ['DEU', 'FRA'], value: -45 }]);
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+
+    expect(element.querySelector('.region')?.textContent).toBe('Brittany');
+    expect(element.querySelector('.relations')).toBeNull();
   });
 
   it('offers peace in place of the turns to peace once the country agrees', async () => {

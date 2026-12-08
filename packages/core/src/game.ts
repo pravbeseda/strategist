@@ -16,6 +16,10 @@ export interface Order {
 export interface CountryState {
   /** Coins, unrounded; never below 0, since the soldiers a country cannot pay desert. */
   readonly treasury: number;
+  /** The whole coins it sets aside each turn for its spies on each of its borders. */
+  readonly espionage: number;
+  /** The whole coins a border was paid as the last turn ended; the spies work on them this turn. */
+  readonly espionagePaid: number;
 }
 
 /** A war between two countries, which the AI agrees to end once it has been calm long enough. */
@@ -26,9 +30,20 @@ export interface War {
   readonly calmSince: number;
 }
 
-/** The player's last look at a foreign garrison: as a battle for its region left it. */
+/** The relations of two countries, which their wars spoil and an enemy they share mends. */
+export interface Relation {
+  /** The two countries, in the order of their ids. */
+  readonly sides: readonly [CountryId, CountryId];
+  /** A whole number from the worst to the best `RELATIONS_LIMIT` allows, and never 0. */
+  readonly value: number;
+}
+
+/**
+ * A country's last look at a foreign garrison: as a battle for its region left it, or as its spies
+ * found it.
+ */
 export interface Sighting {
-  /** The turn the battle was fought in. */
+  /** The turn the battle was fought in, or the turn the spies saw the garrison through. */
   readonly turn: number;
   readonly soldiers: number;
 }
@@ -38,9 +53,11 @@ export interface GameState {
   readonly turn: number;
   /** The country the player governs. */
   readonly country: CountryId;
-  /** Every war, the player's among them; only the countries at war with the player act. */
+  /** Every war, the player's among them; every country at war acts. */
   readonly wars: readonly War[];
-  /** Decides the order within each slice of the queues and the AI's declarations of war. */
+  /** The relations of every pair that has some; the rest are at 0. */
+  readonly relations: readonly Relation[];
+  /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */
   readonly countries: Readonly<Record<CountryId, CountryState>>;
@@ -54,11 +71,14 @@ export interface GameState {
   readonly orders: readonly Order[];
   /** The soldiers each region of the player's recruits at the end of the turn; recruiting ones only. */
   readonly recruits: Readonly<Record<RegionId, number>>;
-  /** The player's sightings of foreign garrisons; a region the player holds has none. */
-  readonly intel: Readonly<Record<RegionId, Sighting>>;
+  /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
+  readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
 }
 
-/** A game at its first turn, every treasury already holding that turn's income, if any. */
+/**
+ * A game at its first turn, every treasury already holding that turn's income, if any, and no spy
+ * paid yet.
+ */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
   const regions = {
     ownership: Object.fromEntries(world.ownership),
@@ -69,11 +89,12 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     turn: 1,
     country,
     wars: [],
+    relations: [],
     seed,
     countries: Object.fromEntries(
       [...world.countries.keys()].map((id) => [
         id,
-        { treasury: Math.max(0, budget(regions, id).income) },
+        { treasury: Math.max(0, budget(regions, id).income), espionage: 0, espionagePaid: 0 },
       ]),
     ),
     ...regions,
@@ -148,16 +169,19 @@ export function cancelOrder(state: GameState, from: RegionId, to: RegionId): Gam
 }
 
 /**
- * What the player knows of the garrison of `region`: all of it in a region of theirs, the sighting
- * of a foreign one, dated by its turn, or nothing.
+ * What `country`, the player's unless given, knows of the garrison of `region`: all of it in a
+ * region of its own or in one its spies see this turn, the sighting of another, dated by its turn,
+ * or nothing.
  */
 export function knownGarrison(
-  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'intel'>,
+  state: Pick<GameState, 'turn' | 'country' | 'ownership' | 'army' | 'intel'>,
   region: RegionId,
+  country: CountryId = state.country,
 ): { readonly soldiers: number; readonly turn?: number } | undefined {
-  return state.ownership[region] === state.country
-    ? { soldiers: state.army[region] ?? 0 }
-    : state.intel[region];
+  if (state.ownership[region] === country) return { soldiers: state.army[region] ?? 0 };
+  const sighting = state.intel[country]?.[region];
+  // Foreign garrisons move only as a turn ends, so a sighting of this turn is the garrison.
+  return sighting?.turn === state.turn ? { soldiers: sighting.soldiers } : sighting;
 }
 
 /** The people and soldiers in the regions `country` holds. */
@@ -274,11 +298,20 @@ export function withRecruits(
 /** The attackers a defender is worth: a region falls to more than this many times its garrison. */
 export const DEFENCE_FACTOR = 2;
 
-/** The chance a turn gives a country at peace that finds a target to declare war on the player. */
+/**
+ * The chance a turn gives a country at peace that finds a target to declare war on the player, at
+ * relations of 0; `declarationChance` gives it at any other.
+ */
 export const WAR_CHANCE = 0.2;
 
-/** The turns a country at war must take no region of the player's before it agrees to peace. */
+/** The same chance to declare war on a neighbour other than the player. */
+export const AI_WAR_CHANCE = 0.05;
+
+/** The turns a war must stay calm before it may end in peace. */
 export const PEACE_CALM_TURNS = 2;
+
+/** The chance a turn gives a war between two countries the AI plays, calm long enough, to end. */
+export const AI_PEACE_CHANCE = 0.2;
 
 /** `one` and `other` in the order of their ids, as a war holds them. */
 export function sidesOf(one: CountryId, other: CountryId): readonly [CountryId, CountryId] {
@@ -295,6 +328,11 @@ export function warBetween(
   return state.wars.find(({ sides }) => sides[0] === first && sides[1] === second);
 }
 
+/** Every country at war, in the order of their ids. */
+export function countriesAtWar(state: Pick<GameState, 'wars'>): CountryId[] {
+  return [...new Set(state.wars.flatMap(({ sides }) => sides))].sort();
+}
+
 /** The countries at war with `country`, in the order of their ids. */
 export function enemies(state: Pick<GameState, 'wars'>, country: CountryId): CountryId[] {
   return state.wars
@@ -303,13 +341,18 @@ export function enemies(state: Pick<GameState, 'wars'>, country: CountryId): Cou
     .sort();
 }
 
+/** The calm turns `war` still needs at `turn` before it may end in peace. */
+export function calmTurnsLeft(war: War, turn: number): number {
+  return Math.max(0, war.calmSince + PEACE_CALM_TURNS - turn);
+}
+
 /** The calm turns `country` still needs before it agrees to peace; `undefined` at peace. */
 export function turnsToPeace(
   state: Pick<GameState, 'turn' | 'country' | 'wars'>,
   country: CountryId,
 ): number | undefined {
   const war = warBetween(state, state.country, country);
-  return war && Math.max(0, war.calmSince + PEACE_CALM_TURNS - state.turn);
+  return war && calmTurnsLeft(war, state.turn);
 }
 
 /** The player's orders into the regions of `country`. */

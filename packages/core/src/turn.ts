@@ -1,9 +1,18 @@
-import { aiDeclarations, aiOrders, aiRecruits } from './ai.ts';
-import type { WarRoll } from './ai.ts';
-import { budget, DEFENCE_FACTOR, enemies, sidesOf, SOLDIER_UPKEEP, withRecruits } from './game.ts';
+import { aiDeclarations, aiEspionage, aiOrders, aiPeace, aiRecruits } from './ai.ts';
+import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
+import { espionageBudget, spiedRegions } from './espionage.ts';
+import {
+  budget,
+  countriesAtWar,
+  DEFENCE_FACTOR,
+  sidesOf,
+  SOLDIER_UPKEEP,
+  withRecruits,
+} from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { shuffle } from './random.ts';
+import { relationsAfter } from './relations.ts';
 
 /** A turn stands for a quarter, so that rates can be stated per year, as real statistics are. */
 export const TURNS_PER_YEAR = 4;
@@ -38,10 +47,14 @@ export interface Battle {
 export interface Turn {
   readonly state: GameState;
   readonly battles: readonly Battle[];
-  /** The countries that declared war on the player at the end of the turn, in the order of ids. */
-  readonly declarations: readonly CountryId[];
-  /** The roll of each country that weighed a declaration, in the order of ids. */
+  /** The declarations of war at the end of the turn, in the order `aiDeclarations` draws them. */
+  readonly declarations: readonly Declaration[];
+  /** The roll of each pair that weighed a declaration, in the order drawn. */
   readonly warRolls: readonly WarRoll[];
+  /** The wars between two countries the AI plays that ended in peace at the end of the turn. */
+  readonly peace: readonly War['sides'][];
+  /** The roll of each war that weighed peace, in the order drawn. */
+  readonly peaceRolls: readonly PeaceRoll[];
   /** The countries other than the player's that lost their last region, in the order of ids. */
   readonly destroyed: readonly CountryId[];
   /** The player's soldiers who deserted unpaid at the end of the turn. */
@@ -54,34 +67,43 @@ interface CountryOrder extends Order {
 
 /**
  * Plays the turn and moves the game one turn on. The player's queue and those the AI plans for
- * every country at war run slice by slice: the first order of each, in an order the seed decides,
- * then the second, and so on. An order is skipped once its region has changed hands during the
- * turn, even when won back, and takes what is left of the garrison when fewer soldiers stand there
- * than it was given. It goes to its target as it stands by then: into a region of its own country
- * it joins the garrison; into another it fights, each defender worth `DEFENCE_FACTOR` attackers: a
- * detachment above that many times the garrison captures the region with what is left over, and a
- * smaller one falls, taking a defender for every `DEFENCE_FACTOR` attackers. A battle with the
- * player starts a war; countries at war fight only the player. A war's calm begins with the next
- * turn, and begins anew whenever its country takes a region of the player's; a country that loses
- * its last region is destroyed, and a war with a country holding none ends. Each battle gives the
- * player a sighting of its region's garrison as the battle left it, the last battle for a region
- * deciding, and the regions the player holds lose theirs. The recruits of the player and of every
- * country at war, which the AI plans from the state as the turn began, join their garrisons before
- * the queues run, so they defend but march from the next turn. Once the
- * battles are over, every country adds to its treasury the income `budget` gives for the regions it
- * holds. A treasury this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the
- * people of their regions before the people grow. Last, the countries at peace that
- * `aiDeclarations` picks from the state the turn ended in declare war, calm from the next turn.
+ * every other country at war, in the order of their ids, run slice by slice: the first order of
+ * each, in an order the seed decides, then the second, and so on. An order is skipped once its
+ * region has changed hands during the turn, even when won back, and takes what is left of the
+ * garrison when fewer soldiers stand there than it was given. It goes to its target as it stands by
+ * then: into a region of its own country it joins the garrison; into another it fights, each
+ * defender worth `DEFENCE_FACTOR` attackers: a detachment above that many times the garrison
+ * captures the region with what is left over, and a smaller one falls, taking a defender for every
+ * `DEFENCE_FACTOR` attackers. An order into another country's region is skipped unless the two
+ * are at war by then, save the player's into a region still held by whoever held it as the turn
+ * began, which starts a war. A war's calm begins with the next turn, and begins anew whenever a
+ * side the AI plays takes a region of the other; a country that loses its last region is
+ * destroyed, and a war with a country holding none ends. Each battle gives both its sides a
+ * sighting of its region's garrison as the battle left it, the last battle for a region deciding;
+ * a region taken in a battle loses the sightings of every other country, a country keeps none of a
+ * region it holds, and a country destroyed keeps none, save the player. The recruits of the player
+ * and of every country at war, which the AI plans from the state as the turn began, join their
+ * garrisons before the queues run, so they defend but march from the next turn. Once the battles
+ * are over, every country adds to its treasury the income `budget` gives for the regions it holds,
+ * less what `espionageBudget` gives for its spies: the sum the player set aside for a border, or
+ * the one `aiEspionage` plans from the state as the turn began. A treasury this leaves below 0 is
+ * cleared by the soldiers it cannot pay, who desert to the people of their regions before the
+ * people grow. Then the spies report: each country gets a sighting of the garrison of each of its
+ * border regions whose holder paid less for a border, dated by the turn that begins. Last, from the
+ * state the turn ended in, the countries `aiDeclarations` picks declare war, by the relations the
+ * turn began with, calm from the next turn, and then the wars `aiPeace` picks end; `relationsAfter`
+ * gives the relations all of this leaves.
  */
 export function endTurn(state: GameState, world: World): Turn {
-  const atWar = enemies(state, state.country);
+  const player = state.country;
+  const fighters = countriesAtWar(state).filter((country) => country !== player);
   const queues = [
-    state.orders.map((order) => ({ ...order, country: state.country })),
-    ...atWar.map((country) =>
+    state.orders.map((order) => ({ ...order, country: player })),
+    ...fighters.map((country) =>
       aiOrders(state, world, country).map((order) => ({ ...order, country })),
     ),
   ];
-  const recruits = atWar.reduce(
+  const recruits = fighters.reduce(
     (all, country) => ({ ...all, ...aiRecruits(state, world, country) }),
     state.recruits,
   );
@@ -96,7 +118,9 @@ export function endTurn(state: GameState, world: World): Turn {
   const run = ({ country, from, to, size: ordered }: CountryOrder) => {
     const holder = ownership[to];
     if (changedHands.has(from) || holder === undefined) return;
-    if (holder !== country && country !== state.country && holder !== state.country) return;
+    // The player may start a war, but only with the country the order was given against.
+    const declares = country === player && holder === state.ownership[to];
+    if (holder !== country && !declares && !wars.has(sidesOf(country, holder).join())) return;
     const size = Math.min(ordered, army[from] ?? 0);
     if (size < 1) return;
     army[from] = (army[from] ?? 0) - size;
@@ -124,7 +148,7 @@ export function endTurn(state: GameState, world: World): Turn {
       captured,
     });
     const sides = sidesOf(country, holder);
-    if (!wars.has(sides.join()) || (captured && country !== state.country)) {
+    if (!wars.has(sides.join()) || (captured && country !== player)) {
       wars.set(sides.join(), { sides, calmSince: state.turn + 1 });
     }
   };
@@ -140,30 +164,36 @@ export function endTurn(state: GameState, world: World): Turn {
     slice.items.forEach(run);
   }
 
-  const sightings = battles.map(
-    ({ region, attackersLeft, defendersLeft }): [RegionId, Sighting] => [
-      region,
-      { turn: state.turn, soldiers: attackersLeft + defendersLeft },
-    ],
+  const sightings = new Map<CountryId, Map<RegionId, Sighting>>(
+    Object.entries(state.intel).map(([country, seen]) => [country, new Map(Object.entries(seen))]),
   );
-  // Later entries win, so the last battle for a region decides.
-  const intel = Object.fromEntries(
-    [...Object.entries(state.intel), ...sightings].filter(
-      ([region]) => ownership[region] !== state.country,
-    ),
-  );
+  const seenBy = (country: CountryId): Map<RegionId, Sighting> => {
+    const seen = sightings.get(country) ?? new Map<RegionId, Sighting>();
+    sightings.set(country, seen);
+    return seen;
+  };
+  for (const { region, attacker, defender, attackersLeft, defendersLeft, captured } of battles) {
+    // The garrison a captured region held was another country's, so only its battle tells of it.
+    if (captured) for (const seen of sightings.values()) seen.delete(region);
+    for (const side of [attacker, defender]) {
+      seenBy(side).set(region, { turn: state.turn, soldiers: attackersLeft + defendersLeft });
+    }
+  }
 
   const holders = new Set(Object.values(ownership));
   const destroyed = [...new Set(Object.values(state.ownership))]
-    .filter((country) => country !== state.country && !holders.has(country))
+    .filter((country) => country !== player && !holders.has(country))
     .sort();
 
   const afterBattles = { ownership, population: recruited.population, army };
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
   for (const [country, values] of Object.entries(recruited.countries)) {
-    const treasury = values.treasury + budget(afterBattles, country).income;
-    countries[country] = { ...values, treasury: Math.max(0, treasury) };
+    const espionage = country === player ? values.espionage : aiEspionage(state, world, country);
+    const spies = espionageBudget(afterBattles, world, country, espionage);
+    // The spies are paid from an income above 0 alone, so they leave no treasury in debt.
+    const treasury = values.treasury + budget(afterBattles, country).income - spies.total;
+    countries[country] = { treasury: Math.max(0, treasury), espionage, espionagePaid: spies.sum };
     if (treasury < 0) unpaid.push([country, Math.ceil(-treasury / SOLDIER_UPKEEP)]);
   }
   const population = { ...recruited.population };
@@ -171,6 +201,22 @@ export function endTurn(state: GameState, world: World): Turn {
     const regions = [...world.regions.keys()].filter((region) => ownership[region] === country);
     desert(regions, deserters, army, population);
   }
+  for (const country of holders) {
+    for (const region of spiedRegions({ countries, ownership }, world, country)) {
+      seenBy(country).set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
+    }
+  }
+  // A country keeps no sighting of a region it holds, and a country destroyed keeps none at all;
+  // the player's outlast their fall, as their wars do.
+  const intel = Object.fromEntries(
+    [...sightings]
+      .filter(([country]) => country === player || holders.has(country))
+      .map(([country, seen]): [CountryId, Record<RegionId, Sighting>] => [
+        country,
+        Object.fromEntries([...seen].filter(([region]) => ownership[region] !== country)),
+      ])
+      .filter(([, seen]) => Object.keys(seen).length > 0),
+  );
 
   const ended: GameState = {
     ...state,
@@ -178,7 +224,7 @@ export function endTurn(state: GameState, world: World): Turn {
     // Not only the countries destroyed this turn: an older save may hold a war with an earlier one.
     // The player's wars outlast their fall, so that the last turn still shows who took them.
     wars: [...wars.values()].filter(({ sides }) =>
-      sides.every((side) => side === state.country || holders.has(side)),
+      sides.every((side) => side === player || holders.has(side)),
     ),
     seed,
     countries,
@@ -192,23 +238,40 @@ export function endTurn(state: GameState, world: World): Turn {
     intel,
   };
   const declared = aiDeclarations(ended, world);
+  const afterDeclarations: GameState = {
+    ...ended,
+    wars: [
+      ...ended.wars,
+      ...declared.declarations.map(({ country, enemy }) => ({
+        sides: sidesOf(country, enemy),
+        calmSince: ended.turn,
+      })),
+    ],
+    seed: declared.seed,
+  };
+  const peace = aiPeace(afterDeclarations);
+  const ending = new Set(peace.peace.map((sides) => sides.join()));
+  const afterPeace: GameState = {
+    ...afterDeclarations,
+    wars: afterDeclarations.wars.filter(({ sides }) => !ending.has(sides.join())),
+    seed: peace.seed,
+  };
   return {
     state: {
-      ...ended,
-      wars: [
-        ...ended.wars,
-        ...declared.countries.map((country) => ({
-          sides: sidesOf(country, state.country),
-          calmSince: ended.turn,
-        })),
-      ],
-      seed: declared.seed,
+      ...afterPeace,
+      relations: relationsAfter(
+        state,
+        { battles, declarations: declared.declarations },
+        afterPeace,
+      ),
     },
     battles,
-    declarations: declared.countries,
+    declarations: declared.declarations,
     warRolls: declared.rolls,
+    peace: peace.peace,
+    peaceRolls: peace.rolls,
     destroyed,
-    deserters: unpaid.find(([country]) => country === state.country)?.[1] ?? 0,
+    deserters: unpaid.find(([country]) => country === player)?.[1] ?? 0,
   };
 }
 

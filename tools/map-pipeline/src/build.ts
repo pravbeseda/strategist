@@ -1,5 +1,5 @@
 // Builds the Europe map and its modern scenario into data/: node tools/map-pipeline/src/build.ts
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { loadWorld } from '@strategist/core';
@@ -22,12 +22,13 @@ import { distributePopulation } from './population.ts';
 import { assignUnits, resolveOwners } from './regions.ts';
 import { splitUnits } from './select-units.ts';
 import type { UnitProperties } from './select-units.ts';
-import { loadSource, SOURCES } from './sources.ts';
+import { loadFlagFile, loadSource, SOURCES } from './sources.ts';
 import type { Source } from './sources.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const MAP_DIR = join(ROOT, 'data', 'maps', 'europe');
 const SCENARIO_DIR = join(ROOT, 'data', 'scenarios', 'europe-modern');
+const FLAGS_DIR = join(SCENARIO_DIR, 'flags');
 const CACHE_DIR = join(import.meta.dirname, '..', '.cache');
 /** Vertices closer than this (in projected metres) are simplified away. */
 const SIMPLIFY_INTERVAL = 1500;
@@ -69,11 +70,17 @@ const must = <T>(value: T | undefined, what: string): T => {
 };
 const frameBbox = [FRAME.west, FRAME.south, FRAME.east, FRAME.north].join(',');
 
-const [provinces, countries, disputedAreas, places] = await Promise.all([
+const [provinces, countries, disputedAreas, places, flags, flagsLicense] = await Promise.all([
   read(SOURCES.provinces),
   read(SOURCES.countries),
   read(SOURCES.disputedAreas),
   read(SOURCES.places),
+  Promise.all(
+    COUNTRIES.map(
+      async ({ id, flag }) => [id, await loadFlagFile(`flags/${flag}.svg`, CACHE_DIR)] as const,
+    ),
+  ),
+  loadFlagFile('LICENSE.md', CACHE_DIR),
 ]);
 const patches = buildPatches(PATCHES, { countries, disputedAreas });
 failOn(patches.issues);
@@ -215,9 +222,10 @@ const population = Object.fromEntries(
   REGIONS.map(({ id }) => [id, must(regionPopulation[id], `a population for ${id}`)]),
 );
 const scenario: Scenario = {
-  countries: COUNTRIES.map((country) => ({
-    ...country,
-    color: must(colours[country.id], `a colour for ${country.id}`),
+  countries: COUNTRIES.map(({ id, names }) => ({
+    id,
+    names,
+    color: must(colours[id], `a colour for ${id}`),
   })),
   ownership,
   population,
@@ -288,13 +296,17 @@ const preview = await mapshaper.applyCommands(
 );
 
 await mkdir(MAP_DIR, { recursive: true });
-await mkdir(SCENARIO_DIR, { recursive: true });
+// Emptied first, so that a country taken off the table takes its flag along.
+await rm(FLAGS_DIR, { recursive: true, force: true });
+await mkdir(FLAGS_DIR, { recursive: true });
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 await Promise.all([
   writeFile(join(MAP_DIR, 'map.json'), json(map)),
   writeFile(join(MAP_DIR, 'geometry.topo.json'), JSON.stringify(topology)),
   writeFile(join(MAP_DIR, 'preview.svg'), text(preview['preview.svg'])),
   writeFile(join(SCENARIO_DIR, 'scenario.json'), json(scenario)),
+  ...flags.map(([id, svg]) => writeFile(join(FLAGS_DIR, `${id}.svg`), svg)),
+  writeFile(join(FLAGS_DIR, 'LICENSE.md'), flagsLicense),
 ]);
 console.log(
   `Europe: ${String(map.regions.length)} regions, ${String(scenario.countries.length)} countries, ${String(background.length)} non-playable units`,

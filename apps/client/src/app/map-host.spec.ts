@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { loadWorld, newGame, toSave } from '@strategist/core';
-import type { MapArrow, MapView, MapViewInput, Topology } from '@strategist/map-render';
+import type { MapArrow, MapView, MapViewInput, Relation } from '@strategist/map-render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CountryChoice } from './country-choice';
@@ -9,7 +9,7 @@ import { CREATE_MAP_VIEW, MapHost } from './map-host';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
-import { MemoryGameStorage, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import { MemoryGameStorage, TEST_DEVICE, TEST_TRANSLOCO, squaresInARow } from './testing';
 import { WorldStore } from './world';
 
 const world = loadWorld(
@@ -37,13 +37,46 @@ const world = loadWorld(
 );
 
 /**
- * Starts the host on a stand-in renderer that records what it is given, and can be tapped, with
- * `saved` as the stored game.
+ * The same map with Tyrol beyond Bavaria: Austria's, in France's colour, and across a sea crossing
+ * from Normandy.
  */
-async function render(saved?: unknown) {
+const twins = loadWorld(
+  {
+    regions: [
+      { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
+      { id: 'normandy', names: { en: 'Normandy', ru: 'Нормандия' } },
+      { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
+      { id: 'tyrol', names: { en: 'Tyrol', ru: 'Тироль' } },
+    ],
+    neighbours: {
+      brittany: ['normandy'],
+      normandy: ['brittany', 'bavaria', 'tyrol'],
+      bavaria: ['normandy', 'tyrol'],
+      tyrol: ['bavaria', 'normandy'],
+    },
+  },
+  {
+    countries: [
+      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' },
+      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+      { id: 'AUT', names: { en: 'Austria', ru: 'Австрия' }, color: '#7fa8d1' },
+    ],
+    ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
+    population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000, tyrol: 760_000 },
+    army: { brittany: 13_600, normandy: 0, bavaria: 0, tyrol: 0 },
+  },
+);
+
+/**
+ * Starts the host on a stand-in renderer that records what it is given, and can be tapped, with
+ * `saved` as the stored game of `played`.
+ */
+async function render(saved?: unknown, played = world) {
   const markers: ReadonlyMap<string, string>[] = [];
   let fills: ReadonlyMap<string, string> = new Map();
   let ownership: ReadonlyMap<string, string> = new Map();
+  let relations: readonly Relation[] = [];
+  let relationsSet = 0;
   let focus: ReadonlySet<string> | undefined;
   let selection: string | undefined;
   const shown: ReadonlySet<string>[] = [];
@@ -56,6 +89,10 @@ async function render(saved?: unknown) {
     },
     setOwnership: (next: ReadonlyMap<string, string>) => {
       ownership = next;
+    },
+    setRelations: (next: readonly Relation[]) => {
+      relations = next;
+      relationsSet += 1;
     },
     setMarkers: (next: ReadonlyMap<string, string>) => markers.push(next),
     setTheme: () => undefined,
@@ -85,7 +122,7 @@ async function render(saved?: unknown) {
       {
         provide: CREATE_MAP_VIEW,
         useValue: (_: HTMLElement, input: MapViewInput) => {
-          ({ fills, ownership } = input);
+          ({ fills, ownership, relations } = input);
           markers.push(input.markers);
           return Promise.resolve(view);
         },
@@ -93,7 +130,10 @@ async function render(saved?: unknown) {
     ],
   });
   TestBed.inject(MemoryGameStorage).saved = saved;
-  TestBed.inject(WorldStore).loaded.set({ world, topology: {} as Topology });
+  TestBed.inject(WorldStore).loaded.set({
+    world: played,
+    topology: squaresInARow([...played.regions.keys()]),
+  });
   const fixture = TestBed.createComponent(MapHost);
   await fixture.whenStable();
   return {
@@ -101,6 +141,8 @@ async function render(saved?: unknown) {
     markers: () => markers.at(-1),
     fills: () => fills,
     ownership: () => ownership,
+    relations: () => relations,
+    relationsSet: () => relationsSet,
     focus: () => focus,
     selection: () => selection,
     shown: () => shown.at(-1),
@@ -112,6 +154,13 @@ async function render(saved?: unknown) {
     },
   };
 }
+
+/** France at turn 4 of a war with Germany. */
+const atWar = toSave({
+  ...newGame(world, 'FRA', 1),
+  turn: 4,
+  wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+});
 
 const compact = (language: string, soldiers: number) =>
   new Intl.NumberFormat(language, { notation: 'compact' }).format(soldiers);
@@ -145,7 +194,7 @@ describe('MapHost', () => {
       toSave({
         ...newGame(world, 'FRA', 1),
         turn: 3,
-        intel: { bavaria: { turn: 2, soldiers } },
+        intel: { FRA: { bavaria: { turn: 2, soldiers } } },
       });
 
     expect((await render(sighted(6_300))).markers()).toEqual(
@@ -156,6 +205,26 @@ describe('MapHost', () => {
     );
     TestBed.resetTestingModule();
     expect((await render(sighted(0))).markers()?.get('bavaria')).toBe('~0');
+  });
+
+  it("marks a foreign region the player's spies see this turn without a tilde, an empty one too", async () => {
+    const start = newGame(world, 'FRA', 1);
+    /** France at turn 3, having paid its spies more than Germany, which holds `soldiers` in Bavaria. */
+    const spied = (soldiers: number) =>
+      toSave({
+        ...start,
+        turn: 3,
+        countries: {
+          FRA: { treasury: 0, espionage: 2, espionagePaid: 2 },
+          DEU: { treasury: 0, espionage: 1, espionagePaid: 1 },
+        },
+        army: { ...start.army, bavaria: soldiers },
+        intel: { FRA: { bavaria: { turn: 3, soldiers } } },
+      });
+
+    expect((await render(spied(6_300))).markers()?.get('bavaria')).toBe(compact('en', 6_300));
+    TestBed.resetTestingModule();
+    expect((await render(spied(0))).markers()?.get('bavaria')).toBe('0');
   });
 
   it('chooses a country with a tap while choosing, and focuses the map on it', async () => {
@@ -230,6 +299,52 @@ describe('MapHost', () => {
     await fixture.whenStable();
     expect(fills().get('bavaria')).toBe('#c9a227');
     expect(ownership().get('bavaria')).toBe('DEU');
+  });
+
+  it("darkens a country that comes to border one of its colour, and never the player's", async () => {
+    const withBavaria = (player: string) => {
+      const game = newGame(twins, player, 1);
+      return toSave({ ...game, ownership: { ...game.ownership, bavaria: 'FRA' } });
+    };
+
+    const asFrance = (await render(withBavaria('FRA'), twins)).fills();
+    expect([asFrance.get('bavaria'), asFrance.get('tyrol')]).toEqual(['#7fa8d1', '#5f7e9d']);
+    TestBed.resetTestingModule();
+    const asAustria = (await render(withBavaria('AUT'), twins)).fills();
+    expect([asAustria.get('bavaria'), asAustria.get('tyrol')]).toEqual(['#5f7e9d', '#7fa8d1']);
+  });
+
+  it('leaves its colour to a country that faces one of its colour across the sea only', async () => {
+    const { fills } = await render(undefined, twins);
+
+    expect(fills().get('tyrol')).toBe('#7fa8d1');
+  });
+
+  it('draws the border between two countries as one of war while they are at war', async () => {
+    const { fixture, relations } = await render(atWar);
+
+    expect(relations()).toEqual([{ sides: ['DEU', 'FRA'], kind: 'war' }]);
+
+    TestBed.inject(GameStore).makePeace('DEU');
+    await fixture.whenStable();
+    expect(relations()).toEqual([]);
+  });
+
+  it('leaves the borders as traced through a turn that changes no war', async () => {
+    const { fixture, relations, relationsSet } = await render(atWar);
+    const before = relationsSet();
+
+    TestBed.inject(GameStore).endTurn();
+    await fixture.whenStable();
+
+    expect(relations()).toEqual([{ sides: ['DEU', 'FRA'], kind: 'war' }]);
+    expect(relationsSet()).toBe(before);
+  });
+
+  it('draws no border as one of war before a game', async () => {
+    const { relations } = await render();
+
+    expect(relations()).toEqual([]);
   });
 
   it('focuses the map on where a detachment may go, and takes a tap there as its target', async () => {

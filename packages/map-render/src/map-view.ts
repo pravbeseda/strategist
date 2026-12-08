@@ -21,12 +21,12 @@ import {
   roomAround,
   viewCentredOn,
 } from './geometry.ts';
-import type { BorderKind, Point, RegionShape, Size, Topology } from './geometry.ts';
+import type { BorderKind, Point, RegionShape, Relation, Size, Topology } from './geometry.ts';
 import { layoutArrows } from './arrows.ts';
 import type { MapTheme } from './theme.ts';
 
 /** On-screen widths in CSS pixels, kept constant at every zoom level. */
-const LINE_WIDTH: Record<BorderKind, number> = { coast: 0.8, region: 0.7, country: 1.8 };
+const LINE_WIDTH: Record<BorderKind, number> = { coast: 0.8, region: 0.7, country: 1.8, war: 2.4 };
 const SELECTION_WIDTH = 2.5;
 /** How far the regions outside the focus fade towards the theme's dim colour. */
 const DIM_ALPHA = 0.6;
@@ -45,6 +45,8 @@ const MARKER_ZOOM = 2;
 export interface MapViewInput {
   readonly topology: Topology;
   readonly ownership: ReadonlyMap<RegionId, CountryId>;
+  /** The pairs of countries whose common border is drawn in the colour of what stands between them. */
+  readonly relations: readonly Relation[];
   readonly fills: ReadonlyMap<RegionId, string>;
   /** A label on a plate over each region that has one, such as its army. */
   readonly markers: ReadonlyMap<RegionId, string>;
@@ -64,6 +66,7 @@ export interface MapView {
   readonly regionCount: number;
   setFills(fills: ReadonlyMap<RegionId, string>): void;
   setOwnership(ownership: ReadonlyMap<RegionId, CountryId>): void;
+  setRelations(relations: readonly Relation[]): void;
   setMarkers(markers: ReadonlyMap<RegionId, string>): void;
   setArrows(arrows: readonly MapArrow[]): void;
   setTheme(theme: MapTheme): void;
@@ -83,7 +86,7 @@ export interface MapView {
 
 /** Draws the map into `container` and handles pan, zoom, hover and selection. */
 export async function createMapView(container: HTMLElement, input: MapViewInput): Promise<MapView> {
-  let { ownership, fills, markers, theme } = input;
+  let { ownership, relations, fills, markers, theme } = input;
   const shapes = decodeRegions(input.topology, 'regions');
   const backgroundShapes = decodeRegions(input.topology, 'background');
   const frame = frameOf(input.topology);
@@ -124,7 +127,12 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const background = new Graphics();
   const regionFills = new Graphics();
   const dimLayer = new Graphics();
-  const lines = { coast: new Graphics(), region: new Graphics(), country: new Graphics() };
+  const lines = {
+    coast: new Graphics(),
+    region: new Graphics(),
+    country: new Graphics(),
+    war: new Graphics(),
+  };
   const hoverLayer = new Graphics();
   const selectionLayer = new Graphics();
   const arrowLayer = new Graphics();
@@ -138,6 +146,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     lines.coast,
     lines.region,
     lines.country,
+    lines.war,
     hoverLayer,
     selectionLayer,
     // Arrows stop at the plates at their ends, so markers over them hide only an arc that crosses
@@ -189,18 +198,19 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     changed = true;
   };
   // Where the frame clipped land, its outline is a cut, not a coast.
-  const linesOf = (next: ReadonlyMap<RegionId, CountryId>) => {
-    const traced = borderLines(input.topology, next);
+  const traceBorders = () => {
+    const traced = borderLines(input.topology, ownership, relations);
     return { ...traced, coast: dropFrameEdges(traced.coast, frame) };
   };
-  let borders = linesOf(ownership);
+  let borders = traceBorders();
   const drawLines = () => {
     const colours: Record<BorderKind, string> = {
       coast: theme.coast,
       region: theme.regionBorder,
       country: theme.countryBorder,
+      war: theme.warBorder,
     };
-    for (const kind of ['coast', 'region', 'country'] as const) {
+    for (const kind of ['coast', 'region', 'country', 'war'] as const) {
       strokeLines(lines[kind], borders[kind], LINE_WIDTH[kind] / scale(), colours[kind]);
     }
     changed = true;
@@ -446,7 +456,12 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     },
     setOwnership(next) {
       ownership = next;
-      borders = linesOf(ownership);
+      borders = traceBorders();
+      drawLines();
+    },
+    setRelations(next) {
+      relations = next;
+      borders = traceBorders();
       drawLines();
     },
     setMarkers(next) {

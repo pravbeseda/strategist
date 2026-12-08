@@ -1,16 +1,41 @@
 import { TestBed } from '@angular/core/testing';
+import { SwUpdate } from '@angular/service-worker';
+import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import en from '../../public/i18n/en.json';
+import { SERVICE_WORKER_CONTAINER } from './app-update';
 import { GameMenu } from './game-menu';
 import { GameStore } from './game';
 import { RecordSharing } from './record-sharing';
 import { SelectionStore } from './selection';
 import { playTestGame, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
-async function render({ started = true } = {}) {
+/** A service worker that holds the build the page runs, which is the newest the server has. */
+const UP_TO_DATE_WORKER: Partial<SwUpdate> = {
+  isEnabled: true,
+  versionUpdates: of({ type: 'NO_NEW_VERSION_DETECTED', version: { hash: 'build' } }),
+  checkForUpdate: () => Promise.resolve(false),
+  activateUpdate: () => Promise.resolve(false),
+};
+
+async function render({
+  started = true,
+  worker,
+}: { started?: boolean; worker?: Partial<SwUpdate> } = {}) {
   stubDialogs();
-  TestBed.configureTestingModule({ imports: [GameMenu, TEST_TRANSLOCO], providers: TEST_DEVICE });
+  TestBed.configureTestingModule({
+    imports: [GameMenu, TEST_TRANSLOCO],
+    providers: [
+      ...TEST_DEVICE,
+      worker
+        ? [
+            { provide: SwUpdate, useValue: worker },
+            { provide: SERVICE_WORKER_CONTAINER, useValue: { controller: {} } },
+          ]
+        : [],
+    ],
+  });
   const game = TestBed.inject(GameStore);
   if (started) {
     await playTestGame();
@@ -48,18 +73,18 @@ describe('GameMenu', () => {
     expect(element.textContent).toContain(en.menu.newGame);
   });
 
-  it("shows the player's country as a disk of its colour on the menu button", async () => {
+  it("shows the player's flag on the menu button", async () => {
     const { toggle } = await render();
 
-    expect(toggle()?.querySelector<HTMLElement>('.disk')?.style.background).toBe(
-      'rgb(127, 168, 209)',
-    );
+    const flag = toggle()?.querySelector('img');
+    expect(flag?.getAttribute('src')).toBe('data/scenarios/europe-modern/flags/FRA.svg');
+    expect(flag?.getAttribute('alt')).toBe('');
   });
 
   it('shows ☰ on the menu button before a game', async () => {
     const { toggle } = await render({ started: false });
 
-    expect(toggle()?.querySelector('.disk')).toBeNull();
+    expect(toggle()?.querySelector('img')).toBeNull();
     expect(toggle()?.textContent.trim()).toBe('☰');
   });
 
@@ -161,5 +186,66 @@ describe('GameMenu', () => {
 
     expect(game.state()).toBeUndefined();
     expect(game.choosing()).toBe(true);
+  });
+
+  it('offers no check for updates where no service worker serves the page', async () => {
+    const { element, click } = await render();
+
+    await click(en.menu.open);
+
+    expect(element.textContent).not.toContain(en.menu.checkUpdates);
+  });
+
+  it('checks for updates from the menu, which stays open to tell the outcome', async () => {
+    const { element, click } = await render({ worker: UP_TO_DATE_WORKER });
+
+    await click(en.menu.open);
+    await click(en.menu.checkUpdates);
+
+    expect(element.textContent).toContain(en.menu.upToDate);
+    expect(element.textContent).not.toContain(en.menu.checkUpdates);
+    expect(element.textContent).toContain(en.menu.newGame);
+  });
+
+  it('names a check for updates in flight and takes no other until it ends', async () => {
+    const answer = Promise.withResolvers<boolean>();
+    const { click } = await render({
+      worker: { ...UP_TO_DATE_WORKER, checkForUpdate: () => answer.promise },
+    });
+
+    await click(en.menu.open);
+    const item = await click(en.menu.checkUpdates);
+
+    expect(item.textContent.trim()).toBe(en.menu.checkingUpdates);
+    expect(item.disabled).toBe(true);
+
+    answer.resolve(false);
+    await vi.waitFor(() => {
+      expect(item.textContent.trim()).toBe(en.menu.upToDate);
+    });
+    expect(item.disabled).toBe(false);
+  });
+
+  it('tells that a check for updates failed', async () => {
+    const { element, click } = await render({
+      worker: { ...UP_TO_DATE_WORKER, checkForUpdate: () => Promise.reject(new Error('refused')) },
+    });
+
+    await click(en.menu.open);
+    await click(en.menu.checkUpdates);
+
+    expect(element.textContent).toContain(en.menu.updateCheckFailed);
+  });
+
+  it('offers a check for updates again once the menu is opened anew', async () => {
+    const { element, click } = await render({ worker: UP_TO_DATE_WORKER });
+    await click(en.menu.open);
+    await click(en.menu.checkUpdates);
+
+    await click(en.menu.open);
+    await click(en.menu.open);
+
+    expect(element.textContent).toContain(en.menu.checkUpdates);
+    expect(element.textContent).not.toContain(en.menu.upToDate);
   });
 });

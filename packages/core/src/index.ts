@@ -1,9 +1,20 @@
-export { aiDeclarations, aiOrders, aiRecruits } from './ai.ts';
-export type { WarRoll } from './ai.ts';
+export { aiDeclarations, aiEspionage, aiOrders, aiPeace, aiRecruits } from './ai.ts';
+export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 export {
+  assumedGarrison,
+  borderRegions,
+  espionageBudget,
+  outspies,
+  setEspionage,
+} from './espionage.ts';
+export type { EspionageBudget } from './espionage.ts';
+export {
+  AI_PEACE_CHANCE,
+  AI_WAR_CHANCE,
   availableSoldiers,
   budget,
   cancelOrder,
+  countriesAtWar,
   countryTotals,
   enemies,
   freeTreasury,
@@ -27,9 +38,24 @@ export {
   WAR_CHANCE,
   withRecruits,
 } from './game.ts';
-export type { Budget, CountryState, GameState, Order, Sighting, War } from './game.ts';
+export type { Budget, CountryState, GameState, Order, Relation, Sighting, War } from './game.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
 export type { Seed } from './random.ts';
+export { RANKED_STATS, ranking } from './ranking.ts';
+export type { RankedStat, RankingEntry } from './ranking.ts';
+export {
+  CAPTURE_GRIEVANCE,
+  declarationChance,
+  FRIENDLY_RELATIONS,
+  RELATIONS_HEALING,
+  RELATIONS_LIMIT,
+  relationsAfter,
+  relationsBetween,
+  relationsLevel,
+  SHARED_ENEMY_GAIN,
+  WAR_GRIEVANCE,
+} from './relations.ts';
+export type { RelationsLevel } from './relations.ts';
 export {
   fromRecord,
   RECORD_VERSION,

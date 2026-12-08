@@ -119,15 +119,17 @@ export class MoveDialog {
   }
 }
 
-/** The dialog's line for a foreign garrison: the sighting with its turn, or unknown. */
+/**
+ * The dialog's line for a foreign garrison: the one the spies see, a sighting with its turn, or
+ * unknown.
+ */
 function defendersLine(
-  sighting: ReturnType<typeof knownGarrison>,
+  known: ReturnType<typeof knownGarrison>,
   grouped: (count: number) => string,
 ): { key: string; params: Record<string, unknown> } {
-  return sighting
-    ? {
-        key: 'move.defendersSeen',
-        params: { soldiers: grouped(sighting.soldiers), turn: sighting.turn },
-      }
-    : { key: 'move.defendersUnknown', params: {} };
+  if (!known) return { key: 'move.defendersUnknown', params: {} };
+  const soldiers = grouped(known.soldiers);
+  return known.turn === undefined
+    ? { key: 'move.defenders', params: { soldiers } }
+    : { key: 'move.defendersSeen', params: { soldiers, turn: known.turn } };
 }

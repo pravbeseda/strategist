@@ -8,6 +8,8 @@ export interface MapTheme {
   readonly coast: string;
   readonly regionBorder: string;
   readonly countryBorder: string;
+  /** The border between two countries at war. */
+  readonly warBorder: string;
   readonly hover: string;
   readonly selection: string;
   /** Laid over the regions outside the focus. */
@@ -29,6 +31,7 @@ export const LIGHT_THEME: MapTheme = {
   coast: '#6f8d9e',
   regionBorder: '#ffffff',
   countryBorder: '#3a3a3a',
+  warBorder: '#c62828',
   hover: '#ffffff',
   selection: '#1a1a1a',
   dim: '#e9e6df',
@@ -47,6 +50,7 @@ export const DARK_THEME: MapTheme = {
   coast: '#0b141c',
   regionBorder: '#2b2b2b',
   countryBorder: '#0a0a0a',
+  warBorder: '#d32f2f',
   hover: '#ffffff',
   selection: '#ffffff',
   dim: '#0c1117',

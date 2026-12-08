@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   availableSoldiers,
   cancelOrder,
+  countriesAtWar,
   countryTotals,
   enemies,
   giveOrder,
@@ -19,16 +20,17 @@ import {
   turnsToPeace,
 } from '../src/index.ts';
 import type { GameState, Order, RegionId } from '../src/index.ts';
-import { france as world, rhine } from './worlds.ts';
+import { france as world, funds, rhine } from './worlds.ts';
 
 describe('newGame', () => {
-  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no sightings, every treasury holding a turn's income", () => {
+  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no relations moved, no sightings, every treasury holding a turn's income, no spy paid", () => {
     expect(newGame(world, 'DEU', 7)).toEqual({
       turn: 1,
       country: 'DEU',
       wars: [],
+      relations: [],
       seed: 7,
-      countries: { FRA: { treasury: 8_490_000 }, DEU: { treasury: 12_576_000 } },
+      countries: { FRA: funds(8_490_000), DEU: funds(12_576_000) },
       ownership: {
         brittany: 'FRA',
         normandy: 'FRA',
@@ -54,7 +56,7 @@ describe('newGame', () => {
 describe('newGame treasuries', () => {
   it('start at 0 for a country whose army costs more than its people pay', () => {
     // Basel's 200,000 people pay 200,000 coins for 24,000 soldiers who cost 240,000.
-    expect(newGame(rhine, 'FRA', 7).countries.CHE).toEqual({ treasury: 0 });
+    expect(newGame(rhine, 'FRA', 7).countries.CHE).toEqual(funds(0));
   });
 });
 
@@ -183,6 +185,21 @@ describe('enemies', () => {
   });
 });
 
+describe('countriesAtWar', () => {
+  it('gives every country in a war once, in the order of ids', () => {
+    const wars: GameState = {
+      ...newGame(rhine, 'FRA', 7),
+      wars: [
+        { sides: ['DEU', 'FRA'], calmSince: 2 },
+        { sides: ['CHE', 'DEU'], calmSince: 2 },
+      ],
+    };
+
+    expect(countriesAtWar(wars)).toEqual(['CHE', 'DEU', 'FRA']);
+    expect(countriesAtWar({ ...wars, wars: [] })).toEqual([]);
+  });
+});
+
 describe('turnsToPeace', () => {
   const start = newGame(world, 'FRA', 7);
   const calm: GameState = { ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }] };
@@ -248,7 +265,10 @@ describe('knownGarrison', () => {
   const sighted: GameState = {
     ...newGame(world, 'FRA', 7),
     turn: 2,
-    intel: { bavaria: { turn: 1, soldiers: 22_400 } },
+    intel: {
+      FRA: { bavaria: { turn: 1, soldiers: 22_400 } },
+      DEU: { alsace: { turn: 2, soldiers: 30_000 }, normandy: { turn: 1, soldiers: 5 } },
+    },
   };
 
   it("gives the whole garrison of a region of the player's, undated", () => {
@@ -261,6 +281,16 @@ describe('knownGarrison', () => {
 
   it('gives nothing for a foreign region never sighted', () => {
     expect(knownGarrison(newGame(world, 'FRA', 7), 'bavaria')).toBeUndefined();
+  });
+
+  it("gives what another country knows: its own garrisons, its sightings and no one else's", () => {
+    expect(knownGarrison(sighted, 'bavaria', 'DEU')).toEqual({ soldiers: 52_400 });
+    expect(knownGarrison(sighted, 'normandy', 'DEU')).toEqual({ turn: 1, soldiers: 5 });
+    expect(knownGarrison(sighted, 'brittany', 'DEU')).toBeUndefined();
+  });
+
+  it('gives a sighting of the turn itself as the garrison, undated', () => {
+    expect(knownGarrison(sighted, 'alsace', 'DEU')).toEqual({ soldiers: 30_000 });
   });
 });
 

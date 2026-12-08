@@ -14,10 +14,11 @@ import {
   untracked,
 } from '@angular/core';
 import { knownGarrison } from '@strategist/core';
-import { createMapView, DARK_THEME, LIGHT_THEME } from '@strategist/map-render';
-import type { MapView, Point } from '@strategist/map-render';
+import { createMapView, DARK_THEME, landNeighbours, LIGHT_THEME } from '@strategist/map-render';
+import type { MapView, Point, Relation } from '@strategist/map-render';
 
 import { CountryChoice } from './country-choice';
+import { countryColours } from './country-colours';
 import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
@@ -82,20 +83,38 @@ export class MapHost {
   private readonly compact = computed(
     () => new Intl.NumberFormat(this.preferences.language(), { notation: 'compact' }),
   );
-  /** Every region in its owner's colour. */
+  /** The regions each region shares a land border with. */
+  private readonly borders = computed(() => {
+    const loaded = this.world.loaded();
+    return loaded && landNeighbours(loaded.topology);
+  });
+  /**
+   * Every region in its owner's colour, a darker shade of it where the owner borders a country of
+   * the same colour.
+   */
   private readonly fills = computed(() => {
-    const countries = this.world.loaded()?.world.countries;
+    const loaded = this.world.loaded();
+    const ownership = this.game.ownership();
+    const borders = this.borders();
     const fills = new Map<string, string>();
-    for (const [region, owner] of this.game.ownership() ?? []) {
-      const colour = countries?.get(owner)?.color;
+    if (!loaded || !ownership || !borders) return fills;
+    const colours = countryColours(loaded.world, ownership, borders, this.game.country()?.id);
+    for (const [region, owner] of ownership) {
+      const colour = colours.get(owner);
       if (colour) fills.set(region, colour);
     }
     return fills;
   });
+  /** Every war, the player's or not: the border between its two countries is drawn as one of war. */
+  private readonly relations = computed(
+    (): Relation[] => (this.game.state()?.wars ?? []).map(({ sides }) => ({ sides, kind: 'war' })),
+    // Every turn lists the wars anew; one that changes none keeps the renderer's borders.
+    { equal: sameRelations },
+  );
   /**
-   * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, and each
-   * foreign one as last sighted, behind a tilde; none before a game. The panel shows the exact
-   * number.
+   * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, each
+   * foreign one their spies see, and each other foreign one as last sighted, behind a tilde; none
+   * before a game. The panel shows the exact number.
    */
   private readonly markers = computed(() => {
     const state = this.game.state();
@@ -106,7 +125,10 @@ export class MapHost {
       const known = knownGarrison(state, region);
       if (!known) continue;
       if (known.turn !== undefined) markers.set(region, `~${format.format(known.soldiers)}`);
-      else if (known.soldiers > 0) markers.set(region, format.format(known.soldiers));
+      // An empty foreign region keeps its plate, since no plate reads as unknown.
+      else if (known.soldiers > 0 || state.ownership[region] !== state.country) {
+        markers.set(region, format.format(known.soldiers));
+      }
     }
     return markers;
   });
@@ -155,6 +177,7 @@ export class MapHost {
         // Untracked: a change of the game, the theme or the language during start-up must not
         // create a second view.
         ownership: untracked(this.game.ownership) ?? loaded.world.ownership,
+        relations: untracked(this.relations),
         fills: untracked(this.fills),
         markers: untracked(this.markers),
         theme: untracked(this.mapTheme),
@@ -201,6 +224,9 @@ export class MapHost {
       if (ownership) this.view()?.setOwnership(ownership);
     });
     effect(() => {
+      this.view()?.setRelations(this.relations());
+    });
+    effect(() => {
       this.view()?.setMarkers(this.markers());
     });
     effect(() => {
@@ -227,4 +253,14 @@ export class MapHost {
       if (isDevMode()) delete window.strategistMap;
     });
   }
+}
+
+function sameRelations(a: readonly Relation[], b: readonly Relation[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(({ sides, kind }, index) => {
+      const other = b[index];
+      return other?.kind === kind && other.sides[0] === sides[0] && other.sides[1] === sides[1];
+    })
+  );
 }

@@ -1,6 +1,6 @@
 import type { CountryId, RegionId } from '@strategist/core';
 import type { Position } from 'geojson';
-import { feature, mesh } from 'topojson-client';
+import { feature, mesh, neighbors } from 'topojson-client';
 import type { GeometryCollection, Topology as TopologyOf } from 'topojson-specification';
 
 /** The map geometry as the pipeline writes it: playable regions keyed by id, and non-playable land. */
@@ -41,7 +41,17 @@ export interface View {
   readonly height: number;
 }
 
-export type BorderKind = 'coast' | 'region' | 'country';
+/** What stands between two countries and colours the border they share. */
+export type RelationKind = 'war';
+
+/** Two countries, in either order, and what stands between them. */
+export interface Relation {
+  readonly sides: readonly [CountryId, CountryId];
+  readonly kind: RelationKind;
+}
+
+/** A border between two countries without a relation is a `country` border. */
+export type BorderKind = 'coast' | 'region' | 'country' | RelationKind;
 
 /** Projected metres to world units. */
 const flatten = (ring: readonly Position[]): number[] =>
@@ -62,23 +72,47 @@ export function classifyBorder(
   a: RegionId,
   b: RegionId,
   ownership: ReadonlyMap<RegionId, CountryId>,
+  relations: readonly Relation[],
 ): BorderKind {
   if (a === b) return 'coast';
-  return ownership.get(a) === ownership.get(b) ? 'region' : 'country';
+  const one = ownership.get(a);
+  const other = ownership.get(b);
+  if (one === other) return 'region';
+  const relation = relations.find(
+    ({ sides: [first, second] }) =>
+      (first === one && second === other) || (first === other && second === one),
+  );
+  return relation?.kind ?? 'country';
 }
 
-/** The coastline, region borders and country borders as flat polylines in world units. */
+/**
+ * The coastline, region borders and country borders as flat polylines in world units, the borders
+ * between the countries of a relation apart under its kind.
+ */
 export function borderLines(
   topology: Topology,
   ownership: ReadonlyMap<RegionId, CountryId>,
+  relations: readonly Relation[],
 ): Record<BorderKind, number[][]> {
   const lines = (kind: BorderKind) =>
     mesh(
       topology,
       topology.objects.regions,
-      (a, b) => classifyBorder(String(a.id), String(b.id), ownership) === kind,
+      (a, b) => classifyBorder(String(a.id), String(b.id), ownership, relations) === kind,
     ).coordinates.map(flatten);
-  return { coast: lines('coast'), region: lines('region'), country: lines('country') };
+  return {
+    coast: lines('coast'),
+    region: lines('region'),
+    country: lines('country'),
+    war: lines('war'),
+  };
+}
+
+/** The regions each region shares a border with; one it faces across the sea is not among them. */
+export function landNeighbours(topology: Topology): Map<RegionId, RegionId[]> {
+  const { geometries } = topology.objects.regions;
+  const id = (index: number) => String(geometries[index]?.id ?? '');
+  return new Map(neighbors(geometries).map((sharing, index) => [id(index), sharing.map(id)]));
 }
 
 /** The map frame — the pipeline writes it as the topology's bbox — in world units. */

@@ -19,7 +19,16 @@
     "cancelRecruitment": "Отменить набор",
     "atWar": "Война",
     "turnsToPeace": "Ходов до мира: {{turns}}",
+    "relations": "Отношения: {{level}} ({{value}})",
+    "wars": "Войны: {{countries}}",
     "makePeace": "Заключить мир"
+  },
+  "relations": {
+    "hostile": "враждебные",
+    "strained": "натянутые",
+    "neutral": "нейтральные",
+    "warm": "тёплые",
+    "friendly": "дружественные"
   },
   "settings": {
     "title": "Настройки",
@@ -29,7 +38,15 @@
     "dark": "Тёмная тема",
     "close": "Закрыть",
     "iconCredit": "Иконки: {{authors}} (game-icons.net), CC BY 3.0",
+    "flagCredit": "Флаги: Circle Flags (HatScripts), MIT",
     "version": "Версия {{version}}"
+  },
+  "statistics": {
+    "title": "Статистика",
+    "indicator": "Показатель",
+    "place": "Место",
+    "country": "Страна",
+    "close": "Закрыть"
   },
   "turn": {
     "number": "Ход {{turn}}",
@@ -44,6 +61,9 @@
     "taxBase": "Жителей: {{people}} × {{rate}}",
     "armyUpkeep": "Содержание армии",
     "upkeepBase": "Солдат: {{soldiers}} × {{rate}}",
+    "espionage": "Шпионаж",
+    "espionageBase": "Границ: {{borders}} × {{sum}} ({{share}} бюджета)",
+    "espionageSum": "Шпионаж: сумма на границу",
     "income": "Доход за ход",
     "recruitment": "Набор",
     "recruitBase": "Рекрутов: {{soldiers}} × {{price}}",
@@ -60,7 +80,11 @@
     "newGame": "Новая игра",
     "showCountry": "Моя страна на карте",
     "shareRecord": "Поделиться записью партии",
-    "settings": "Настройки"
+    "settings": "Настройки",
+    "checkUpdates": "Проверить обновления",
+    "checkingUpdates": "Проверяю обновления…",
+    "upToDate": "Установлена последняя версия",
+    "updateCheckFailed": "Не удалось проверить обновления"
   },
   "newGame": {
     "title": "Начать новую игру?",
@@ -86,6 +110,7 @@
     "cancel": "Отмена",
     "title": "Отправить войска: {{region}}",
     "attack": "Атаковать: {{region}}",
+    "defenders": "Защитники: {{soldiers}}",
     "defendersSeen": "Защитники: {{soldiers}} (ход {{turn}})",
     "defendersUnknown": "Защитники: неизвестно",
     "size": "{{soldiers}} из {{available}}",
@@ -103,13 +128,17 @@
     "title": "Итоги хода",
     "close": "Закрыть сводку",
     "declared": "{{country}}: мы объявляем вам войну",
+    "war": "Война: {{country}} — {{enemy}}",
     "captured": "Регион {{region}} захвачен",
     "repelled": "Атака на регион {{region}} отбита",
     "lost": "Регион {{region}} потерян, противник: {{country}}",
     "held": "Регион {{region}} удержан, противник: {{country}}",
     "sides": "Наши: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
     "destroyed": "Страна уничтожена: {{country}}",
-    "deserted": "Дезертировали без жалованья: {{soldiers}}"
+    "peace": "Мир: {{one}} — {{other}}",
+    "deserted": "Дезертировали без жалованья: {{soldiers}}",
+    "deserters": "Дезертиры",
+    "warOnYou": "война с вами"
   },
   "gameOver": {
     "fallen": {

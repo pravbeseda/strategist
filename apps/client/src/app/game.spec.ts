@@ -1,6 +1,14 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { endTurn, newGame, recordTurn, SAVE_VERSION, startRecord, toSave } from '@strategist/core';
+import {
+  endTurn,
+  newGame,
+  recordTurn,
+  SAVE_VERSION,
+  setEspionage,
+  startRecord,
+  toSave,
+} from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { GameStore } from './game';
@@ -51,14 +59,19 @@ describe('GameStore', () => {
       turn: 5,
       country: 'FRA',
       wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+      relations: [{ sides: ['DEU', 'FRA'], value: -45 }],
       seed: 9,
-      countries: { FRA: { treasury: 12_345.6 }, DEU: { treasury: 78.9 } },
-      ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
-      population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
-      army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },
+      countries: {
+        FRA: { treasury: 12_345.6, espionage: 700, espionagePaid: 600 },
+        DEU: { treasury: 78.9, espionage: 0, espionagePaid: 0 },
+        AUT: { treasury: 0, espionage: 0, espionagePaid: 0 },
+      },
+      ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
+      population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7, tyrol: 7.6e5 },
+      army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400, tyrol: 30_000 },
       orders: [],
       recruits: { normandy: 12 },
-      intel: { bavaria: { turn: 3, soldiers: 40_000 } },
+      intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },
     };
     const { game } = await start({ version: SAVE_VERSION, ...stored });
 
@@ -146,6 +159,19 @@ describe('GameStore', () => {
     expect((storage.saved as { orders: unknown }).orders).toEqual([]);
   });
 
+  it('saves the sum set aside for the spies', async () => {
+    const { game, storage } = await start();
+    game.start('FRA');
+
+    game.setEspionage(50_000);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(game.state()?.countries['FRA']?.espionage).toBe(50_000);
+    expect(storage.saved).toEqual(
+      toSave(setEspionage(newGame(TEST_WORLD, 'FRA', TEST_SEED), 50_000)),
+    );
+  });
+
   it('reports the battles of the turn just ended, until closed or a new game asks for a country', async () => {
     const { game } = await start();
     game.start('FRA');
@@ -167,6 +193,7 @@ describe('GameStore', () => {
       ],
       declarations: [],
       destroyed: [],
+      peace: [],
       deserters: 0,
     });
     game.closeReport();
@@ -185,7 +212,7 @@ describe('GameStore', () => {
     const { game } = await start(
       toSave({
         ...fresh,
-        countries: { ...fresh.countries, FRA: { treasury: 0 } },
+        countries: { ...fresh.countries, FRA: { treasury: 0, espionage: 0, espionagePaid: 0 } },
         // On the border, so that what desertion leaves there still gives Germany no target.
         army: { ...fresh.army, normandy: 1_000_000 },
       }),
@@ -197,6 +224,7 @@ describe('GameStore', () => {
       battles: [],
       declarations: [],
       destroyed: [],
+      peace: [],
       deserters: 343_600,
     });
 
@@ -215,8 +243,49 @@ describe('GameStore', () => {
     game.endTurn();
     expect(game.report()).toEqual({
       battles: [],
-      declarations: ['DEU'],
+      declarations: [{ country: 'DEU', enemy: 'FRA' }],
       destroyed: [],
+      peace: [],
+      deserters: 0,
+    });
+  });
+
+  it('reports a war between two other countries on a turn without anything else', async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000 twice over, and seed 7 draws a war.
+    const { game } = await start(
+      toSave({ ...fresh, seed: 7, army: { ...fresh.army, tyrol: 1_000 } }),
+    );
+
+    game.endTurn();
+    expect(game.report()).toEqual({
+      battles: [],
+      declarations: [{ country: 'DEU', enemy: 'AUT' }],
+      destroyed: [],
+      peace: [],
+      deserters: 0,
+    });
+  });
+
+  it('reports a country another destroys, but not the battle in which it fell', async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000 twice over.
+    const { game } = await start(
+      toSave({
+        ...fresh,
+        turn: 2,
+        wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+        army: { ...fresh.army, tyrol: 1_000 },
+      }),
+    );
+
+    game.endTurn();
+    expect(game.state()?.ownership.tyrol).toBe('DEU');
+    expect(game.report()).toEqual({
+      battles: [],
+      declarations: [],
+      destroyed: ['AUT'],
+      peace: [],
       deserters: 0,
     });
   });
@@ -227,7 +296,10 @@ describe('GameStore', () => {
   ] as const)('knows the game has ended: %s', async (_, owner, outcome) => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const { game } = await start(
-      toSave({ ...fresh, ownership: { brittany: owner, normandy: owner, bavaria: owner } }),
+      toSave({
+        ...fresh,
+        ownership: { brittany: owner, normandy: owner, bavaria: owner, tyrol: owner },
+      }),
     );
 
     expect(game.outcome()).toBe(outcome);

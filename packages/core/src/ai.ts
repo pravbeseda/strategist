@@ -1,44 +1,65 @@
-import { DEFENCE_FACTOR, RECRUIT_PRICE, recruitLimit, WAR_CHANCE, warBetween } from './game.ts';
-import type { GameState, Order } from './game.ts';
+import {
+  AI_ESPIONAGE_PEACE,
+  AI_ESPIONAGE_START,
+  AI_ESPIONAGE_STEP,
+  AI_ESPIONAGE_WAR,
+  assumedGarrison,
+  borderRegions,
+  outspies,
+} from './espionage.ts';
+import {
+  AI_PEACE_CHANCE,
+  AI_WAR_CHANCE,
+  budget,
+  calmTurnsLeft,
+  DEFENCE_FACTOR,
+  enemies,
+  RECRUIT_PRICE,
+  recruitLimit,
+  WAR_CHANCE,
+  warBetween,
+} from './game.ts';
+import type { GameState, Order, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { draw } from './random.ts';
 import type { Seed } from './random.ts';
+import { declarationChance, relationsBetween } from './relations.ts';
 
 /**
- * The orders of `country`, at war with the player, planned from the garrisons as they stand. Each
- * of its regions next to the player sends half its garrison, rounded up, at the weakest neighbouring
- * region of the player's that half outnumbers `DEFENCE_FACTOR` times over, the first of its
- * neighbours among equals, and otherwise stays. Then each of its regions away from the player sends
- * half its garrison one step towards the nearest region next to the player, counted over the
+ * The orders of `country` against every country at war with it, planned from its own garrisons as
+ * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
+ * Each of its regions next to an enemy sends half its garrison, rounded up, at the weakest
+ * neighbouring region of any enemy that half outnumbers `DEFENCE_FACTOR` times over, the first of
+ * its neighbours among equals, and otherwise stays. Then each of its regions away from the enemy
+ * sends half its garrison one step towards the nearest region next to one, counted over the
  * country's own regions, the first on the map among equally near ones; a region with no way there
  * stays.
  */
 export function aiOrders(state: GameState, world: World, country: CountryId): Order[] {
-  const regions = [...world.regions.keys()].filter((region) => state.ownership[region] === country);
-  const neighbours = (region: RegionId) => world.neighbours.get(region) ?? new Set<RegionId>();
-  const half = (region: RegionId) => Math.ceil((state.army[region] ?? 0) / 2);
+  const isFoe = enemyRegion(state, country);
+  const regions = regionsOf(state, world, country);
 
   const attacks: Order[] = [];
   const steps = new Map<RegionId, number>();
   for (const region of regions) {
-    if (!isFront(state, world, region)) continue;
+    if (![...neighboursOf(world, region)].some(isFoe)) continue;
     steps.set(region, 0);
-    const size = half(region);
     let target: RegionId | undefined;
-    let weakest = size / DEFENCE_FACTOR;
-    for (const neighbour of neighbours(region)) {
-      const defenders = state.army[neighbour] ?? 0;
-      if (state.ownership[neighbour] === state.country && defenders < weakest) {
+    for (const neighbour of neighboursOf(world, region)) {
+      if (!isFoe(neighbour) || !outnumbers(state, country, region, neighbour)) continue;
+      if (
+        target === undefined ||
+        assumedGarrison(state, country, neighbour) < assumedGarrison(state, country, target)
+      ) {
         target = neighbour;
-        weakest = defenders;
       }
     }
-    if (target !== undefined) attacks.push({ from: region, to: target, size });
+    if (target !== undefined) attacks.push({ from: region, to: target, size: half(state, region) });
   }
 
   // Steps to the front over the country's own regions, outwards from it.
   for (const [region, step] of steps) {
-    for (const neighbour of neighbours(region)) {
+    for (const neighbour of neighboursOf(world, region)) {
       if (state.ownership[neighbour] === country && !steps.has(neighbour)) {
         steps.set(neighbour, step + 1);
       }
@@ -48,10 +69,10 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
   const moves: Order[] = [];
   for (const region of regions) {
     const step = steps.get(region);
-    const size = half(region);
+    const size = half(state, region);
     if (!step || size < 1) continue;
     const nearer = regions.find(
-      (other) => steps.get(other) === step - 1 && neighbours(region).has(other),
+      (other) => steps.get(other) === step - 1 && neighboursOf(world, region).has(other),
     );
     if (nearer !== undefined) moves.push({ from: region, to: nearer, size });
   }
@@ -59,20 +80,18 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
 }
 
 /**
- * The recruitment of `country`, at war with the player, planned from the state as the turn began:
- * its whole treasury spent on its regions next to the player, in proportion to their people, each
- * rounded down and held to its limit, the coins left over kept.
+ * The recruitment of `country`, planned from the state as the turn began: its whole treasury spent
+ * on its regions next to a country at war with it, in proportion to their people, each rounded down
+ * and held to its limit, the coins left over kept.
  */
 export function aiRecruits(
   state: GameState,
   world: World,
   country: CountryId,
 ): Record<RegionId, number> {
-  const front = [...world.regions.keys()].filter(
-    (region) => state.ownership[region] === country && isFront(state, world, region),
-  );
+  const front = frontOf(state, world, country);
   const people = front.reduce((sum, region) => sum + (state.population[region] ?? 0), 0);
-  const affordable = Math.floor((state.countries[country]?.treasury ?? 0) / RECRUIT_PRICE);
+  const affordable = affordableRecruits(state, country);
   const recruits: Record<RegionId, number> = {};
   for (const region of front) {
     const share = Math.floor((affordable * (state.population[region] ?? 0)) / people);
@@ -82,39 +101,185 @@ export function aiRecruits(
   return recruits;
 }
 
-/** The number a country at peace drew to decide whether to declare war on the player. */
-export interface WarRoll {
+/**
+ * The coins `country` sets aside for its spies on each of its borders, planned from the state as
+ * the turn began. The borders it needs to see are those of its enemies next to it, or of every
+ * neighbour when no enemy is next to it. Blind to one of them, it raises its sum by
+ * `AI_ESPIONAGE_STEP`, from 0 to `AI_ESPIONAGE_START` of its income spread over its borders.
+ * Seeing them all while its treasury does not pay for the recruits its front may take, it lowers
+ * the sum by the step. Otherwise the sum stays. All its borders together get at most
+ * `AI_ESPIONAGE_PEACE` of its income, or `AI_ESPIONAGE_WAR` with an enemy next to it.
+ */
+export function aiEspionage(state: GameState, world: World, country: CountryId): number {
+  const borders = borderRegions(state, world, country);
+  if (borders.length === 0) return 0;
+  const neighbours = new Set(borders.flatMap((region) => state.ownership[region] ?? []));
+  const foes = enemies(state, country).filter((enemy) => neighbours.has(enemy));
+  const atWar = foes.length > 0;
+  const income = Math.max(0, budget(state, country).income);
+  const share = (part: number) => Math.floor((income * part) / borders.length);
+  const sum = state.countries[country]?.espionage ?? 0;
+  const blind = (atWar ? foes : [...neighbours]).some((other) => !outspies(state, country, other));
+  let planned = sum;
+  if (blind) {
+    planned = sum > 0 ? Math.ceil(sum * (1 + AI_ESPIONAGE_STEP)) : share(AI_ESPIONAGE_START);
+  } else if (atWar && affordableRecruits(state, country) < frontLimit(state, world, country)) {
+    planned = Math.floor(sum * (1 - AI_ESPIONAGE_STEP));
+  }
+  return Math.min(planned, share(atWar ? AI_ESPIONAGE_WAR : AI_ESPIONAGE_PEACE));
+}
+
+/** A declaration of war by `country` on `enemy`. */
+export interface Declaration {
   readonly country: CountryId;
+  readonly enemy: CountryId;
+}
+
+/** The number a country drew to decide whether to declare war on a neighbour at peace with it. */
+export interface WarRoll extends Declaration {
   readonly roll: number;
+  /** The chance the number was drawn against, which the relations of the two gave. */
+  readonly chance: number;
 }
 
 /**
- * The countries at peace with the player that declare war on it as `state` stands, the rolls that
- * decided, both in the order of their ids, and the seed after the rolls: each whose `aiOrders`
- * would attack a region of the player's draws a number from the seed, and declares when it falls
- * below `WAR_CHANCE`.
+ * The declarations of war the AI makes as `state` stands, the rolls that decided, and the seed after
+ * the rolls. Each country other than the player's draws a number from the seed for each neighbour at
+ * peace with it on which its attacks find a target, a region that half the garrison of one of its
+ * own outnumbers `DEFENCE_FACTOR` times over as far as it knows, and declares war when the number
+ * falls below the chance `declarationChance` gives their relations, from `WAR_CHANCE` against the
+ * player and `AI_WAR_CHANCE` against another country; a friendly country draws and never declares.
+ * Pairs draw in the order of the declaring country's id, then the target's, and a war declared
+ * counts at once.
  */
 export function aiDeclarations(
   state: GameState,
   world: World,
-): { countries: CountryId[]; rolls: WarRoll[]; seed: Seed } {
+): { declarations: Declaration[]; rolls: WarRoll[]; seed: Seed } {
+  const declarations: Declaration[] = [];
   const rolls: WarRoll[] = [];
+  const atWar = (country: CountryId, enemy: CountryId) =>
+    warBetween(state, country, enemy) !== undefined ||
+    declarations.some((declared) => declared.country === enemy && declared.enemy === country);
   let seed = state.seed;
   for (const country of [...world.countries.keys()].sort()) {
-    if (country === state.country || warBetween(state, country, state.country)) continue;
-    const orders = aiOrders(state, world, country);
-    if (!orders.some(({ to }) => state.ownership[to] === state.country)) continue;
-    const drawn = draw(seed);
-    seed = drawn.seed;
-    rolls.push({ country, roll: drawn.value });
+    if (country === state.country) continue;
+    for (const enemy of targets(state, world, country)) {
+      if (atWar(country, enemy)) continue;
+      const drawn = draw(seed);
+      seed = drawn.seed;
+      const chance = declarationChance(
+        enemy === state.country ? WAR_CHANCE : AI_WAR_CHANCE,
+        relationsBetween(state, country, enemy),
+      );
+      rolls.push({ country, enemy, roll: drawn.value, chance });
+      if (drawn.value < chance) declarations.push({ country, enemy });
+    }
   }
-  const countries = rolls.filter(({ roll }) => roll < WAR_CHANCE).map(({ country }) => country);
-  return { countries, rolls, seed };
+  return { declarations, rolls, seed };
 }
 
-/** Whether `region` borders a region of the player's. */
-function isFront(state: GameState, world: World, region: RegionId): boolean {
-  return [...(world.neighbours.get(region) ?? [])].some(
-    (other) => state.ownership[other] === state.country,
+/** The number a war between two countries drew to decide whether to end in peace. */
+export interface PeaceRoll {
+  readonly sides: War['sides'];
+  readonly roll: number;
+}
+
+/**
+ * The wars between two countries other than the player's that end in peace as `state` stands, the
+ * rolls that decided, and the seed after the rolls: each war calm for `PEACE_CALM_TURNS` draws a
+ * number from the seed, in the order of its pair, and ends when it falls below `AI_PEACE_CHANCE`.
+ */
+export function aiPeace(state: GameState): {
+  peace: War['sides'][];
+  rolls: PeaceRoll[];
+  seed: Seed;
+} {
+  const calm = state.wars
+    .filter((war) => !war.sides.includes(state.country) && calmTurnsLeft(war, state.turn) === 0)
+    .map(({ sides }) => sides)
+    .sort((one, other) => (one.join() < other.join() ? -1 : 1));
+  const rolls: PeaceRoll[] = [];
+  let seed = state.seed;
+  for (const sides of calm) {
+    const drawn = draw(seed);
+    seed = drawn.seed;
+    rolls.push({ sides, roll: drawn.value });
+  }
+  const peace = rolls.filter(({ roll }) => roll < AI_PEACE_CHANCE).map(({ sides }) => sides);
+  return { peace, rolls, seed };
+}
+
+/**
+ * The countries on which the attacks of `country` find a target: a neighbouring region of theirs
+ * that half the garrison of one of its own outnumbers `DEFENCE_FACTOR` times over as far as it
+ * knows, in the order of their ids.
+ */
+function targets(state: GameState, world: World, country: CountryId): CountryId[] {
+  const found = new Set<CountryId>();
+  for (const region of regionsOf(state, world, country)) {
+    for (const neighbour of neighboursOf(world, region)) {
+      const holder = state.ownership[neighbour];
+      if (
+        holder !== undefined &&
+        holder !== country &&
+        outnumbers(state, country, region, neighbour)
+      ) {
+        found.add(holder);
+      }
+    }
+  }
+  return [...found].sort();
+}
+
+/** Whether a region is held by a country at war with `country`. */
+function enemyRegion(state: GameState, country: CountryId): (region: RegionId) => boolean {
+  const foes = new Set(enemies(state, country));
+  return (region) => {
+    const holder = state.ownership[region];
+    return holder !== undefined && foes.has(holder);
+  };
+}
+
+/** The regions of `country` next to one of a country at war with it, in the order of the map. */
+function frontOf(state: GameState, world: World, country: CountryId): RegionId[] {
+  const isFoe = enemyRegion(state, country);
+  return regionsOf(state, world, country).filter((region) =>
+    [...neighboursOf(world, region)].some(isFoe),
   );
+}
+
+/** The most the front of `country` recruits in a turn. */
+function frontLimit(state: GameState, world: World, country: CountryId): number {
+  return frontOf(state, world, country).reduce(
+    (sum, region) => sum + recruitLimit(state, region),
+    0,
+  );
+}
+
+/** The recruits the treasury of `country` pays for. */
+function affordableRecruits(state: GameState, country: CountryId): number {
+  return Math.floor((state.countries[country]?.treasury ?? 0) / RECRUIT_PRICE);
+}
+
+/** The regions `country` holds, in the order of the map. */
+function regionsOf(state: GameState, world: World, country: CountryId): RegionId[] {
+  return [...world.regions.keys()].filter((region) => state.ownership[region] === country);
+}
+
+function neighboursOf(world: World, region: RegionId): ReadonlySet<RegionId> {
+  return world.neighbours.get(region) ?? new Set();
+}
+
+/** Half the garrison of `region`, rounded up: what the AI sends out of it. */
+function half(state: GameState, region: RegionId): number {
+  return Math.ceil((state.army[region] ?? 0) / 2);
+}
+
+/**
+ * Whether half the garrison of `from`, a region of `country`, outnumbers `DEFENCE_FACTOR` times
+ * over the garrison the country takes `to` to hold.
+ */
+function outnumbers(state: GameState, country: CountryId, from: RegionId, to: RegionId): boolean {
+  return half(state, from) > assumedGarrison(state, country, to) * DEFENCE_FACTOR;
 }

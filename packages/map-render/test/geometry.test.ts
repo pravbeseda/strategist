@@ -8,6 +8,7 @@ import {
   frameOf,
   hitTest,
   interiorPoint,
+  landNeighbours,
   roomAround,
   viewCentredOn,
 } from '../src/geometry.ts';
@@ -32,9 +33,23 @@ describe('classifyBorder', () => {
   ]);
 
   it('tells coasts, borders inside a country and borders between countries apart', () => {
-    expect(classifyBorder('brittany', 'brittany', ownership)).toBe('coast');
-    expect(classifyBorder('brittany', 'normandy', ownership)).toBe('region');
-    expect(classifyBorder('normandy', 'flanders', ownership)).toBe('country');
+    expect(classifyBorder('brittany', 'brittany', ownership, [])).toBe('coast');
+    expect(classifyBorder('brittany', 'normandy', ownership, [])).toBe('region');
+    expect(classifyBorder('normandy', 'flanders', ownership, [])).toBe('country');
+  });
+
+  it('gives the border between two countries the kind of their relation, whichever side comes first', () => {
+    const war = [{ sides: ['BEL', 'FRA'], kind: 'war' }] as const;
+
+    expect(classifyBorder('normandy', 'flanders', ownership, war)).toBe('war');
+    expect(classifyBorder('flanders', 'normandy', ownership, war)).toBe('war');
+    expect(classifyBorder('brittany', 'normandy', ownership, war)).toBe('region');
+  });
+
+  it('leaves the border of a country with a neighbour outside its relations a country border', () => {
+    const war = [{ sides: ['DEU', 'FRA'], kind: 'war' }] as const;
+
+    expect(classifyBorder('normandy', 'flanders', ownership, war)).toBe('country');
   });
 });
 
@@ -46,11 +61,27 @@ describe('borderLines', () => {
         ['west', 'FRA'],
         ['east', 'BEL'],
       ]),
+      [],
     );
 
     expect(lines.country).toEqual([[0, 0, 0, -1]]);
     expect(lines.region).toEqual([]);
+    expect(lines.war).toEqual([]);
     expect(lines.coast).toHaveLength(1);
+  });
+
+  it('draws it as a war border while the two countries are at war', () => {
+    const lines = borderLines(
+      twoSquares,
+      new Map([
+        ['west', 'FRA'],
+        ['east', 'BEL'],
+      ]),
+      [{ sides: ['BEL', 'FRA'], kind: 'war' }],
+    );
+
+    expect(lines.war).toEqual([[0, 0, 0, -1]]);
+    expect(lines.country).toEqual([]);
   });
 
   it('draws it as a region border once both sides belong to one country', () => {
@@ -60,10 +91,35 @@ describe('borderLines', () => {
         ['west', 'FRA'],
         ['east', 'FRA'],
       ]),
+      [],
     );
 
     expect(lines.region).toEqual([[0, 0, 0, -1]]);
     expect(lines.country).toEqual([]);
+  });
+});
+
+describe('landNeighbours', () => {
+  it('names the regions that share a border, each for the other', () => {
+    expect(landNeighbours(twoSquares)).toEqual(
+      new Map([
+        ['west', ['east']],
+        ['east', ['west']],
+      ]),
+    );
+  });
+
+  it('gives a region with no border to share no neighbours', () => {
+    const { regions } = twoSquares.objects;
+    const island = {
+      ...twoSquares,
+      objects: {
+        ...twoSquares.objects,
+        regions: { ...regions, geometries: regions.geometries.slice(0, 1) },
+      },
+    };
+
+    expect(landNeighbours(island)).toEqual(new Map([['west', []]]));
   });
 });
 
