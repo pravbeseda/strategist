@@ -91,14 +91,18 @@ describe('withReputations', () => {
     });
   });
 
-  it('takes nothing from a country that takes back a region it held as the game began', () => {
+  it('takes nothing from a country that takes back a region it held as the game began, and mends nothing in that turn', () => {
     // Alsace and Lorraine are France's at the start, Saarland Germany's.
     const turn = {
       battles: [battle('alsace', 'FRA', 'DEU', true), battle('saarland', 'DEU', 'FRA', true)],
       declarations: [],
     };
 
-    expect(after(reputed(), [war('DEU', 'FRA')], turn)).toEqual({ FRA: 0, DEU: 0, CHE: 0 });
+    expect(after(reputed({ FRA: -40, CHE: -40 }), [war('DEU', 'FRA')], turn)).toEqual({
+      FRA: -40,
+      DEU: 0,
+      CHE: -40 + REPUTATION_HEALING,
+    });
   });
 
   it('takes both from a country that starts a war with a region conquered', () => {
