@@ -4,4 +4,18 @@
   // pnpm-workspace.yaml refuses releases younger than 7 days, so a security fix waits as long as every
   // other update instead of skipping the age, as Renovate's default would let it.
   vulnerabilityAlerts: { minimumReleaseAge: '7 days' },
+  packageRules: [
+    {
+      // The native projects are committed as Capacitor generates them, so their versions follow
+      // Capacitor's template: `cap sync` would write over anything Renovate changed there.
+      matchFileNames: ['apps/mobile/android/**', 'apps/mobile/ios/**'],
+      enabled: false,
+    },
+    {
+      // A new Capacitor regenerates those projects, which a person does with `cap sync` and commits.
+      matchPackageNames: ['@capacitor/**'],
+      groupName: 'capacitor',
+      automerge: false,
+    },
+  ],
 }
