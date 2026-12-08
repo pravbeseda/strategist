@@ -32,7 +32,7 @@ This is the second plan of diplomacy, after plan 0024; treaties, whose breach a 
 
 ### Q3: How a reputation acts
 
-**Decision:** (the owner's, after the simulation of step 25.2) sanctions: a reputation withholds its share of a country's taxes, all of them at −100. It was first decided as a reputation added to the relations a country weighs a declaration by, and built so. Sixteen games of the real scenario over 120 turns with an idle player then gave the largest country 52 % of the regions against 45 % without it, and between 48 % and 55 % in every size tried: a weak neighbour that declares war on a giant hands it a war the giant wins. Sanctions gave 33 %. Rejected: the reputation added to the relations (it feeds the leader), sanctions of half that strength (42 %, within the noise of 45 %), a reputation that multiplies the chance of a declaration, more calm before peace with a country of ill repute (plan 0024 left peace with the calm). A rule that keeps the AI from declaring war on an army much larger than its own gave 33 % too, with 23 countries left against 15: it is the AI's tactics, for a plan of its own.
+**Decision:** (the owner's, after the simulation of step 25.2) sanctions: a reputation withholds its share of a country's taxes, all of them at −100. It was first decided as a reputation added to the relations a country weighs a declaration by, and built so. Sixteen games of the real scenario over 120 turns with an idle player then gave the largest country 52 % of the regions against 45 % without it, and between 48 % and 55 % in every size tried: a weak neighbour that declares war on a giant hands it a war the giant wins. Sanctions gave 33 % in a trial patch of the turn's income alone, and 21 % as step 25.2 built them, the spies' ceiling falling too. Rejected: the reputation added to the relations (it feeds the leader), sanctions of half that strength (42 %, within the noise of 45 %), a reputation that multiplies the chance of a declaration, more calm before peace with a country of ill repute (plan 0024 left peace with the calm). A rule that keeps the AI from declaring war on an army much larger than its own gave 33 % too, with 23 countries left against 15: it is the AI's tactics, for a plan of its own.
 
 ### Q4: What the player sees
 
@@ -52,7 +52,7 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 
 ### Step 25.2 — Sanctions
 
-- Core: `Budget.sanctions`; `budget` reading the country's reputation, and `REPUTATION_LIMIT` beside the taxes it scales; the first treasury, the turn's income and the spies' ceiling following it.
+- Core: `Budget.sanctions`; `budget` reading the country's reputation, and `REPUTATION_LIMIT` beside the taxes it scales; the turn's income and the spies' ceiling following it.
 - Client: the treasury card's line `Sanctions` with its note.
 - A simulation of the real scenario with sanctions and without: the declarations, the countries left and the largest country's share of the regions.
 - Done when: the tests below pass, CI is green on every platform, and the owner has seen sanctions in the treasury card after a war, on the web and on a 320 px screen.

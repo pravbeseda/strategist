@@ -16,7 +16,6 @@ import {
   freeTreasury,
   growthPerTurn,
   RECRUIT_PRICE,
-  REPUTATION_LIMIT,
   SOLDIER_UPKEEP,
   TAX_PER_PERSON,
   withRecruits,
@@ -362,7 +361,7 @@ export class CountryBar {
                   key: 'country.sanctionsBase',
                   params: {
                     reputation: signed.format(reputation),
-                    share: percent.format(-reputation / REPUTATION_LIMIT),
+                    share: percent.format(taxes > 0 ? sanctions / taxes : 0),
                   },
                 },
                 value: amount(-sanctions),
