@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { sidesOf } from '../src/game.ts';
 import {
   CAPTURE_GRIEVANCE,
+  declarationChance,
   FRIENDLY_RELATIONS,
   RELATIONS_HEALING,
   RELATIONS_LIMIT,
@@ -69,6 +70,31 @@ describe('relationsLevel', () => {
   ])('calls %i %s', (value, level) => {
     expect(relationsLevel(value)).toBe(level);
   });
+});
+
+describe('declarationChance', () => {
+  it('gives the base at relations of 0', () => {
+    expect(declarationChance(0.2, 0)).toBe(0.2);
+  });
+
+  it.each([
+    [-RELATIONS_LIMIT, 2],
+    [-60, 1.6],
+    [-1, 1.01],
+    [1, 0.98],
+    [FRIENDLY_RELATIONS / 2, 0.5],
+    [FRIENDLY_RELATIONS - 1, 0.02],
+  ])('at relations of %i gives %f times the base', (relations, times) => {
+    expect(declarationChance(0.2, relations)).toBeCloseTo(0.2 * times, 12);
+    expect(declarationChance(0.05, relations)).toBeCloseTo(0.05 * times, 12);
+  });
+
+  it.each([FRIENDLY_RELATIONS, FRIENDLY_RELATIONS + 1, RELATIONS_LIMIT])(
+    'gives no chance at relations of %i',
+    (relations) => {
+      expect(declarationChance(0.2, relations)).toBe(0);
+    },
+  );
 });
 
 describe('relationsAfter', () => {

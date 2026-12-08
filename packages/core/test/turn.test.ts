@@ -647,6 +647,20 @@ describe('declarations of war in endTurn', () => {
       ]);
       expect(declared?.warRolls[0]?.roll).toBeLessThan(WAR_CHANCE);
       expect(calm?.warRolls[0]?.roll).toBeGreaterThanOrEqual(WAR_CHANCE);
+      expect(calm?.warRolls[0]?.chance).toBe(WAR_CHANCE);
+    });
+
+    it('draws against the chance the relations give as the turn began', () => {
+      const hostile: GameState = {
+        ...order(onTheRhine(), 'lorraine', 'alsace', 2_500),
+        relations: [{ sides: ['DEU', 'FRA'], value: -100 }],
+      };
+
+      const turn = endTurn(hostile, rhine);
+
+      expect(turn.warRolls.map(({ country, enemy, chance }) => [country, enemy, chance])).toEqual([
+        ['DEU', 'FRA', 2 * WAR_CHANCE],
+      ]);
     });
 
     it('strikes at the region it found in the next turn', () => {

@@ -7,10 +7,11 @@ import {
   aiOrders,
   aiPeace,
   aiRecruits,
+  declarationChance,
   giveOrder,
   newGame,
 } from '../src/index.ts';
-import type { CountryId, GameState, RegionId, War } from '../src/index.ts';
+import type { CountryId, GameState, RegionId, Relation, War } from '../src/index.ts';
 import { draw } from '../src/random.ts';
 import { depth, funds, rhine, seeing } from './worlds.ts';
 
@@ -338,6 +339,11 @@ describe('aiEspionage', () => {
 describe('aiDeclarations', () => {
   /** France on the Rhine at peace, with `army` changed and known to every country. */
   const atPeace = (army: Readonly<Record<RegionId, number>>): GameState => warring([], army);
+  /** The state with the relations of each pair given. */
+  const related = (
+    state: GameState,
+    ...relations: [sides: Relation['sides'], value: number][]
+  ): GameState => ({ ...state, relations: relations.map(([sides, value]) => ({ sides, value })) });
   /** Half of Saarland's 8,000 outnumbers Lorraine's 1,000 twice over. */
   const open = atPeace({ lorraine: 1_000 });
   const seeds = Array.from({ length: 256 }, (_, seed) => seed);
@@ -347,13 +353,44 @@ describe('aiDeclarations', () => {
       const drawn = draw(seed);
       expect(aiDeclarations({ ...open, seed }, rhine)).toEqual({
         declarations: drawn.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'FRA' }] : [],
-        rolls: [{ country: 'DEU', enemy: 'FRA', roll: drawn.value }],
+        rolls: [{ country: 'DEU', enemy: 'FRA', roll: drawn.value, chance: WAR_CHANCE }],
         seed: drawn.seed,
       });
     }
     const declared = seeds.map((seed) => aiDeclarations({ ...open, seed }, rhine).declarations);
     expect(declared).toContainEqual([{ country: 'DEU', enemy: 'FRA' }]);
     expect(declared).toContainEqual([]);
+  });
+
+  it('draws against the chance the relations of the pair give, twice WAR_CHANCE at the worst', () => {
+    const hostile = related(open, [['DEU', 'FRA'], -100]);
+    const chance = declarationChance(WAR_CHANCE, -100);
+
+    for (const seed of seeds) {
+      const drawn = draw(seed);
+      expect(aiDeclarations({ ...hostile, seed }, rhine)).toEqual({
+        declarations: drawn.value < chance ? [{ country: 'DEU', enemy: 'FRA' }] : [],
+        rolls: [{ country: 'DEU', enemy: 'FRA', roll: drawn.value, chance }],
+        seed: drawn.seed,
+      });
+    }
+    // Some draw declares here that WAR_CHANCE alone would not let.
+    expect(seeds.some((seed) => draw(seed).value >= WAR_CHANCE && draw(seed).value < chance)).toBe(
+      true,
+    );
+  });
+
+  it('draws for a friendly country that finds a target, and never declares', () => {
+    const friendly = related(open, [['DEU', 'FRA'], 50]);
+
+    for (const seed of seeds) {
+      const drawn = draw(seed);
+      expect(aiDeclarations({ ...friendly, seed }, rhine)).toEqual({
+        declarations: [],
+        rolls: [{ country: 'DEU', enemy: 'FRA', roll: drawn.value, chance: 0 }],
+        seed: drawn.seed,
+      });
+    }
   });
 
   it('declares war on another neighbour when its draw falls below AI_WAR_CHANCE', () => {
@@ -364,7 +401,7 @@ describe('aiDeclarations', () => {
       const drawn = draw(seed);
       expect(aiDeclarations({ ...exposed, seed }, rhine)).toEqual({
         declarations: drawn.value < AI_WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : [],
-        rolls: [{ country: 'DEU', enemy: 'CHE', roll: drawn.value }],
+        rolls: [{ country: 'DEU', enemy: 'CHE', roll: drawn.value, chance: AI_WAR_CHANCE }],
         seed: drawn.seed,
       });
     }
@@ -396,13 +433,29 @@ describe('aiDeclarations', () => {
           ...(onFrance.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'FRA' }] : []),
         ],
         rolls: [
-          { country: 'CHE', enemy: 'FRA', roll: swiss.value },
-          { country: 'DEU', enemy: 'CHE', roll: onSwitzerland.value },
-          { country: 'DEU', enemy: 'FRA', roll: onFrance.value },
+          { country: 'CHE', enemy: 'FRA', roll: swiss.value, chance: WAR_CHANCE },
+          { country: 'DEU', enemy: 'CHE', roll: onSwitzerland.value, chance: AI_WAR_CHANCE },
+          { country: 'DEU', enemy: 'FRA', roll: onFrance.value, chance: WAR_CHANCE },
         ],
         seed: onFrance.seed,
       });
     }
+  });
+
+  it('gives each pair the chance of its own relations, from its own base', () => {
+    // The same three pairs: Switzerland hostile to France and warm to Germany, which has no
+    // relations with France.
+    const exposed = related(
+      atPeace({ alsace: 5_000, baden: 100_000 }),
+      [['CHE', 'FRA'], -100],
+      [['CHE', 'DEU'], 25],
+    );
+
+    expect(aiDeclarations(exposed, rhine).rolls.map(({ chance }) => chance)).toEqual([
+      declarationChance(WAR_CHANCE, -100),
+      declarationChance(AI_WAR_CHANCE, 25),
+      WAR_CHANCE,
+    ]);
   });
 
   it('draws nothing for a country against a neighbour that has just declared war on it', () => {
@@ -418,14 +471,14 @@ describe('aiDeclarations', () => {
         swiss.value < AI_WAR_CHANCE
           ? {
               declarations: [{ country: 'CHE', enemy: 'DEU' }],
-              rolls: [{ country: 'CHE', enemy: 'DEU', roll: swiss.value }],
+              rolls: [{ country: 'CHE', enemy: 'DEU', roll: swiss.value, chance: AI_WAR_CHANCE }],
               seed: swiss.seed,
             }
           : {
               declarations: german.value < AI_WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : [],
               rolls: [
-                { country: 'CHE', enemy: 'DEU', roll: swiss.value },
-                { country: 'DEU', enemy: 'CHE', roll: german.value },
+                { country: 'CHE', enemy: 'DEU', roll: swiss.value, chance: AI_WAR_CHANCE },
+                { country: 'DEU', enemy: 'CHE', roll: german.value, chance: AI_WAR_CHANCE },
               ],
               seed: german.seed,
             },

@@ -90,9 +90,9 @@ interface CountryOrder extends Order {
  * cleared by the soldiers it cannot pay, who desert to the people of their regions before the
  * people grow. Then the spies report: each country gets a sighting of the garrison of each of its
  * border regions whose holder paid less for a border, dated by the turn that begins. Last, from the
- * state the turn ended in, the countries `aiDeclarations` picks declare war, calm from the next
- * turn, and then the wars `aiPeace` picks end; `relationsAfter` gives the relations all of this
- * leaves.
+ * state the turn ended in, the countries `aiDeclarations` picks declare war, by the relations the
+ * turn began with, calm from the next turn, and then the wars `aiPeace` picks end; `relationsAfter`
+ * gives the relations all of this leaves.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const player = state.country;
