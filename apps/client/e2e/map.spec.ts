@@ -6,6 +6,7 @@ import { newGame } from '@strategist/core';
 
 import {
   expectCanvas,
+  flick,
   onScreen,
   openGame,
   openMap,
@@ -76,33 +77,34 @@ test('shows the armies of regions with room once the map is zoomed in', async ({
   expect(await visibleMarkers(page)).not.toContain('faroe-islands');
 });
 
-test('drags the edge of the map to the middle of the screen, clear of the controls', async ({
+test('drags the edge of the map to the middle of the screen, where the first tap selects', async ({
   page,
+  isMobile,
 }) => {
   const screen = page.viewportSize();
   if (!screen) throw new Error('The page has no viewport');
-  const middle = { x: screen.width / 2, y: screen.height / 2 };
-  const icelandBelowMiddle = async () => {
-    const point = await page.evaluate(() => window.strategistMap?.regionScreenPoint('iceland'));
-    if (!point) throw new Error('Iceland has no point on the map');
-    return point.y - middle.y;
+  const laplandBelowMiddle = async () => {
+    const point = await page.evaluate(() => window.strategistMap?.regionScreenPoint('lapland'));
+    if (!point) throw new Error('Lapland has no point on the map');
+    return point.y - screen.height / 2;
   };
-  // Iceland lies just under the map's top edge, which the starting view has at the screen's top.
-  expect(await icelandBelowMiddle()).toBeLessThan(0);
+  // Lapland lies just under the map's top edge, which the starting view has at the screen's top,
+  // and in the middle of its width, so it is on screen on any device.
+  expect(await laplandBelowMiddle()).toBeLessThan(0);
 
-  // Further down than the map goes, in strokes short enough to stay clear of the controls: a
-  // mouse that leaves the canvas ends its drag.
-  const stroke = screen.height * 0.15;
-  for (let count = 0; count < 6; count++) {
-    await page.mouse.move(middle.x, middle.y - stroke);
-    await page.mouse.down();
-    await page.mouse.move(middle.x, middle.y + stroke, { steps: 5 });
-    await page.mouse.up();
-  }
+  // Further down than the map goes, down the right of the screen, which the controls leave free.
+  const x = screen.width * 0.75;
+  await flick(page, { x, y: screen.height * 0.05 }, { x, y: screen.height * 0.9 });
+  // The glide the flick leaves ends at the limit in the map's next frame.
+  await page.evaluate(() => new Promise(requestAnimationFrame));
 
-  // The edge stops at the middle, so Iceland ends below it and far from the screen's bottom.
-  await expect.poll(icelandBelowMiddle).toBeGreaterThan(0);
-  expect(await icelandBelowMiddle()).toBeLessThan(screen.height / 4);
+  // The edge stops at the middle, so Lapland ends below it and far from the screen's bottom.
+  expect(await laplandBelowMiddle()).toBeGreaterThan(0);
+  expect(await laplandBelowMiddle()).toBeLessThan(screen.height / 4);
+
+  // A press during a glide only stops it, so this tap selects only if the glide has ended.
+  await pick(page, 'lapland', isMobile);
+  await expect(page.locator('app-region-panel')).toContainText('Lapland');
 });
 
 test("highlights the player's country from the menu, wherever the map is", async ({
