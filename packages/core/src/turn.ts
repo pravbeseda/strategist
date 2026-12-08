@@ -86,14 +86,15 @@ interface CountryOrder extends Order {
  * and of every country at war, which the AI plans from the state as the turn began, join their
  * garrisons before the queues run, so they defend but march from the next turn. Once the battles
  * are over, every country adds to its treasury the income `budget` gives for the regions it holds,
- * less what `espionageBudget` gives for its spies: the sum the player set aside for a border, or
- * the one `aiEspionage` plans from the state as the turn began. A treasury this leaves below 0 is
- * cleared by the soldiers it cannot pay, who desert to the people of their regions before the
- * people grow. Then the spies report: each country gets a sighting of the garrison of each of its
- * border regions whose holder paid less for a border, dated by the turn that begins. Last, from the
- * state the turn ended in, the countries `aiDeclarations` picks declare war, by the relations the
- * turn began with, calm from the next turn, and then the wars `aiPeace` picks end; `relationsAfter`
- * gives the relations all of this leaves, and `withReputations` every country's reputation.
+ * by the reputation the turn began with, less what `espionageBudget` gives for its spies: the sum
+ * the player set aside for a border, or the one `aiEspionage` plans from the state as the turn
+ * began. A treasury this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the
+ * people of their regions before the people grow. Then the spies report: each country gets a
+ * sighting of the garrison of each of its border regions whose holder paid less for a border, dated
+ * by the turn that begins. Last, from the state the turn ended in, the countries `aiDeclarations`
+ * picks declare war, by the relations the turn began with, calm from the next turn, and then the
+ * wars `aiPeace` picks end; `relationsAfter` gives the relations all of this leaves, and
+ * `withReputations` every country's reputation.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const player = state.country;
@@ -186,7 +187,13 @@ export function endTurn(state: GameState, world: World): Turn {
     .filter((country) => country !== player && !holders.has(country))
     .sort();
 
-  const afterBattles = { ownership, population: recruited.population, army };
+  // The budgets of the turn, by the reputations it began with.
+  const afterBattles = {
+    countries: recruited.countries,
+    ownership,
+    population: recruited.population,
+    army,
+  };
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
   for (const [country, values] of Object.entries(recruited.countries)) {

@@ -20,7 +20,10 @@ export interface CountryState {
   readonly espionage: number;
   /** The whole coins a border was paid as the last turn ended; the spies work on them this turn. */
   readonly espionagePaid: number;
-  /** What everyone thinks of it: a whole number from the worst `REPUTATION_LIMIT` allows to 0. */
+  /**
+   * What everyone thinks of it: a whole number from the worst `REPUTATION_LIMIT` allows to 0. It
+   * withholds its share of the country's taxes.
+   */
   readonly reputation: number;
 }
 
@@ -97,7 +100,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
       [...world.countries.keys()].map((id) => [
         id,
         {
-          treasury: Math.max(0, budget(regions, id).income),
+          treasury: Math.max(0, budget({ ...regions, countries: {} }, id).income),
           espionage: 0,
           espionagePaid: 0,
           reputation: 0,
@@ -213,23 +216,34 @@ export const TAX_PER_PERSON = 1;
 /** Coins a soldier costs each turn. */
 export const SOLDIER_UPKEEP = 10;
 
-/** What a country's people pay and its soldiers cost in a turn. */
+/** The worst reputation a country can have, below 0; the best is 0. */
+export const REPUTATION_LIMIT = 100;
+
+/** What a country's people pay, its reputation loses it and its soldiers cost in a turn. */
 export interface Budget {
+  /** What its people pay before the sanctions. */
   readonly taxes: number;
+  /** The taxes its reputation withholds: the share of them the reputation is of the worst. */
+  readonly sanctions: number;
   readonly upkeep: number;
-  /** The taxes less the upkeep, below 0 when the army costs more than the people pay. */
+  /** The taxes less the sanctions and the upkeep, below 0 when the army costs more than is left. */
   readonly income: number;
 }
 
-/** The budget of `country` over the regions it holds. */
+/**
+ * The budget of `country` over the regions it holds, by its reputation as `state` has it; a
+ * country `state` has no reputation for is taken for clean.
+ */
 export function budget(
-  state: Pick<GameState, 'ownership' | 'population' | 'army'>,
+  state: Pick<GameState, 'countries' | 'ownership' | 'population' | 'army'>,
   country: CountryId,
 ): Budget {
   const { population, army } = countryTotals(state, country);
   const taxes = population * TAX_PER_PERSON;
+  const sanctions =
+    (taxes * Math.abs(state.countries[country]?.reputation ?? 0)) / REPUTATION_LIMIT;
   const upkeep = army * SOLDIER_UPKEEP;
-  return { taxes, upkeep, income: taxes - upkeep };
+  return { taxes, sanctions, upkeep, income: taxes - sanctions - upkeep };
 }
 
 /** Coins a recruit costs. */

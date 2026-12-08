@@ -51,8 +51,9 @@ function sliderStep(max: number): number {
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
  * country's numbers in compact notation, each opening a card of its details, and the statistics.
  * The treasury is what is left once the recruitment ordered is paid, and the budget counts the
- * recruits. The treasury's card sets the coins for the spies on each border with a slider: its
- * numbers follow the slider as it moves, and the game takes the sum when it is let go.
+ * recruits and, under the taxes, what the country's reputation withholds from them. The treasury's
+ * card sets the coins for the spies on each border with a slider: its numbers follow the slider as
+ * it moves, and the game takes the sum when it is let go.
  */
 @Component({
   selector: 'app-country-bar',
@@ -327,7 +328,9 @@ export class CountryBar {
     const totals = countryTotals(state, state.country);
     const recruited = withRecruits(state, state.recruits);
     const next = countryTotals(recruited, state.country);
-    const { taxes, upkeep, income } = budget(recruited, state.country);
+    const percent = new Intl.NumberFormat(language, { style: 'percent' });
+    const { taxes, sanctions, upkeep, income } = budget(recruited, state.country);
+    const reputation = state.countries[state.country]?.reputation ?? 0;
     const spies = espionageBudget(
       recruited,
       loaded.world,
@@ -349,6 +352,22 @@ export class CountryBar {
           },
           value: amount(taxes),
         },
+        ...(reputation < 0
+          ? [
+              {
+                key: 'sanctions',
+                label: 'country.sanctions',
+                note: {
+                  key: 'country.sanctionsBase',
+                  params: {
+                    reputation: signed.format(reputation),
+                    share: percent.format(taxes > 0 ? sanctions / taxes : 0),
+                  },
+                },
+                value: amount(-sanctions),
+              },
+            ]
+          : []),
         {
           key: 'upkeep',
           label: 'country.armyUpkeep',
@@ -366,9 +385,7 @@ export class CountryBar {
             params: {
               borders: whole.format(spies.borders),
               sum: whole.format(spies.sum),
-              share: new Intl.NumberFormat(language, { style: 'percent' }).format(
-                income > 0 ? spies.total / income : 0,
-              ),
+              share: percent.format(income > 0 ? spies.total / income : 0),
             },
           },
           value: amount(-spies.total),

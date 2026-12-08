@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { budget, newGame } from '../src/index.ts';
-import { france as world } from './worlds.ts';
+import type { GameState } from '../src/index.ts';
+import { france as world, funds } from './worlds.ts';
 
 describe('budget', () => {
   const start = newGame(world, 'FRA', 7);
@@ -9,6 +10,7 @@ describe('budget', () => {
   it("taxes the country's people a coin each and pays ten coins a soldier", () => {
     expect(budget(start, 'FRA')).toEqual({
       taxes: 8_940_000,
+      sanctions: 0,
       upkeep: 450_000,
       income: 8_490_000,
     });
@@ -19,6 +21,7 @@ describe('budget', () => {
 
     expect(budget(captured, 'DEU')).toEqual({
       taxes: 15_000_000,
+      sanctions: 0,
       upkeep: 824_000,
       income: 14_176_000,
     });
@@ -31,6 +34,35 @@ describe('budget', () => {
   });
 
   it('counts nothing for a country without regions', () => {
-    expect(budget(start, 'ITA')).toEqual({ taxes: 0, upkeep: 0, income: 0 });
+    expect(budget(start, 'ITA')).toEqual({ taxes: 0, sanctions: 0, upkeep: 0, income: 0 });
+  });
+
+  describe('of a country of ill repute', () => {
+    const reputed = (reputation: number): GameState => ({
+      ...start,
+      countries: { ...start.countries, FRA: { ...funds(0), reputation } },
+    });
+
+    it('withholds from its taxes the share its reputation is of the worst', () => {
+      expect(budget(reputed(-40), 'FRA')).toEqual({
+        taxes: 8_940_000,
+        sanctions: 3_576_000,
+        upkeep: 450_000,
+        income: 8_940_000 - 3_576_000 - 450_000,
+      });
+    });
+
+    it('withholds all of them at the worst reputation, and its army still costs', () => {
+      expect(budget(reputed(-100), 'FRA')).toEqual({
+        taxes: 8_940_000,
+        sanctions: 8_940_000,
+        upkeep: 450_000,
+        income: -450_000,
+      });
+    });
+
+    it("leaves another country's taxes as they are", () => {
+      expect(budget(reputed(-40), 'DEU').sanctions).toBe(0);
+    });
   });
 });

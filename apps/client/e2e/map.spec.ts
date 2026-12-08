@@ -283,6 +283,13 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(panel.locator('.reputation')).toHaveCount(0);
   await pick(page, 'bohemia', isMobile);
   await expect(panel.locator('.reputation')).toHaveText('Reputation: −10');
+  // Which withholds a tenth of its taxes.
+  const treasury = page.locator('app-country-bar').getByRole('button', { name: /^Treasury: / });
+  await treasury.click();
+  await expect(page.locator('app-country-bar [data-line="sanctions"]')).toContainText(
+    'Reputation -10: 10% of the taxes',
+  );
+  await treasury.click();
   await pick(page, 'saxony', isMobile);
   // The 13,251 attackers took 6,625 of the 15,104 defenders with them.
   await expect(panel.locator('.army')).toHaveText('Army: 8,479 (turn 1)');

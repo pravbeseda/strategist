@@ -31,6 +31,7 @@ export {
   PEACE_CALM_TURNS,
   RECRUIT_PRICE,
   recruitable,
+  REPUTATION_LIMIT,
   setRecruitment,
   SOLDIER_UPKEEP,
   TAX_PER_PERSON,
@@ -59,7 +60,6 @@ export type { RelationsLevel } from './relations.ts';
 export {
   REPUTATION_CONQUEST_COST,
   REPUTATION_HEALING,
-  REPUTATION_LIMIT,
   REPUTATION_WAR_COST,
   withReputations,
 } from './reputation.ts';

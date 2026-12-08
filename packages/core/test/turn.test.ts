@@ -1205,18 +1205,37 @@ describe('reputation in endTurn', () => {
     });
   });
 
-  it('mends a reputation turn by turn, and keeps the rest of the country as the turn left it', () => {
+  /** France on the Rhine through a quiet turn, with `treasury` coins and the reputation given. */
+  const reputed = (reputation: number, treasury: number): GameState => {
+    // As many Swiss soldiers as Basel's taxes pay for, so that none desert.
     const start = onTheRhine({ basel: 20_000 });
-    const france = start.countries.FRA;
-    if (!france) throw new Error('France has a state');
-    const infamous: GameState = {
+    return {
       ...start,
-      countries: { ...start.countries, FRA: { ...france, reputation: -5 } },
+      countries: { ...start.countries, FRA: { ...funds(treasury), reputation } },
     };
+  };
 
-    const next = endTurn(infamous, rhine).state;
+  it('pays a country less of its taxes by the reputation the turn began with', () => {
+    // France's 4,200,000 people pay 4,200,000, and its 13,000 soldiers cost 130,000.
+    const clean = endTurn(reputed(0, 0), rhine).state;
+    const infamous = endTurn(reputed(-50, 0), rhine).state;
+
+    expect(clean.countries.FRA?.treasury).toBe(4_200_000 - 130_000);
+    expect(infamous.countries.FRA?.treasury).toBe(2_100_000 - 130_000);
+    expect(infamous.countries.FRA?.reputation).toBe(-50 + REPUTATION_HEALING);
+  });
+
+  it('pays a country of the worst reputation nothing, so that its soldiers desert', () => {
+    const turn = endTurn(reputed(-100, 0), rhine);
+
+    expect(turn.deserters).toBe(13_000);
+    expect(turn.state.countries.FRA?.treasury).toBe(0);
+  });
+
+  it('mends a reputation turn by turn', () => {
+    const next = endTurn(reputed(-5, 0), rhine).state;
 
     expect(reputations(next).FRA).toBe(-5 + REPUTATION_HEALING);
-    expect(next.countries.FRA?.treasury).toBe(endTurn(start, rhine).state.countries.FRA?.treasury);
+    expect(reputations(endTurn(next, rhine).state).FRA).toBe(-5 + 2 * REPUTATION_HEALING);
   });
 });

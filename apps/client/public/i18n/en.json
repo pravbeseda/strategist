@@ -61,6 +61,8 @@
     "reputation": "Reputation",
     "taxes": "Taxes",
     "taxBase": "People: {{people}} × {{rate}}",
+    "sanctions": "Sanctions",
+    "sanctionsBase": "Reputation {{reputation}}: {{share}} of the taxes",
     "armyUpkeep": "Army upkeep",
     "upkeepBase": "Soldiers: {{soldiers}} × {{rate}}",
     "espionage": "Espionage",

@@ -1,10 +1,8 @@
+import { REPUTATION_LIMIT } from './game.ts';
 import type { CountryState, GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { warsStarted } from './relations.ts';
 import type { TurnEvents } from './relations.ts';
-
-/** The worst reputation a country can have, below 0; the best is 0. */
-export const REPUTATION_LIMIT = 100;
 
 /** What a war a country starts takes from its reputation. */
 export const REPUTATION_WAR_COST = 10;
