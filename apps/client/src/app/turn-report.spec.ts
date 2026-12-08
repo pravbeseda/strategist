@@ -1,12 +1,21 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
+import { newGame, toSave } from '@strategist/core';
 import type { Battle } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import type { Report } from './game';
 import { ICONS } from './icons';
 import { Preferences } from './preferences';
-import { playTestGame, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import {
+  loadTestWorld,
+  MemoryGameStorage,
+  playTestGame,
+  TEST_DEVICE,
+  TEST_SEED,
+  TEST_TRANSLOCO,
+  TEST_WORLD,
+} from './testing';
 import { TurnReport } from './turn-report';
 
 /** An attack of France on Bavaria that Germany repels, unless `changes` say otherwise. */
@@ -29,12 +38,22 @@ const defence = (changes: Partial<Battle>): Battle =>
 const flagOf = (country: string) => `data/scenarios/europe-modern/flags/${country}.svg`;
 
 /**
- * Shows the player of France `report`, its parts not given empty, or no report at all, and counts
- * the times the report asks to close.
+ * Shows the player of France `report`, its parts not given empty, or no report at all, in a game
+ * whose garrisons are the test world's but for those of `army`, and counts the times the report
+ * asks to close.
  */
-async function render(report?: Partial<Report>) {
+async function render(report?: Partial<Report>, army?: Readonly<Record<string, number>>) {
   TestBed.configureTestingModule({ imports: [TurnReport, TEST_TRANSLOCO], providers: TEST_DEVICE });
-  await playTestGame();
+  if (army) {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...fresh,
+      army: { ...fresh.army, ...army },
+    });
+    await loadTestWorld();
+  } else {
+    await playTestGame();
+  }
   const fixture = TestBed.createComponent(TurnReport);
   fixture.componentRef.setInput(
     'report',
@@ -79,22 +98,26 @@ const grouped = (language: string, soldiers: number) =>
 
 describe('TurnReport', () => {
   it('tells the deserters first, then the wars on the player, the battles, and last the wars, the peace and the countries destroyed elsewhere', async () => {
-    const { element, sentences, speakRussian } = await render({
-      battles: [battle({ captured: true, attackersLeft: 1, defendersLeft: 0 })],
-      declarations: [
-        { country: 'DEU', enemy: 'AUT' },
-        { country: 'AUT', enemy: 'FRA' },
-      ],
-      destroyed: ['DEU'],
-      peace: [['AUT', 'DEU']],
-      deserters: 2_000,
-    });
+    const { element, sentences, speakRussian } = await render(
+      {
+        battles: [battle({ captured: true, attackersLeft: 1, defendersLeft: 0 })],
+        declarations: [
+          { country: 'DEU', enemy: 'AUT' },
+          { country: 'AUT', enemy: 'FRA' },
+        ],
+        destroyed: ['DEU'],
+        peace: [['AUT', 'DEU']],
+        deserters: 2_000,
+      },
+      { bavaria: 1 },
+    );
 
     expect(element.querySelector('h2')?.textContent).toBe('Turn report');
     expect(sentences()).toEqual([
       `Unpaid soldiers deserted: ${grouped('en', 2_000)}`,
       'Austria declares war',
       'Bavaria captured',
+      'Army: 1',
       'Ours: 1 · enemy: 1 · survived: 1',
       'War: Germany – Austria',
       'Peace: Austria – Germany',
@@ -107,6 +130,7 @@ describe('TurnReport', () => {
       `Дезертировали без жалованья: ${grouped('ru', 2_000)}`,
       'Австрия: мы объявляем вам войну',
       'Регион Бавария захвачен',
+      'Гарнизон: 1',
       'Наши: 1 · противник: 1 · уцелело: 1',
       'Война: Германия — Австрия',
       'Мир: Австрия — Германия',
@@ -167,21 +191,24 @@ describe('TurnReport', () => {
     ]);
   });
 
-  it('heads each region with what its battle came to and the soldiers left there', async () => {
-    const { element, texts, marks, sentences, speakRussian } = await render({
-      battles: [
-        battle({ attackers: 13_200, defenders: 100, attackersLeft: 13_000, captured: true }),
-        battle({ region: 'tyrol', defender: 'AUT', attackers: 100, defenders: 30_000 }),
-        defence({
-          attackers: 30_000,
-          defenders: 10_000,
-          attackersLeft: 10_000,
-          defendersLeft: 0,
-          captured: true,
-        }),
-        defence({ region: 'brittany', attackers: 20_000, defenders: 10_448, defendersLeft: 448 }),
-      ],
-    });
+  it('heads each region with what its battle came to and the garrison the turn left there, none after a defeat', async () => {
+    const { element, texts, marks, sentences, speakRussian } = await render(
+      {
+        battles: [
+          battle({ attackers: 13_200, defenders: 100, attackersLeft: 13_000, captured: true }),
+          battle({ region: 'tyrol', defender: 'AUT', attackers: 100, defenders: 30_000 }),
+          defence({
+            attackers: 30_000,
+            defenders: 10_000,
+            attackersLeft: 10_000,
+            defendersLeft: 0,
+            captured: true,
+          }),
+          defence({ region: 'brittany', attackers: 20_000, defenders: 10_448, defendersLeft: 448 }),
+        ],
+      },
+      { bavaria: 13_000, brittany: 448 },
+    );
     const outcomes = () =>
       [...element.querySelectorAll('.region')].map((region) => region.getAttribute('data-outcome'));
 
@@ -205,12 +232,14 @@ describe('TurnReport', () => {
     const en = ['Ours', 'enemy', 'survived'];
     expect(sentences()).toEqual([
       'Bavaria captured',
+      `Army: ${grouped('en', 13_000)}`,
       sides(en, 'en', 13_200, 100, 13_000),
       'Attack on Tyrol repelled',
       sides(en, 'en', 100, 30_000, 0),
       'Normandy lost to Germany',
       sides(en, 'en', 10_000, 30_000, 0),
       'Brittany held against Germany',
+      'Army: 448',
       sides(en, 'en', 10_448, 20_000, 448),
     ]);
 
@@ -218,69 +247,74 @@ describe('TurnReport', () => {
     const ru = ['Наши', 'противник', 'уцелело'];
     expect(sentences()).toEqual([
       'Регион Бавария захвачен',
+      `Гарнизон: ${grouped('ru', 13_000)}`,
       sides(ru, 'ru', 13_200, 100, 13_000),
       'Атака на регион Тироль отбита',
       sides(ru, 'ru', 100, 30_000, 0),
       'Регион Нормандия потерян, противник: Германия',
       sides(ru, 'ru', 10_000, 30_000, 0),
       'Регион Бретань удержан, противник: Германия',
+      'Гарнизон: 448',
       sides(ru, 'ru', 10_448, 20_000, 448),
     ]);
     expect(texts('.where')[0]).toBe(`Бавария ${grouped('ru', 13_000)}`);
   });
 
   it('gathers the battles for a region under one head, which tells what the last came to', async () => {
-    const { element, texts } = await render({
-      battles: [
-        // An attack repelled, then the region taken.
-        battle({ attackers: 4_000, defenders: 3_000, defendersLeft: 1_000 }),
-        defence({ attackers: 7_600, defenders: 9_000, defendersLeft: 5_200 }),
-        battle({ attackers: 10_000, defenders: 1_000, attackersLeft: 8_000, captured: true }),
-        // A region held, then lost.
-        defence({
-          attackers: 12_000,
-          defenders: 5_200,
-          attackersLeft: 1_600,
-          defendersLeft: 0,
-          captured: true,
-        }),
-        // A region lost, then taken back.
-        defence({
-          region: 'brittany',
-          attackers: 9_000,
-          defenders: 1_000,
-          attackersLeft: 7_000,
-          defendersLeft: 0,
-          captured: true,
-        }),
-        battle({
-          region: 'brittany',
-          attackers: 20_000,
-          defenders: 7_000,
-          attackersLeft: 6_000,
-          captured: true,
-        }),
-        // A region taken, then lost again.
-        battle({
-          region: 'tyrol',
-          defender: 'AUT',
-          attackers: 9_000,
-          defenders: 1_000,
-          attackersLeft: 7_000,
-          captured: true,
-        }),
-        battle({
-          region: 'tyrol',
-          attacker: 'AUT',
-          defender: 'FRA',
-          attackers: 15_000,
-          defenders: 7_000,
-          attackersLeft: 1_000,
-          defendersLeft: 0,
-          captured: true,
-        }),
-      ],
-    });
+    const { element, texts } = await render(
+      {
+        battles: [
+          // An attack repelled, then the region taken.
+          battle({ attackers: 4_000, defenders: 3_000, defendersLeft: 1_000 }),
+          defence({ attackers: 7_600, defenders: 9_000, defendersLeft: 5_200 }),
+          battle({ attackers: 10_000, defenders: 1_000, attackersLeft: 8_000, captured: true }),
+          // A region held, then lost.
+          defence({
+            attackers: 12_000,
+            defenders: 5_200,
+            attackersLeft: 1_600,
+            defendersLeft: 0,
+            captured: true,
+          }),
+          // A region lost, then taken back.
+          defence({
+            region: 'brittany',
+            attackers: 9_000,
+            defenders: 1_000,
+            attackersLeft: 7_000,
+            defendersLeft: 0,
+            captured: true,
+          }),
+          battle({
+            region: 'brittany',
+            attackers: 20_000,
+            defenders: 7_000,
+            attackersLeft: 6_000,
+            captured: true,
+          }),
+          // A region taken, then lost again.
+          battle({
+            region: 'tyrol',
+            defender: 'AUT',
+            attackers: 9_000,
+            defenders: 1_000,
+            attackersLeft: 7_000,
+            captured: true,
+          }),
+          battle({
+            region: 'tyrol',
+            attacker: 'AUT',
+            defender: 'FRA',
+            attackers: 15_000,
+            defenders: 7_000,
+            attackersLeft: 1_000,
+            defendersLeft: 0,
+            captured: true,
+          }),
+        ],
+      },
+      { bavaria: 8_000, brittany: 6_000, tyrol: 1_000 },
+    );
     const regions = [...element.querySelectorAll('.region')];
 
     expect(regions.map((region) => region.getAttribute('data-outcome'))).toEqual([
@@ -300,6 +334,33 @@ describe('TurnReport', () => {
     expect(texts('.region:first-child .ours')).toEqual(
       [4_000, 10_000].map((soldiers) => grouped('en', soldiers)),
     );
+  });
+
+  it('tells the garrison of a region as the game holds it, whatever its last battle left', async () => {
+    const { texts, sentences } = await render(
+      {
+        battles: [
+          // A second detachment of 5,000 walked into Bavaria once it was taken.
+          battle({ attackers: 13_200, defenders: 3_600, attackersLeft: 6_000, captured: true }),
+          // Half the garrison marched out of Normandy once it was held.
+          defence({ attackers: 4_000, defenders: 10_000, defendersLeft: 8_000 }),
+        ],
+      },
+      { bavaria: 11_000, normandy: 4_000 },
+    );
+
+    expect(texts('.where')).toEqual([
+      `Bavaria ${grouped('en', 11_000)}`,
+      `Normandy ${grouped('en', 4_000)}`,
+    ]);
+    expect(sentences()).toEqual([
+      'Bavaria captured',
+      `Army: ${grouped('en', 11_000)}`,
+      `Ours: ${grouped('en', 13_200)} · enemy: ${grouped('en', 3_600)} · survived: ${grouped('en', 6_000)}`,
+      'Normandy held against Germany',
+      `Army: ${grouped('en', 4_000)}`,
+      `Ours: ${grouped('en', 10_000)} · enemy: ${grouped('en', 4_000)} · survived: ${grouped('en', 8_000)}`,
+    ]);
   });
 
   it("draws each battle as a bar between the flags of its sides, each part as wide as its soldiers and the winner's filled", async () => {

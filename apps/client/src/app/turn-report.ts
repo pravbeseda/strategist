@@ -39,8 +39,8 @@ interface RegionBattles {
   readonly outcome: 'captured' | 'repelled' | 'held' | 'lost';
   readonly won: boolean;
   readonly sentence: Sentence;
-  /** The player's soldiers left in the region. */
-  readonly left: string;
+  /** The player's garrison in the region as the turn ended, as the map shows it; none if lost. */
+  readonly garrison: string;
   readonly fights: readonly Fight[];
 }
 
@@ -55,8 +55,9 @@ interface Pair {
 /**
  * What the turn just ended tells the player, over the map, in marks, flags and numbers: the
  * soldiers deserted unpaid, the wars declared on the player, the battles for each region under a
- * head that tells what they came to, each battle a bar of its two sides, then the other countries'
- * wars, peace and destruction. Each row carries its sentence for a screen reader.
+ * head that tells what they came to and the garrison the turn left there, each battle a bar of its
+ * two sides, then the other countries' wars, peace and destruction. Each row carries its sentence
+ * for a screen reader.
  */
 @Component({
   selector: 'app-turn-report',
@@ -115,6 +116,11 @@ interface Pair {
                   <span class="unseen">{{
                     region.sentence.key | transloco: region.sentence.params
                   }}</span>
+                  @if (region.won) {
+                    <span class="unseen">{{
+                      'panel.army' | transloco: { soldiers: region.garrison }
+                    }}</span>
+                  }
                   <span class="where" aria-hidden="true">
                     <svg viewBox="0 0 512 512">
                       <path [attr.d]="icons[region.outcome].path" />
@@ -122,7 +128,7 @@ interface Pair {
                     <b>{{ region.name }}</b>
                     <span class="left">
                       <svg viewBox="0 0 512 512"><path [attr.d]="icons.army.path" /></svg>
-                      {{ region.left }}
+                      {{ region.garrison }}
                     </span>
                   </span>
                   @for (fight of region.fights; track $index) {
@@ -184,7 +190,7 @@ interface Pair {
       }
     </div>
   `,
-  styleUrl: './card.css',
+  styleUrls: ['./card.css', './unseen.css'],
   styles: `
     /* A column, so that the card ends where the host does and its parts scroll inside it. */
     :host {
@@ -222,14 +228,6 @@ interface Pair {
     /* Holds its sentence, which would not scroll with a row it is not placed in. */
     li {
       position: relative;
-    }
-    .unseen {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
     svg {
       flex: none;
@@ -407,8 +405,9 @@ export class TurnReport {
   /** The report's parts as the card shows them, in the player's language. */
   protected readonly view = computed(() => {
     const report = this.report();
-    const player = this.game.state()?.country;
-    if (!report || player === undefined) return undefined;
+    const state = this.game.state();
+    if (!report || !state) return undefined;
+    const player = state.country;
     const world = this.world.loaded()?.world;
     const language = this.preferences.language();
     const grouped = new Intl.NumberFormat(language);
@@ -457,7 +456,8 @@ export class TurnReport {
           key: `report.${outcome}`,
           params: { region: name, country: named(last.enemy).name },
         },
-        left: last.sides.survived,
+        // Not the survivors of the last battle: a detachment may have marched in or out since.
+        garrison: grouped.format(last.won ? (state.army[id] ?? 0) : 0),
         fights,
       };
     });
