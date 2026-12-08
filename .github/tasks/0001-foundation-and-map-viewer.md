@@ -119,7 +119,7 @@ Set up the development foundation of **Strategist: The Art of Governance** and s
 
 ### Viewer
 
-- Pan and zoom: mouse drag and wheel; touch drag and pinch. The map starts filling the screen (the owner's choice after trying it on a phone); zooming out stops once the whole map fits. When the screen turns, the centre stays; a map the player has not zoomed fills the new screen again, a zoom the player chose is kept.
+- Pan and zoom: mouse drag and wheel; touch drag and pinch. The map starts filling the screen (the owner's choice after trying it on a phone); zooming out stops once the whole map fits. The map drags until its edge reaches the middle of the screen, so the middle of the screen reaches every point of the map and never leaves it: the controls cover the screen's edges, and while the map stopped at them the owner could not play Iceland or Saudi Arabia on a phone. Rejected: a margin as wide as the controls, measured by the client (no empty screen beyond need, but it ties the renderer to the panels' layout and moves whenever the region panel grows), and a margin of a fixed number of pixels (a guess that a taller panel breaks). When the screen turns, the centre stays; a map the player has not zoomed fills the new screen again, a zoom the player chose is kept.
 - Hover highlight on desktop; click or tap selects a region; a panel shows the region name and its country name. Tap hit-testing has a tolerance for small regions. This exercises the whole chain core → renderer hit-test → client store → Angular panel.
 - No labels on the map yet.
 - Languages: English and Russian from day one; English is the fallback. UI strings go through Transloco; region and country names live in the map and scenario data per locale, keyed by ID, independent of Angular.

@@ -18,6 +18,7 @@ import {
   frameOf,
   hitTest,
   interiorPoint,
+  nearestWithin,
   roomAround,
   viewCentredOn,
 } from './geometry.ts';
@@ -392,7 +393,25 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     viewport.clampZoom({ minScale: whole, maxScale: whole * MAX_ZOOM });
     return { whole, filled: Math.max(horizontal, vertical) };
   };
-  viewport.drag().pinch().wheel().decelerate().clamp({ direction: 'all', underflow: 'center' });
+  viewport.drag().pinch().wheel().decelerate();
+  // The map moves until its edge reaches the middle of the screen: the controls cover the
+  // screen's edges, and a region at the map's edge has to come out from under them. Moves from
+  // code centre on a point of the map and need no such check.
+  viewport.on('moved', () => {
+    const centre = viewport.center;
+    const kept = nearestWithin({ minX: 0, minY: 0, maxX: world.width, maxY: world.height }, centre);
+    const stopped = { x: kept.x !== centre.x, y: kept.y !== centre.y };
+    if (!stopped.x && !stopped.y) return;
+    viewport.position.set(
+      viewport.x + (centre.x - kept.x) * scale(),
+      viewport.y + (centre.y - kept.y) * scale(),
+    );
+    // A glide ends where the limit stops it: one left running on a map that stands still would
+    // take the player's next tap just to end it.
+    const glide = viewport.plugins.get('decelerate');
+    if (glide && stopped.x) glide.x = 0;
+    if (glide && stopped.y) glide.y = 0;
+  });
   let filled = zoomRange().filled;
   viewport.setZoom(filled, true);
   viewport.moveCenter(world.width / 2, world.height / 2);

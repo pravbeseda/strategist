@@ -80,6 +80,44 @@ export async function pick(page: Page, region: string, isMobile: boolean): Promi
   await tap(page, await regionPoint(page, region), isMobile);
 }
 
+/**
+ * Flicks the map: a drag from one point to another in 40 ms, which leaves it gliding. The events
+ * are made in the page and spaced by its own clock, since the browser hands a test's mouse moves
+ * over a frame at a time, too slowly for a glide where frames are slow.
+ */
+export async function flick(page: Page, from: Point, to: Point): Promise<void> {
+  await page.evaluate(
+    ({ from, to }) => {
+      const canvas = document.querySelector('app-map-host canvas');
+      if (!canvas) throw new Error('the map has no canvas');
+      const fire = (type: string, { x, y }: { x: number; y: number }) =>
+        canvas.dispatchEvent(
+          new PointerEvent(type, {
+            clientX: x,
+            clientY: y,
+            pointerType: 'mouse',
+            isPrimary: true,
+            buttons: type === 'pointerup' ? 0 : 1,
+            bubbles: true,
+          }),
+        );
+      const steps = 5;
+      fire('pointerdown', from);
+      for (let step = 1; step <= steps; step++) {
+        // Yielding to the page between the moves would let a slow frame in.
+        const next = performance.now() + 8;
+        while (performance.now() < next);
+        fire('pointermove', {
+          x: from.x + ((to.x - from.x) * step) / steps,
+          y: from.y + ((to.y - from.y) * step) / steps,
+        });
+      }
+      fire('pointerup', to);
+    },
+    { from, to },
+  );
+}
+
 /** Picks the point halfway between two regions, for a pick at sea between them. */
 export async function pickBetween(
   page: Page,
