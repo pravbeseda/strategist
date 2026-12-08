@@ -1,13 +1,24 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
+import { newGame, toSave } from '@strategist/core';
 import type { Battle } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import type { Report } from './game';
+import { ICONS } from './icons';
 import { Preferences } from './preferences';
-import { playTestGame, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import {
+  loadTestWorld,
+  MemoryGameStorage,
+  playTestGame,
+  TEST_DEVICE,
+  TEST_SEED,
+  TEST_TRANSLOCO,
+  TEST_WORLD,
+} from './testing';
 import { TurnReport } from './turn-report';
 
+/** An attack of France on Bavaria that Germany repels, unless `changes` say otherwise. */
 const battle = (changes: Partial<Battle>): Battle => ({
   region: 'bavaria',
   attacker: 'FRA',
@@ -20,13 +31,29 @@ const battle = (changes: Partial<Battle>): Battle => ({
   ...changes,
 });
 
+/** An attack of Germany on Normandy that France repels, unless `changes` say otherwise. */
+const defence = (changes: Partial<Battle>): Battle =>
+  battle({ region: 'normandy', attacker: 'DEU', defender: 'FRA', ...changes });
+
+const flagOf = (country: string) => `data/scenarios/europe-modern/flags/${country}.svg`;
+
 /**
- * Shows the player of France `report`, its parts not given empty, or no report at all, and counts
- * the times the report asks to close.
+ * Shows the player of France `report`, its parts not given empty, or no report at all, in a game
+ * whose garrisons are the test world's but for those of `army`, and counts the times the report
+ * asks to close.
  */
-async function render(report?: Partial<Report>) {
+async function render(report?: Partial<Report>, army?: Readonly<Record<string, number>>) {
   TestBed.configureTestingModule({ imports: [TurnReport, TEST_TRANSLOCO], providers: TEST_DEVICE });
-  await playTestGame();
+  if (army) {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...fresh,
+      army: { ...fresh.army, ...army },
+    });
+    await loadTestWorld();
+  } else {
+    await playTestGame();
+  }
   const fixture = TestBed.createComponent(TurnReport);
   fixture.componentRef.setInput(
     'report',
@@ -36,14 +63,33 @@ async function render(report?: Partial<Report>) {
   fixture.componentInstance.closed.subscribe(() => closed++);
   await fixture.whenStable();
   const element = fixture.nativeElement as HTMLElement;
+  /** The words of each element found, a space between those of its parts. */
+  const texts = (selector: string) =>
+    [...element.querySelectorAll(selector)].map((found) => {
+      const walker = document.createTreeWalker(found, NodeFilter.SHOW_TEXT);
+      const words: string[] = [];
+      while (walker.nextNode()) words.push(walker.currentNode.textContent ?? '');
+      return words
+        .join(' ')
+        .replace(/[ \n]+/g, ' ')
+        .trim();
+    });
   return {
     fixture,
     element,
     closed: () => closed,
-    lines: () =>
-      [...element.querySelectorAll('li')].map(({ textContent }) =>
-        textContent.replace(/[ \n]+/g, ' ').trim(),
-      ),
+    texts,
+    /** The sentences a screen reader is told, in the order of the rows. */
+    sentences: () => texts('.unseen'),
+    flags: (selector: string) =>
+      [...element.querySelectorAll(`${selector} img`)].map((flag) => flag.getAttribute('src')),
+    marks: (selector: string) =>
+      [...element.querySelectorAll(`${selector} path`)].map((path) => path.getAttribute('d')),
+    speakRussian: async () => {
+      TestBed.inject(Preferences).setLanguage('ru');
+      TestBed.inject(TranslocoService).setActiveLang('ru');
+      await fixture.whenStable();
+    },
   };
 }
 
@@ -51,106 +97,50 @@ const grouped = (language: string, soldiers: number) =>
   new Intl.NumberFormat(language).format(soldiers);
 
 describe('TurnReport', () => {
-  it("lists the battles the player fought, each with both sides and the player's survivors, in the active language", async () => {
-    const { fixture, lines } = await render({
-      battles: [
-        battle({ attackers: 13_200, defenders: 100, attackersLeft: 13_000, captured: true }),
-        battle({ attackers: 100, defenders: 52_400, defendersLeft: 52_350 }),
-        battle({
-          region: 'normandy',
-          attacker: 'DEU',
-          defender: 'FRA',
-          attackers: 30_000,
-          defenders: 10_000,
-          attackersLeft: 10_000,
-          defendersLeft: 0,
-          captured: true,
-        }),
-        battle({
-          region: 'brittany',
-          attacker: 'DEU',
-          defender: 'FRA',
-          attackers: 20_000,
-          defenders: 10_448,
-          defendersLeft: 448,
-        }),
-      ],
-    });
-    const sides = (labels: readonly string[], language: string, ...counts: number[]) =>
-      labels
-        .map((label, index) => `${label}: ${grouped(language, counts[index] ?? 0)}`)
-        .join(' · ');
-    const en = ['Ours', 'enemy', 'survived'];
-    const ru = ['Наши', 'противник', 'уцелело'];
-
-    expect(lines()).toEqual([
-      `Bavaria captured ${sides(en, 'en', 13_200, 100, 13_000)}`,
-      `Attack on Bavaria repelled ${sides(en, 'en', 100, 52_400, 0)}`,
-      `Normandy lost to Germany ${sides(en, 'en', 10_000, 30_000, 0)}`,
-      `Brittany held against Germany ${sides(en, 'en', 10_448, 20_000, 448)}`,
-    ]);
-
-    TestBed.inject(Preferences).setLanguage('ru');
-    TestBed.inject(TranslocoService).setActiveLang('ru');
-    await fixture.whenStable();
-    expect(lines()).toEqual([
-      `Регион Бавария захвачен ${sides(ru, 'ru', 13_200, 100, 13_000)}`,
-      `Атака на регион Бавария отбита ${sides(ru, 'ru', 100, 52_400, 0)}`,
-      `Регион Нормандия потерян, противник: Германия ${sides(ru, 'ru', 10_000, 30_000, 0)}`,
-      `Регион Бретань удержан, противник: Германия ${sides(ru, 'ru', 10_448, 20_000, 448)}`,
-    ]);
-  });
-
-  it("tells how many of the player's soldiers deserted unpaid, after the battles", async () => {
-    const { fixture, element, lines } = await render({ battles: [battle({})], deserters: 2_000 });
+  it('tells the deserters first, then the wars on the player, the battles, and last the wars, the peace and the countries destroyed elsewhere', async () => {
+    const { element, sentences, speakRussian } = await render(
+      {
+        battles: [battle({ captured: true, attackersLeft: 1, defendersLeft: 0 })],
+        declarations: [
+          { country: 'DEU', enemy: 'AUT' },
+          { country: 'AUT', enemy: 'FRA' },
+        ],
+        destroyed: ['DEU'],
+        peace: [['AUT', 'DEU']],
+        deserters: 2_000,
+      },
+      { bavaria: 1 },
+    );
 
     expect(element.querySelector('h2')?.textContent).toBe('Turn report');
-    expect(lines()).toEqual([
-      'Attack on Bavaria repelled Ours: 1 · enemy: 1 · survived: 0',
+    expect(sentences()).toEqual([
       `Unpaid soldiers deserted: ${grouped('en', 2_000)}`,
-    ]);
-
-    TestBed.inject(Preferences).setLanguage('ru');
-    TestBed.inject(TranslocoService).setActiveLang('ru');
-    await fixture.whenStable();
-    expect(element.querySelector('h2')?.textContent).toBe('Итоги хода');
-    expect(lines()[1]).toBe(`Дезертировали без жалованья: ${grouped('ru', 2_000)}`);
-  });
-
-  it('shows the deserters of a turn without battles', async () => {
-    const { element, lines } = await render({ deserters: 2_000 });
-
-    expect(element.hidden).toBe(false);
-    expect(lines()).toEqual([`Unpaid soldiers deserted: ${grouped('en', 2_000)}`]);
-  });
-
-  it('puts each declaration of war first, before the battles, in the active language', async () => {
-    const { fixture, lines } = await render({
-      battles: [battle({})],
-      declarations: [
-        { country: 'AUT', enemy: 'FRA' },
-        { country: 'DEU', enemy: 'FRA' },
-      ],
-    });
-
-    expect(lines()).toEqual([
       'Austria declares war',
-      'Germany declares war',
-      'Attack on Bavaria repelled Ours: 1 · enemy: 1 · survived: 0',
+      'Bavaria captured',
+      'Army: 1',
+      'Ours: 1 · enemy: 1 · survived: 1',
+      'War: Germany – Austria',
+      'Peace: Austria – Germany',
+      'Germany is destroyed',
     ]);
 
-    TestBed.inject(Preferences).setLanguage('ru');
-    TestBed.inject(TranslocoService).setActiveLang('ru');
-    await fixture.whenStable();
-    expect(lines().slice(0, 2)).toEqual([
+    await speakRussian();
+    expect(element.querySelector('h2')?.textContent).toBe('Итоги хода');
+    expect(sentences()).toEqual([
+      `Дезертировали без жалованья: ${grouped('ru', 2_000)}`,
       'Австрия: мы объявляем вам войну',
-      'Германия: мы объявляем вам войну',
+      'Регион Бавария захвачен',
+      'Гарнизон: 1',
+      'Наши: 1 · противник: 1 · уцелело: 1',
+      'Война: Германия — Австрия',
+      'Мир: Австрия — Германия',
+      'Страна уничтожена: Германия',
     ]);
   });
 
-  it('names each war between two other countries after those on the player, the declaring country first, and each peace after the countries destroyed', async () => {
-    const { fixture, lines } = await render({
-      battles: [battle({ captured: true, attackersLeft: 1, defendersLeft: 0 })],
+  it('keeps what it draws from a screen reader, which is told the sentences', async () => {
+    const { element } = await render({
+      battles: [battle({})],
       declarations: [
         { country: 'DEU', enemy: 'AUT' },
         { country: 'AUT', enemy: 'FRA' },
@@ -160,48 +150,285 @@ describe('TurnReport', () => {
       deserters: 2_000,
     });
 
-    expect(lines()).toEqual([
-      'Austria declares war',
-      'War: Germany – Austria',
-      'Bavaria captured Ours: 1 · enemy: 1 · survived: 1',
-      'Germany is destroyed',
-      'Peace: Austria – Germany',
-      `Unpaid soldiers deserted: ${grouped('en', 2_000)}`,
-    ]);
+    const rows = [...element.querySelectorAll('li')];
+    expect(rows).toHaveLength(6);
+    for (const row of rows) {
+      const drawn = [...row.children].filter((child) => !child.classList.contains('unseen'));
+      expect(drawn.length).toBeGreaterThan(0);
+      expect(drawn.every((child) => child.getAttribute('aria-hidden') === 'true')).toBe(true);
+    }
+  });
 
-    TestBed.inject(Preferences).setLanguage('ru');
-    TestBed.inject(TranslocoService).setActiveLang('ru');
-    await fixture.whenStable();
-    expect([lines()[1], lines()[4]]).toEqual([
-      'Война: Германия — Австрия',
-      'Мир: Австрия — Германия',
+  it('shows the deserters as a word, a mark and the number lost', async () => {
+    const { texts, marks, speakRussian } = await render({ deserters: 2_000 });
+
+    expect(texts('.deserters > [aria-hidden]')).toEqual([`Deserters −${grouped('en', 2_000)}`]);
+    expect(marks('.deserters')).toEqual([ICONS.deserters.path]);
+
+    await speakRussian();
+    expect(texts('.deserters > [aria-hidden]')).toEqual([`Дезертиры −${grouped('ru', 2_000)}`]);
+  });
+
+  it("shows a war on the player with the country's flag and name", async () => {
+    const { texts, flags, marks, speakRussian } = await render({
+      declarations: [
+        { country: 'AUT', enemy: 'FRA' },
+        { country: 'DEU', enemy: 'FRA' },
+      ],
+    });
+
+    expect(texts('.declared > [aria-hidden]')).toEqual([
+      'Austria war on you',
+      'Germany war on you',
+    ]);
+    expect(flags('.declared')).toEqual([flagOf('AUT'), flagOf('DEU')]);
+    expect(marks('.declared')).toEqual([ICONS.war.path, ICONS.war.path]);
+
+    await speakRussian();
+    expect(texts('.declared > [aria-hidden]')).toEqual([
+      'Австрия война с вами',
+      'Германия война с вами',
     ]);
   });
 
-  it('names each country destroyed after the battles, in the active language', async () => {
-    const { fixture, lines } = await render({
-      battles: [battle({ captured: true, attackersLeft: 1, defendersLeft: 0 })],
-      destroyed: ['DEU'],
-      deserters: 2_000,
-    });
+  it('heads each region with what its battle came to and the garrison the turn left there, none after a defeat', async () => {
+    const { element, texts, marks, sentences, speakRussian } = await render(
+      {
+        battles: [
+          battle({ attackers: 13_200, defenders: 100, attackersLeft: 13_000, captured: true }),
+          battle({ region: 'tyrol', defender: 'AUT', attackers: 100, defenders: 30_000 }),
+          defence({
+            attackers: 30_000,
+            defenders: 10_000,
+            attackersLeft: 10_000,
+            defendersLeft: 0,
+            captured: true,
+          }),
+          defence({ region: 'brittany', attackers: 20_000, defenders: 10_448, defendersLeft: 448 }),
+        ],
+      },
+      { bavaria: 13_000, brittany: 448 },
+    );
+    const outcomes = () =>
+      [...element.querySelectorAll('.region')].map((region) => region.getAttribute('data-outcome'));
 
-    expect(lines()).toEqual([
-      'Bavaria captured Ours: 1 · enemy: 1 · survived: 1',
-      'Germany is destroyed',
-      `Unpaid soldiers deserted: ${grouped('en', 2_000)}`,
+    expect(outcomes()).toEqual(['captured', 'repelled', 'lost', 'held']);
+    expect(texts('.where')).toEqual([
+      `Bavaria ${grouped('en', 13_000)}`,
+      'Tyrol 0',
+      'Normandy 0',
+      'Brittany 448',
+    ]);
+    expect(marks('.where')).toEqual(
+      [ICONS.captured, ICONS.repelled, ICONS.lost, ICONS.held].flatMap(({ path }) => [
+        path,
+        ICONS.army.path,
+      ]),
+    );
+    const sides = (labels: readonly string[], language: string, ...counts: number[]) =>
+      labels
+        .map((label, index) => `${label}: ${grouped(language, counts[index] ?? 0)}`)
+        .join(' · ');
+    const en = ['Ours', 'enemy', 'survived'];
+    expect(sentences()).toEqual([
+      'Bavaria captured',
+      `Army: ${grouped('en', 13_000)}`,
+      sides(en, 'en', 13_200, 100, 13_000),
+      'Attack on Tyrol repelled',
+      sides(en, 'en', 100, 30_000, 0),
+      'Normandy lost to Germany',
+      sides(en, 'en', 10_000, 30_000, 0),
+      'Brittany held against Germany',
+      'Army: 448',
+      sides(en, 'en', 10_448, 20_000, 448),
     ]);
 
-    TestBed.inject(Preferences).setLanguage('ru');
-    TestBed.inject(TranslocoService).setActiveLang('ru');
-    await fixture.whenStable();
-    expect(lines()[1]).toBe('Страна уничтожена: Германия');
+    await speakRussian();
+    const ru = ['Наши', 'противник', 'уцелело'];
+    expect(sentences()).toEqual([
+      'Регион Бавария захвачен',
+      `Гарнизон: ${grouped('ru', 13_000)}`,
+      sides(ru, 'ru', 13_200, 100, 13_000),
+      'Атака на регион Тироль отбита',
+      sides(ru, 'ru', 100, 30_000, 0),
+      'Регион Нормандия потерян, противник: Германия',
+      sides(ru, 'ru', 10_000, 30_000, 0),
+      'Регион Бретань удержан, противник: Германия',
+      'Гарнизон: 448',
+      sides(ru, 'ru', 10_448, 20_000, 448),
+    ]);
+    expect(texts('.where')[0]).toBe(`Бавария ${grouped('ru', 13_000)}`);
+  });
+
+  it('gathers the battles for a region under one head, which tells what the last came to', async () => {
+    const { element, texts } = await render(
+      {
+        battles: [
+          // An attack repelled, then the region taken.
+          battle({ attackers: 4_000, defenders: 3_000, defendersLeft: 1_000 }),
+          defence({ attackers: 7_600, defenders: 9_000, defendersLeft: 5_200 }),
+          battle({ attackers: 10_000, defenders: 1_000, attackersLeft: 8_000, captured: true }),
+          // A region held, then lost.
+          defence({
+            attackers: 12_000,
+            defenders: 5_200,
+            attackersLeft: 1_600,
+            defendersLeft: 0,
+            captured: true,
+          }),
+          // A region lost, then taken back.
+          defence({
+            region: 'brittany',
+            attackers: 9_000,
+            defenders: 1_000,
+            attackersLeft: 7_000,
+            defendersLeft: 0,
+            captured: true,
+          }),
+          battle({
+            region: 'brittany',
+            attackers: 20_000,
+            defenders: 7_000,
+            attackersLeft: 6_000,
+            captured: true,
+          }),
+          // A region taken, then lost again.
+          battle({
+            region: 'tyrol',
+            defender: 'AUT',
+            attackers: 9_000,
+            defenders: 1_000,
+            attackersLeft: 7_000,
+            captured: true,
+          }),
+          battle({
+            region: 'tyrol',
+            attacker: 'AUT',
+            defender: 'FRA',
+            attackers: 15_000,
+            defenders: 7_000,
+            attackersLeft: 1_000,
+            defendersLeft: 0,
+            captured: true,
+          }),
+        ],
+      },
+      { bavaria: 8_000, brittany: 6_000, tyrol: 1_000 },
+    );
+    const regions = [...element.querySelectorAll('.region')];
+
+    expect(regions.map((region) => region.getAttribute('data-outcome'))).toEqual([
+      'captured',
+      'lost',
+      'held',
+      'repelled',
+    ]);
+    expect(regions.map((region) => region.querySelectorAll('.fight').length)).toEqual([2, 2, 2, 2]);
+    expect(texts('.where')).toEqual([
+      `Bavaria ${grouped('en', 8_000)}`,
+      'Normandy 0',
+      `Brittany ${grouped('en', 6_000)}`,
+      'Tyrol 0',
+    ]);
+    // The battles of a region, in the order fought.
+    expect(texts('.region:first-child .ours')).toEqual(
+      [4_000, 10_000].map((soldiers) => grouped('en', soldiers)),
+    );
+  });
+
+  it('tells the garrison of a region as the game holds it, whatever its last battle left', async () => {
+    const { texts, sentences } = await render(
+      {
+        battles: [
+          // A second detachment of 5,000 walked into Bavaria once it was taken.
+          battle({ attackers: 13_200, defenders: 3_600, attackersLeft: 6_000, captured: true }),
+          // Half the garrison marched out of Normandy once it was held.
+          defence({ attackers: 4_000, defenders: 10_000, defendersLeft: 8_000 }),
+        ],
+      },
+      { bavaria: 11_000, normandy: 4_000 },
+    );
+
+    expect(texts('.where')).toEqual([
+      `Bavaria ${grouped('en', 11_000)}`,
+      `Normandy ${grouped('en', 4_000)}`,
+    ]);
+    expect(sentences()).toEqual([
+      'Bavaria captured',
+      `Army: ${grouped('en', 11_000)}`,
+      `Ours: ${grouped('en', 13_200)} · enemy: ${grouped('en', 3_600)} · survived: ${grouped('en', 6_000)}`,
+      'Normandy held against Germany',
+      `Army: ${grouped('en', 4_000)}`,
+      `Ours: ${grouped('en', 10_000)} · enemy: ${grouped('en', 4_000)} · survived: ${grouped('en', 8_000)}`,
+    ]);
+  });
+
+  it("draws each battle as a bar between the flags of its sides, each part as wide as its soldiers and the winner's filled", async () => {
+    const { element, texts, flags } = await render({
+      battles: [
+        battle({ attackers: 4_000, defenders: 3_000, defendersLeft: 1_000 }),
+        defence({ attackers: 7_600, defenders: 9_000, defendersLeft: 5_200 }),
+      ],
+    });
+    const parts = (selector: string) =>
+      [...element.querySelectorAll<HTMLElement>(selector)].map((part) => ({
+        wide: part.style.flexGrow,
+        beaten: part.classList.contains('beaten'),
+      }));
+
+    expect(flags('.fight')).toEqual([flagOf('FRA'), flagOf('DEU'), flagOf('FRA'), flagOf('DEU')]);
+    expect(texts('.fight')).toEqual([
+      `${grouped('en', 4_000)} ${grouped('en', 3_000)}`,
+      `${grouped('en', 9_000)} ${grouped('en', 7_600)}`,
+    ]);
+    expect(parts('.ours')).toEqual([
+      { wide: '4000', beaten: true },
+      { wide: '9000', beaten: false },
+    ]);
+    expect(parts('.foes')).toEqual([
+      { wide: '3000', beaten: false },
+      { wide: '7600', beaten: true },
+    ]);
+  });
+
+  it('shows the wars, the peace and the countries destroyed elsewhere as chips with names', async () => {
+    const { texts, flags, marks, speakRussian } = await render({
+      declarations: [{ country: 'DEU', enemy: 'AUT' }],
+      destroyed: ['DEU'],
+      peace: [['AUT', 'DEU']],
+    });
+
+    expect(texts('.chip > [aria-hidden]')).toEqual([
+      'Germany Austria',
+      'Austria Germany',
+      'Germany',
+    ]);
+    expect(flags('.chip')).toEqual(['DEU', 'AUT', 'AUT', 'DEU', 'DEU'].map(flagOf));
+    expect(marks('.chip')).toEqual([ICONS.war.path, ICONS.peace.path, ICONS.destroyed.path]);
+
+    await speakRussian();
+    expect(texts('.chip > [aria-hidden]')).toEqual([
+      'Германия Австрия',
+      'Австрия Германия',
+      'Германия',
+    ]);
+  });
+
+  it('shows the deserters of a turn without battles', async () => {
+    const { element, sentences } = await render({ deserters: 2_000 });
+
+    expect(element.hidden).toBe(false);
+    expect(sentences()).toEqual([`Unpaid soldiers deserted: ${grouped('en', 2_000)}`]);
+    expect(element.querySelectorAll('ul')).toHaveLength(1);
   });
 
   it('shows a declaration of war on a turn without battles', async () => {
-    const { element, lines } = await render({ declarations: [{ country: 'DEU', enemy: 'FRA' }] });
+    const { element, sentences } = await render({
+      declarations: [{ country: 'DEU', enemy: 'FRA' }],
+    });
 
     expect(element.hidden).toBe(false);
-    expect(lines()).toEqual(['Germany declares war']);
+    expect(sentences()).toEqual(['Germany declares war']);
   });
 
   it('closes with its ✕, and with Escape while it holds the focus', async () => {

@@ -73,7 +73,7 @@ import { WorldStore } from './world';
       </div>
     </dialog>
   `,
-  styleUrl: './dialog.css',
+  styleUrls: ['./dialog.css', './unseen.css'],
   styles: `
     /* As wide as the screen lets, whichever indicator is shown; the list scrolls under the select. */
     dialog[open] {
@@ -116,14 +116,6 @@ import { WorldStore } from './world';
     /* The columns' names are read out, not shown: the select and the rows speak for them. */
     th {
       padding: 0;
-    }
-    .unseen {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
     .place {
       width: 2ch;

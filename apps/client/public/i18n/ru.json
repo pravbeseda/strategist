@@ -128,7 +128,9 @@
     "sides": "Наши: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
     "destroyed": "Страна уничтожена: {{country}}",
     "peace": "Мир: {{one}} — {{other}}",
-    "deserted": "Дезертировали без жалованья: {{soldiers}}"
+    "deserted": "Дезертировали без жалованья: {{soldiers}}",
+    "deserters": "Дезертиры",
+    "warOnYou": "война с вами"
   },
   "gameOver": {
     "fallen": {

@@ -128,7 +128,9 @@
     "sides": "Ours: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
     "destroyed": "{{country}} is destroyed",
     "peace": "Peace: {{one}} – {{other}}",
-    "deserted": "Unpaid soldiers deserted: {{soldiers}}"
+    "deserted": "Unpaid soldiers deserted: {{soldiers}}",
+    "deserters": "Deserters",
+    "warOnYou": "war on you"
   },
   "gameOver": {
     "fallen": {
