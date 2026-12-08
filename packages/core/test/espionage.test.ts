@@ -114,6 +114,21 @@ describe('setEspionage', () => {
   });
 });
 
+describe('espionageBudget of a country of ill repute', () => {
+  it('pays a border at most what the income left after the sanctions covers', () => {
+    const france = start.countries.FRA;
+    if (!france) throw new Error('France has a state');
+    const infamous = {
+      ...start,
+      countries: { ...start.countries, FRA: { ...france, reputation: -50 } },
+    };
+
+    // France's taxes are 4,200,000 and its soldiers cost 130,000, over three borders.
+    expect(espionageBudget(start, world, 'FRA', 0).limit).toBe(Math.floor(4_070_000 / 3));
+    expect(espionageBudget(infamous, world, 'FRA', 0).limit).toBe(Math.floor(1_970_000 / 3));
+  });
+});
+
 describe('espionage in endTurn', () => {
   const play = (state: GameState): GameState => endTurn(state, world).state;
 

@@ -1,11 +1,10 @@
 import { spiedRegions } from './espionage.ts';
-import { isOrderRoute, orderedOut, recruitable, warBetween } from './game.ts';
+import { isOrderRoute, orderedOut, recruitable, REPUTATION_LIMIT, warBetween } from './game.ts';
 import type { CountryState, GameState, Order, Relation, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 import { RELATIONS_LIMIT } from './relations.ts';
-import { REPUTATION_LIMIT } from './reputation.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
 export const SAVE_VERSION = 16;

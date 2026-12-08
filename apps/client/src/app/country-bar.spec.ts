@@ -23,19 +23,27 @@ async function render({
   started = true,
   army,
   treasury,
-}: { started?: boolean; army?: Readonly<Record<string, number>>; treasury?: number } = {}) {
+  reputation = 0,
+}: {
+  started?: boolean;
+  army?: Readonly<Record<string, number>>;
+  treasury?: number;
+  reputation?: number;
+} = {}) {
   stubDialogs();
   TestBed.configureTestingModule({ imports: [CountryBar, TEST_TRANSLOCO], providers: TEST_DEVICE });
   if (army || treasury !== undefined) {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
+      // A reputation is first lost as a turn ends.
+      turn: reputation < 0 ? 2 : fresh.turn,
       countries:
         treasury === undefined
           ? fresh.countries
           : {
               ...fresh.countries,
-              FRA: { treasury, espionage: 0, espionagePaid: 0, reputation: 0 },
+              FRA: { treasury, espionage: 0, espionagePaid: 0, reputation },
             },
       army: { ...fresh.army, ...army },
     });
@@ -147,6 +155,25 @@ describe('CountryBar', () => {
     ]);
     expect(rows()).toEqual([]);
     expect(card()?.textContent).not.toContain(en.country.byRegion);
+  });
+
+  it('shows under the taxes what the reputation withholds from them, in the chosen language', async () => {
+    const { fixture, stat, click, lines } = await render({ treasury: 0, reputation: -40 });
+
+    await click(stat('treasury'));
+
+    expect(lines()).toEqual([
+      ['Taxes People: 6,700,000 × 1', '+6,700,000'],
+      ['Sanctions Reputation -40: 40% of the taxes', '-2,680,000'],
+      ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
+      ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
+      ['Income per turn', '+3,752,000'],
+    ]);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(lines()[1]).toEqual(['Санкции Репутация -40: 40 % налогов', '-2 680 000']);
   });
 
   it('opens the population card with the total, the growth per turn and the regions', async () => {

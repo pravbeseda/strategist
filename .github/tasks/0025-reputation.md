@@ -2,29 +2,29 @@
 
 ## Goal
 
-Make aggression cost a country more than the relations with its victim. Every country has a reputation, a number that the wars it starts and the regions it conquers lower and that time mends, and every other country weighs a war on it by its relations with it and its reputation together. A country that swallows its neighbours becomes the one every neighbour is readier to attack, the player's own country first of all.
+Make aggression cost a country more than the relations with its victim. Every country has a reputation, a number that the wars it starts and the regions it conquers lower and that time mends, and a country of ill repute collects less of its taxes: the worse its reputation, the smaller the army it can pay. A country that swallows its neighbours grows poorer for it, the player's own first of all.
 
 This is the second plan of diplomacy, after plan 0024; treaties, whose breach a reputation gives a price, and alliances come after it.
 
 ## Scope
 
-**In:** a reputation for every country; the events that move it; the attitude of a country towards another, its relations and that country's reputation together, which the chance of a declaration follows; what the player sees of both; the replay telling them.
+**In:** a reputation for every country; the events that move it; the taxes it costs a country, its sanctions; what the player sees of both; the replay telling the reputations.
 
-**Out:** treaties and their breach; a reputation above 0, earned by keeping faith; relations of third countries moved by a war (the friends of a country attacked taking offence); peace that follows reputation; a reputation shown on the map; the AI minding its own reputation before it declares.
+**Out:** treaties and their breach; a reputation above 0, earned by keeping faith; relations of third countries moved by a war (the friends of a country attacked taking offence); peace that follows reputation; a declaration of war that follows it (Q3); a reputation shown on the map; the AI minding its own reputation before it declares, or declaring war only on a country it can match.
 
 ## Design decisions
 
 - **Reputation belongs to a country (Q1).** `CountryState.reputation` is a whole number from −100 to 0, the same for whoever looks at it; every country starts at 0, so a game opens as it does today. The rules live in `reputation.ts`, beside `relations.ts`.
 - **Aggression lowers it, a quiet turn mends it (Q2).** A war a country starts, by a declaration of the AI's or by the player's first attack, takes `REPUTATION_WAR_COST = 10` from it. Each region it takes takes `REPUTATION_CONQUEST_COST = 2`, unless the country held that region as the game began: taking back its own costs nothing. A turn in which a country started no war and took no region, its own included, moves its reputation `REPUTATION_HEALING = 1` towards 0.
-- **A country weighs a declaration by its attitude (Q3).** `attitude(state, country, towards)` is the relations of the two plus the reputation of `towards`, kept within −100 and 100. `aiDeclarations` gives `declarationChance` the attitude of the declaring country towards its target, by the relations and the reputation the turn began with. Plan 0024 is superseded where the chance follows the relations alone; it stays as written.
-- **The panel tells the attitude, and each country's reputation (Q4).** The line `Relations` of a foreign country tells its attitude towards the player in the same words and form, so that `friendly` still means that it does not declare war. Under it the panel of any country, the player's own too, tells `Reputation: −40` / `Репутация: −40` once it is not 0. The statistics gain a fifth ranking, by reputation, with its values: a reputation is for everyone to see.
-- **Saves and records.** The save goes to version 16: each country's reputation, a whole number from −100 to 0, and 0 at turn 1. Older saves are dropped. A recorded turn keeps no reputation, since replaying the turns gives it, and the record stays at version 2.
+- **A reputation costs a country its taxes (Q3).** `budget` withholds from a country's taxes the share its reputation is of the worst: at −40 it collects 40 % less, at −100 nothing, and its soldiers then desert as they do from any treasury that cannot pay them. `Budget.sanctions` holds what is withheld, and the income is the taxes less the sanctions and the upkeep; the spies are paid from that income, so their ceiling falls with it. A turn pays by the reputation it began with. The chance of a declaration stays with the relations, as plan 0024 set it.
+- **The panel and the statistics tell the reputation, the treasury card what it costs (Q4).** The panel of any country, the player's own too, tells `Reputation: −40` / `Репутация: −40` once it is not 0, under the relations of a foreign country, which stay those of plan 0024. The statistics gain a fifth ranking, by reputation, with its values: a reputation is for everyone to see. Under the taxes the treasury card gains `Sanctions` / `Санкции`, noted `Reputation -40: 40% of the taxes` / `Репутация -40: 40 % налогов` in the card's own numbers, once the player's reputation is not 0.
+- **Saves and records.** The save goes to version 16: each country's reputation, a whole number from −100 to 0, and 0 at turn 1. Older saves are dropped. A recorded turn keeps no reputation, since replaying the turns gives it, and the record stays at version 2. Step 25.2 changes the shape of neither.
 
 ## Open questions
 
 ### Q1: What a reputation is
 
-**Decision:** a number of a country's own, the same for everyone, added to its relations with whoever weighs a war on it. Only the country's own acts move it, so nothing chains; it can be shown and ranked; and relations stay the business of two countries while a reputation is what everyone thinks of one. Rejected: a war that lowers the aggressor's relations with every third country (one war would move some 48 pairs, and plan 0024 turned it down as hard to tune), both at once (two brakes to tune together).
+**Decision:** a number of a country's own, the same for everyone; what it then does is Q3's. Only the country's own acts move it, so nothing chains; it can be shown and ranked; and relations stay the business of two countries while a reputation is what everyone thinks of one. Rejected: a war that lowers the aggressor's relations with every third country (one war would move some 48 pairs, and plan 0024 turned it down as hard to tune), both at once (two brakes to tune together).
 
 ### Q2: What moves a reputation
 
@@ -32,11 +32,11 @@ This is the second plan of diplomacy, after plan 0024; treaties, whose breach a 
 
 ### Q3: How a reputation acts
 
-**Decision:** it is added to the relations of the two when a country weighs a declaration, the sum kept within −100 and 100. The chance stays on the straight line of plan 0024 and under its ceiling, 40 % a turn against the player; a reputation of −20 takes a neutral neighbour to 24 %, and one of −30 takes a friendly one, at 50, to 12 %: a friend turns from a conqueror. Rejected: a reputation that multiplies the chance (80 % a turn at the worst of both, and friends that mind nothing a country does to others), more calm before peace with a country of ill repute (plan 0024 left peace with the calm, for the reasons that hold here).
+**Decision:** (the owner's, after the simulation of step 25.2) sanctions: a reputation withholds its share of a country's taxes, all of them at −100. It was first decided as a reputation added to the relations a country weighs a declaration by, and built so. Sixteen games of the real scenario over 120 turns with an idle player then gave the largest country 52 % of the regions against 45 % without it, and between 48 % and 55 % in every size tried: a weak neighbour that declares war on a giant hands it a war the giant wins. Sanctions gave 33 %. Rejected: the reputation added to the relations (it feeds the leader), sanctions of half that strength (42 %, within the noise of 45 %), a reputation that multiplies the chance of a declaration, more calm before peace with a country of ill repute (plan 0024 left peace with the calm). A rule that keeps the AI from declaring war on an army much larger than its own gave 33 % too, with 23 countries left against 15: it is the AI's tactics, for a plan of its own.
 
 ### Q4: What the player sees
 
-**Decision:** the panel's line `Relations` tells the attitude, the panel of any country tells its reputation, and the statistics gain a fifth ranking. The line stays short and answers whether the country will attack, the reason for a change is one tap away on a region of the player's own, and a reputation is for everyone to see. Rejected: the attitude taken apart in the line (`strained (−30: relations +10, reputation −40)` wraps on a 320 px screen and puts three numbers in a row), the relations as they are with the reputation beside them (`friendly` could then declare war).
+**Decision:** the panel of any country tells its reputation and the statistics gain a fifth ranking, as step 25.1 built; a reputation is for everyone to see. The question was asked while a reputation was to be added to the relations, and chose the line `Relations` to tell that sum; with the answer to Q3 changed, the line stays the relations of the two, and the treasury card tells what a reputation costs, beside the taxes it is taken from.
 
 ## Implementation steps
 
@@ -50,13 +50,12 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 - The AI still reads the relations alone.
 - Done when: the tests below pass, CI is green on every platform, and the owner has seen their reputation fall with a war and a conquest and mend after them, on the web and on a 320 px screen.
 
-### Step 25.2 — The attitude
+### Step 25.2 — Sanctions
 
-- Core: `attitude`; `aiDeclarations` drawing against the chance it gives.
-- Client: the panel's line `Relations` telling the attitude.
-- Replay: beside each war roll, the attitude and its two parts.
-- A simulation of the real scenario with the AI reading reputations and blind to them: the declarations, the countries left and the largest country's share of the regions; the sizes are set from it.
-- Done when: the tests below pass, CI is green on every platform, and the owner has seen a neighbour at peace with them turn strained as their reputation fell.
+- Core: `Budget.sanctions`; `budget` reading the country's reputation, and `REPUTATION_LIMIT` beside the taxes it scales; the first treasury, the turn's income and the spies' ceiling following it.
+- Client: the treasury card's line `Sanctions` with its note.
+- A simulation of the real scenario with sanctions and without: the declarations, the countries left and the largest country's share of the regions.
+- Done when: the tests below pass, CI is green on every platform, and the owner has seen sanctions in the treasury card after a war, on the web and on a 320 px screen.
 
 ## Testing plan
 
@@ -64,13 +63,13 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 - **[25.1] Client (component):** the panel's line for a foreign country and for the player's own, absent at 0, in both languages; the fifth ranking with its values.
 - **[25.1] Replay (unit):** the reputations that fell, each country with its new value, and none that mended; the reputation in a country's line of the standing, absent when clean.
 - **[25.1] Smoke, web (Playwright):** after the attack on Saxony the panel of a region of the player's reads `Reputation: −10`, and Saxony's has no such line.
-- **[25.2] Core (unit):** `attitude` adds the reputation of the country weighed to the relations of the two, not that of the country weighing, and stays within −100 and 100; a country draws against the chance its attitude gives, for the player and for another country; a friendly country declares once the other's reputation takes its attitude below `FRIENDLY_RELATIONS`.
-- **[25.2] Client (component):** the line `Relations` tells the attitude, its word following the sum, in both languages.
-- **[25.2] Replay (unit):** a war roll tells the attitude and its parts.
+- **[25.2] Core (unit):** `budget` withholds nothing at a clean reputation, 40 % of the taxes at −40 and all of them at −100, and its income is the taxes less the sanctions and the upkeep; a turn pays by the reputation it began with; a country at the worst reputation collects nothing, and its soldiers desert; the spies' ceiling follows the income left.
+- **[25.2] Client (component):** the card's line `Sanctions` with its note under the taxes, in both languages, absent at a clean reputation; the income left.
+- **[25.2] Smoke, web (Playwright):** after the attack on Saxony the treasury card reads `Reputation -10: 10% of the taxes` in its line of sanctions.
 
 ## Risks
 
-- **Everyone on the leader.** The country that conquers most draws a war from every neighbour that finds a breach. Accepted: this is the brake the plan is for, and the simulation sets its strength.
+- **A conqueror that cannot pay its army.** At the worst reputation a country collects no taxes, and its soldiers desert until the treasury pays the rest. Accepted: this is the brake the plan is for, and the leading conqueror of the simulation reaches it by turn 40; the sizes are constants, tuned from played games.
 - **A defender made infamous.** A country attacked that goes on to take its attacker's land pays for each region as a conqueror. Accepted: taking back its own is free, and land beyond that is conquest whoever began the war.
-- **A small brake between the AI's countries.** Their base chance is 5 % a turn, so the worst reputation takes it to 10 %. Accepted: the simulation shows whether the largest country's share falls; the sizes are constants.
+- **A simulation without a player.** The figures behind Q3 come from games an idle player watched, so they tell how the AI's countries fare and not how sanctions feel in the player's hands. Accepted: the owner's games tell that.
 - **Older saves dropped.** A game in progress ends with step 25.1. Accepted: the owner is the only tester.

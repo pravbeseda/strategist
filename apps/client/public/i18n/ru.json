@@ -61,6 +61,8 @@
     "reputation": "Репутация",
     "taxes": "Налоги",
     "taxBase": "Жителей: {{people}} × {{rate}}",
+    "sanctions": "Санкции",
+    "sanctionsBase": "Репутация {{reputation}}: {{share}} налогов",
     "armyUpkeep": "Содержание армии",
     "upkeepBase": "Солдат: {{soldiers}} × {{rate}}",
     "espionage": "Шпионаж",

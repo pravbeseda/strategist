@@ -55,10 +55,10 @@ export interface EspionageBudget {
 /**
  * What `country` pays its spies in a turn with `sum` coins set aside for each border: that sum for
  * every border it has, or the same whole coins less for each when its income, the taxes less the
- * army's upkeep, does not cover them; nothing from an income of 0 or below.
+ * sanctions and the army's upkeep, does not cover them; nothing from an income of 0 or below.
  */
 export function espionageBudget(
-  state: Pick<GameState, 'ownership' | 'population' | 'army'>,
+  state: Pick<GameState, 'countries' | 'ownership' | 'population' | 'army'>,
   world: World,
   country: CountryId,
   sum: number,

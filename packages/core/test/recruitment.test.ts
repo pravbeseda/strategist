@@ -111,6 +111,7 @@ describe('withRecruits', () => {
   it('gives the budget of the next turn: the people the recruits leave, the soldiers they become', () => {
     expect(budget(withRecruits(start, { brittany: 1_000 }), 'FRA')).toEqual({
       taxes: 8_939_000,
+      sanctions: 0,
       upkeep: 460_000,
       income: 8_479_000,
     });
