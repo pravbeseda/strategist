@@ -1,6 +1,5 @@
 import {
   AI_PEACE_CHANCE,
-  AI_WAR_CHANCE,
   assumedGarrison,
   borderRegions,
   countriesAtWar,
@@ -8,7 +7,6 @@ import {
   enemies,
   outspies,
   relationsBetween,
-  WAR_CHANCE,
 } from '@strategist/core';
 import type {
   Declaration,
@@ -39,12 +37,13 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 /**
  * A turn played again, for reading: the player's input, the battles in the order fought, each with
  * the garrison another country planned its attack against where it met another, the war rolls of
- * every pair, the declarations, the peace rolls of every war between two other countries, the wars
- * they ended, the countries destroyed, the deserters and the player's relations that moved, each
- * country with its new value, then where the player and every country at war stand after it, and
- * with whom, and the neighbours whose border garrisons the player's spies see through the turn that
- * begins, and those whose spies see the player's. `before` is the state the turn began in. A part
- * the turn did not have is left out.
+ * every pair, each with the chance it drew against and the relations of the pair as the turn began,
+ * the declarations, the peace rolls of every war between two other countries, the wars they ended,
+ * the countries destroyed, the deserters and the player's relations that moved, each country with
+ * its new value, then where the player and every country at war stand after it, and with whom, and
+ * the neighbours whose border garrisons the player's spies see through the turn that begins, and
+ * those whose spies see the player's. `before` is the state the turn began in. A part the turn did
+ * not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -88,11 +87,14 @@ export function describeTurn(
   }
   const declared = new Set(turn.declarations.map(declaration));
   add(
-    `War rolls, declaring below ${String(WAR_CHANCE)} on the player and ` +
-      `${String(AI_WAR_CHANCE)} on another country`,
+    'War rolls, declaring below the chance the relations give',
     turn.warRolls.map((roll) => {
       const named = declaration(roll);
-      return `${named} ${roll.roll.toFixed(3)}${declared.has(named) ? ' declares' : ''}`;
+      const relations = relationsBetween(played, roll.country, roll.enemy);
+      return (
+        `${named} ${roll.roll.toFixed(3)} of ${roll.chance.toFixed(3)} at ${signed(relations)}` +
+        (declared.has(named) ? ' declares' : '')
+      );
     }),
   );
   add('Declarations', turn.declarations.map(declaration));

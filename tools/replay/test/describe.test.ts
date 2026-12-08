@@ -91,8 +91,8 @@ describe('describeTurn', () => {
     ],
     declarations: [{ country: 'DEU', enemy: 'FRA' }],
     warRolls: [
-      { country: 'CHE', enemy: 'DEU', roll: 0.5 },
-      { country: 'DEU', enemy: 'FRA', roll: 0.1304 },
+      { country: 'CHE', enemy: 'DEU', roll: 0.5, chance: 0.05 },
+      { country: 'DEU', enemy: 'FRA', roll: 0.1304, chance: 0.2 },
     ],
     peace: [],
     peaceRolls: [],
@@ -109,7 +109,7 @@ describe('describeTurn', () => {
       'Espionage: 50,000 a border',
       'Battles, in the order fought:',
       '- Basel: FRA 8,000 against CHE 24,000, held; 18,000 left',
-      'War rolls, declaring below 0.2 on the player and 0.05 on another country: CHE on DEU 0.500; DEU on FRA 0.130 declares',
+      'War rolls, declaring below the chance the relations give: CHE on DEU 0.500 of 0.050 at 0; DEU on FRA 0.130 of 0.200 at 0 declares',
       'Declarations: DEU on FRA',
       'Deserters: 1,200',
       'Standing:',
@@ -146,7 +146,7 @@ describe('describeTurn', () => {
         },
       ],
       declarations: [],
-      warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.5 }],
+      warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.5, chance: 0.2 }],
       peace: [],
       peaceRolls: [],
       destroyed: ['CHE'],
@@ -158,7 +158,7 @@ describe('describeTurn', () => {
       '## Turn 10',
       'Battles, in the order fought:',
       '- Basel: FRA 100,000 against CHE 24,000, captured; 28,000 left',
-      'War rolls, declaring below 0.2 on the player and 0.05 on another country: DEU on FRA 0.500',
+      'War rolls, declaring below the chance the relations give: DEU on FRA 0.500 of 0.200 at 0',
       'Destroyed: CHE',
       'Standing:',
       '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, at war with DEU',
@@ -213,6 +213,30 @@ describe('describeTurn', () => {
       );
     });
 
+    it('tells beside a war roll the relations of its pair as the turn began, and its chance', () => {
+      const turn: Turn = {
+        ...ending(strained.relations),
+        warRolls: [
+          { country: 'CHE', enemy: 'DEU', roll: 0.04, chance: 0.038 },
+          { country: 'DEU', enemy: 'FRA', roll: 0.25, chance: 0.188 },
+        ],
+      };
+      const hostile: GameState = {
+        ...strained,
+        relations: [
+          { sides: ['CHE', 'DEU'], value: 12 },
+          { sides: ['DEU', 'FRA'], value: -60 },
+        ],
+      };
+
+      expect(describeTurn(world, strained, { played: strained, turn })[1]).toBe(
+        'War rolls, declaring below the chance the relations give: CHE on DEU 0.040 of 0.038 at +12; DEU on FRA 0.250 of 0.188 at +3',
+      );
+      expect(describeTurn(world, hostile, { played: hostile, turn })[1]).toContain(
+        'DEU on FRA 0.250 of 0.188 at -60',
+      );
+    });
+
     it('tells nothing when none moved, or of a country that holds no region', () => {
       const still = ending(strained.relations);
       const fallen = ending([{ sides: ['CHE', 'DEU'], value: 12 }]);
@@ -247,12 +271,12 @@ describe('describeTurn', () => {
       const turn = quiet({
         state: { ...idle, turn: 11, wars: [{ sides: ['CHE', 'DEU'], calmSince: 11 }] },
         declarations: [{ country: 'DEU', enemy: 'CHE' }],
-        warRolls: [{ country: 'DEU', enemy: 'CHE', roll: 0.0123 }],
+        warRolls: [{ country: 'DEU', enemy: 'CHE', roll: 0.0123, chance: 0.05 }],
       });
 
       expect(describeTurn(world, idle, { played: idle, turn })).toEqual([
         '## Turn 10',
-        'War rolls, declaring below 0.2 on the player and 0.05 on another country: DEU on CHE 0.012 declares',
+        'War rolls, declaring below the chance the relations give: DEU on CHE 0.012 of 0.050 at 0 declares',
         'Declarations: DEU on CHE',
         'Standing:',
         '- FRA: 2 regions, 13,000 soldiers, 4,070,000 coins',

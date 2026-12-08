@@ -23,6 +23,7 @@ import type { GameState, Order, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { draw } from './random.ts';
 import type { Seed } from './random.ts';
+import { declarationChance, relationsBetween } from './relations.ts';
 
 /**
  * The orders of `country` against every country at war with it, planned from its own garrisons as
@@ -137,6 +138,8 @@ export interface Declaration {
 /** The number a country drew to decide whether to declare war on a neighbour at peace with it. */
 export interface WarRoll extends Declaration {
   readonly roll: number;
+  /** The chance the number was drawn against, which the relations of the two gave. */
+  readonly chance: number;
 }
 
 /**
@@ -144,9 +147,10 @@ export interface WarRoll extends Declaration {
  * the rolls. Each country other than the player's draws a number from the seed for each neighbour at
  * peace with it on which its attacks find a target, a region that half the garrison of one of its
  * own outnumbers `DEFENCE_FACTOR` times over as far as it knows, and declares war when the number
- * falls below
- * `WAR_CHANCE` against the player and `AI_WAR_CHANCE` against another country. Pairs draw in the
- * order of the declaring country's id, then the target's, and a war declared counts at once.
+ * falls below the chance `declarationChance` gives their relations, from `WAR_CHANCE` against the
+ * player and `AI_WAR_CHANCE` against another country; a friendly country draws and never declares.
+ * Pairs draw in the order of the declaring country's id, then the target's, and a war declared
+ * counts at once.
  */
 export function aiDeclarations(
   state: GameState,
@@ -164,8 +168,11 @@ export function aiDeclarations(
       if (atWar(country, enemy)) continue;
       const drawn = draw(seed);
       seed = drawn.seed;
-      rolls.push({ country, enemy, roll: drawn.value });
-      const chance = enemy === state.country ? WAR_CHANCE : AI_WAR_CHANCE;
+      const chance = declarationChance(
+        enemy === state.country ? WAR_CHANCE : AI_WAR_CHANCE,
+        relationsBetween(state, country, enemy),
+      );
+      rolls.push({ country, enemy, roll: drawn.value, chance });
       if (drawn.value < chance) declarations.push({ country, enemy });
     }
   }

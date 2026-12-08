@@ -45,6 +45,7 @@ export { RANKED_STATS, ranking } from './ranking.ts';
 export type { RankedStat, RankingEntry } from './ranking.ts';
 export {
   CAPTURE_GRIEVANCE,
+  declarationChance,
   FRIENDLY_RELATIONS,
   RELATIONS_HEALING,
   RELATIONS_LIMIT,
