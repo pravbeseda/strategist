@@ -20,6 +20,7 @@
     "atWar": "Война",
     "turnsToPeace": "Ходов до мира: {{turns}}",
     "relations": "Отношения: {{level}} ({{value}})",
+    "reputation": "Репутация: {{value}}",
     "wars": "Войны: {{countries}}",
     "makePeace": "Заключить мир"
   },
@@ -57,6 +58,7 @@
     "treasury": "Казна",
     "population": "Население",
     "army": "Армия",
+    "reputation": "Репутация",
     "taxes": "Налоги",
     "taxBase": "Жителей: {{people}} × {{rate}}",
     "armyUpkeep": "Содержание армии",

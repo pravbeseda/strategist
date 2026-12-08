@@ -13,6 +13,7 @@ import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { shuffle } from './random.ts';
 import { relationsAfter } from './relations.ts';
+import { withReputations } from './reputation.ts';
 
 /** A turn stands for a quarter, so that rates can be stated per year, as real statistics are. */
 export const TURNS_PER_YEAR = 4;
@@ -92,7 +93,7 @@ interface CountryOrder extends Order {
  * border regions whose holder paid less for a border, dated by the turn that begins. Last, from the
  * state the turn ended in, the countries `aiDeclarations` picks declare war, by the relations the
  * turn began with, calm from the next turn, and then the wars `aiPeace` picks end; `relationsAfter`
- * gives the relations all of this leaves.
+ * gives the relations all of this leaves, and `withReputations` every country's reputation.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const player = state.country;
@@ -193,7 +194,12 @@ export function endTurn(state: GameState, world: World): Turn {
     const spies = espionageBudget(afterBattles, world, country, espionage);
     // The spies are paid from an income above 0 alone, so they leave no treasury in debt.
     const treasury = values.treasury + budget(afterBattles, country).income - spies.total;
-    countries[country] = { treasury: Math.max(0, treasury), espionage, espionagePaid: spies.sum };
+    countries[country] = {
+      ...values,
+      treasury: Math.max(0, treasury),
+      espionage,
+      espionagePaid: spies.sum,
+    };
     if (treasury < 0) unpaid.push([country, Math.ceil(-treasury / SOLDIER_UPKEEP)]);
   }
   const population = { ...recruited.population };
@@ -256,14 +262,12 @@ export function endTurn(state: GameState, world: World): Turn {
     wars: afterDeclarations.wars.filter(({ sides }) => !ending.has(sides.join())),
     seed: peace.seed,
   };
+  const events = { battles, declarations: declared.declarations };
   return {
     state: {
       ...afterPeace,
-      relations: relationsAfter(
-        state,
-        { battles, declarations: declared.declarations },
-        afterPeace,
-      ),
+      relations: relationsAfter(state, events, afterPeace),
+      countries: withReputations(afterPeace.countries, state, events, world),
     },
     battles,
     declarations: declared.declarations,

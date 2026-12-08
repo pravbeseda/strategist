@@ -20,6 +20,7 @@
     "atWar": "At war",
     "turnsToPeace": "Turns to peace: {{turns}}",
     "relations": "Relations: {{level}} ({{value}})",
+    "reputation": "Reputation: {{value}}",
     "wars": "Wars: {{countries}}",
     "makePeace": "Make peace"
   },
@@ -57,6 +58,7 @@
     "treasury": "Treasury",
     "population": "Population",
     "army": "Army",
+    "reputation": "Reputation",
     "taxes": "Taxes",
     "taxBase": "People: {{people}} × {{rate}}",
     "armyUpkeep": "Army upkeep",

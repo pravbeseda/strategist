@@ -215,8 +215,8 @@ describe('MapHost', () => {
         ...start,
         turn: 3,
         countries: {
-          FRA: { treasury: 0, espionage: 2, espionagePaid: 2 },
-          DEU: { treasury: 0, espionage: 1, espionagePaid: 1 },
+          FRA: { treasury: 0, espionage: 2, espionagePaid: 2, reputation: 0 },
+          DEU: { treasury: 0, espionage: 1, espionagePaid: 1, reputation: 0 },
         },
         army: { ...start.army, bavaria: soldiers },
         intel: { FRA: { bavaria: { turn: 3, soldiers } } },

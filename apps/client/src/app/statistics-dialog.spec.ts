@@ -86,6 +86,7 @@ describe('StatisticsDialog', () => {
       en.country.population,
       en.country.army,
       en.country.espionage,
+      en.country.reputation,
     ]);
     expect(rows()).toEqual([
       ['1', 'Germany'],
@@ -145,6 +146,23 @@ describe('StatisticsDialog', () => {
       ['1', 'France'],
       ['2', 'Germany'],
       ['3', 'Austria'],
+    ]);
+  });
+
+  it('ranks the countries by reputation from the cleanest, each with its reputation', async () => {
+    const { open, pick, rows } = await render();
+    const game = TestBed.inject(GameStore);
+    // France's attack on Bavaria starts a war, which costs its reputation 10.
+    game.order({ from: 'normandy', to: 'bavaria', size: 1_000 });
+    game.endTurn();
+
+    await open();
+    await pick('reputation');
+
+    expect(rows()).toEqual([
+      ['1', 'Austria', '0'],
+      ['2', 'Germany', '0'],
+      ['3', 'France', '−10'],
     ]);
   });
 

@@ -19,14 +19,15 @@ import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
 import { SelectionStore } from './selection';
+import { signed } from './signed';
 import { WorldStore } from './world';
 
 /**
  * The selected region and its country, in the player's language, with the turns to peace when at
  * war with the player, and at 0 the `Make peace` that asks to end the war; for a foreign country,
- * its relations with the player, in a word and the number, and its wars with other countries; for a
- * region of the player's, its orders and recruitment, the `Move` that gives another order and the
- * `Recruit` that sets the recruitment.
+ * its relations with the player, in a word and the number, and its wars with other countries; for
+ * any country, its reputation once it is not clean; for a region of the player's, its orders and
+ * recruitment, the `Move` that gives another order and the `Recruit` that sets the recruitment.
  */
 @Component({
   selector: 'app-region-panel',
@@ -50,6 +51,9 @@ import { WorldStore } from './world';
               | transloco: { level: relations.level | transloco, value: relations.value }
           }}
         </p>
+      }
+      @if (details.reputation; as value) {
+        <p class="reputation">{{ 'panel.reputation' | transloco: { value } }}</p>
       }
       @if (details.wars; as countries) {
         <p class="wars">{{ 'panel.wars' | transloco: { countries } }}</p>
@@ -172,6 +176,7 @@ import { WorldStore } from './world';
     }
     .peace,
     .relations,
+    .reputation,
     .wars,
     .population,
     .army,
@@ -257,6 +262,7 @@ export class RegionPanel {
           .filter((enemy) => enemy !== state.country)
           .map((enemy) => loaded.world.countries.get(enemy)?.names[language] ?? enemy)
       : [];
+    const reputation = state?.countries[country.id]?.reputation;
     return {
       id,
       region: region.names[language],
@@ -266,6 +272,7 @@ export class RegionPanel {
       relations: foreign
         ? relationsLine(relationsBetween(state, state.country, country.id), language)
         : undefined,
+      reputation: reputation ? signed(reputation, language) : undefined,
       wars: wars.length > 0 ? wars.join(', ') : undefined,
       cancelsOrders: state !== undefined && ordersAgainst(state, country.id).length > 0,
       population: grouped(state?.population[id]),
@@ -294,11 +301,7 @@ export class RegionPanel {
 
 /** The panel's line for relations: the key of their word, and the number with its sign. */
 function relationsLine(relations: number, language: string): { level: string; value: string } {
-  const signed = new Intl.NumberFormat(language, { signDisplay: 'exceptZero' });
-  return {
-    level: `relations.${relationsLevel(relations)}`,
-    value: signed.format(relations).replace('-', '−'),
-  };
+  return { level: `relations.${relationsLevel(relations)}`, value: signed(relations, language) };
 }
 
 /**

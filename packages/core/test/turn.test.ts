@@ -15,6 +15,9 @@ import {
   orderTargets,
   RELATIONS_HEALING,
   relationsBetween,
+  REPUTATION_CONQUEST_COST,
+  REPUTATION_HEALING,
+  REPUTATION_WAR_COST,
   setEspionage,
   setRecruitment,
   SHARED_ENEMY_GAIN,
@@ -202,7 +205,7 @@ describe('income in endTurn', () => {
     const next = play(giveOrder(armed, world, { from: 'normandy', to: 'bavaria', size: 110_000 }));
 
     // Bavaria's 13,100,000 people pay France, and the 110,000 who took it cost the 5,200 left.
-    expect(next.countries.FRA).toEqual(funds(8_940_000 + 13_100_000 - (45_000 + 5_200) * 10));
+    expect(next.countries.FRA?.treasury).toBe(8_940_000 + 13_100_000 - (45_000 + 5_200) * 10);
     expect(next.countries.DEU).toMatchObject({ treasury: 0, espionagePaid: 0 });
   });
 });
@@ -256,7 +259,7 @@ describe('desertion in endTurn', () => {
 
     expect(turn.deserters).toBe(0);
     expect(turn.state.army.bavaria).toBe(2_000_000 - 690_000);
-    expect(turn.state.countries.DEU).toEqual(funds(0));
+    expect(turn.state.countries.DEU?.treasury).toBe(0);
   });
 
   it('sends no one home from a treasury that pays its army', () => {
@@ -1159,5 +1162,61 @@ describe('relations in endTurn', () => {
 
     expect(turn.destroyed).toEqual(['CHE']);
     expect(turn.state.relations.filter(({ sides }) => sides.includes('CHE'))).toEqual([]);
+  });
+});
+
+describe('reputation in endTurn', () => {
+  const reputations = (state: GameState): Record<CountryId, number> =>
+    Object.fromEntries(
+      Object.entries(state.countries).map(([country, { reputation }]) => [country, reputation]),
+    );
+
+  it('starts every country with a clean reputation, and a turn without a war leaves it clean', () => {
+    // As many Swiss soldiers as Basel's taxes pay for, so that none desert.
+    const start = onTheRhine({ basel: 20_000 });
+
+    expect(reputations(start)).toEqual({ FRA: 0, DEU: 0, CHE: 0 });
+    expect(reputations(endTurn(start, rhine).state)).toEqual({ FRA: 0, DEU: 0, CHE: 0 });
+  });
+
+  it("takes REPUTATION_WAR_COST at the player's first attack, and REPUTATION_CONQUEST_COST more with a region conquered", () => {
+    const repelled = endTurn(order(onTheRhine(), 'alsace', 'baden', 5_000), rhine);
+    const captured = endTurn(
+      order(onTheRhine({ lorraine: 20_000 }), 'lorraine', 'saarland', 20_000),
+      rhine,
+    );
+
+    expect(reputations(repelled.state).FRA).toBe(-REPUTATION_WAR_COST);
+    expect(reputations(repelled.state).DEU).toBe(0);
+    expect(reputations(captured.state).FRA).toBe(-REPUTATION_WAR_COST - REPUTATION_CONQUEST_COST);
+  });
+
+  it('takes REPUTATION_WAR_COST from a country that declares war on another', () => {
+    // Half of Baden's 30,000 outnumbers Basel's 5,000 twice over.
+    const declared = everySeed(onTheRhine({ basel: 5_000 }), 256).find(
+      ({ declarations }) => declarations.length > 0,
+    );
+
+    expect(declared?.declarations).toEqual([{ country: 'DEU', enemy: 'CHE' }]);
+    expect(declared && reputations(declared.state)).toEqual({
+      FRA: 0,
+      DEU: -REPUTATION_WAR_COST,
+      CHE: 0,
+    });
+  });
+
+  it('mends a reputation turn by turn, and keeps the rest of the country as the turn left it', () => {
+    const start = onTheRhine({ basel: 20_000 });
+    const france = start.countries.FRA;
+    if (!france) throw new Error('France has a state');
+    const infamous: GameState = {
+      ...start,
+      countries: { ...start.countries, FRA: { ...france, reputation: -5 } },
+    };
+
+    const next = endTurn(infamous, rhine).state;
+
+    expect(reputations(next).FRA).toBe(-5 + REPUTATION_HEALING);
+    expect(next.countries.FRA?.treasury).toBe(endTurn(start, rhine).state.countries.FRA?.treasury);
   });
 });

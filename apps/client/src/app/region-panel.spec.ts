@@ -60,17 +60,31 @@ async function renderPeace(orders: Order[] = []) {
   return { fixture, element, dialog, makePeace };
 }
 
-/** The panel over Bavaria in a stored game of France at turn 2 with `wars` and `relations`. */
-async function renderWars(wars: War[], relations: Relation[] = []) {
+/**
+ * The panel over Bavaria in a stored game of France at turn 2 with `wars`, `relations` and the
+ * reputation given each country, clean otherwise.
+ */
+async function renderWars(
+  wars: War[],
+  relations: Relation[] = [],
+  reputations: Readonly<Record<string, number>> = {},
+) {
   TestBed.configureTestingModule({
     imports: [RegionPanel, TEST_TRANSLOCO],
     providers: TEST_DEVICE,
   });
+  const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
   TestBed.inject(MemoryGameStorage).saved = toSave({
-    ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+    ...start,
     turn: 2,
     wars,
     relations,
+    countries: Object.fromEntries(
+      Object.entries(start.countries).map(([country, values]) => [
+        country,
+        { ...values, reputation: reputations[country] ?? 0 },
+      ]),
+    ),
   });
   await loadTestWorld();
   const fixture = TestBed.createComponent(RegionPanel);
@@ -457,6 +471,38 @@ describe('RegionPanel', () => {
 
     expect(element.querySelector('.region')?.textContent).toBe('Brittany');
     expect(element.querySelector('.relations')).toBeNull();
+  });
+
+  it("tells a foreign country's reputation under its relations, in the chosen language", async () => {
+    const { element, fixture } = await renderWars([], [], { DEU: -40, FRA: -12 });
+    const reputation = () => element.querySelector('.relations + .reputation')?.textContent.trim();
+
+    expect(reputation()).toBe('Reputation: −40');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(reputation()).toBe('Репутация: −40');
+  });
+
+  it("tells the player's own reputation on a region of theirs", async () => {
+    const { element, fixture } = await renderWars([], [], { DEU: -40, FRA: -12 });
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+
+    expect(element.querySelector('.reputation')?.textContent.trim()).toBe('Reputation: −12');
+  });
+
+  it('tells no reputation while it is clean', async () => {
+    const { element, fixture } = await renderWars([], [], { FRA: -12 });
+    expect(element.querySelector('.region')?.textContent).toBe('Bavaria');
+    expect(element.querySelector('.reputation')).toBeNull();
+
+    TestBed.inject(SelectionStore).pick('tyrol');
+    await fixture.whenStable();
+    expect(element.querySelector('.region')?.textContent).toBe('Tyrol');
+    expect(element.querySelector('.reputation')).toBeNull();
   });
 
   it('offers peace in place of the turns to peace once the country agrees', async () => {

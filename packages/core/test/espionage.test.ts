@@ -11,7 +11,7 @@ import {
   setEspionage,
 } from '../src/index.ts';
 import type { CountryId, GameState } from '../src/index.ts';
-import { france, rhine as world } from './worlds.ts';
+import { france, funds, rhine as world } from './worlds.ts';
 
 const start = newGame(world, 'FRA', 7);
 
@@ -118,14 +118,14 @@ describe('espionage in endTurn', () => {
   const play = (state: GameState): GameState => endTurn(state, world).state;
 
   it('has paid nothing in a new game', () => {
-    expect(start.countries.FRA).toEqual({ treasury: 4_070_000, espionage: 0, espionagePaid: 0 });
+    expect(start.countries.FRA).toEqual(funds(4_070_000));
   });
 
   it("takes the player's sum for every border from the income and keeps it as paid", () => {
     const next = play(setEspionage(start, 100_000));
 
     expect(next.countries.FRA).toEqual({
-      treasury: 2 * 4_070_000 - 300_000,
+      ...funds(2 * 4_070_000 - 300_000),
       espionage: 100_000,
       espionagePaid: 100_000,
     });
@@ -148,7 +148,7 @@ describe('espionage in endTurn', () => {
     const next = play(setEspionage(start, 2_000_000));
 
     expect(next.countries.FRA).toEqual({
-      treasury: 4_070_000 + 2,
+      ...funds(4_070_000 + 2),
       espionage: 2_000_000,
       espionagePaid: 1_356_666,
     });
