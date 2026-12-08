@@ -1,28 +1,66 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { CountryId } from '@strategist/core';
+import type { Battle, CountryId, RegionId } from '@strategist/core';
 
+import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import type { Report } from './game';
+import { ICONS } from './icons';
 import { Preferences } from './preferences';
 import { WorldStore } from './world';
 
-/** A line of the report: a translation key and its values, and a battle's line of both sides. */
-interface Line {
+/** What a screen reader is told in place of a row: a translation key and its values. */
+interface Sentence {
   readonly key: string;
   readonly params: Readonly<Record<string, string>>;
-  readonly sides?: Readonly<Record<'ours' | 'enemy' | 'survived', string>>;
+}
+
+interface Country {
+  readonly id: CountryId;
+  readonly name: string;
+}
+
+/** A battle from the player's side. */
+interface Fight {
+  readonly enemy: CountryId;
+  /** The soldiers each side began with, which its part of the bar is as wide as. */
+  readonly ours: number;
+  readonly foes: number;
+  readonly won: boolean;
+  /** Both sides and the player's survivors, as the language groups their digits. */
+  readonly sides: Readonly<Record<'ours' | 'enemy' | 'survived', string>>;
+}
+
+/** The battles for a region in the order fought, and what they came to. */
+interface RegionBattles {
+  readonly id: RegionId;
+  readonly name: string;
+  /** Whose the region was before the first battle, and whose it is after the last. */
+  readonly outcome: 'captured' | 'repelled' | 'held' | 'lost';
+  readonly won: boolean;
+  readonly sentence: Sentence;
+  /** The player's soldiers left in the region. */
+  readonly left: string;
+  readonly fights: readonly Fight[];
+}
+
+/** A war or a peace between two other countries, the country declaring the war first. */
+interface Pair {
+  readonly peace: boolean;
+  readonly one: Country;
+  readonly other: Country;
+  readonly sentence: Sentence;
 }
 
 /**
- * What the turn just ended tells the player, over the map: the wars declared on them, then between
- * two other countries, the battles they fought, each with both sides and how many of the player's
- * soldiers survived it, the countries destroyed, the wars between two other countries ended in
- * peace, then how many soldiers deserted unpaid.
+ * What the turn just ended tells the player, over the map, in marks, flags and numbers: the
+ * soldiers deserted unpaid, the wars declared on the player, the battles for each region under a
+ * head that tells what they came to, each battle a bar of its two sides, then the other countries'
+ * wars, peace and destruction. Each row carries its sentence for a screen reader.
  */
 @Component({
   selector: 'app-turn-report',
-  imports: [TranslocoPipe],
+  imports: [CountryFlag, TranslocoPipe],
   template: `
     <div class="card">
       <div class="head">
@@ -36,42 +74,317 @@ interface Line {
           ✕
         </button>
       </div>
-      <ul>
-        @for (line of lines(); track $index) {
-          <li>
-            {{ line.key | transloco: line.params }}
-            @if (line.sides; as sides) {
-              <span class="sides">{{ 'report.sides' | transloco: sides }}</span>
-            }
-          </li>
-        }
-      </ul>
+      @if (view(); as view) {
+        <div class="parts">
+          @if (view.deserters || view.declared.length > 0) {
+            <ul class="mine">
+              @if (view.deserters; as soldiers) {
+                <li class="deserters">
+                  <span class="unseen">{{ 'report.deserted' | transloco: { soldiers } }}</span>
+                  <span class="row" aria-hidden="true">
+                    <span class="word">{{ 'report.deserters' | transloco }}</span>
+                    <span class="disk">
+                      <svg viewBox="0 0 512 512"><path [attr.d]="icons.deserters.path" /></svg>
+                    </span>
+                    <b>−{{ soldiers }}</b>
+                  </span>
+                </li>
+              }
+              @for (country of view.declared; track country.id) {
+                <li class="declared">
+                  <span class="unseen">{{
+                    'report.declared' | transloco: { country: country.name }
+                  }}</span>
+                  <span class="row" aria-hidden="true">
+                    <span class="disk">
+                      <svg viewBox="0 0 512 512"><path [attr.d]="icons.war.path" /></svg>
+                    </span>
+                    <span class="who">
+                      <app-country-flag [country]="country.id" />{{ country.name }}
+                    </span>
+                    <span class="tag">{{ 'report.warOnYou' | transloco }}</span>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+          @if (view.regions.length > 0) {
+            <ul class="battles">
+              @for (region of view.regions; track region.id) {
+                <li class="region" [class.won]="region.won" [attr.data-outcome]="region.outcome">
+                  <span class="unseen">{{
+                    region.sentence.key | transloco: region.sentence.params
+                  }}</span>
+                  <span class="where" aria-hidden="true">
+                    <svg viewBox="0 0 512 512">
+                      <path [attr.d]="icons[region.outcome].path" />
+                    </svg>
+                    <b>{{ region.name }}</b>
+                    <span class="left">
+                      <svg viewBox="0 0 512 512"><path [attr.d]="icons.army.path" /></svg>
+                      {{ region.left }}
+                    </span>
+                  </span>
+                  @for (fight of region.fights; track $index) {
+                    <span class="unseen">{{ 'report.sides' | transloco: fight.sides }}</span>
+                    <span class="fight" aria-hidden="true">
+                      <app-country-flag [country]="view.player" />
+                      <span class="bar">
+                        <span
+                          class="ours"
+                          [class.beaten]="!fight.won"
+                          [style.flex-grow]="fight.ours"
+                          >{{ fight.sides.ours }}</span
+                        >
+                        <span
+                          class="foes"
+                          [class.beaten]="fight.won"
+                          [style.flex-grow]="fight.foes"
+                          >{{ fight.sides.enemy }}</span
+                        >
+                      </span>
+                      <app-country-flag [country]="fight.enemy" />
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          @if (view.pairs.length > 0 || view.destroyed.length > 0) {
+            <ul class="world">
+              @for (pair of view.pairs; track $index) {
+                <li class="chip">
+                  <span class="unseen">{{
+                    pair.sentence.key | transloco: pair.sentence.params
+                  }}</span>
+                  <span class="row" aria-hidden="true">
+                    <app-country-flag [country]="pair.one.id" />{{ pair.one.name }}
+                    <svg [class.peace]="pair.peace" viewBox="0 0 512 512">
+                      <path [attr.d]="(pair.peace ? icons.peace : icons.war).path" />
+                    </svg>
+                    <app-country-flag [country]="pair.other.id" />{{ pair.other.name }}
+                  </span>
+                </li>
+              }
+              @for (country of view.destroyed; track country.id) {
+                <li class="chip">
+                  <span class="unseen">{{
+                    'report.destroyed' | transloco: { country: country.name }
+                  }}</span>
+                  <span class="row" aria-hidden="true">
+                    <svg viewBox="0 0 512 512"><path [attr.d]="icons.destroyed.path" /></svg>
+                    <app-country-flag class="gone" [country]="country.id" />
+                    <s>{{ country.name }}</s>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
     </div>
   `,
   styleUrl: './card.css',
   styles: `
+    /* A column, so that the card ends where the host does and its parts scroll inside it. */
     :host {
-      display: block;
+      display: flex;
+      flex-direction: column;
     }
     :host([hidden]) {
       display: none;
     }
-    .head {
-      justify-content: space-between;
-    }
-    ul {
-      margin: 4px 6px 0 0;
-      padding: 0;
-      list-style: none;
+    .card {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
       font-variant-numeric: tabular-nums;
     }
-    li + li {
-      margin-top: 2px;
+    .head {
+      flex: none;
+      justify-content: space-between;
     }
-    .sides {
-      display: block;
+    .parts {
+      min-height: 0;
+      margin: 6px 6px 0 0;
+      overflow-y: auto;
+    }
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    ul + ul {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    /* Holds its sentence, which would not scroll with a row it is not placed in. */
+    li {
+      position: relative;
+    }
+    .unseen {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    svg {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+    }
+    app-country-flag {
+      width: 20px;
+      height: 20px;
+    }
+
+    .mine {
+      display: grid;
+      gap: 8px;
+    }
+    .row {
+      display: grid;
+      align-items: center;
+    }
+    .deserters .row {
+      grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
+      gap: 8px;
+    }
+    .word {
+      justify-self: end;
+    }
+    .deserters b,
+    .tag {
+      color: var(--war);
+    }
+    .declared .row {
+      grid-template-columns: 30px minmax(0, 1fr) auto;
+      gap: 10px;
+    }
+    .disk {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+    }
+    .deserters .disk {
+      background: color-mix(in srgb, var(--war) 16%, transparent);
+      color: var(--war);
+    }
+    .declared .disk {
+      background: var(--war);
+      color: var(--on-war);
+    }
+    .who {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+    .tag {
+      font-weight: 600;
+    }
+
+    .battles,
+    .region {
+      display: grid;
+    }
+    .battles {
+      gap: 12px;
+    }
+    .region {
+      gap: 6px;
+    }
+    .where,
+    .left,
+    .fight,
+    .bar,
+    .bar span {
+      display: flex;
+      align-items: center;
+    }
+    .where {
+      gap: 8px;
+      color: var(--war);
+    }
+    .won .where {
+      color: var(--good);
+    }
+    .where b {
+      flex: 1;
+      color: var(--text);
+    }
+    .left {
+      gap: 4px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .fight {
+      gap: 7px;
+    }
+    .bar {
+      flex: 1;
+      min-width: 0;
+      height: 26px;
+      border-radius: 7px;
+      overflow: hidden;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    /* Grows by its soldiers from nothing, and never below its number. */
+    .bar span {
+      flex: 0 0 0;
+      padding: 0 8px;
+    }
+    .ours {
+      background: var(--good);
+      color: var(--on-good);
+    }
+    .foes {
+      justify-content: flex-end;
+      background: var(--war);
+      color: var(--on-war);
+    }
+    .ours.beaten {
+      background: color-mix(in srgb, var(--good) 22%, transparent);
+      color: var(--text);
+    }
+    .foes.beaten {
+      background: color-mix(in srgb, var(--war) 22%, transparent);
+      color: var(--text);
+    }
+
+    .world {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip .row {
+      display: flex;
+      gap: 5px;
+      padding: 4px 7px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+    .chip svg {
+      width: 16px;
+      height: 16px;
       color: var(--muted);
-      font-size: 0.875em;
+    }
+    .chip .peace {
+      color: var(--good);
+    }
+    .gone {
+      filter: grayscale(1);
+      opacity: 0.6;
+    }
+    s {
+      color: var(--muted);
     }
   `,
   host: {
@@ -89,58 +402,88 @@ export class TurnReport {
   readonly report = input.required<Report | undefined>();
   readonly closed = output();
 
-  /**
-   * Each declaration of war on the player, each between two other countries, each battle from the
-   * player's side, each country destroyed, each peace made, then the deserters.
-   */
-  protected readonly lines = computed((): Line[] => {
+  protected readonly icons = ICONS;
+
+  /** The report's parts as the card shows them, in the player's language. */
+  protected readonly view = computed(() => {
     const report = this.report();
-    if (!report) return [];
-    const world = this.world.loaded()?.world;
     const player = this.game.state()?.country;
+    if (!report || player === undefined) return undefined;
+    const world = this.world.loaded()?.world;
     const language = this.preferences.language();
     const grouped = new Intl.NumberFormat(language);
-    const countryName = (country: CountryId) =>
-      world?.countries.get(country)?.names[language] ?? country;
-    const declarations = report.declarations
-      .filter(({ enemy }) => enemy === player)
-      .map(({ country }) => ({
-        key: 'report.declared',
-        params: { country: countryName(country) },
-      }));
-    const wars = report.declarations
-      .filter(({ enemy }) => enemy !== player)
-      .map(({ country, enemy }) => ({
-        key: 'report.war',
-        params: { country: countryName(country), enemy: countryName(enemy) },
-      }));
-    const battles = report.battles.map((battle) => {
-      const region = world?.regions.get(battle.region)?.names[language] ?? battle.region;
-      const attacked = battle.attacker === player;
-      const sides = {
-        ours: grouped.format(attacked ? battle.attackers : battle.defenders),
-        enemy: grouped.format(attacked ? battle.defenders : battle.attackers),
-        survived: grouped.format(attacked ? battle.attackersLeft : battle.defendersLeft),
-      };
-      if (attacked) {
-        const key = battle.captured ? 'report.captured' : 'report.repelled';
-        return { key, params: { region }, sides };
-      }
-      const key = battle.captured ? 'report.lost' : 'report.held';
-      return { key, params: { region, country: countryName(battle.attacker) }, sides };
+    const named = (id: CountryId): Country => ({
+      id,
+      name: world?.countries.get(id)?.names[language] ?? id,
     });
-    const destroyed = report.destroyed.map((country) => ({
-      key: 'report.destroyed',
-      params: { country: countryName(country) },
-    }));
-    const peace = report.peace.map(([one, other]) => ({
-      key: 'report.peace',
-      params: { one: countryName(one), other: countryName(other) },
-    }));
-    const deserters =
-      report.deserters > 0
-        ? [{ key: 'report.deserted', params: { soldiers: grouped.format(report.deserters) } }]
-        : [];
-    return [...declarations, ...wars, ...battles, ...destroyed, ...peace, ...deserters];
+
+    const fightOf = (battle: Battle): Fight => {
+      const attacked = battle.attacker === player;
+      const [ours, foes, left] = attacked
+        ? [battle.attackers, battle.defenders, battle.attackersLeft]
+        : [battle.defenders, battle.attackers, battle.defendersLeft];
+      return {
+        enemy: attacked ? battle.defender : battle.attacker,
+        ours,
+        foes,
+        won: attacked === battle.captured,
+        sides: {
+          ours: grouped.format(ours),
+          enemy: grouped.format(foes),
+          survived: grouped.format(left),
+        },
+      };
+    };
+    // In the order the first battle for each region was fought.
+    const fought = new Map<RegionId, { wasOurs: boolean; last: Fight; fights: Fight[] }>();
+    for (const battle of report.battles) {
+      const before = fought.get(battle.region);
+      const last = fightOf(battle);
+      fought.set(battle.region, {
+        wasOurs: before?.wasOurs ?? battle.defender === player,
+        last,
+        fights: [...(before?.fights ?? []), last],
+      });
+    }
+    const regions = [...fought].map(([id, { wasOurs, last, fights }]): RegionBattles => {
+      const name = world?.regions.get(id)?.names[language] ?? id;
+      const outcome = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? 'captured' : 'repelled';
+      return {
+        id,
+        name,
+        outcome,
+        won: last.won,
+        sentence: {
+          key: `report.${outcome}`,
+          params: { region: name, country: named(last.enemy).name },
+        },
+        left: last.sides.survived,
+        fights,
+      };
+    });
+
+    const pair = (peace: boolean, one: Country, other: Country): Pair => ({
+      peace,
+      one,
+      other,
+      sentence: peace
+        ? { key: 'report.peace', params: { one: one.name, other: other.name } }
+        : { key: 'report.war', params: { country: one.name, enemy: other.name } },
+    });
+    return {
+      player,
+      deserters: report.deserters > 0 ? grouped.format(report.deserters) : undefined,
+      declared: report.declarations
+        .filter(({ enemy }) => enemy === player)
+        .map(({ country }) => named(country)),
+      regions,
+      pairs: [
+        ...report.declarations
+          .filter(({ enemy }) => enemy !== player)
+          .map(({ country, enemy }) => pair(false, named(country), named(enemy))),
+        ...report.peace.map(([one, other]) => pair(true, named(one), named(other))),
+      ],
+      destroyed: report.destroyed.map(named),
+    };
   });
 }

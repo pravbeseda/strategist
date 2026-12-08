@@ -34,16 +34,18 @@ import { WorldStore } from './world';
     <app-move-dialog />
     <app-recruit-dialog />
     <app-game-over-dialog />
-    <app-turn-report class="report" [report]="game.report()" (closed)="game.closeReport()" />
-    <div class="bottom">
-      @if (status(); as status) {
-        <p class="status" role="status">{{ status | transloco }}</p>
-      } @else if (game.choosing()) {
-        <app-country-picker class="panel" />
-      } @else {
-        <app-region-panel class="panel" />
-        <app-turn-bar class="turn" />
-      }
+    <div class="panels">
+      <app-turn-report class="report" [report]="game.report()" (closed)="game.closeReport()" />
+      <div class="bottom">
+        @if (status(); as status) {
+          <p class="status" role="status">{{ status | transloco }}</p>
+        } @else if (game.choosing()) {
+          <app-country-picker class="panel" />
+        } @else {
+          <app-region-panel class="panel" />
+          <app-turn-bar class="turn" />
+        }
+      </div>
     </div>
   `,
   styles: `
@@ -58,26 +60,34 @@ import { WorldStore } from './world';
       top: max(12px, env(safe-area-inset-top));
       left: max(12px, env(safe-area-inset-left));
     }
-    /* Below the country bar, so that it does not cover it on a narrow screen. */
-    .report {
+    /* Below the country bar, so that the report does not cover it on a narrow screen; lets drags
+       through to the map between the panels. Bottom panels taller than the column rise over its
+       top rather than leave the screen. */
+    .panels {
       position: absolute;
       top: calc(max(12px, env(safe-area-inset-top)) + 59px);
-      left: 0;
-      right: 0;
-      width: min(360px, calc(100% - 24px));
-      margin: 0 auto;
-    }
-    /* Lets drags through to the map between the panels. */
-    .bottom {
-      position: absolute;
       left: max(12px, env(safe-area-inset-left));
       right: max(12px, env(safe-area-inset-right));
       bottom: max(12px, env(safe-area-inset-bottom));
       display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+    /* At the top, in the room the bottom panels leave it, scrolling what does not fit. */
+    .report {
+      align-self: center;
+      width: min(360px, 100%);
+      min-height: 0;
+      margin-bottom: auto;
+      pointer-events: auto;
+    }
+    .bottom {
+      display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       gap: 8px;
-      pointer-events: none;
     }
     /* On a narrow screen the region panel moves up a row rather than squeezing its words. */
     .bottom > * {
