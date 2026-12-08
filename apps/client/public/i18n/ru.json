@@ -19,8 +19,16 @@
     "cancelRecruitment": "Отменить набор",
     "atWar": "Война",
     "turnsToPeace": "Ходов до мира: {{turns}}",
+    "relations": "Отношения: {{level}} ({{value}})",
     "wars": "Войны: {{countries}}",
     "makePeace": "Заключить мир"
+  },
+  "relations": {
+    "hostile": "враждебные",
+    "strained": "натянутые",
+    "neutral": "нейтральные",
+    "warm": "тёплые",
+    "friendly": "дружественные"
   },
   "settings": {
     "title": "Настройки",

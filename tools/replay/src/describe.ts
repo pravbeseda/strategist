@@ -7,6 +7,7 @@ import {
   countryTotals,
   enemies,
   outspies,
+  relationsBetween,
   WAR_CHANCE,
 } from '@strategist/core';
 import type {
@@ -19,6 +20,8 @@ import type {
 } from '@strategist/core';
 
 const count = (value: number): string => Math.round(value).toLocaleString('en-GB');
+
+const signed = (value: number): string => `${value > 0 ? '+' : ''}${String(value)}`;
 
 const declaration = ({ country, enemy }: Declaration): string => `${country} on ${enemy}`;
 
@@ -37,10 +40,11 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * A turn played again, for reading: the player's input, the battles in the order fought, each with
  * the garrison another country planned its attack against where it met another, the war rolls of
  * every pair, the declarations, the peace rolls of every war between two other countries, the wars
- * they ended, the countries destroyed and the deserters, then where the player and every country at
- * war stand after it, and with whom, and the neighbours whose border garrisons the player's spies
- * see through the turn that begins, and those whose spies see the player's. `before` is the state
- * the turn began in. A part the turn did not have is left out.
+ * they ended, the countries destroyed, the deserters and the player's relations that moved, each
+ * country with its new value, then where the player and every country at war stand after it, and
+ * with whom, and the neighbours whose border garrisons the player's spies see through the turn that
+ * begins, and those whose spies see the player's. `before` is the state the turn began in. A part
+ * the turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -104,6 +108,15 @@ export function describeTurn(
   add('Destroyed', turn.destroyed);
   if (turn.deserters > 0) lines.push(`Deserters: ${count(turn.deserters)}`);
   const { state } = turn;
+  const withPlayer = (of: GameState, country: string): number =>
+    relationsBetween(of, state.country, country);
+  add(
+    'Relations',
+    [...new Set(Object.values(state.ownership))]
+      .filter((country) => withPlayer(state, country) !== withPlayer(played, country))
+      .sort()
+      .map((country) => `${country} ${signed(withPlayer(state, country))}`),
+  );
   const others = countriesAtWar(state).filter((country) => country !== state.country);
   lines.push('Standing:');
   for (const country of [state.country, ...others]) {

@@ -19,8 +19,16 @@
     "cancelRecruitment": "Cancel the recruitment",
     "atWar": "At war",
     "turnsToPeace": "Turns to peace: {{turns}}",
+    "relations": "Relations: {{level}} ({{value}})",
     "wars": "Wars: {{countries}}",
     "makePeace": "Make peace"
+  },
+  "relations": {
+    "hostile": "hostile",
+    "strained": "strained",
+    "neutral": "neutral",
+    "warm": "warm",
+    "friendly": "friendly"
   },
   "settings": {
     "title": "Settings",

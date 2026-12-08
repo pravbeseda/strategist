@@ -4,6 +4,7 @@ import { AI_PEACE_CHANCE, AI_WAR_CHANCE, sidesOf, WAR_CHANCE } from '../src/game
 import {
   ANNUAL_GROWTH,
   budget,
+  CAPTURE_GRIEVANCE,
   enemies,
   endTurn,
   giveOrder,
@@ -12,12 +13,16 @@ import {
   makePeace,
   newGame,
   orderTargets,
+  RELATIONS_HEALING,
+  relationsBetween,
   setEspionage,
   setRecruitment,
+  SHARED_ENEMY_GAIN,
   TURNS_PER_YEAR,
+  WAR_GRIEVANCE,
   withRecruits,
 } from '../src/index.ts';
-import type { Battle, CountryId, GameState, RegionId, Turn, War } from '../src/index.ts';
+import type { Battle, CountryId, GameState, RegionId, Relation, Turn, War } from '../src/index.ts';
 import { france as world, funds, rhine, seeing } from './worlds.ts';
 
 /** The state a turn of the France world ends in. */
@@ -1065,5 +1070,80 @@ describe('wars between countries in endTurn', () => {
       expect(turn.peaceRolls).toEqual([]);
       expect(turn.peace).toEqual([]);
     });
+  });
+});
+
+describe('relations in endTurn', () => {
+  const germany = (state: GameState): number => relationsBetween(state, 'FRA', 'DEU');
+
+  it('starts a game without relations, and a turn without a war leaves none', () => {
+    // As many Swiss soldiers as Basel's taxes pay for, so that none desert.
+    const start = onTheRhine({ basel: 20_000 });
+
+    expect(start.relations).toEqual([]);
+    expect(endTurn(start, rhine).state.relations).toEqual([]);
+  });
+
+  it("takes WAR_GRIEVANCE at the player's first attack, and CAPTURE_GRIEVANCE more with a region taken", () => {
+    const repelled = endTurn(order(onTheRhine(), 'alsace', 'baden', 5_000), rhine);
+    const captured = endTurn(
+      order(onTheRhine({ lorraine: 20_000 }), 'lorraine', 'saarland', 20_000),
+      rhine,
+    );
+
+    expect(repelled.state.relations).toEqual<Relation[]>([
+      { sides: ['DEU', 'FRA'], value: -WAR_GRIEVANCE },
+    ]);
+    expect(germany(captured.state)).toBe(-WAR_GRIEVANCE - CAPTURE_GRIEVANCE);
+  });
+
+  it('takes WAR_GRIEVANCE at a declaration between two other countries', () => {
+    // Half of Baden's 30,000 outnumbers Basel's 5,000 twice over.
+    const declared = everySeed(onTheRhine({ basel: 5_000 }), 256).find(
+      ({ declarations }) => declarations.length > 0,
+    );
+
+    expect(declared?.declarations).toEqual([{ country: 'DEU', enemy: 'CHE' }]);
+    expect(declared?.state.relations).toEqual<Relation[]>([
+      { sides: ['CHE', 'DEU'], value: -WAR_GRIEVANCE },
+    ]);
+  });
+
+  it('heals a pair at peace turn by turn', () => {
+    const strained: GameState = {
+      ...onTheRhine({ basel: 20_000 }),
+      relations: [{ sides: ['DEU', 'FRA'], value: -10 }],
+    };
+
+    const next = endTurn(strained, rhine).state;
+
+    expect(germany(next)).toBe(-10 + RELATIONS_HEALING);
+    expect(germany(endTurn(next, rhine).state)).toBe(-10 + 2 * RELATIONS_HEALING);
+  });
+
+  it('adds SHARED_ENEMY_GAIN to the player and a country at war with the same one', () => {
+    const state = onTheRhine({}, ['DEU']);
+    const shared = {
+      ...state,
+      wars: [...state.wars, { sides: sidesOf('CHE', 'DEU'), calmSince: 1 }],
+    };
+
+    const next = endTurn(shared, rhine).state;
+
+    expect(enemies(next, 'DEU')).toEqual(['CHE', 'FRA']);
+    expect(relationsBetween(next, 'FRA', 'CHE')).toBe(SHARED_ENEMY_GAIN);
+  });
+
+  it('drops the relations of a country destroyed', () => {
+    // 50,000 outnumber twice Basel's 24,000.
+    const state: GameState = {
+      ...onTheRhine({ alsace: 60_000 }),
+      relations: [{ sides: ['CHE', 'DEU'], value: 20 }],
+    };
+
+    const turn = endTurn(order(state, 'alsace', 'basel', 50_000), rhine);
+
+    expect(turn.destroyed).toEqual(['CHE']);
+    expect(turn.state.relations.filter(({ sides }) => sides.includes('CHE'))).toEqual([]);
   });
 });

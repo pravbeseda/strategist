@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave } from '@strategist/core';
-import type { Order, War } from '@strategist/core';
+import type { Order, Relation, War } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -60,8 +60,8 @@ async function renderPeace(orders: Order[] = []) {
   return { fixture, element, dialog, makePeace };
 }
 
-/** The panel over Bavaria in a stored game of France at turn 2 with `wars`. */
-async function renderWars(wars: War[]) {
+/** The panel over Bavaria in a stored game of France at turn 2 with `wars` and `relations`. */
+async function renderWars(wars: War[], relations: Relation[] = []) {
   TestBed.configureTestingModule({
     imports: [RegionPanel, TEST_TRANSLOCO],
     providers: TEST_DEVICE,
@@ -70,6 +70,7 @@ async function renderWars(wars: War[]) {
     ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
     turn: 2,
     wars,
+    relations,
   });
   await loadTestWorld();
   const fixture = TestBed.createComponent(RegionPanel);
@@ -402,6 +403,60 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
     expect(element.querySelector('.region')?.textContent).toBe('Brittany');
     expect(element.querySelector('.wars')).toBeNull();
+  });
+
+  it.each([
+    [-100, 'hostile (−100)', 'враждебные (−100)'],
+    [-50, 'hostile (−50)', 'враждебные (−50)'],
+    [-49, 'strained (−49)', 'натянутые (−49)'],
+    [-10, 'strained (−10)', 'натянутые (−10)'],
+    [-9, 'neutral (−9)', 'нейтральные (−9)'],
+    [9, 'neutral (+9)', 'нейтральные (+9)'],
+    [10, 'warm (+10)', 'тёплые (+10)'],
+    [49, 'warm (+49)', 'тёплые (+49)'],
+    [50, 'friendly (+50)', 'дружественные (+50)'],
+    [100, 'friendly (+100)', 'дружественные (+100)'],
+  ])(
+    "tells a foreign country's relations of %i with the player in a word and the number, in the chosen language",
+    async (value, english, russian) => {
+      const { element, fixture } = await renderWars([], [{ sides: ['DEU', 'FRA'], value }]);
+      const relations = () => element.querySelector('.relations')?.textContent.trim();
+
+      expect(relations()).toBe(`Relations: ${english}`);
+
+      TestBed.inject(Preferences).setLanguage('ru');
+      TestBed.inject(TranslocoService).setActiveLang('ru');
+      await fixture.whenStable();
+      expect(relations()).toBe(`Отношения: ${russian}`);
+    },
+  );
+
+  it('tells neutral relations of 0 for a country nothing has moved them with', async () => {
+    const { element } = await renderWars([], [{ sides: ['AUT', 'DEU'], value: -45 }]);
+
+    expect(element.querySelector('.relations')?.textContent.trim()).toBe('Relations: neutral (0)');
+  });
+
+  it('tells the relations of a country at war with the player, under the turns to peace', async () => {
+    const { element } = await renderWars(
+      [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+      [{ sides: ['DEU', 'FRA'], value: -45 }],
+    );
+
+    expect(element.querySelector('.war')?.textContent.trim()).toBe(en.panel.atWar);
+    expect(element.querySelector('.peace + .relations')?.textContent.trim()).toBe(
+      'Relations: strained (−45)',
+    );
+  });
+
+  it("tells no relations for a region of the player's", async () => {
+    const { element, fixture } = await renderWars([], [{ sides: ['DEU', 'FRA'], value: -45 }]);
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+
+    expect(element.querySelector('.region')?.textContent).toBe('Brittany');
+    expect(element.querySelector('.relations')).toBeNull();
   });
 
   it('offers peace in place of the turns to peace once the country agrees', async () => {
