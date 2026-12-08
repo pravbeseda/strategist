@@ -9,6 +9,7 @@ import {
   hitTest,
   interiorPoint,
   landNeighbours,
+  nearestWithin,
   roomAround,
   viewCentredOn,
 } from '../src/geometry.ts';
@@ -240,5 +241,19 @@ describe('viewCentredOn', () => {
       centre: { x: 22.5, y: 5 },
       scale: 2,
     });
+  });
+});
+
+describe('nearestWithin', () => {
+  const box = { minX: 0, minY: 0, maxX: 10, maxY: 5 };
+
+  it('keeps a point the box holds, its edges included', () => {
+    expect(nearestWithin(box, { x: 3, y: 4 })).toEqual({ x: 3, y: 4 });
+    expect(nearestWithin(box, { x: 10, y: 0 })).toEqual({ x: 10, y: 0 });
+  });
+
+  it('brings a point outside the box to its nearest edge or corner', () => {
+    expect(nearestWithin(box, { x: -2, y: 4 })).toEqual({ x: 0, y: 4 });
+    expect(nearestWithin(box, { x: 12, y: 9 })).toEqual({ x: 10, y: 5 });
   });
 });

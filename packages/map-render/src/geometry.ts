@@ -232,6 +232,14 @@ export function viewCentredOn(box: Box, view: View, margin: number): View {
   };
 }
 
+/** The point of the box nearest to the given one: that point itself where the box holds it. */
+export function nearestWithin(box: Box, { x, y }: Point): Point {
+  return {
+    x: Math.min(Math.max(x, box.minX), box.maxX),
+    y: Math.min(Math.max(y, box.minY), box.maxY),
+  };
+}
+
 /** How wide and how tall a label centred on a point inside the region can be along its axes. */
 export function roomAround(shape: RegionShape, { x, y }: Point): Size {
   const rings = shape.polygons.flat();

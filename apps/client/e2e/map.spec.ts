@@ -76,6 +76,35 @@ test('shows the armies of regions with room once the map is zoomed in', async ({
   expect(await visibleMarkers(page)).not.toContain('faroe-islands');
 });
 
+test('drags the edge of the map to the middle of the screen, clear of the controls', async ({
+  page,
+}) => {
+  const screen = page.viewportSize();
+  if (!screen) throw new Error('The page has no viewport');
+  const middle = { x: screen.width / 2, y: screen.height / 2 };
+  const icelandBelowMiddle = async () => {
+    const point = await page.evaluate(() => window.strategistMap?.regionScreenPoint('iceland'));
+    if (!point) throw new Error('Iceland has no point on the map');
+    return point.y - middle.y;
+  };
+  // Iceland lies just under the map's top edge, which the starting view has at the screen's top.
+  expect(await icelandBelowMiddle()).toBeLessThan(0);
+
+  // Further down than the map goes, in strokes short enough to stay clear of the controls: a
+  // mouse that leaves the canvas ends its drag.
+  const stroke = screen.height * 0.15;
+  for (let count = 0; count < 6; count++) {
+    await page.mouse.move(middle.x, middle.y - stroke);
+    await page.mouse.down();
+    await page.mouse.move(middle.x, middle.y + stroke, { steps: 5 });
+    await page.mouse.up();
+  }
+
+  // The edge stops at the middle, so Iceland ends below it and far from the screen's bottom.
+  await expect.poll(icelandBelowMiddle).toBeGreaterThan(0);
+  expect(await icelandBelowMiddle()).toBeLessThan(screen.height / 4);
+});
+
 test("highlights the player's country from the menu, wherever the map is", async ({
   page,
   isMobile,
