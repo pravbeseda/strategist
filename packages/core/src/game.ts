@@ -55,7 +55,7 @@ export interface GameState {
   readonly country: CountryId;
   /** Every war, the player's among them; every country at war acts. */
   readonly wars: readonly War[];
-  /** The relations of every pair that has some, in the order of the pairs; the rest are at 0. */
+  /** The relations of every pair that has some; the rest are at 0. */
   readonly relations: readonly Relation[];
   /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
