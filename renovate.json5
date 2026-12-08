@@ -6,13 +6,15 @@
   vulnerabilityAlerts: { minimumReleaseAge: '7 days' },
   packageRules: [
     {
-      // The native projects are committed as Capacitor generates them, so their versions follow
-      // Capacitor's template: `cap sync` would write over anything Renovate changed there.
+      // The native projects are committed as Capacitor generates them. `cap sync` writes the iOS
+      // package file anew before every build, and the Android toolchain is that of Capacitor's
+      // template, which `cap migrate` moves with a new major.
       matchFileNames: ['apps/mobile/android/**', 'apps/mobile/ios/**'],
       enabled: false,
     },
     {
-      // A new Capacitor regenerates those projects, which a person does with `cap sync` and commits.
+      // A new Capacitor regenerates the iOS package files, which a person does with `build:ios`, for
+      // Xcode to resolve the packages after `cap sync`, and commits.
       matchPackageNames: ['@capacitor/**'],
       groupName: 'capacitor',
       automerge: false,
