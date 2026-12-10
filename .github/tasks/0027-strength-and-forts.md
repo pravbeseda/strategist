@@ -38,6 +38,8 @@ Eight small countries — Kazakhstan, Estonia, Latvia, Lithuania, Georgia, Armen
 
 Between sets of seeds the world columns move by about ten declarations and a country, and a row of survival by two or three games (104, 102 and 102 today under three sets).
 
+As built, with the AI judging a neighbour by what it knows and passing over a region with no soldiers, the idle Iceland's world under the same seeds ends with 138 declarations, 16.3 countries left and the largest country at 19 % of the regions, and under another set of seeds with 134, 15.1 and 20 %: today's pace, rather than the 17.4 countries of the simulation.
+
 ## Open questions
 
 ### Q1: Multiply the factors of strength, or add them
