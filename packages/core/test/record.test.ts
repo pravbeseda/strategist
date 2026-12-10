@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cancelOrder,
   endTurn,
+  fortify,
   fromRecord,
   giveOrder,
   makePeace,
@@ -33,7 +34,7 @@ const moves: readonly ((state: GameState) => GameState)[] = [
   (state) => {
     const peaceful = makePeace(cancelOrder(state, 'lorraine', 'alsace'), 'DEU');
     const ordered = giveOrder(peaceful, rhine, { from: 'alsace', to: 'lorraine', size: 2_000 });
-    return setEspionage(setRecruitment(ordered, 'alsace', 500), 50_000);
+    return setEspionage(fortify(setRecruitment(ordered, 'alsace', 500), 'lorraine'), 50_000);
   },
   (state) => giveOrder(state, rhine, { from: 'alsace', to: 'basel', size: 8_000 }),
   (state) => setEspionage(state, 0),
@@ -64,7 +65,7 @@ describe('the game record', () => {
     });
   });
 
-  it('adds the wars, the orders, the recruits and the sum for the spies as the player ends each turn, and the seed it ends with', () => {
+  it('adds the wars, the orders, the recruits, the forts ordered and the sum for the spies as the player ends each turn, and the seed it ends with', () => {
     const { part, turns } = play();
 
     expect(part.turns[0]).toEqual({
@@ -72,6 +73,7 @@ describe('the game record', () => {
       wars: [],
       orders: [{ from: 'alsace', to: 'lorraine', size: 2_000 }],
       recruits: { alsace: 500 },
+      fortifying: ['lorraine'],
       espionage: 50_000,
     });
     expect(part.turns.map(({ espionage }) => espionage)).toEqual([50_000, 50_000, 0]);
@@ -236,6 +238,8 @@ describe('fromRecord', () => {
     ).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ recruits: { rome: 500 } }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ recruits: { alsace: 0.5 } }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ fortifying: undefined }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ fortifying: ['rome'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ espionage: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ espionage: -1 }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ espionage: 0.5 }))).toBeUndefined();

@@ -240,6 +240,24 @@ describe('CountryBar', () => {
     expect(lines()[4]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
   });
 
+  it('shows the treasury less the forts ordered, and their levels in the treasury card', async () => {
+    const { fixture, stat, click, card, lines } = await render();
+    const game = TestBed.inject(GameStore);
+    game.fortify('brittany');
+    game.fortify('normandy');
+    await fixture.whenStable();
+
+    expect(stat('treasury')?.getAttribute('aria-label')).toBe('Treasury: 4,432,000');
+    await click(stat('treasury'));
+    expect(card()?.querySelector('.total')?.textContent.trim()).toBe('4,432,000');
+    expect(lines().at(-1)).toEqual(['Forts Levels: 2', '-2,000,000']);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(lines().at(-1)?.[0]).toBe('Укрепления Уровней: 2');
+  });
+
   it('sets the coins for the spies on each border with a slider, the numbers following it as it moves', async () => {
     const { stat, click, slider, slide, lines } = await render();
     const game = TestBed.inject(GameStore);

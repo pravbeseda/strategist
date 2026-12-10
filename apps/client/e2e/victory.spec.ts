@@ -22,7 +22,7 @@ test('reports the last country destroyed, then the victory, shares its record an
   await openGame(page, lastStand);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 30');
 
-  // Half of Bohemia's garrison outnumbers Upper Austria's twice over, as at the start.
+  // Half of Bohemia's garrison outnumbers Upper Austria's at its strength, as at the start.
   await pick(page, 'bohemia', isMobile);
   await expect(panel.locator('.region')).toHaveText('Bohemia');
   await panel.getByRole('button', { name: 'Move' }).click();

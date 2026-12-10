@@ -36,7 +36,8 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 
 /**
  * A turn played again, for reading: the player's input, the battles in the order fought, each with
- * the garrison another country planned its attack against where it met another, the war rolls of
+ * the fort that stood and the garrison another country planned its attack against where it met
+ * another, the war rolls of
  * every pair, each with the chance it drew against and the relations of the pair as the turn began,
  * the declarations, the peace rolls of every war between two other countries, the wars they ended,
  * the countries destroyed, the deserters, the player's relations that moved, each country with its
@@ -68,11 +69,12 @@ export function describeTurn(
     'Recruits',
     Object.entries(played.recruits).map(([id, size]) => `${region(id)} ${count(size)}`),
   );
+  add('Fortifying', played.fortifying.map(region));
   const espionage = played.countries[played.country]?.espionage ?? 0;
   if (espionage > 0) lines.push(`Espionage: ${count(espionage)} a border`);
   if (turn.battles.length > 0) lines.push('Battles, in the order fought:');
   for (const battle of turn.battles) {
-    const { attacker, defender, attackers, defenders, captured } = battle;
+    const { attacker, defender, attackers, defenders, captured, fort } = battle;
     const left = battle.attackersLeft + battle.defendersLeft;
     // The garrison the AI planned its attack against, where the attack met another. Soldiers it
     // sent to a region of its own that fell before they came planned no attack.
@@ -81,7 +83,8 @@ export function describeTurn(
     const surprised = planned && expected !== defenders;
     lines.push(
       `- ${region(battle.region)}: ${attacker} ${count(attackers)} against ${defender} ` +
-        `${count(defenders)}${surprised ? ` (expected ${count(expected)})` : ''}, ` +
+        `${count(defenders)}${fort > 0 ? ` behind a fort of level ${String(fort)}` : ''}` +
+        `${surprised ? ` (expected ${count(expected)})` : ''}, ` +
         `${captured ? 'captured' : 'held'}; ${count(left)} left`,
     );
   }

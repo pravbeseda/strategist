@@ -1,4 +1,4 @@
-export { aiDeclarations, aiEspionage, aiOrders, aiPeace, aiRecruits } from './ai.ts';
+export { aiDeclarations, aiEspionage, aiFortify, aiOrders, aiPeace, aiRecruits } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 export {
   assumedGarrison,
@@ -12,18 +12,29 @@ export {
   AI_PEACE_CHANCE,
   availableSoldiers,
   budget,
+  cancelFortify,
   cancelOrder,
   countriesAtWar,
   countryTotals,
+  defenderStrength,
   enemies,
+  FORT_PRICE,
+  FORT_STRENGTH,
+  fortify,
+  fortifyingCost,
+  fortLevel,
+  fortPrice,
+  fortStrength,
   freeTreasury,
   giveOrder,
   isDefeated,
   isVictorious,
   knownGarrison,
   makePeace,
+  MAX_FORT_LEVEL,
   MOBILISATION_RATE,
   newGame,
+  nextFort,
   orderedOut,
   orderTargets,
   ordersAgainst,
@@ -36,9 +47,19 @@ export {
   TAX_PER_PERSON,
   turnsToPeace,
   WAR_CHANCE,
+  withForts,
   withRecruits,
 } from './game.ts';
-export type { Budget, CountryState, GameState, Order, Relation, Sighting, War } from './game.ts';
+export type {
+  Budget,
+  CountryState,
+  FortStep,
+  GameState,
+  Order,
+  Relation,
+  Sighting,
+  War,
+} from './game.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
 export type { Seed } from './random.ts';
 export { RANKED_STATS, ranking } from './ranking.ts';

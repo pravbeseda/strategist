@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   endTurn,
+  fortify,
   fromSave,
   giveOrder,
   loadWorld,
@@ -51,6 +52,8 @@ const save = {
   army: { brittany: 6_800, normandy: 13_200, bavaria: 52_400 },
   orders: [{ from: 'brittany', to: 'normandy', size: 6_800 }],
   recruits: {},
+  forts: { normandy: 2 },
+  fortifying: [],
   intel: {
     FRA: { bavaria: { turn: 2, soldiers: 27_500 } },
     DEU: { normandy: { turn: 1, soldiers: 9_000 } },
@@ -73,6 +76,11 @@ const recruiting = (treasury: number, recruits: unknown) => ({
   ...save,
   countries: { ...save.countries, FRA: { ...save.countries.FRA, treasury } },
   recruits,
+});
+/** The save with France holding `treasury` coins and ordering the forts of `fortifying` to rise. */
+const fortifying = (treasury: number, regions: unknown, recruits: unknown = {}) => ({
+  ...recruiting(treasury, recruits),
+  fortifying: regions,
 });
 /**
  * The save at its first turn: no war has started or moved relations, and no battle has given a
@@ -102,11 +110,16 @@ const unpaidFirstTurn = {
 
 describe('toSave and fromSave', () => {
   it('round-trip a game through JSON', () => {
-    const turns = endTurn(endTurn(newGame(world, 'FRA', 7), world).state, world).state;
-    const state = setRecruitment(
-      giveOrder(turns, world, { from: 'normandy', to: 'brittany', size: 200 }),
-      'brittany',
-      1_000,
+    // A fort in Normandy keeps half of Bavaria's garrison from outnumbering it.
+    const start = { ...newGame(world, 'FRA', 7), forts: { normandy: 1 } };
+    const turns = endTurn(endTurn(start, world).state, world).state;
+    const state = fortify(
+      setRecruitment(
+        giveOrder(turns, world, { from: 'normandy', to: 'brittany', size: 200 }),
+        'brittany',
+        1_000,
+      ),
+      'normandy',
     );
 
     const stored: unknown = JSON.parse(JSON.stringify(toSave(state)));
@@ -132,6 +145,19 @@ describe('toSave and fromSave', () => {
     const saved = recruiting(35_000_000, { brittany: 34_000, normandy: 1_000 });
 
     expect(fromSave(world, saved)?.recruits).toEqual(saved.recruits);
+  });
+
+  it('load the forts of every region, from the first level to the highest', () => {
+    const forts = { brittany: 1, normandy: 2, bavaria: 3 };
+
+    expect(fromSave(world, { ...save, forts })?.forts).toEqual(forts);
+  });
+
+  it('load the forts ordered that the treasury pays with the recruitment', () => {
+    // Normandy's third level costs 3,000,000 coins, Brittany's first 1,000,000, a recruit 1,000.
+    const saved = fortifying(4_001_000, ['normandy', 'brittany'], { brittany: 1 });
+
+    expect(fromSave(world, saved)?.fortifying).toEqual(['normandy', 'brittany']);
   });
 
   it("load every country's sightings of foreign regions from the turns before", () => {
@@ -255,6 +281,25 @@ describe('toSave and fromSave', () => {
     [
       'recruitment above what the treasury pays',
       recruiting(35_000_000, { brittany: 34_000, normandy: 1_001 }),
+    ],
+    ['no forts', { ...save, forts: undefined }],
+    ['forts that are not an object', { ...save, forts: ['normandy'] }],
+    ['a fort of a region not on the map', { ...save, forts: { atlantis: 1 } }],
+    ['a fort of level 0', { ...save, forts: { normandy: 0 } }],
+    ['a fort above the highest level', { ...save, forts: { normandy: 4 } }],
+    ['a fort of a fractional level', { ...save, forts: { normandy: 1.5 } }],
+    ['no forts ordered', { ...save, fortifying: undefined }],
+    ['forts ordered that are not a list', fortifying(1e9, { brittany: true })],
+    ['a fort ordered in a foreign region', fortifying(1e9, ['bavaria'])],
+    ['a fort ordered twice', fortifying(1e9, ['brittany', 'brittany'])],
+    [
+      'a fort ordered at the highest level',
+      { ...fortifying(1e9, ['normandy']), forts: { normandy: 3 } },
+    ],
+    ['forts ordered above what the treasury pays', fortifying(3_999_999, ['normandy', 'brittany'])],
+    [
+      'forts ordered that leave the recruitment unpaid',
+      fortifying(4_001_000, ['normandy', 'brittany'], { brittany: 2 }),
     ],
     ['no wars', { ...save, wars: undefined }],
     ['wars that are not a list', { ...save, wars: 'DEU' }],

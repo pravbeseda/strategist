@@ -1,8 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  defenderStrength,
   enemies,
+  fortLevel,
+  freeTreasury,
   knownGarrison,
+  nextFort,
   orderedOut,
   ordersAgainst,
   orderTargets,
@@ -11,6 +15,7 @@ import {
   relationsLevel,
   turnsToPeace,
 } from '@strategist/core';
+import type { GameState, RegionId } from '@strategist/core';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { CountryFlag } from './country-flag';
@@ -26,8 +31,11 @@ import { WorldStore } from './world';
  * The selected region and its country, in the player's language, with the turns to peace when at
  * war with the player, and at 0 the `Make peace` that asks to end the war; for a foreign country,
  * its relations with the player, in a word and the number, and its wars with other countries; for
- * any country, its reputation once it is not clean; for a region of the player's, its orders and
- * recruitment, the `Move` that gives another order and the `Recruit` that sets the recruitment.
+ * any country, its reputation once it is not clean; for any region in a game, its fort and the
+ * strength it gives a defender; for a region of the player's, its orders, recruitment and fort
+ * ordered, the next fort level with its price and strength, the `Move` that gives another order,
+ * the `Recruit` that sets the recruitment and the `Fortify` that orders the next level, disabled
+ * while the free treasury does not pay for it.
  */
 @Component({
   selector: 'app-region-panel',
@@ -64,6 +72,9 @@ import { WorldStore } from './world';
       @if (details.army; as army) {
         <p class="army">{{ army.key | transloco: army.params }}</p>
       }
+      @if (details.fort; as fort) {
+        <p class="fort">{{ fort.key | transloco: fort.params }}</p>
+      }
       @if (details.orderedOut; as soldiers) {
         <p class="ordered-out">{{ 'panel.orderedOut' | transloco: { soldiers } }}</p>
       }
@@ -97,12 +108,28 @@ import { WorldStore } from './world';
           </button>
         </p>
       }
+      @if (details.fortifying; as level) {
+        <p class="fortifying">
+          {{ 'panel.fortifying' | transloco: { level } }}
+          <button
+            type="button"
+            class="call-back"
+            [attr.aria-label]="'panel.cancelFortify' | transloco"
+            (click)="game.cancelFortify(details.id)"
+          >
+            ✕
+          </button>
+        </p>
+      }
+      @if (details.nextFort; as next) {
+        <p class="next-fort">{{ 'panel.nextFort' | transloco: next }}</p>
+      }
       @if (details.moving) {
         <p class="hint">{{ 'move.hint' | transloco }}</p>
         <button type="button" class="action" (click)="move.cancel()">
           {{ 'move.cancel' | transloco }}
         </button>
-      } @else if (details.canMove || details.canRecruit) {
+      } @else if (details.canMove || details.canRecruit || details.nextFort) {
         <div class="actions">
           @if (details.canMove) {
             <button type="button" class="action move" (click)="move.start(details.id)">
@@ -112,6 +139,16 @@ import { WorldStore } from './world';
           @if (details.canRecruit) {
             <button type="button" class="action" (click)="recruiting.start(details.id)">
               {{ 'panel.recruit' | transloco }}
+            </button>
+          }
+          @if (details.nextFort; as next) {
+            <button
+              type="button"
+              class="action fortify"
+              [disabled]="!next.affordable"
+              (click)="game.fortify(details.id)"
+            >
+              {{ 'panel.fortify' | transloco }}
             </button>
           }
         </div>
@@ -182,19 +219,27 @@ import { WorldStore } from './world';
     .army,
     .ordered-out,
     .order,
-    .recruiting {
+    .recruiting,
+    .fort,
+    .fortifying,
+    .next-fort {
       margin-top: 2px;
       font-variant-numeric: tabular-nums;
     }
+    .next-fort {
+      color: var(--muted);
+    }
     .order,
-    .recruiting {
+    .recruiting,
+    .fortifying {
       display: flex;
       align-items: center;
       gap: 6px;
     }
     .actions {
       display: flex;
-      gap: 8px;
+      flex-wrap: wrap;
+      column-gap: 8px;
     }
     button {
       border-radius: 8px;
@@ -220,6 +265,10 @@ import { WorldStore } from './world';
       border-color: transparent;
       background: var(--accent);
       color: var(--on-accent);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
     }
     button:focus-visible {
       outline: 2px solid var(--accent);
@@ -254,6 +303,7 @@ export class RegionPanel {
     const language = this.preferences.language();
     const grouped = (count: number | undefined) =>
       count === undefined ? undefined : new Intl.NumberFormat(language).format(Math.round(count));
+    const decimal = new Intl.NumberFormat(language);
     const state = this.game.state();
     const ordered = state ? orderedOut(state, id) : 0;
     const foreign = state !== undefined && country.id !== state.country;
@@ -295,8 +345,42 @@ export class RegionPanel {
       moving: this.move.from() === id,
       recruiting: grouped(state?.recruits[id]),
       canRecruit: state !== undefined && recruitable(state, id) > 0,
+      fort: state && fortLine(fortLevel(state, id), decimal.format(defenderStrength(state, id))),
+      fortifying: state?.fortifying.includes(id) ? fortLevel(state, id) + 1 : undefined,
+      nextFort: state && nextFortLine(state, id, grouped, decimal),
     };
   });
+}
+
+/** The panel's line for a fort: its level, if any, and the strength it gives a defender. */
+function fortLine(
+  level: number,
+  strength: string,
+): { key: string; params: Record<string, unknown> } {
+  return level > 0
+    ? { key: 'panel.fort', params: { level, strength } }
+    : { key: 'panel.noFort', params: { strength } };
+}
+
+/**
+ * The next fort level of the player's `region`, with its price and strength as the language writes
+ * them, and whether the free treasury pays for it; none where `nextFort` gives none.
+ */
+function nextFortLine(
+  state: GameState,
+  region: RegionId,
+  grouped: (count: number) => string | undefined,
+  decimal: Intl.NumberFormat,
+): { level: number; price: string | undefined; strength: string; affordable: boolean } | undefined {
+  const next = nextFort(state, region);
+  return (
+    next && {
+      level: next.level,
+      price: grouped(next.price),
+      strength: decimal.format(next.strength),
+      affordable: next.price <= freeTreasury(state),
+    }
+  );
 }
 
 /** The panel's line for relations: the key of their word, and the number with its sign. */

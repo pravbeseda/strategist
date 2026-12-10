@@ -1,5 +1,14 @@
 import { spiedRegions } from './espionage.ts';
-import { isOrderRoute, orderedOut, recruitable, REPUTATION_LIMIT, warBetween } from './game.ts';
+import {
+  freeTreasury,
+  isOrderRoute,
+  MAX_FORT_LEVEL,
+  nextFort,
+  orderedOut,
+  recruitable,
+  REPUTATION_LIMIT,
+  warBetween,
+} from './game.ts';
 import type { CountryState, GameState, Order, Relation, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
@@ -7,7 +16,7 @@ import type { Seed } from './random.ts';
 import { RELATIONS_LIMIT } from './relations.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -23,6 +32,8 @@ export interface SavedGame {
   readonly army: Readonly<Record<RegionId, number>>;
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
+  readonly forts: Readonly<Record<RegionId, number>>;
+  readonly fortifying: readonly RegionId[];
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
 }
 
@@ -40,6 +51,8 @@ export function toSave(state: GameState): SavedGame {
     army: state.army,
     orders: state.orders,
     recruits: state.recruits,
+    forts: state.forts,
+    fortifying: state.fortifying,
     intel: state.intel,
   };
 }
@@ -48,8 +61,8 @@ export function toSave(state: GameState): SavedGame {
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
  * a set of countries or regions other than the world's, wars not of two different countries of the
  * world or calm since a turn no war could, relations not of two such countries, out of their
- * bounds or moved before a turn has ended, orders or recruitment its ownership, people or treasury
- * forbid, spies paid or a reputation lost before a turn has ended, a reputation out of its bounds,
+ * bounds or moved before a turn has ended, forts of no level there is, orders, forts ordered or
+ * recruitment its ownership, forts, people or treasury forbid, spies paid or a reputation lost before a turn has ended, a reputation out of its bounds,
  * a country's sightings of its own regions, of a turn not yet played or of this turn where its
  * spies see nothing, or values no game can have or keep. Saves come from outside the code.
  */
@@ -80,9 +93,16 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   );
   if (!countries || !ownership || !population || !army) return undefined;
   const orders = readOrders(world, { country, ownership, army }, saved['orders']);
-  const recruits = readRecruits({ country, countries, ownership, population }, saved['recruits']);
+  const forts = readForts(world, saved['forts']);
+  if (!orders || !forts) return undefined;
+  const fortifying = readFortifying({ country, countries, ownership, forts }, saved['fortifying']);
+  if (!fortifying) return undefined;
+  const recruits = readRecruits(
+    { country, countries, ownership, population, forts, fortifying },
+    saved['recruits'],
+  );
   const intel = readIntel(world, { turn, countries, ownership, army }, saved['intel']);
-  if (!orders || !recruits || !intel) return undefined;
+  if (!recruits || !intel) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
   const soldiers = [...Object.values(army), ...Object.values(recruits)].reduce(
@@ -102,6 +122,8 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     army,
     orders,
     recruits,
+    forts,
+    fortifying,
     intel,
   };
 }
@@ -243,9 +265,39 @@ function readOrders(
   return fit ? orders : undefined;
 }
 
+/** A fort level from 1 to `MAX_FORT_LEVEL` for regions of the world. */
+function readForts(world: World, value: unknown): Record<RegionId, number> | undefined {
+  if (!isRecord(value)) return undefined;
+  const forts: Record<RegionId, number> = {};
+  for (const [region, level] of Object.entries(value)) {
+    const fits =
+      world.regions.has(region) && isCount(level) && level >= 1 && level <= MAX_FORT_LEVEL;
+    if (!fits) return undefined;
+    forts[region] = level;
+  }
+  return forts;
+}
+
+/** Forts ordered in regions of the player's, each once, that `nextFort` and the treasury allow. */
+function readFortifying(
+  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'forts'>,
+  value: unknown,
+): RegionId[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const fortifying: RegionId[] = [];
+  for (const region of value as readonly unknown[]) {
+    if (typeof region !== 'string' || !nextFort({ ...state, fortifying }, region)) return undefined;
+    fortifying.push(region);
+  }
+  return freeTreasury({ ...state, recruits: {}, fortifying }) >= 0 ? fortifying : undefined;
+}
+
 /** Recruitment in regions of the player's, each of whole soldiers that `recruitable` allows. */
 function readRecruits(
-  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'population'>,
+  state: Pick<
+    GameState,
+    'country' | 'countries' | 'ownership' | 'population' | 'forts' | 'fortifying'
+  >,
   value: unknown,
 ): Record<RegionId, number> | undefined {
   if (!isRecord(value)) return undefined;

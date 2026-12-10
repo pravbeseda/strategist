@@ -13,13 +13,14 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { knownGarrison } from '@strategist/core';
+import { fortLevel, knownGarrison } from '@strategist/core';
 import { createMapView, DARK_THEME, landNeighbours, LIGHT_THEME } from '@strategist/map-render';
-import type { MapView, Point, Relation } from '@strategist/map-render';
+import type { MapMarker, MapView, Point, Relation } from '@strategist/map-render';
 
 import { CountryChoice } from './country-choice';
 import { countryColours } from './country-colours';
 import { GameStore } from './game';
+import { ICONS } from './icons';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
@@ -114,20 +115,31 @@ export class MapHost {
   /**
    * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, each
    * foreign one their spies see, and each other foreign one as last sighted, behind a tilde; none
-   * before a game. The panel shows the exact number.
+   * before a game. A region with a fort shows a tower and its level first, and keeps its plate
+   * empty or unseen. The panel shows the exact number.
    */
   private readonly markers = computed(() => {
     const state = this.game.state();
     const format = this.compact();
-    const markers = new Map<string, string>();
+    const markers = new Map<string, MapMarker>();
     if (!state) return markers;
     for (const region of Object.keys(state.ownership)) {
       const known = knownGarrison(state, region);
-      if (!known) continue;
-      if (known.turn !== undefined) markers.set(region, `~${format.format(known.soldiers)}`);
+      const fort = fortLevel(state, region);
+      let army: string | undefined;
+      if (known?.turn !== undefined) army = `~${format.format(known.soldiers)}`;
       // An empty foreign region keeps its plate, since no plate reads as unknown.
-      else if (known.soldiers > 0 || state.ownership[region] !== state.country) {
-        markers.set(region, format.format(known.soldiers));
+      else if (
+        known &&
+        (known.soldiers > 0 || fort > 0 || state.ownership[region] !== state.country)
+      ) {
+        army = format.format(known.soldiers);
+      }
+      if (fort > 0) {
+        const label = army === undefined ? String(fort) : `${String(fort)} · ${army}`;
+        markers.set(region, { label, icon: ICONS.fort.path });
+      } else if (army !== undefined) {
+        markers.set(region, { label: army });
       }
     }
     return markers;
