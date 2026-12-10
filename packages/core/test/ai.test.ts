@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AI_PEACE_CHANCE, AI_WAR_CHANCE, WAR_CHANCE } from '../src/game.ts';
+import { AI_PEACE_CHANCE, WAR_CHANCE } from '../src/game.ts';
 import {
   aiDeclarations,
   aiEspionage,
@@ -393,15 +393,15 @@ describe('aiDeclarations', () => {
     }
   });
 
-  it('declares war on another neighbour when its draw falls below AI_WAR_CHANCE', () => {
+  it('declares war on another neighbour when its draw falls below WAR_CHANCE, as on the player', () => {
     // Half of Baden's 30,000 outnumbers Basel's 5,000 twice over.
     const exposed = atPeace({ basel: 5_000 });
 
     for (const seed of seeds) {
       const drawn = draw(seed);
       expect(aiDeclarations({ ...exposed, seed }, rhine)).toEqual({
-        declarations: drawn.value < AI_WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : [],
-        rolls: [{ country: 'DEU', enemy: 'CHE', roll: drawn.value, chance: AI_WAR_CHANCE }],
+        declarations: drawn.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : [],
+        rolls: [{ country: 'DEU', enemy: 'CHE', roll: drawn.value, chance: WAR_CHANCE }],
         seed: drawn.seed,
       });
     }
@@ -417,7 +417,7 @@ describe('aiDeclarations', () => {
     expect(aiDeclarations(atWar, rhine)).toEqual({ declarations: [], rolls: [], seed: 7 });
   });
 
-  it('draws for each pair with a target in the order of the declaring country, then of the target', () => {
+  it('draws for each pair with a target against one chance, in the order of the declaring country, then of the target', () => {
     // Half of Basel's 24,000 and of Baden's 100,000 outnumber Alsace's 5,000 twice over, and half
     // of Baden's outnumbers Basel's twice over.
     const exposed = atPeace({ alsace: 5_000, baden: 100_000 });
@@ -429,12 +429,12 @@ describe('aiDeclarations', () => {
       expect(aiDeclarations({ ...exposed, seed }, rhine)).toEqual({
         declarations: [
           ...(swiss.value < WAR_CHANCE ? [{ country: 'CHE', enemy: 'FRA' }] : []),
-          ...(onSwitzerland.value < AI_WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : []),
+          ...(onSwitzerland.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : []),
           ...(onFrance.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'FRA' }] : []),
         ],
         rolls: [
           { country: 'CHE', enemy: 'FRA', roll: swiss.value, chance: WAR_CHANCE },
-          { country: 'DEU', enemy: 'CHE', roll: onSwitzerland.value, chance: AI_WAR_CHANCE },
+          { country: 'DEU', enemy: 'CHE', roll: onSwitzerland.value, chance: WAR_CHANCE },
           { country: 'DEU', enemy: 'FRA', roll: onFrance.value, chance: WAR_CHANCE },
         ],
         seed: onFrance.seed,
@@ -442,7 +442,7 @@ describe('aiDeclarations', () => {
     }
   });
 
-  it('gives each pair the chance of its own relations, from its own base', () => {
+  it('gives each pair the chance of its own relations', () => {
     // The same three pairs: Switzerland hostile to France and warm to Germany, which has no
     // relations with France.
     const exposed = related(
@@ -453,7 +453,7 @@ describe('aiDeclarations', () => {
 
     expect(aiDeclarations(exposed, rhine).rolls.map(({ chance }) => chance)).toEqual([
       declarationChance(WAR_CHANCE, -100),
-      declarationChance(AI_WAR_CHANCE, 25),
+      declarationChance(WAR_CHANCE, 25),
       WAR_CHANCE,
     ]);
   });
@@ -468,23 +468,23 @@ describe('aiDeclarations', () => {
       const swiss = draw(seed);
       const german = draw(swiss.seed);
       expect(aiDeclarations({ ...mutual, seed }, rhine)).toEqual(
-        swiss.value < AI_WAR_CHANCE
+        swiss.value < WAR_CHANCE
           ? {
               declarations: [{ country: 'CHE', enemy: 'DEU' }],
-              rolls: [{ country: 'CHE', enemy: 'DEU', roll: swiss.value, chance: AI_WAR_CHANCE }],
+              rolls: [{ country: 'CHE', enemy: 'DEU', roll: swiss.value, chance: WAR_CHANCE }],
               seed: swiss.seed,
             }
           : {
-              declarations: german.value < AI_WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : [],
+              declarations: german.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : [],
               rolls: [
-                { country: 'CHE', enemy: 'DEU', roll: swiss.value, chance: AI_WAR_CHANCE },
-                { country: 'DEU', enemy: 'CHE', roll: german.value, chance: AI_WAR_CHANCE },
+                { country: 'CHE', enemy: 'DEU', roll: swiss.value, chance: WAR_CHANCE },
+                { country: 'DEU', enemy: 'CHE', roll: german.value, chance: WAR_CHANCE },
               ],
               seed: german.seed,
             },
       );
     }
-    expect(seeds.some((seed) => draw(seed).value < AI_WAR_CHANCE)).toBe(true);
+    expect(seeds.some((seed) => draw(seed).value < WAR_CHANCE)).toBe(true);
   });
 });
 

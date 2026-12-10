@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AI_PEACE_CHANCE, AI_WAR_CHANCE, sidesOf, WAR_CHANCE } from '../src/game.ts';
+import { AI_PEACE_CHANCE, sidesOf, WAR_CHANCE } from '../src/game.ts';
 import {
   ANNUAL_GROWTH,
   budget,
@@ -1049,9 +1049,9 @@ describe('wars between countries in endTurn', () => {
     const outcomes = everySeed(onTheRhine({ basel: 5_000 }), 256);
     const declared = outcomes.find(({ declarations }) => declarations.length > 0);
 
-    it('lets a country declare war on a neighbour other than the player below AI_WAR_CHANCE, calm from the next turn', () => {
+    it('lets a country declare war on a neighbour other than the player below WAR_CHANCE, calm from the next turn', () => {
       expect(declared?.declarations).toEqual([{ country: 'DEU', enemy: 'CHE' }]);
-      expect(declared?.warRolls[0]?.roll).toBeLessThan(AI_WAR_CHANCE);
+      expect(declared?.warRolls[0]?.roll).toBeLessThan(WAR_CHANCE);
       expect(declared?.state.wars).toEqual<War[]>([{ sides: ['CHE', 'DEU'], calmSince: 2 }]);
       expect(outcomes.find(({ declarations }) => declarations.length === 0)?.state.wars).toEqual(
         [],
