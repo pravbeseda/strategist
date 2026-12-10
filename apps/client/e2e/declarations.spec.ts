@@ -7,7 +7,7 @@ import { openGame, pick, world } from './map-page.ts';
  * Czechoslovakia at the start, where half of Poland's Silesia outnumbers Czech Silesia twice over,
  * under a seed under which Poland alone declares war in the first turn.
  */
-const threatened = newGame(world, 'CSK', 24);
+const threatened = newGame(world, 'CSK', 85);
 
 /** Czechoslovakia at the start, under a seed under which Austria alone declares war, on Yugoslavia. */
 const watching = newGame(world, 'CSK', 0);
