@@ -1,4 +1,4 @@
-import { countriesAtWar, enemies, sidesOf, warBetween } from './game.ts';
+import { countriesAtWar, enemies, sidesOf, WAR_CHANCE, warBetween } from './game.ts';
 import type { GameState, Relation } from './game.ts';
 import type { CountryId } from './model.ts';
 
@@ -47,12 +47,12 @@ export function relationsLevel(value: number): RelationsLevel {
 
 /**
  * The chance a turn gives a country that finds a target on a neighbour to declare war on it, from
- * `base`, the chance at relations of 0: a straight line up to twice the base at the worst
- * relations, and another down to nothing from `FRIENDLY_RELATIONS`.
+ * `WAR_CHANCE` at relations of 0: a straight line up to twice that at the worst relations, and
+ * another down to nothing from `FRIENDLY_RELATIONS`.
  */
-export function declarationChance(base: number, relations: number): number {
+export function declarationChance(relations: number): number {
   const span = relations < 0 ? RELATIONS_LIMIT : FRIENDLY_RELATIONS;
-  return base * Math.max(0, 1 - relations / span);
+  return WAR_CHANCE * Math.max(0, 1 - relations / span);
 }
 
 /** What a turn did between two countries, as far as their relations follow it. */

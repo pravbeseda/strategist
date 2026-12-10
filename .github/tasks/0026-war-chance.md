@@ -14,20 +14,20 @@ This is the first of five balance steps for small countries, agreed after the si
 
 ## Design decisions
 
-- **One chance for every pair.** `WAR_CHANCE = 0.05` is the chance of a declaration on any neighbour, the player or another country, at relations of 0; relations still move it, to 10 % at the worst and nothing from friendly. `AI_WAR_CHANCE` goes. The owner's rule: the AI treats every neighbour by the same rules. The value holds for now, until the owner's games tune it. Plans 0011 and 0016 are superseded where they set 20 % against the player and a chance of its own between two other countries, and plan 0024 where the base of `declarationChance` differs by the target; they stay as written.
-- **From a simulation.** Eight small countries — Kazakhstan, Estonia, Latvia, Lithuania, Georgia, Armenia, Bulgaria, Albania — each played 16 seeds of 120 turns by a scripted player that makes peace as soon as it may and spends its whole treasury on recruits in its border regions; the world columns come from the same seeds with an idle Iceland. The script is not in the repository, so these figures cannot be reproduced from it.
+- **One chance for every pair.** `WAR_CHANCE = 0.05` is the chance of a declaration on any neighbour, the player or another country, at relations of 0; relations still move it, to 10 % at the worst and nothing from friendly. `AI_WAR_CHANCE` goes, and `declarationChance(relations)` loses its `base`, which only told the two apart. The owner's rule: the AI treats every neighbour by the same rules. The value holds for now, until the owner's games tune it. Plans 0011 and 0016 are superseded where they set 20 % against the player and a chance of its own between two other countries, and plan 0024 where the base of `declarationChance` differs by the target; they stay as written.
+- **From a simulation.** Eight small countries — Kazakhstan, Estonia, Latvia, Lithuania, Georgia, Armenia, Bulgaria, Albania — each played 16 seeds of 120 turns by a scripted player that makes peace as soon as it may and spends its whole treasury on recruits in its border regions; the world columns come from the same seeds with an idle Iceland, played to turn 120 even when Iceland falls. The script is not in the repository, so these figures cannot be reproduced from it.
 
   | Chance: player / others | Survived of 128 | Kazakhstan of 16 | Estonia of 16 | Georgia of 16 | Declarations on the player a game | Declarations in the world | Countries left of 51 | Largest country |
   | ----------------------- | --------------- | ---------------- | ------------- | ------------- | --------------------------------- | ------------------------- | -------------------- | --------------- |
-  | 20 % / 5 %              | 65              | 11               | 3             | 2             | 0.3 to 1.8                        | 103                       | 24.7                 | 17 %            |
-  | 10 % / 5 %              | 93              | 13               | 9             | 9             | 0.2 to 1.6                        | 114                       | 22.6                 | 17 %            |
-  | 5 % / 5 %               | 104             | 16               | 11            | 9             | 0 to 0.9                          | 124                       | 20.1                 | 17 %            |
-  | 7.5 % / 7.5 %           | 98              | 15               | 9             | 10            | 0.1 to 1.1                        | 141                       | 19.2                 | 18 %            |
-  | 10 % / 10 %             | 99              | 14               | 10            | 10            | 0.1 to 1.0                        | 175                       | 16.1                 | 19 %            |
+  | 20 % / 5 %              | 65              | 11               | 3             | 2             | 0.3 to 1.8                        | 145                       | 15.7                 | 19 %            |
+  | 10 % / 5 %              | 93              | 13               | 9             | 9             | 0.2 to 1.6                        | 144                       | 15.4                 | 20 %            |
+  | 5 % / 5 %               | 104             | 16               | 11            | 9             | 0 to 0.9                          | 145                       | 15.3                 | 20 %            |
+  | 7.5 % / 7.5 %           | 98              | 15               | 9             | 10            | 0.1 to 1.1                        | 168                       | 12.6                 | 20 %            |
+  | 10 % / 10 %             | 99              | 14               | 10            | 10            | 0.1 to 1.0                        | 196                       | 12.4                 | 21 %            |
 
-  The first three rows share the chance between two other countries, so their world columns differ by chance alone: about five countries and twenty declarations between runs. At 20 %, a player of Kazakhstan who recruits nothing loses it under every seed, by turn 7 at the median. Rejected: 10 % against the player alone (the AI would weigh the player apart from every other neighbour), 10 % for every pair (175 declarations in the world against 124 at 5 %, and 16 countries left), 7.5 % for every pair (fewer small countries survive than at 5 %, in a bloodier world), recruits at a quarter of the price for everyone (84 games: more wars, and the largest country grows from 17 % to 21 % of the regions), no declaration on the player for the first eight turns (81 games).
+  The first three rows share the chance between two other countries, and the world hardly notices the chance against an idle Iceland: their world columns are one row, within the spread between two sets of seeds, two declarations and a country. At 20 %, a player of Kazakhstan who recruits nothing loses it under every seed, by turn 7 at the median. Rejected: 10 % against the player alone (the AI would weigh the player apart from every other neighbour), 10 % for every pair (196 declarations in the world against 145 at 5 %, and 12 countries left against 15), 7.5 % for every pair (fewer small countries survive than at 5 %, in a world of 168 declarations and 13 countries left), recruits at a quarter of the price for everyone (84 games: more wars, and the largest country grows from 17 % to 21 % of the regions), no declaration on the player for the first eight turns (81 games).
 
-- **The smoke tests keep their seeds.** The test of a declaration plays Czechoslovakia under seed 85 instead of 24: under 5 % seed 24 no longer draws Poland's declaration in the first turn, and seed 85 draws it alone, as 24 did. The war between Austria and Yugoslavia under seed 0 is drawn against 5 % as before.
+- **A smoke test on another seed.** The test of a declaration plays Czechoslovakia under seed 85 instead of 24: under 5 % seed 24 no longer draws Poland's declaration in the first turn, and seed 85 draws it alone, as 24 did. The war between Austria and Yugoslavia under seed 0 is drawn against 5 % as before.
 
 ## Implementation steps
 
@@ -35,7 +35,7 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 
 ### Step 26.1 — One chance
 
-- Core: `WAR_CHANCE = 0.05` for every pair, `AI_WAR_CHANCE` gone.
+- Core: `WAR_CHANCE = 0.05` for every pair, `AI_WAR_CHANCE` gone, `declarationChance` by the relations alone.
 - Smoke: the seed of the declaration test.
 - Done when: `pnpm check` and `pnpm smoke` pass and CI is green on every platform.
 

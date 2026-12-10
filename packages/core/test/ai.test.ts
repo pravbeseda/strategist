@@ -364,7 +364,7 @@ describe('aiDeclarations', () => {
 
   it('draws against the chance the relations of the pair give, twice WAR_CHANCE at the worst', () => {
     const hostile = related(open, [['DEU', 'FRA'], -100]);
-    const chance = declarationChance(WAR_CHANCE, -100);
+    const chance = declarationChance(-100);
 
     for (const seed of seeds) {
       const drawn = draw(seed);
@@ -452,8 +452,8 @@ describe('aiDeclarations', () => {
     );
 
     expect(aiDeclarations(exposed, rhine).rolls.map(({ chance }) => chance)).toEqual([
-      declarationChance(WAR_CHANCE, -100),
-      declarationChance(WAR_CHANCE, 25),
+      declarationChance(-100),
+      declarationChance(25),
       WAR_CHANCE,
     ]);
   });
