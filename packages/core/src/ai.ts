@@ -11,8 +11,11 @@ import {
   AI_PEACE_CHANCE,
   budget,
   calmTurnsLeft,
-  DEFENCE_FACTOR,
+  defenderStrength,
   enemies,
+  fortLevel,
+  fortPrice,
+  MAX_FORT_LEVEL,
   RECRUIT_PRICE,
   recruitLimit,
   warBetween,
@@ -27,7 +30,7 @@ import { declarationChance, relationsBetween } from './relations.ts';
  * The orders of `country` against every country at war with it, planned from its own garrisons as
  * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
  * Each of its regions next to an enemy sends half its garrison, rounded up, at the weakest
- * neighbouring region of any enemy that half outnumbers `DEFENCE_FACTOR` times over, the first of
+ * neighbouring region of any enemy that half outnumbers `defenderStrength` times over, the first of
  * its neighbours among equals, and otherwise stays. Then each of its regions away from the enemy
  * sends half its garrison one step towards the nearest region next to one, counted over the
  * country's own regions, the first on the map among equally near ones; a region with no way there
@@ -78,9 +81,9 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
 }
 
 /**
- * The recruitment of `country`, planned from the state as the turn began: its whole treasury spent
- * on its regions next to a country at war with it, in proportion to their people, each rounded down
- * and held to its limit, the coins left over kept.
+ * The recruitment of `country`, planned from `state`, which `endTurn` gives once the forts of the
+ * turn are paid for: its whole treasury spent on its regions next to a country at war with it, in
+ * proportion to their people, each rounded down and held to its limit, the coins left over kept.
  */
 export function aiRecruits(
   state: GameState,
@@ -97,6 +100,40 @@ export function aiRecruits(
     if (size > 0) recruits[region] = size;
   }
   return recruits;
+}
+
+/**
+ * The region whose fort `country` raises a level this turn, planned from the state as the turn
+ * began: of its regions below `MAX_FORT_LEVEL` whose next level its treasury pays for, the one
+ * whose defence, its garrison `defenderStrength` times over, half the garrison of a foreign
+ * neighbour outnumbers most, as far as it knows, the first on the map among equals; none when no
+ * such region is outnumbered.
+ */
+export function aiFortify(
+  state: GameState,
+  world: World,
+  country: CountryId,
+): RegionId | undefined {
+  const treasury = state.countries[country]?.treasury ?? 0;
+  let weakest: RegionId | undefined;
+  // How many times over the neighbour outnumbers the weakest region's defence: above 1 to count.
+  let odds = 1;
+  for (const region of regionsOf(state, world, country)) {
+    const level = fortLevel(state, region);
+    if (level >= MAX_FORT_LEVEL || fortPrice(level + 1) > treasury) continue;
+    const defence = (state.army[region] ?? 0) * defenderStrength(state, region);
+    for (const neighbour of neighboursOf(world, region)) {
+      const holder = state.ownership[neighbour];
+      if (holder === undefined || holder === country) continue;
+      const attack = Math.ceil(assumedGarrison(state, country, neighbour) / 2);
+      const outnumbered = defence > 0 ? attack / defence : attack > 0 ? Infinity : 0;
+      if (outnumbered > odds) {
+        weakest = region;
+        odds = outnumbered;
+      }
+    }
+  }
+  return weakest;
 }
 
 /**
@@ -144,7 +181,7 @@ export interface WarRoll extends Declaration {
  * The declarations of war the AI makes as `state` stands, the rolls that decided, and the seed after
  * the rolls. Each country other than the player's draws a number from the seed for each neighbour at
  * peace with it on which its attacks find a target, a region that half the garrison of one of its
- * own outnumbers `DEFENCE_FACTOR` times over as far as it knows, and declares war when the number
+ * own outnumbers `defenderStrength` times over as far as it knows, and declares war when the number
  * falls below the chance `declarationChance` gives their relations, the same against the player
  * as against any other country; a friendly country draws and never declares.
  * Pairs draw in the order of the declaring country's id, then the target's, and a war declared
@@ -207,7 +244,7 @@ export function aiPeace(state: GameState): {
 
 /**
  * The countries on which the attacks of `country` find a target: a neighbouring region of theirs
- * that half the garrison of one of its own outnumbers `DEFENCE_FACTOR` times over as far as it
+ * that half the garrison of one of its own outnumbers `defenderStrength` times over as far as it
  * knows, in the order of their ids.
  */
 function targets(state: GameState, world: World, country: CountryId): CountryId[] {
@@ -272,9 +309,9 @@ function half(state: GameState, region: RegionId): number {
 }
 
 /**
- * Whether half the garrison of `from`, a region of `country`, outnumbers `DEFENCE_FACTOR` times
+ * Whether half the garrison of `from`, a region of `country`, outnumbers `defenderStrength` times
  * over the garrison the country takes `to` to hold.
  */
 function outnumbers(state: GameState, country: CountryId, from: RegionId, to: RegionId): boolean {
-  return half(state, from) > assumedGarrison(state, country, to) * DEFENCE_FACTOR;
+  return half(state, from) > assumedGarrison(state, country, to) * defenderStrength(state, to);
 }

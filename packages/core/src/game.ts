@@ -76,6 +76,10 @@ export interface GameState {
   readonly orders: readonly Order[];
   /** The soldiers each region of the player's recruits at the end of the turn; recruiting ones only. */
   readonly recruits: Readonly<Record<RegionId, number>>;
+  /** The fort level of each region that has a fort, from 1 to `MAX_FORT_LEVEL`. */
+  readonly forts: Readonly<Record<RegionId, number>>;
+  /** The player's regions whose fort rises a level at the end of the turn, in the order ordered. */
+  readonly fortifying: readonly RegionId[];
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
 }
@@ -110,6 +114,8 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     ...regions,
     orders: [],
     recruits: {},
+    forts: {},
+    fortifying: [],
     intel: {},
   };
 }
@@ -251,10 +257,19 @@ export const RECRUIT_PRICE = 1_000;
 /** The share of a region's people it recruits at most in a turn. */
 export const MOBILISATION_RATE = 0.01;
 
-/** The player's treasury less the recruitment ordered: what is left to spend this turn. */
-export function freeTreasury(state: Pick<GameState, 'country' | 'countries' | 'recruits'>): number {
+/**
+ * The player's treasury less the recruitment and the forts ordered: what is left to spend this
+ * turn.
+ */
+export function freeTreasury(
+  state: Pick<GameState, 'country' | 'countries' | 'recruits' | 'forts' | 'fortifying'>,
+): number {
   const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
-  return (state.countries[state.country]?.treasury ?? 0) - recruits * RECRUIT_PRICE;
+  const forts = state.fortifying.reduce(
+    (sum, region) => sum + fortPrice(fortLevel(state, region) + 1),
+    0,
+  );
+  return (state.countries[state.country]?.treasury ?? 0) - recruits * RECRUIT_PRICE - forts;
 }
 
 /**
@@ -262,7 +277,10 @@ export function freeTreasury(state: Pick<GameState, 'country' | 'countries' | 'r
  * of the people as the turn began, as far as the free treasury pays; 0 for a region not theirs.
  */
 export function recruitable(
-  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'population' | 'recruits'>,
+  state: Pick<
+    GameState,
+    'country' | 'countries' | 'ownership' | 'population' | 'recruits' | 'forts' | 'fortifying'
+  >,
   region: RegionId,
 ): number {
   if (state.ownership[region] !== state.country) return 0;
@@ -316,8 +334,95 @@ export function withRecruits(
   return { ...state, population, army, countries };
 }
 
-/** The attackers a defender is worth: a region falls to more than this many times its garrison. */
-export const DEFENCE_FACTOR = 2;
+/**
+ * The attackers a defender is worth at each fort level of its region, from none to the highest: a
+ * region falls to more than this many times its garrison.
+ */
+export const FORT_STRENGTH: readonly number[] = [1.5, 2, 2.5, 3];
+
+/** The highest fort level. */
+export const MAX_FORT_LEVEL = FORT_STRENGTH.length - 1;
+
+/** Coins the first fort level costs; each level costs this many times its number. */
+export const FORT_PRICE = 1_000_000;
+
+/** Coins it costs to raise a fort to `level`. */
+export function fortPrice(level: number): number {
+  return level * FORT_PRICE;
+}
+
+/** The fort level of `region`: 0 without a fort. */
+export function fortLevel(state: Pick<GameState, 'forts'>, region: RegionId): number {
+  return state.forts[region] ?? 0;
+}
+
+/** The attackers a defender is worth behind a fort of `level`, 0 for none. */
+export function fortStrength(level: number): number {
+  const strength = FORT_STRENGTH[level];
+  if (strength === undefined) throw new RangeError(`No fort has level ${String(level)}`);
+  return strength;
+}
+
+/** The attackers a defender of `region` is worth, by the fort level of the region. */
+export function defenderStrength(state: Pick<GameState, 'forts'>, region: RegionId): number {
+  return fortStrength(fortLevel(state, region));
+}
+
+/** A fort level a region may rise to, its price and the strength it gives a defender. */
+export interface FortStep {
+  readonly level: number;
+  readonly price: number;
+  readonly strength: number;
+}
+
+/**
+ * The level the fort of the player's `region` may rise to this turn, one above its own; `undefined`
+ * for a region not theirs, at `MAX_FORT_LEVEL`, or already ordered to rise.
+ */
+export function nextFort(
+  state: Pick<GameState, 'country' | 'ownership' | 'forts' | 'fortifying'>,
+  region: RegionId,
+): FortStep | undefined {
+  if (state.ownership[region] !== state.country || state.fortifying.includes(region)) {
+    return undefined;
+  }
+  const level = fortLevel(state, region) + 1;
+  const strength = FORT_STRENGTH[level];
+  return strength === undefined ? undefined : { level, price: fortPrice(level), strength };
+}
+
+/**
+ * Orders the fort of the player's `region` to rise a level as the turn ends. Throws `RangeError`
+ * when `nextFort` gives no level, or the free treasury does not pay for it.
+ */
+export function fortify(state: GameState, region: RegionId): GameState {
+  const next = nextFort(state, region);
+  if (!next || next.price > freeTreasury(state)) {
+    throw new RangeError(`No fort level to raise in "${region}" for ${state.country}`);
+  }
+  return { ...state, fortifying: [...state.fortifying, region] };
+}
+
+/** Drops the order to raise the fort of `region`; a region without one leaves the state as it is. */
+export function cancelFortify(state: GameState, region: RegionId): GameState {
+  if (!state.fortifying.includes(region)) return state;
+  return { ...state, fortifying: state.fortifying.filter((other) => other !== region) };
+}
+
+/** The state once the fort of each of `regions` has risen a level, paid for by its owner. */
+export function withForts(state: GameState, regions: readonly RegionId[]): GameState {
+  const forts = { ...state.forts };
+  const countries = { ...state.countries };
+  for (const region of regions) {
+    const owner = state.ownership[region];
+    const payer = owner === undefined ? undefined : countries[owner];
+    if (owner === undefined || !payer) continue;
+    const level = (forts[region] ?? 0) + 1;
+    forts[region] = level;
+    countries[owner] = { ...payer, treasury: payer.treasury - fortPrice(level) };
+  }
+  return { ...state, forts, countries };
+}
 
 /**
  * The chance a turn gives a country at peace that finds a target on a neighbour, the player or any

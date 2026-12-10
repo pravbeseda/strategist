@@ -36,8 +36,10 @@ const TAP_TOLERANCE = 12;
 const MAX_ZOOM = 40;
 /** The least room `showRegions` leaves between the regions and the screen's edges, in CSS pixels. */
 const SHOW_MARGIN = 24;
-/** Marker plates, in CSS pixels. */
-const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4 };
+/** Marker plates, in CSS pixels: an icon is as tall as the font and set apart from the label. */
+const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4, iconGap: 2 };
+/** The grid an icon's path is drawn on. */
+const ICON_GRID = 512;
 /** The width of an order arrow's outline, in CSS pixels. */
 const ARROW_OUTLINE = 1.5;
 /** Below this many times the starting zoom the map is an overview and shows no markers. */
@@ -49,9 +51,16 @@ export interface MapViewInput {
   /** The pairs of countries whose common border is drawn in the colour of what stands between them. */
   readonly relations: readonly Relation[];
   readonly fills: ReadonlyMap<RegionId, string>;
-  /** A label on a plate over each region that has one, such as its army. */
-  readonly markers: ReadonlyMap<RegionId, string>;
+  /** A plate over each region that has one, such as its army. */
+  readonly markers: ReadonlyMap<RegionId, MapMarker>;
   readonly theme: MapTheme;
+}
+
+/** What a region's plate shows: a label, after an icon if it has one. */
+export interface MapMarker {
+  readonly label: string;
+  /** The `d` of a single SVG path on a 512 × 512 grid, drawn in the colour of the label. */
+  readonly icon?: string;
 }
 
 type Listener = (region: RegionId | undefined) => void;
@@ -68,7 +77,7 @@ export interface MapView {
   setFills(fills: ReadonlyMap<RegionId, string>): void;
   setOwnership(ownership: ReadonlyMap<RegionId, CountryId>): void;
   setRelations(relations: readonly Relation[]): void;
-  setMarkers(markers: ReadonlyMap<RegionId, string>): void;
+  setMarkers(markers: ReadonlyMap<RegionId, MapMarker>): void;
   setArrows(arrows: readonly MapArrow[]): void;
   setTheme(theme: MapTheme): void;
   setSelection(region: RegionId | undefined): void;
@@ -250,8 +259,15 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   let arrows: readonly MapArrow[] = [];
   // Plates are set in the font the map's element inherits, as the controls around the map are.
   const plateFont = getComputedStyle(container).fontFamily;
-  /** A label on a plate of the given colours, centred on its position, sized in CSS pixels. */
-  const makePlate = (label: string, colours: { fill: string; border: string; text: string }) => {
+  /**
+   * A label on a plate of the given colours, after an icon if one is given, centred on its position,
+   * sized in CSS pixels.
+   */
+  const makePlate = (
+    label: string,
+    colours: { fill: string; border: string; text: string },
+    icon?: string,
+  ) => {
     const text = new Text({
       text: label,
       anchor: 0.5,
@@ -262,8 +278,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         fill: colours.text,
       },
     });
+    const iconWidth = icon === undefined ? 0 : MARKER.fontSize + MARKER.iconGap;
+    const content = Math.ceil(text.width) + iconWidth;
     const size = {
-      width: Math.ceil(text.width) + 2 * MARKER.paddingX,
+      width: content + 2 * MARKER.paddingX,
       height: Math.ceil(text.height) + 2 * MARKER.paddingY,
     };
     const back = new Graphics()
@@ -272,6 +290,15 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       .stroke({ width: 1, color: colours.border });
     const plate = new Container();
     plate.addChild(back, text);
+    text.x = iconWidth / 2;
+    if (icon !== undefined) {
+      const drawing = new Graphics().svg(
+        `<svg viewBox="0 0 ${String(ICON_GRID)} ${String(ICON_GRID)}"><path d="${icon}" fill="${colours.text}"/></svg>`,
+      );
+      drawing.scale.set(MARKER.fontSize / ICON_GRID);
+      drawing.position.set(-content / 2, -MARKER.fontSize / 2);
+      plate.addChild(drawing);
+    }
     return { plate, size };
   };
   // Plates keep their on-screen size at every zoom. A marker shows only once its region is larger
@@ -292,14 +319,14 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const drawMarkers = () => {
     for (const plate of markerLayer.removeChildren()) plate.destroy({ children: true });
     markerPlates = [];
-    for (const [region, label] of markers) {
+    for (const [region, { label, icon }] of markers) {
       const anchor = anchors.get(region);
       if (!anchor) continue;
-      const { plate, size } = makePlate(label, {
-        fill: theme.marker,
-        border: theme.markerBorder,
-        text: theme.markerText,
-      });
+      const { plate, size } = makePlate(
+        label,
+        { fill: theme.marker, border: theme.markerBorder, text: theme.markerText },
+        icon,
+      );
       plate.position.set(anchor.point.x, anchor.point.y);
       markerLayer.addChild(plate);
       markerPlates.push({ region, plate, size, room: anchor.room });

@@ -60,6 +60,7 @@ describe('describeTurn', () => {
     wars: [{ sides: ['CHE', 'FRA'], calmSince: 3 }],
     orders: [{ from: 'alsace', to: 'basel', size: 8_000 }],
     recruits: { lorraine: 500 },
+    fortifying: ['lorraine'],
   };
   const turn: Turn = {
     state: {
@@ -88,6 +89,7 @@ describe('describeTurn', () => {
         attackersLeft: 0,
         defendersLeft: 18_000,
         captured: false,
+        fort: 2,
       },
     ],
     declarations: [{ country: 'DEU', enemy: 'FRA' }],
@@ -107,9 +109,10 @@ describe('describeTurn', () => {
       'Peace: DEU',
       'Orders: Alsace → Basel 8,000',
       'Recruits: Lorraine 500',
+      'Fortifying: Lorraine',
       'Espionage: 50,000 a border',
       'Battles, in the order fought:',
-      '- Basel: FRA 8,000 against CHE 24,000, held; 18,000 left',
+      '- Basel: FRA 8,000 against CHE 24,000 behind a fort of level 2, held; 18,000 left',
       'War rolls, declaring below the chance the relations give: CHE on DEU 0.500 of 0.050 at 0; DEU on FRA 0.130 of 0.200 at 0 declares',
       'Declarations: DEU on FRA',
       'Deserters: 1,200',
@@ -144,6 +147,7 @@ describe('describeTurn', () => {
           attackersLeft: 28_000,
           defendersLeft: 0,
           captured: true,
+          fort: 0,
         },
       ],
       declarations: [],
@@ -153,7 +157,13 @@ describe('describeTurn', () => {
       destroyed: ['CHE'],
       deserters: 0,
     };
-    const idle = { ...played, countries: before.countries, orders: [], recruits: {} };
+    const idle = {
+      ...played,
+      countries: before.countries,
+      orders: [],
+      recruits: {},
+      fortifying: [],
+    };
 
     expect(describeTurn(world, played, { played: idle, turn: quiet })).toEqual([
       '## Turn 10',
@@ -350,6 +360,7 @@ describe('describeTurn', () => {
         attackers: 4_000,
         attackersLeft: 0,
         captured: false,
+        fort: 0,
       };
       const turn = quiet({
         battles: [
@@ -387,6 +398,7 @@ describe('describeTurn', () => {
             attackersLeft: 0,
             defendersLeft: 11_000,
             captured: false,
+            fort: 0,
           },
         ],
       });

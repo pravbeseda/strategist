@@ -96,6 +96,23 @@ async function renderWars(
 const grouped = (language: string, people: number) =>
   new Intl.NumberFormat(language).format(people);
 
+/** The panel in a stored game of France at its start with `forts`, over `region`. */
+async function renderForts(forts: Readonly<Record<string, number>>, region: string) {
+  TestBed.configureTestingModule({
+    imports: [RegionPanel, TEST_TRANSLOCO],
+    providers: TEST_DEVICE,
+  });
+  TestBed.inject(MemoryGameStorage).saved = toSave({
+    ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+    forts,
+  });
+  await loadTestWorld();
+  const fixture = TestBed.createComponent(RegionPanel);
+  TestBed.inject(SelectionStore).pick(region);
+  await fixture.whenStable();
+  return { fixture, element: fixture.nativeElement as HTMLElement };
+}
+
 describe('RegionPanel', () => {
   it('asks to pick a region while nothing is selected', async () => {
     const fixture = await render();
@@ -360,6 +377,65 @@ describe('RegionPanel', () => {
 
     expect(game.state()?.recruits).toEqual({});
     expect(element.querySelector('.recruiting')).toBeNull();
+  });
+
+  it('shows the fort of any region and the strength it gives a defender, in either language', async () => {
+    const { fixture, element } = await renderForts({ normandy: 2 }, 'bavaria');
+    const fort = () => element.querySelector('.fort')?.textContent.trim();
+
+    expect(fort()).toBe('No fort · a defender is worth 1.5 attackers');
+
+    TestBed.inject(SelectionStore).pick('normandy');
+    await fixture.whenStable();
+    expect(fort()).toBe('Fort: level 2 · a defender is worth 2.5 attackers');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(fort()).toBe('Укрепление: 2-й уровень · сила защитника: 2,5');
+  });
+
+  it("offers the next fort level of a region of the player's, orders it, and cancels it with its ✕", async () => {
+    const { fixture, element } = await renderForts({}, 'brittany');
+    const game = TestBed.inject(GameStore);
+    const next = () => element.querySelector('.next-fort')?.textContent.trim();
+
+    expect(next()).toBe(`Level 1 for ${grouped('en', 1_000_000)}: a defender worth 2 attackers`);
+    expect(button(element, en.panel.fortify)?.disabled).toBe(false);
+
+    button(element, en.panel.fortify)?.click();
+    await fixture.whenStable();
+    expect(game.state()?.fortifying).toEqual(['brittany']);
+    expect(element.querySelector('.fortifying')?.textContent).toContain('Fortifying to level 1');
+    expect(next()).toBeUndefined();
+    expect(button(element, en.panel.fortify)).toBeUndefined();
+
+    button(element, en.panel.cancelFortify)?.click();
+    await fixture.whenStable();
+    expect(game.state()?.fortifying).toEqual([]);
+    expect(element.querySelector('.fortifying')).toBeNull();
+    expect(next()).toBeDefined();
+  });
+
+  it('disables Fortify while the free treasury does not pay for the next level', async () => {
+    const { fixture, element } = await renderForts({}, 'normandy');
+
+    // Brittany's recruitment takes the whole treasury.
+    TestBed.inject(GameStore).recruit('brittany', 6_432);
+    await fixture.whenStable();
+
+    expect(button(element, en.panel.fortify)?.disabled).toBe(true);
+  });
+
+  it('offers no fort beyond the third level, nor in a foreign region', async () => {
+    const { fixture, element } = await renderForts({ normandy: 3 }, 'normandy');
+
+    expect(element.querySelector('.next-fort')).toBeNull();
+    expect(button(element, en.panel.fortify)).toBeUndefined();
+
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+    expect(button(element, en.panel.fortify)).toBeUndefined();
   });
 
   it('marks a country at war with the player, with the turns to peace', async () => {

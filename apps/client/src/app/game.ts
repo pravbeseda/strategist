@@ -9,8 +9,10 @@ import {
   signal,
 } from '@angular/core';
 import {
+  cancelFortify,
   cancelOrder,
   endTurn,
+  fortify,
   fromRecord,
   fromSave,
   giveOrder,
@@ -170,6 +172,18 @@ export class GameStore {
   recruit(region: RegionId, size: number): void {
     const state = this.game();
     if (state) this.play(setRecruitment(state, region, size));
+  }
+
+  /** Orders the fort of the player's `region` to rise a level, as `nextFort` and the treasury allow. */
+  fortify(region: RegionId): void {
+    const state = this.game();
+    if (state) this.play(fortify(state, region));
+  }
+
+  /** Drops the order to raise the fort of `region`. */
+  cancelFortify(region: RegionId): void {
+    const state = this.game();
+    if (state) this.play(cancelFortify(state, region));
   }
 
   /** Sets aside `sum` whole coins each turn for the spies on each border. */

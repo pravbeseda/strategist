@@ -71,6 +71,8 @@ describe('GameStore', () => {
       army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400, tyrol: 30_000 },
       orders: [],
       recruits: { normandy: 12 },
+      forts: { normandy: 2, bavaria: 1 },
+      fortifying: [],
       intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },
     };
     const { game } = await start({ version: SAVE_VERSION, ...stored });
@@ -187,8 +189,9 @@ describe('GameStore', () => {
           attackers: 13_200,
           defenders: 52_400,
           attackersLeft: 0,
-          defendersLeft: 45_800,
+          defendersLeft: 43_600,
           captured: false,
+          fort: 0,
         },
       ],
       declarations: [],
@@ -238,7 +241,7 @@ describe('GameStore', () => {
 
   it('reports a declaration of war on a turn without battles', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    // Half of Bavaria's 52,400 outnumbers Normandy's 1,000 twice over, and seed 7 draws a war.
+    // Half of Bavaria's 52,400 outnumbers Normandy's 1,000 at their strength, and seed 7 draws a war.
     const { game } = await start(
       toSave({ ...fresh, seed: 7, army: { ...fresh.army, normandy: 1_000 } }),
     );
@@ -255,7 +258,7 @@ describe('GameStore', () => {
 
   it('reports a war between two other countries on a turn without anything else', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000 twice over, and seed 7 draws a war.
+    // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000 at their strength, and seed 7 draws a war.
     const { game } = await start(
       toSave({ ...fresh, seed: 7, army: { ...fresh.army, tyrol: 1_000 } }),
     );
@@ -272,7 +275,7 @@ describe('GameStore', () => {
 
   it('reports a country another destroys, but not the battle in which it fell', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000 twice over.
+    // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000 at their strength.
     const { game } = await start(
       toSave({
         ...fresh,

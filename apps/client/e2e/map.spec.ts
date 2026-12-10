@@ -242,7 +242,7 @@ test('queues half of a garrison for a neighbour, which it joins at the end of th
   expect(await army()).toBe(moravia + half);
 });
 
-test('captures a neighbour with more than twice its defenders, and keeps it after a reload', async ({
+test('captures a neighbour with more than 1.5 times its defenders, and keeps it after a reload', async ({
   page,
   isMobile,
 }) => {
@@ -269,7 +269,7 @@ test('captures a neighbour with more than twice its defenders, and keeps it afte
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
   await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
-  expect(await army()).toBe(half - 2 * defenders);
+  expect(await army()).toBe(half - Math.ceil(1.5 * defenders));
 
   await page.reload();
   await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
@@ -295,9 +295,11 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
   await nextTurn.click();
   await expect(report).toContainText('Attack on Saxony repelled');
-  await expect(report).toContainText('Ours: 13,251 · enemy: 15,104 · survived: 0');
+  // Germany raised a fort in Saxony as the turn ended, before the attack came.
+  await expect(report).toContainText('Ours: 13,251 · enemy: 15,104 · fort 1 · survived: 0');
   await expect(report.locator('.fight .ours')).toHaveText('13,251');
-  await expect(report.locator('.fight .foes')).toHaveText('15,104');
+  await expect(report.locator('.fight .foes')).toContainText('15,104');
+  await expect(report.locator('.fight .foes svg.fort')).toHaveCount(1);
   // The open menu lies over the report, its items within reach.
   const menu = page.locator('app-game-menu');
   await menu.getByRole('button', { name: 'Menu' }).click();
@@ -322,14 +324,13 @@ test('answers an attack with a war, and reports the battles of each turn', async
   );
   await treasury.click();
   await pick(page, 'saxony', isMobile);
-  // The 13,251 attackers took 6,625 of the 15,104 defenders with them.
+  // The 13,251 attackers took 6,625 of the 15,104 defenders behind the fort with them.
   await expect(panel.locator('.army')).toHaveText('Army: 8,479 (turn 1)');
+  await expect(panel.locator('.fort')).toHaveText(
+    'Fort: level 1 · a defender is worth 2 attackers',
+  );
 
-  // Half of Bavaria's 42,628 falls short of twice the 13,250 Bohemia has left, so the second turn
-  // is quiet; in the third, grown by recruits and soldiers from behind, Germany takes it.
-  await nextTurn.click();
-  await expect(panel.locator('.peace')).toHaveText('Turns to peace: 1');
-  await expect(report).toBeHidden();
+  // Half of Bavaria's 42,628 outnumbers 1.5 times the 13,250 Bohemia has left: Germany takes it.
   await nextTurn.click();
   await expect(report).toContainText('Bohemia lost to Germany');
 });

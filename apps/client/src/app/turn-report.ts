@@ -29,6 +29,10 @@ interface Fight {
   readonly won: boolean;
   /** Both sides and the player's survivors, as the language groups their digits. */
   readonly sides: Readonly<Record<'ours' | 'enemy' | 'survived', string>>;
+  /** The fort that stood and the side it stood with, if one did. */
+  readonly fort: { readonly level: number; readonly side: 'ours' | 'foes' } | undefined;
+  /** The sentence of both sides, which names the fort that stood. */
+  readonly sentence: Sentence;
 }
 
 /** The battles for a region in the order fought, and what they came to. */
@@ -132,7 +136,9 @@ interface Pair {
                     </span>
                   </span>
                   @for (fight of region.fights; track $index) {
-                    <span class="unseen">{{ 'report.sides' | transloco: fight.sides }}</span>
+                    <span class="unseen">{{
+                      fight.sentence.key | transloco: fight.sentence.params
+                    }}</span>
                     <span class="fight" aria-hidden="true">
                       <app-country-flag [country]="view.player" />
                       <span class="bar">
@@ -140,13 +146,24 @@ interface Pair {
                           class="ours"
                           [class.beaten]="!fight.won"
                           [style.flex-grow]="fight.ours"
-                          >{{ fight.sides.ours }}</span
-                        >
+                          >{{ fight.sides.ours }}
+                          @if (fight.fort?.side === 'ours') {
+                            <svg class="fort" viewBox="0 0 512 512">
+                              <path [attr.d]="icons.fort.path" /></svg
+                            >{{ fight.fort?.level }}
+                          }
+                        </span>
                         <span
                           class="foes"
                           [class.beaten]="fight.won"
                           [style.flex-grow]="fight.foes"
-                          >{{ fight.sides.enemy }}</span
+                        >
+                          @if (fight.fort?.side === 'foes') {
+                            <svg class="fort" viewBox="0 0 512 512">
+                              <path [attr.d]="icons.fort.path" /></svg
+                            >{{ fight.fort?.level }}
+                          }
+                          {{ fight.sides.enemy }}</span
                         >
                       </span>
                       <app-country-flag [country]="fight.enemy" />
@@ -337,6 +354,7 @@ interface Pair {
     /* Grows by its soldiers from nothing, and never below its number. */
     .bar span {
       flex: 0 0 0;
+      gap: 3px;
       padding: 0 8px;
     }
     .ours {
@@ -347,6 +365,10 @@ interface Pair {
       justify-content: flex-end;
       background: var(--war);
       color: var(--on-war);
+    }
+    .bar .fort {
+      width: 14px;
+      height: 14px;
     }
     .ours.beaten {
       background: color-mix(in srgb, var(--good) 22%, transparent);
@@ -421,16 +443,23 @@ export class TurnReport {
       const [ours, foes, left] = attacked
         ? [battle.attackers, battle.defenders, battle.attackersLeft]
         : [battle.defenders, battle.attackers, battle.defendersLeft];
+      const sides = {
+        ours: grouped.format(ours),
+        enemy: grouped.format(foes),
+        survived: grouped.format(left),
+      };
       return {
         enemy: attacked ? battle.defender : battle.attacker,
         ours,
         foes,
         won: attacked === battle.captured,
-        sides: {
-          ours: grouped.format(ours),
-          enemy: grouped.format(foes),
-          survived: grouped.format(left),
-        },
+        sides,
+        fort:
+          battle.fort > 0 ? { level: battle.fort, side: attacked ? 'foes' : 'ours' } : undefined,
+        sentence:
+          battle.fort > 0
+            ? { key: 'report.sidesFort', params: { ...sides, fort: String(battle.fort) } }
+            : { key: 'report.sides', params: sides },
       };
     };
     // In the order the first battle for each region was fought.

@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { loadWorld, newGame, toSave } from '@strategist/core';
-import type { MapArrow, MapView, MapViewInput, Relation } from '@strategist/map-render';
+import type { MapArrow, MapMarker, MapView, MapViewInput, Relation } from '@strategist/map-render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CountryChoice } from './country-choice';
 import { GameStore } from './game';
+import { ICONS } from './icons';
 import { CREATE_MAP_VIEW, MapHost } from './map-host';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
@@ -72,7 +73,7 @@ const twins = loadWorld(
  * `saved` as the stored game of `played`.
  */
 async function render(saved?: unknown, played = world) {
-  const markers: ReadonlyMap<string, string>[] = [];
+  const markers: ReadonlyMap<string, MapMarker>[] = [];
   let fills: ReadonlyMap<string, string> = new Map();
   let ownership: ReadonlyMap<string, string> = new Map();
   let relations: readonly Relation[] = [];
@@ -94,7 +95,7 @@ async function render(saved?: unknown, played = world) {
       relations = next;
       relationsSet += 1;
     },
-    setMarkers: (next: ReadonlyMap<string, string>) => markers.push(next),
+    setMarkers: (next: ReadonlyMap<string, MapMarker>) => markers.push(next),
     setTheme: () => undefined,
     setSelection: (region: string | undefined) => {
       selection = region;
@@ -138,7 +139,12 @@ async function render(saved?: unknown, played = world) {
   await fixture.whenStable();
   return {
     fixture,
-    markers: () => markers.at(-1),
+    /** The labels of the plates, for the tests that read no icon. */
+    markers: () => {
+      const last = markers.at(-1);
+      return last && new Map([...last].map(([region, { label }]) => [region, label]));
+    },
+    plates: () => markers.at(-1),
     fills: () => fills,
     ownership: () => ownership,
     relations: () => relations,
@@ -225,6 +231,21 @@ describe('MapHost', () => {
     expect((await render(spied(6_300))).markers()?.get('bavaria')).toBe(compact('en', 6_300));
     TestBed.resetTestingModule();
     expect((await render(spied(0))).markers()?.get('bavaria')).toBe('0');
+  });
+
+  it('puts the tower and level of a fort before the garrison, on an empty or unseen region too', async () => {
+    const fortified = toSave({
+      ...newGame(world, 'FRA', 1),
+      forts: { brittany: 2, normandy: 1, bavaria: 3 },
+    });
+
+    expect((await render(fortified)).plates()).toEqual(
+      new Map<string, MapMarker>([
+        ['brittany', { label: `2 · ${compact('en', 13_600)}`, icon: ICONS.fort.path }],
+        ['normandy', { label: '1 · 0', icon: ICONS.fort.path }],
+        ['bavaria', { label: '3', icon: ICONS.fort.path }],
+      ]),
+    );
   });
 
   it('chooses a country with a tap while choosing, and focuses the map on it', async () => {

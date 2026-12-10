@@ -4,6 +4,7 @@ import { AI_PEACE_CHANCE, WAR_CHANCE } from '../src/game.ts';
 import {
   aiDeclarations,
   aiEspionage,
+  aiFortify,
   aiOrders,
   aiPeace,
   aiRecruits,
@@ -42,22 +43,33 @@ function warring(
 }
 
 describe('aiOrders', () => {
-  it('sends half of each border garrison at a region of the player it outnumbers twice over', () => {
+  it("sends half of each border garrison at a region of the player it outnumbers by the defenders' strength", () => {
     expect(aiOrders(atWar({ saarland: 14_000, baden: 50_000 }), rhine, 'DEU')).toEqual([
       { from: 'saarland', to: 'lorraine', size: 7_000 },
       { from: 'baden', to: 'alsace', size: 25_000 },
     ]);
   });
 
-  it('picks the weakest of the regions half the garrison outnumbers twice over', () => {
+  it("picks the weakest of the regions half the garrison outnumbers by the defenders' strength", () => {
     expect(aiOrders(atWar({ saarland: 20_000, alsace: 2_000, baden: 0 }), rhine, 'DEU')).toEqual([
       { from: 'saarland', to: 'alsace', size: 10_000 },
     ]);
   });
 
-  it('stays where half the garrison outnumbers no region of the player twice over', () => {
+  it("stays where half the garrison outnumbers no region of the player by the defenders' strength", () => {
+    // Half of Saarland's 9,000 equals Lorraine's 3,000 at a strength of 1.5.
     expect(aiOrders(atWar(), rhine, 'DEU')).toEqual([]);
-    expect(aiOrders(atWar({ saarland: 12_000 }), rhine, 'DEU')).toEqual([]);
+    expect(aiOrders(atWar({ saarland: 9_000 }), rhine, 'DEU')).toEqual([]);
+  });
+
+  it('counts the fort of the region it attacks', () => {
+    // Half of Saarland's 12,000 outnumbers Lorraine's 3,000 at 1.5, and not at the 2 of a fort.
+    const state = atWar({ saarland: 12_000 });
+
+    expect(aiOrders(state, rhine, 'DEU')).toEqual([
+      { from: 'saarland', to: 'lorraine', size: 6_000 },
+    ]);
+    expect(aiOrders({ ...state, forts: { lorraine: 1 } }, rhine, 'DEU')).toEqual([]);
   });
 
   it('rounds half up', () => {
@@ -104,15 +116,18 @@ describe('aiOrders in the fog', () => {
 
   it("takes a garrison it has never seen for 0.4 % of the region's people", () => {
     // Alsace's 1,900,000 people stand for 7,600 soldiers, whatever its 10,000 are.
-    expect(aiOrders(blind({}, { baden: 30_400 }), rhine, 'DEU')).toEqual([]);
-    expect(aiOrders(blind({}, { baden: 30_402 }), rhine, 'DEU')).toEqual([
-      { from: 'baden', to: 'alsace', size: 15_201 },
+    expect(aiOrders(blind({}, { baden: 22_800 }), rhine, 'DEU')).toEqual([]);
+    expect(aiOrders(blind({}, { baden: 22_802 }), rhine, 'DEU')).toEqual([
+      { from: 'baden', to: 'alsace', size: 11_401 },
     ]);
   });
 
   it('attacks by an old sighting where the garrison has since grown', () => {
     // Lorraine held 1,000 at turn 2 and holds 3,000 now: half of Saarland's 8,000 will fall there.
-    expect(aiOrders(blind({ lorraine: { turn: 2, soldiers: 1_000 } }), rhine, 'DEU')).toEqual([
+    // Half of Baden's 22,000 falls short of the 7,600 Alsace's people stand for.
+    const seen = { lorraine: { turn: 2, soldiers: 1_000 } };
+
+    expect(aiOrders(blind(seen, { baden: 22_000 }), rhine, 'DEU')).toEqual([
       { from: 'saarland', to: 'lorraine', size: 4_000 },
     ]);
   });
@@ -120,7 +135,7 @@ describe('aiOrders in the fog', () => {
   it('stays out of a region it saw reinforced, though the soldiers have since left', () => {
     const state = blind(
       { lorraine: { turn: 2, soldiers: 9_000 } },
-      { saarland: 14_000, lorraine: 0 },
+      { saarland: 14_000, lorraine: 0, baden: 22_000 },
     );
 
     expect(aiOrders(state, rhine, 'DEU')).toEqual([]);
@@ -165,7 +180,7 @@ describe('aiOrders behind the front', () => {
 
 describe('aiOrders against another country', () => {
   it('attacks the weakest region of an enemy other than the player and brings soldiers to that front', () => {
-    // Half of Baden's 50,000 outnumbers Basel's 12,000 twice over; Saarland is a step behind Baden.
+    // Half of Baden's 50,000 outnumbers Basel's 12,000 at their strength; Saarland is a step behind Baden.
     expect(
       aiOrders(warring([['CHE', 'DEU']], { baden: 50_000, basel: 12_000 }), rhine, 'DEU'),
     ).toEqual([
@@ -233,6 +248,49 @@ describe('aiRecruits', () => {
 
     expect(aiRecruits(swiss, rhine, 'CHE')).toEqual({ basel: 2_000 });
     expect(aiRecruits(cutOff, rhine, 'CHE')).toEqual({});
+  });
+});
+
+describe('aiFortify', () => {
+  /** France on the Rhine at peace, with `army` changed and known to every country. */
+  const seen = (army: Readonly<Record<RegionId, number>>): GameState => warring([], army);
+
+  it('raises no fort where no half of a foreign garrison outnumbers its defence', () => {
+    // Half of Alsace's 10,000 falls short of Saarland's 8,000 at 1.5, half of Basel's 24,000 of Baden's 30,000.
+    expect(aiFortify(seen({}), rhine, 'DEU')).toBeUndefined();
+  });
+
+  it('raises the fort of the region a neighbour outnumbers most', () => {
+    // Half of Alsace's 30,000 outnumbers Saarland's 12,000 of defence 1.25 times, Baden's 9,000 1.67 times.
+    expect(aiFortify(seen({ alsace: 30_000 }), rhine, 'DEU')).toBe('saarland');
+    expect(aiFortify(seen({ alsace: 30_000, baden: 6_000 }), rhine, 'DEU')).toBe('baden');
+  });
+
+  it('counts the fort a region has', () => {
+    const state = seen({ alsace: 30_000, baden: 6_000 });
+
+    // At a strength of 2.5, Baden's 6,000 stand for 15,000, which half of Alsace no longer outnumbers.
+    expect(aiFortify({ ...state, forts: { baden: 2 } }, rhine, 'DEU')).toBe('saarland');
+  });
+
+  it('passes over a region at the highest level, or one whose next level its treasury does not pay for', () => {
+    const state = seen({ alsace: 30_000, baden: 6_000 });
+    const poor = { ...state, countries: { ...state.countries, DEU: funds(2_999_999) } };
+
+    expect(aiFortify({ ...state, forts: { baden: 3 } }, rhine, 'DEU')).toBe('saarland');
+    expect(aiFortify({ ...poor, forts: { baden: 2 } }, rhine, 'DEU')).toBe('saarland');
+    expect(
+      aiFortify({ ...poor, countries: { ...poor.countries, DEU: funds(999_999) } }, rhine, 'DEU'),
+    ).toBeUndefined();
+  });
+
+  it('judges a neighbour by what it knows', () => {
+    // Unseen, Alsace's 30,000 stand for the 7,600 of its people, whose half outnumbers no defence.
+    const start = newGame(rhine, 'FRA', 7);
+
+    expect(
+      aiFortify({ ...start, army: { ...start.army, alsace: 30_000 } }, rhine, 'DEU'),
+    ).toBeUndefined();
   });
 });
 
@@ -344,7 +402,7 @@ describe('aiDeclarations', () => {
     state: GameState,
     ...relations: [sides: Relation['sides'], value: number][]
   ): GameState => ({ ...state, relations: relations.map(([sides, value]) => ({ sides, value })) });
-  /** Half of Saarland's 8,000 outnumbers Lorraine's 1,000 twice over. */
+  /** Half of Saarland's 8,000 outnumbers Lorraine's 1,000 at their strength. */
   const open = atPeace({ lorraine: 1_000 });
   const seeds = Array.from({ length: 256 }, (_, seed) => seed);
 
@@ -394,7 +452,7 @@ describe('aiDeclarations', () => {
   });
 
   it('declares war on another neighbour when its draw falls below WAR_CHANCE, as on the player', () => {
-    // Half of Baden's 30,000 outnumbers Basel's 5,000 twice over.
+    // Half of Baden's 30,000 outnumbers Basel's 5,000 at their strength.
     const exposed = atPeace({ basel: 5_000 });
 
     for (const seed of seeds) {
@@ -418,8 +476,8 @@ describe('aiDeclarations', () => {
   });
 
   it('draws for each pair with a target against one chance, in the order of the declaring country, then of the target', () => {
-    // Half of Basel's 24,000 and of Baden's 100,000 outnumber Alsace's 5,000 twice over, and half
-    // of Baden's outnumbers Basel's twice over.
+    // Half of Basel's 24,000 and of Baden's 100,000 outnumber Alsace's 5,000 at their strength, and
+    // half of Baden's outnumbers Basel's.
     const exposed = atPeace({ alsace: 5_000, baden: 100_000 });
 
     for (const seed of seeds) {
@@ -459,9 +517,9 @@ describe('aiDeclarations', () => {
   });
 
   it('draws nothing for a country against a neighbour that has just declared war on it', () => {
-    // Switzerland's Lorraine, half of whose 40,000 outnumbers Saarland's 8,000 twice over, faces
-    // Baden, half of whose 30,000 outnumbers Basel's 5,000 twice over.
-    const state = atPeace({ lorraine: 40_000, basel: 5_000 });
+    // Switzerland's Lorraine, half of whose 40,000 outnumbers Saarland's 8,000 and not Alsace's
+    // 14,000, faces Baden, half of whose 30,000 outnumbers Basel's 5,000.
+    const state = atPeace({ lorraine: 40_000, basel: 5_000, alsace: 14_000 });
     const mutual = { ...state, ownership: { ...state.ownership, lorraine: 'CHE' } };
 
     for (const seed of seeds) {
@@ -490,13 +548,20 @@ describe('aiDeclarations', () => {
 
 describe('aiDeclarations in the fog', () => {
   const start = newGame(rhine, 'FRA', 7);
-  /** Half of Saarland's 8,000 outnumbers Lorraine's 1,000 twice over, for whoever knows of it. */
-  const open: GameState = { ...start, army: { ...start.army, lorraine: 1_000 } };
+  /**
+   * Half of Saarland's 8,000 outnumbers Lorraine's 1,000 by the defenders' strength, for whoever
+   * knows of it; half of Baden's and of Basel's 22,000 falls short of the 7,600 Alsace's people
+   * stand for.
+   */
+  const open: GameState = {
+    ...start,
+    army: { ...start.army, lorraine: 1_000, baden: 22_000, basel: 22_000 },
+  };
   const pairs = (state: GameState) =>
     aiDeclarations(state, rhine).rolls.map(({ country, enemy }) => [country, enemy]);
 
   it('draws for a neighbour it takes for weak by its people, not for a breach it has not seen', () => {
-    // Unseen, Lorraine stands for 9,200 soldiers, and Basel's 24,000 for the 800 of its people.
+    // Unseen, Lorraine stands for 9,200 soldiers, and Basel's 22,000 for the 800 of its people.
     expect(pairs(open)).toEqual([['DEU', 'CHE']]);
   });
 

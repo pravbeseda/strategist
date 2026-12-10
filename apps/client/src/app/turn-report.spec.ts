@@ -28,6 +28,7 @@ const battle = (changes: Partial<Battle>): Battle => ({
   attackersLeft: 0,
   defendersLeft: 1,
   captured: false,
+  fort: 0,
   ...changes,
 });
 
@@ -388,6 +389,28 @@ describe('TurnReport', () => {
     expect(parts('.foes')).toEqual([
       { wide: '3000', beaten: false },
       { wide: '7600', beaten: true },
+    ]);
+  });
+
+  it('names the fort that stood in the sentence of a battle, and marks it on the side it defended', async () => {
+    const { element, texts, sentences } = await render({
+      battles: [
+        battle({ attackers: 4_000, defenders: 3_000, defendersLeft: 1_000, fort: 2 }),
+        defence({ attackers: 7_600, defenders: 9_000, defendersLeft: 6_467, fort: 1 }),
+      ],
+    });
+    const towers = (selector: string) => element.querySelectorAll(`${selector} svg.fort`).length;
+
+    expect(sentences()).toContain(
+      `Ours: ${grouped('en', 4_000)} · enemy: ${grouped('en', 3_000)} · fort 2 · survived: 0`,
+    );
+    expect(sentences()).toContain(
+      `Ours: ${grouped('en', 9_000)} · enemy: ${grouped('en', 7_600)} · fort 1 · survived: ${grouped('en', 6_467)}`,
+    );
+    expect([towers('.ours'), towers('.foes')]).toEqual([1, 1]);
+    expect(texts('.fight')).toEqual([
+      `${grouped('en', 4_000)} 2 ${grouped('en', 3_000)}`,
+      `${grouped('en', 9_000)} 1 ${grouped('en', 7_600)}`,
     ]);
   });
 
