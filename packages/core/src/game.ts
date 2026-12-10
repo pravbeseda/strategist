@@ -320,13 +320,10 @@ export function withRecruits(
 export const DEFENCE_FACTOR = 2;
 
 /**
- * The chance a turn gives a country at peace that finds a target to declare war on the player, at
- * relations of 0; `declarationChance` gives it at any other.
+ * The chance a turn gives a country at peace that finds a target on a neighbour, the player or any
+ * other, to declare war on it, at relations of 0; `declarationChance` gives it at any other.
  */
-export const WAR_CHANCE = 0.2;
-
-/** The same chance to declare war on a neighbour other than the player. */
-export const AI_WAR_CHANCE = 0.05;
+export const WAR_CHANCE = 0.05;
 
 /** The turns a war must stay calm before it may end in peace. */
 export const PEACE_CALM_TURNS = 2;

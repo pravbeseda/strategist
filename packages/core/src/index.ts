@@ -10,7 +10,6 @@ export {
 export type { EspionageBudget } from './espionage.ts';
 export {
   AI_PEACE_CHANCE,
-  AI_WAR_CHANCE,
   availableSoldiers,
   budget,
   cancelOrder,

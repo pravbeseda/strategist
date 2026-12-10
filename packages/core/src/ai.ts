@@ -9,14 +9,12 @@ import {
 } from './espionage.ts';
 import {
   AI_PEACE_CHANCE,
-  AI_WAR_CHANCE,
   budget,
   calmTurnsLeft,
   DEFENCE_FACTOR,
   enemies,
   RECRUIT_PRICE,
   recruitLimit,
-  WAR_CHANCE,
   warBetween,
 } from './game.ts';
 import type { GameState, Order, War } from './game.ts';
@@ -147,8 +145,8 @@ export interface WarRoll extends Declaration {
  * the rolls. Each country other than the player's draws a number from the seed for each neighbour at
  * peace with it on which its attacks find a target, a region that half the garrison of one of its
  * own outnumbers `DEFENCE_FACTOR` times over as far as it knows, and declares war when the number
- * falls below the chance `declarationChance` gives their relations, from `WAR_CHANCE` against the
- * player and `AI_WAR_CHANCE` against another country; a friendly country draws and never declares.
+ * falls below the chance `declarationChance` gives their relations, the same against the player
+ * as against any other country; a friendly country draws and never declares.
  * Pairs draw in the order of the declaring country's id, then the target's, and a war declared
  * counts at once.
  */
@@ -168,10 +166,7 @@ export function aiDeclarations(
       if (atWar(country, enemy)) continue;
       const drawn = draw(seed);
       seed = drawn.seed;
-      const chance = declarationChance(
-        enemy === state.country ? WAR_CHANCE : AI_WAR_CHANCE,
-        relationsBetween(state, country, enemy),
-      );
+      const chance = declarationChance(relationsBetween(state, country, enemy));
       rolls.push({ country, enemy, roll: drawn.value, chance });
       if (drawn.value < chance) declarations.push({ country, enemy });
     }
