@@ -77,6 +77,8 @@
     "income": "Income per turn",
     "recruitment": "Recruitment",
     "recruitBase": "Recruits: {{soldiers}} × {{price}}",
+    "forts": "Forts",
+    "fortsBase": "Levels: {{levels}}",
     "growth": "Growth per turn",
     "growthRate": "{{rate}} a year",
     "upkeep": "Upkeep per turn",

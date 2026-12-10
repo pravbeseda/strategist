@@ -266,6 +266,14 @@ describe('aiFortify', () => {
     expect(aiFortify(seen({ alsace: 30_000, baden: 6_000 }), rhine, 'DEU')).toBe('baden');
   });
 
+  it('passes over a region with no garrison, which falls to any attacker whatever its fort', () => {
+    // Half of Alsace's 30,000 outnumbers Saarland's none and Baden's 9,000 of defence.
+    expect(aiFortify(seen({ alsace: 30_000, saarland: 0 }), rhine, 'DEU')).toBeUndefined();
+    expect(aiFortify(seen({ alsace: 30_000, saarland: 0, baden: 6_000 }), rhine, 'DEU')).toBe(
+      'baden',
+    );
+  });
+
   it('counts the fort a region has', () => {
     const state = seen({ alsace: 30_000, baden: 6_000 });
 

@@ -148,9 +148,10 @@ interface Pair {
                           [style.flex-grow]="fight.ours"
                           >{{ fight.sides.ours }}
                           @if (fight.fort?.side === 'ours') {
-                            <svg class="fort" viewBox="0 0 512 512">
-                              <path [attr.d]="icons.fort.path" /></svg
-                            >{{ fight.fort?.level }}
+                            <span class="fort-mark"
+                              ><svg viewBox="0 0 512 512"><path [attr.d]="icons.fort.path" /></svg
+                              >{{ fight.fort?.level }}</span
+                            >
                           }
                         </span>
                         <span
@@ -159,9 +160,10 @@ interface Pair {
                           [style.flex-grow]="fight.foes"
                         >
                           @if (fight.fort?.side === 'foes') {
-                            <svg class="fort" viewBox="0 0 512 512">
-                              <path [attr.d]="icons.fort.path" /></svg
-                            >{{ fight.fort?.level }}
+                            <span class="fort-mark"
+                              ><svg viewBox="0 0 512 512"><path [attr.d]="icons.fort.path" /></svg
+                              >{{ fight.fort?.level }}</span
+                            >
                           }
                           {{ fight.sides.enemy }}</span
                         >
@@ -319,7 +321,7 @@ interface Pair {
     .left,
     .fight,
     .bar,
-    .bar span {
+    .bar > span {
       display: flex;
       align-items: center;
     }
@@ -352,9 +354,9 @@ interface Pair {
       white-space: nowrap;
     }
     /* Grows by its soldiers from nothing, and never below its number. */
-    .bar span {
+    .bar > span {
       flex: 0 0 0;
-      gap: 3px;
+      gap: 6px;
       padding: 0 8px;
     }
     .ours {
@@ -366,9 +368,19 @@ interface Pair {
       background: var(--war);
       color: var(--on-war);
     }
-    .bar .fort {
-      width: 14px;
-      height: 14px;
+    /* The fort's tower and level, smaller than the soldiers and set apart from them. */
+    .fort-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 1px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: rgb(0 0 0 / 18%);
+      font-size: 12px;
+    }
+    .fort-mark svg {
+      width: 12px;
+      height: 12px;
     }
     .ours.beaten {
       background: color-mix(in srgb, var(--good) 22%, transparent);

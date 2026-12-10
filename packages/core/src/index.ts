@@ -21,6 +21,7 @@ export {
   FORT_PRICE,
   FORT_STRENGTH,
   fortify,
+  fortifyingCost,
   fortLevel,
   fortPrice,
   fortStrength,

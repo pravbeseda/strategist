@@ -13,6 +13,7 @@ import {
   budget,
   countryTotals,
   espionageBudget,
+  fortifyingCost,
   freeTreasury,
   growthPerTurn,
   RECRUIT_PRICE,
@@ -50,8 +51,9 @@ function sliderStep(max: number): number {
 /**
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
  * country's numbers in compact notation, each opening a card of its details, and the statistics.
- * The treasury is what is left once the recruitment ordered is paid, and the budget counts the
- * recruits and, under the taxes, what the country's reputation withholds from them. The treasury's
+ * The treasury is what is left once the recruitment and the forts ordered are paid, and the budget
+ * counts the recruits, the levels of the forts and, under the taxes, what the country's reputation
+ * withholds from them. The treasury's
  * card sets the coins for the spies on each border with a slider: its numbers follow the slider as
  * it moves, and the game takes the sum when it is let go.
  */
@@ -338,6 +340,7 @@ export class CountryBar {
       this.espionageDraft() ?? state.countries[state.country]?.espionage ?? 0,
     );
     const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
+    const forts = fortifyingCost(state);
     const lines: Record<Stat, Line[]> = {
       treasury: [
         {
@@ -404,6 +407,19 @@ export class CountryBar {
                   params: { soldiers: whole.format(recruits), price: whole.format(RECRUIT_PRICE) },
                 },
                 value: amount(-recruits * RECRUIT_PRICE),
+              },
+            ]
+          : []),
+        ...(forts > 0
+          ? [
+              {
+                key: 'forts',
+                label: 'country.forts',
+                note: {
+                  key: 'country.fortsBase',
+                  params: { levels: whole.format(state.fortifying.length) },
+                },
+                value: amount(-forts),
               },
             ]
           : []),

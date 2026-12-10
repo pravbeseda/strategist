@@ -77,6 +77,8 @@
     "income": "Доход за ход",
     "recruitment": "Набор",
     "recruitBase": "Рекрутов: {{soldiers}} × {{price}}",
+    "forts": "Укрепления",
+    "fortsBase": "Уровней: {{levels}}",
     "growth": "Прирост за ход",
     "growthRate": "{{rate}} в год",
     "upkeep": "Содержание за ход",

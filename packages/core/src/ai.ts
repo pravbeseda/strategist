@@ -104,10 +104,11 @@ export function aiRecruits(
 
 /**
  * The region whose fort `country` raises a level this turn, planned from the state as the turn
- * began: of its regions below `MAX_FORT_LEVEL` whose next level its treasury pays for, the one
- * whose defence, its garrison `defenderStrength` times over, half the garrison of a foreign
- * neighbour outnumbers most, as far as it knows, the first on the map among equals; none when no
- * such region is outnumbered.
+ * began: of its regions with a garrison and below `MAX_FORT_LEVEL` whose next level its treasury
+ * pays for, the one whose defence, its garrison `defenderStrength` times over, half the garrison
+ * of a foreign neighbour outnumbers most, as far as it knows, the first on the map among equals;
+ * none when no such region is outnumbered. A region with no soldiers falls to any attacker, fort
+ * or none, so it is passed over.
  */
 export function aiFortify(
   state: GameState,
@@ -119,14 +120,15 @@ export function aiFortify(
   // How many times over the neighbour outnumbers the weakest region's defence: above 1 to count.
   let odds = 1;
   for (const region of regionsOf(state, world, country)) {
+    const garrison = state.army[region] ?? 0;
     const level = fortLevel(state, region);
-    if (level >= MAX_FORT_LEVEL || fortPrice(level + 1) > treasury) continue;
-    const defence = (state.army[region] ?? 0) * defenderStrength(state, region);
+    if (garrison === 0 || level >= MAX_FORT_LEVEL || fortPrice(level + 1) > treasury) continue;
+    const defence = garrison * defenderStrength(state, region);
     for (const neighbour of neighboursOf(world, region)) {
       const holder = state.ownership[neighbour];
       if (holder === undefined || holder === country) continue;
       const attack = Math.ceil(assumedGarrison(state, country, neighbour) / 2);
-      const outnumbered = defence > 0 ? attack / defence : attack > 0 ? Infinity : 0;
+      const outnumbered = attack / defence;
       if (outnumbered > odds) {
         weakest = region;
         odds = outnumbered;

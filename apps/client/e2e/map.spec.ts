@@ -299,7 +299,7 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(report).toContainText('Ours: 13,251 · enemy: 15,104 · fort 1 · survived: 0');
   await expect(report.locator('.fight .ours')).toHaveText('13,251');
   await expect(report.locator('.fight .foes')).toContainText('15,104');
-  await expect(report.locator('.fight .foes svg.fort')).toHaveCount(1);
+  await expect(report.locator('.fight .foes .fort-mark')).toHaveText('1');
   // The open menu lies over the report, its items within reach.
   const menu = page.locator('app-game-menu');
   await menu.getByRole('button', { name: 'Menu' }).click();

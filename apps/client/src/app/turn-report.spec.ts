@@ -399,7 +399,7 @@ describe('TurnReport', () => {
         defence({ attackers: 7_600, defenders: 9_000, defendersLeft: 6_467, fort: 1 }),
       ],
     });
-    const towers = (selector: string) => element.querySelectorAll(`${selector} svg.fort`).length;
+    const towers = (selector: string) => element.querySelectorAll(`${selector} .fort-mark`).length;
 
     expect(sentences()).toContain(
       `Ours: ${grouped('en', 4_000)} · enemy: ${grouped('en', 3_000)} · fort 2 · survived: 0`,

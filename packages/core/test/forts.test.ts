@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cancelFortify,
   defenderStrength,
+  fortifyingCost,
   FORT_PRICE,
   FORT_STRENGTH,
   fortify,
@@ -93,6 +94,7 @@ describe('the free treasury with forts ordered', () => {
       'normandy',
     );
 
+    expect(fortifyingCost(ordered)).toBe(1_000_000 + 2_000_000);
     expect(freeTreasury(ordered)).toBe(5_000_000 - 100 * RECRUIT_PRICE - 1_000_000 - 2_000_000);
     expect(recruitable(ordered, 'alsace')).toBe(1_900);
     expect(nextFort(cancelFortify(ordered, 'normandy'), 'normandy')?.price).toBe(2_000_000);

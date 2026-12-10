@@ -265,11 +265,11 @@ export function freeTreasury(
   state: Pick<GameState, 'country' | 'countries' | 'recruits' | 'forts' | 'fortifying'>,
 ): number {
   const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
-  const forts = state.fortifying.reduce(
-    (sum, region) => sum + fortPrice(fortLevel(state, region) + 1),
-    0,
+  return (
+    (state.countries[state.country]?.treasury ?? 0) -
+    recruits * RECRUIT_PRICE -
+    fortifyingCost(state)
   );
-  return (state.countries[state.country]?.treasury ?? 0) - recruits * RECRUIT_PRICE - forts;
 }
 
 /**
@@ -349,6 +349,11 @@ export const FORT_PRICE = 1_000_000;
 /** Coins it costs to raise a fort to `level`. */
 export function fortPrice(level: number): number {
   return level * FORT_PRICE;
+}
+
+/** Coins the forts the player ordered this turn cost, each the price of its next level. */
+export function fortifyingCost(state: Pick<GameState, 'forts' | 'fortifying'>): number {
+  return state.fortifying.reduce((sum, region) => sum + fortPrice(fortLevel(state, region) + 1), 0);
 }
 
 /** The fort level of `region`: 0 without a fort. */
