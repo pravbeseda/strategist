@@ -38,6 +38,8 @@ Eight small countries — Kazakhstan, Estonia, Latvia, Lithuania, Georgia, Armen
 
 One set of 128 games moves a row of survival by up to seven games, so each row pools both sets. By turn 120 only 15 to 19 % of the regions are still held by the country that held them as the game began, and half of the countries left have a reputation below −50.
 
+As built, the same seeds give 229 games of 256 survived by the scripted player and 31 by the passive one, 155 declarations, 20.4 countries left and the largest country at 17 % of the regions: the row of the decision, within the noise.
+
 ## Open questions
 
 ### Q1: The factors of motivation, and their sizes
