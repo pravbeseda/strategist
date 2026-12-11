@@ -27,7 +27,10 @@ interface Fight {
   readonly ours: number;
   readonly foes: number;
   readonly won: boolean;
-  /** Both sides and the player's survivors, as the language groups their digits. */
+  /**
+   * Both sides, each with its strength unless it is 1, and the player's survivors, as the language
+   * writes them.
+   */
   readonly sides: Readonly<Record<'ours' | 'enemy' | 'survived', string>>;
   /** The fort that stood and the side it stood with, if one did. */
   readonly fort: { readonly level: number; readonly side: 'ours' | 'foes' } | undefined;
@@ -60,8 +63,8 @@ interface Pair {
  * What the turn just ended tells the player, over the map, in marks, flags and numbers: the
  * soldiers deserted unpaid, the wars declared on the player, the battles for each region under a
  * head that tells what they came to and the garrison the turn left there, each battle a bar of its
- * two sides, then the other countries' wars, peace and destruction. Each row carries its sentence
- * for a screen reader.
+ * two sides with their strengths other than 1, then the other countries' wars, peace and
+ * destruction. Each row carries its sentence for a screen reader.
  */
 @Component({
   selector: 'app-turn-report',
@@ -445,6 +448,9 @@ export class TurnReport {
     const world = this.world.loaded()?.world;
     const language = this.preferences.language();
     const grouped = new Intl.NumberFormat(language);
+    const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
+    const side = (soldiers: number, strength: number) =>
+      grouped.format(soldiers) + (strength === 1 ? '' : ` ×${decimal.format(strength)}`);
     const named = (id: CountryId): Country => ({
       id,
       name: world?.countries.get(id)?.names[language] ?? id,
@@ -452,12 +458,24 @@ export class TurnReport {
 
     const fightOf = (battle: Battle): Fight => {
       const attacked = battle.attacker === player;
-      const [ours, foes, left] = attacked
-        ? [battle.attackers, battle.defenders, battle.attackersLeft]
-        : [battle.defenders, battle.attackers, battle.defendersLeft];
+      const [ours, foes, left, ourStrength, foeStrength] = attacked
+        ? [
+            battle.attackers,
+            battle.defenders,
+            battle.attackersLeft,
+            battle.attackerStrength,
+            battle.defenderStrength,
+          ]
+        : [
+            battle.defenders,
+            battle.attackers,
+            battle.defendersLeft,
+            battle.defenderStrength,
+            battle.attackerStrength,
+          ];
       const sides = {
-        ours: grouped.format(ours),
-        enemy: grouped.format(foes),
+        ours: side(ours, ourStrength),
+        enemy: side(foes, foeStrength),
         survived: grouped.format(left),
       };
       return {

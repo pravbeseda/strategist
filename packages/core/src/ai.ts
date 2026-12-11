@@ -9,6 +9,7 @@ import {
 } from './espionage.ts';
 import {
   AI_PEACE_CHANCE,
+  attackerStrength,
   budget,
   calmTurnsLeft,
   defenderStrength,
@@ -18,6 +19,7 @@ import {
   MAX_FORT_LEVEL,
   RECRUIT_PRICE,
   recruitLimit,
+  soldiersWorth,
   warBetween,
 } from './game.ts';
 import type { GameState, Order, War } from './game.ts';
@@ -30,8 +32,8 @@ import { declarationChance, relationsBetween } from './relations.ts';
  * The orders of `country` against every country at war with it, planned from its own garrisons as
  * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
  * Each of its regions next to an enemy sends half its garrison, rounded up, at the weakest
- * neighbouring region of any enemy that half outnumbers `defenderStrength` times over, the first of
- * its neighbours among equals, and otherwise stays. Then each of its regions away from the enemy
+ * neighbouring region of any enemy whose garrison that half `outnumbers`, the first of its
+ * neighbours among equals, and otherwise stays. Then each of its regions away from the enemy
  * sends half its garrison one step towards the nearest region next to one, counted over the
  * country's own regions, the first on the map among equally near ones; a region with no way there
  * stays.
@@ -47,7 +49,7 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
     steps.set(region, 0);
     let target: RegionId | undefined;
     for (const neighbour of neighboursOf(world, region)) {
-      if (!isFoe(neighbour) || !outnumbers(state, country, region, neighbour)) continue;
+      if (!isFoe(neighbour) || !outnumbers(state, world, country, region, neighbour)) continue;
       if (
         target === undefined ||
         assumedGarrison(state, country, neighbour) < assumedGarrison(state, country, target)
@@ -105,10 +107,10 @@ export function aiRecruits(
 /**
  * The region whose fort `country` raises a level this turn, planned from the state as the turn
  * began: of its regions with a garrison and below `MAX_FORT_LEVEL` whose next level its treasury
- * pays for, the one whose defence, its garrison `defenderStrength` times over, half the garrison
- * of a foreign neighbour outnumbers most, as far as it knows, the first on the map among equals;
- * none when no such region is outnumbered. A region with no soldiers falls to any attacker, fort
- * or none, so it is passed over.
+ * pays for, the one whose garrison half the garrison of a foreign neighbour outnumbers most, as far
+ * as it knows, each side at its strength, the first on the map among equals; none when no such
+ * region is outnumbered. A region with no soldiers falls to any attacker, fort or none, so it is
+ * passed over.
  */
 export function aiFortify(
   state: GameState,
@@ -123,12 +125,13 @@ export function aiFortify(
     const garrison = state.army[region] ?? 0;
     const level = fortLevel(state, region);
     if (garrison === 0 || level >= MAX_FORT_LEVEL || fortPrice(level + 1) > treasury) continue;
-    const defence = garrison * defenderStrength(state, region);
+    const defence = defenderStrength(state, world, region).total;
     for (const neighbour of neighboursOf(world, region)) {
       const holder = state.ownership[neighbour];
       if (holder === undefined || holder === country) continue;
       const attack = Math.ceil(assumedGarrison(state, country, neighbour) / 2);
-      const outnumbered = attack / defence;
+      const outnumbered =
+        attack / soldiersWorth(garrison, defence, attackerStrength(state, holder));
       if (outnumbered > odds) {
         weakest = region;
         odds = outnumbered;
@@ -182,10 +185,10 @@ export interface WarRoll extends Declaration {
 /**
  * The declarations of war the AI makes as `state` stands, the rolls that decided, and the seed after
  * the rolls. Each country other than the player's draws a number from the seed for each neighbour at
- * peace with it on which its attacks find a target, a region that half the garrison of one of its
- * own outnumbers `defenderStrength` times over as far as it knows, and declares war when the number
- * falls below the chance `declarationChance` gives their relations, the same against the player
- * as against any other country; a friendly country draws and never declares.
+ * peace with it on which its attacks find a target, a region whose garrison half the garrison of
+ * one of its own `outnumbers` as far as it knows, and declares war when the number falls below the
+ * chance `declarationChance` gives their relations, the same against the player as against any
+ * other country; a friendly country draws and never declares.
  * Pairs draw in the order of the declaring country's id, then the target's, and a war declared
  * counts at once.
  */
@@ -246,8 +249,8 @@ export function aiPeace(state: GameState): {
 
 /**
  * The countries on which the attacks of `country` find a target: a neighbouring region of theirs
- * that half the garrison of one of its own outnumbers `defenderStrength` times over as far as it
- * knows, in the order of their ids.
+ * whose garrison half the garrison of one of its own `outnumbers` as far as it knows, in the order
+ * of their ids.
  */
 function targets(state: GameState, world: World, country: CountryId): CountryId[] {
   const found = new Set<CountryId>();
@@ -257,7 +260,7 @@ function targets(state: GameState, world: World, country: CountryId): CountryId[
       if (
         holder !== undefined &&
         holder !== country &&
-        outnumbers(state, country, region, neighbour)
+        outnumbers(state, world, country, region, neighbour)
       ) {
         found.add(holder);
       }
@@ -311,9 +314,18 @@ function half(state: GameState, region: RegionId): number {
 }
 
 /**
- * Whether half the garrison of `from`, a region of `country`, outnumbers `defenderStrength` times
- * over the garrison the country takes `to` to hold.
+ * Whether half the garrison of `from`, a region of `country`, is more than the garrison the country
+ * takes `to` to hold is worth, its soldiers at `defenderStrength` against the country's
+ * `attackerStrength`.
  */
-function outnumbers(state: GameState, country: CountryId, from: RegionId, to: RegionId): boolean {
-  return half(state, from) > assumedGarrison(state, country, to) * defenderStrength(state, to);
+function outnumbers(
+  state: GameState,
+  world: World,
+  country: CountryId,
+  from: RegionId,
+  to: RegionId,
+): boolean {
+  const garrison = assumedGarrison(state, country, to);
+  const defence = defenderStrength(state, world, to).total;
+  return half(state, from) > soldiersWorth(garrison, defence, attackerStrength(state, country));
 }

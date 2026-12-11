@@ -147,8 +147,8 @@ describe('espionage in endTurn', () => {
   });
 
   it('pays the borders the country has once the battles are over', () => {
-    // 20,000 of Alsace's 30,000 take Saarland from its 8,000, 8,000 of them left there: Baden and
-    // Basel are left to watch.
+    // 20,000 of Alsace's 30,000 take Saarland from its 8,000, worth 15,000 on German land, 5,000 of
+    // them left there: Baden and Basel are left to watch.
     const armed = { ...start, army: { ...start.army, alsace: 30_000 } };
     const ordered = { ...armed, orders: [{ from: 'alsace', to: 'saarland', size: 20_000 }] };
 
@@ -156,7 +156,7 @@ describe('espionage in endTurn', () => {
 
     expect(borderRegions(next, world, 'FRA')).toEqual(['baden', 'basel']);
     expect(next.countries.FRA?.treasury).toBe(
-      4_070_000 + (5_200_000 - (10_000 + 3_000 + 8_000) * 10) - 200_000,
+      4_070_000 + (5_200_000 - (10_000 + 3_000 + 5_000) * 10) - 200_000,
     );
   });
 

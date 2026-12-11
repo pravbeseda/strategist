@@ -335,8 +335,8 @@ export function withRecruits(
 }
 
 /**
- * The attackers a defender is worth at each fort level of its region, from none to the highest: a
- * region falls to more than this many times its garrison.
+ * The factor of a defender's strength at each fort level of its region, from none to the highest:
+ * the attackers it is worth before the other factors.
  */
 export const FORT_STRENGTH: readonly number[] = [1.5, 2, 2.5, 3];
 
@@ -361,23 +361,78 @@ export function fortLevel(state: Pick<GameState, 'forts'>, region: RegionId): nu
   return state.forts[region] ?? 0;
 }
 
-/** The attackers a defender is worth behind a fort of `level`, 0 for none. */
+/** The factor of a defender's strength behind a fort of `level`, 0 for none. */
 export function fortStrength(level: number): number {
   const strength = FORT_STRENGTH[level];
   if (strength === undefined) throw new RangeError(`No fort has level ${String(level)}`);
   return strength;
 }
 
-/** The attackers a defender of `region` is worth, by the fort level of the region. */
-export function defenderStrength(state: Pick<GameState, 'forts'>, region: RegionId): number {
-  return fortStrength(fortLevel(state, region));
+/** What a defender's strength is multiplied by on land its country held as the game began. */
+export const HOME_STRENGTH = 1.25;
+
+/** The share of a soldier's strength the worst reputation of its country takes. */
+export const REPUTATION_STRENGTH = 0.5;
+
+/** The share of its strength a soldier of a country of `reputation` keeps. */
+export function reputationStrength(reputation: number): number {
+  return 1 - (REPUTATION_STRENGTH * Math.abs(reputation)) / REPUTATION_LIMIT;
 }
 
-/** A fort level a region may rise to, its price and the strength it gives a defender. */
+/** A defender's strength: the attackers of strength 1 it is worth, and the factors of it. */
+export interface Defence {
+  /** What `fortStrength` gives for the fort of its region. */
+  readonly fort: number;
+  /** `HOME_STRENGTH` on its own land, 1 elsewhere. */
+  readonly home: number;
+  /** What `reputationStrength` gives for its country. */
+  readonly reputation: number;
+  /** The product of the factors. */
+  readonly total: number;
+}
+
+/**
+ * The strength of a defender behind a fort of `level`, on land its country held as the game began
+ * when `home`, for a country of `reputation`.
+ */
+export function defence(level: number, home: boolean, reputation: number): Defence {
+  const factors = {
+    fort: fortStrength(level),
+    home: home ? HOME_STRENGTH : 1,
+    reputation: reputationStrength(reputation),
+  };
+  return { ...factors, total: factors.fort * factors.home * factors.reputation };
+}
+
+/** The strength of a defender of `region` for its holder, behind its fort or one of `level`. */
+export function defenderStrength(
+  state: Pick<GameState, 'forts' | 'ownership' | 'countries'>,
+  world: World,
+  region: RegionId,
+  level: number = fortLevel(state, region),
+): Defence {
+  const holder = state.ownership[region];
+  const home = holder !== undefined && world.ownership.get(region) === holder;
+  const reputation = holder === undefined ? 0 : (state.countries[holder]?.reputation ?? 0);
+  return defence(level, home, reputation);
+}
+
+/** The strength of an attacker of `country`: its reputation's share. */
+export function attackerStrength(state: Pick<GameState, 'countries'>, country: CountryId): number {
+  return reputationStrength(state.countries[country]?.reputation ?? 0);
+}
+
+/** The soldiers of strength `against` that `soldiers` of strength `strength` are worth. */
+export function soldiersWorth(soldiers: number, strength: number, against: number): number {
+  // Strengths are fractions with small denominators, so a millionth off a whole number is the
+  // floating point's error.
+  return Math.round((soldiers * strength * 1e6) / against) / 1e6;
+}
+
+/** A fort level a region may rise to, and its price. */
 export interface FortStep {
   readonly level: number;
   readonly price: number;
-  readonly strength: number;
 }
 
 /**
@@ -392,8 +447,7 @@ export function nextFort(
     return undefined;
   }
   const level = fortLevel(state, region) + 1;
-  const strength = FORT_STRENGTH[level];
-  return strength === undefined ? undefined : { level, price: fortPrice(level), strength };
+  return level > MAX_FORT_LEVEL ? undefined : { level, price: fortPrice(level) };
 }
 
 /**

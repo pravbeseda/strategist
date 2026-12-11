@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
-import { newGame } from '@strategist/core';
+import { giveOrder, newGame } from '@strategist/core';
 
 import {
   expectCanvas,
@@ -242,7 +242,7 @@ test('queues half of a garrison for a neighbour, which it joins at the end of th
   expect(await army()).toBe(moravia + half);
 });
 
-test('captures a neighbour with more than 1.5 times its defenders, and keeps it after a reload', async ({
+test('captures a neighbour with more attackers than its defenders are worth, and keeps it after a reload', async ({
   page,
   isMobile,
 }) => {
@@ -269,7 +269,8 @@ test('captures a neighbour with more than 1.5 times its defenders, and keeps it 
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
   await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
-  expect(await army()).toBe(half - Math.ceil(1.5 * defenders));
+  // On Austrian land without a fort, each defender is worth 1.5 × 1.25 attackers.
+  expect(await army()).toBe(half - Math.ceil(1.875 * defenders));
 
   await page.reload();
   await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
@@ -295,11 +296,10 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
   await nextTurn.click();
   await expect(report).toContainText('Attack on Saxony repelled');
-  // Germany raised a fort in Saxony as the turn ended, before the attack came.
-  await expect(report).toContainText('Ours: 13,251 · enemy: 15,104 · fort 1 · survived: 0');
+  // Each of Saxony's defenders is worth 1.5 × 1.25 attackers on German land.
+  await expect(report).toContainText('Ours: 13,251 · enemy: 15,104 ×1.88 · survived: 0');
   await expect(report.locator('.fight .ours')).toHaveText('13,251');
-  await expect(report.locator('.fight .foes')).toContainText('15,104');
-  await expect(report.locator('.fight .foes .fort-mark')).toHaveText('1');
+  await expect(report.locator('.fight .foes')).toHaveText('15,104 ×1.88');
   // The open menu lies over the report, its items within reach.
   const menu = page.locator('app-game-menu');
   await menu.getByRole('button', { name: 'Menu' }).click();
@@ -315,7 +315,9 @@ test('answers an attack with a war, and reports the battles of each turn', async
   // It cost Czechoslovakia's reputation 10, and Germany's nothing.
   await expect(panel.locator('.reputation')).toHaveCount(0);
   await pick(page, 'bohemia', isMobile);
-  await expect(panel.locator('.reputation')).toHaveText('Reputation: −10');
+  await expect(panel.locator('.reputation')).toHaveText(
+    "Reputation: −10 · soldiers' strength ×0.95",
+  );
   // Which withholds a tenth of its taxes.
   const treasury = page.locator('app-country-bar').getByRole('button', { name: /^Treasury: / });
   await treasury.click();
@@ -324,13 +326,15 @@ test('answers an attack with a war, and reports the battles of each turn', async
   );
   await treasury.click();
   await pick(page, 'saxony', isMobile);
-  // The 13,251 attackers took 6,625 of the 15,104 defenders behind the fort with them.
-  await expect(panel.locator('.army')).toHaveText('Army: 8,479 (turn 1)');
-  await expect(panel.locator('.fort')).toHaveText(
-    'Fort: level 1 · a defender is worth 2 attackers',
+  // The 13,251 attackers took 7,067 of the 15,104 defenders with them.
+  await expect(panel.locator('.army')).toHaveText('Army: 8,037 (turn 1)');
+  await expect(panel.locator('.strength')).toHaveText(
+    "A defender's strength: 1.88 · no fort ×1.5 · own land ×1.25",
   );
 
-  // Half of Bavaria's 42,628 outnumbers 1.5 times the 13,250 Bohemia has left: Germany takes it.
+  // Germany brings its soldiers and recruits to the front in a quiet turn, then takes the 13,250
+  // Bohemia has left with 35,140.
+  await nextTurn.click();
   await nextTurn.click();
   await expect(report).toContainText('Bohemia lost to Germany');
 });
@@ -550,13 +554,12 @@ test.describe('on a narrow phone', () => {
 
   test('keeps the turn report 12 px clear of the screen edges and below the country bar', async ({
     page,
-    isMobile,
   }) => {
-    const panel = page.locator('app-region-panel');
-    await pick(page, 'bohemia', isMobile);
-    await panel.getByRole('button', { name: 'Move' }).click();
-    await pick(page, 'saxony', isMobile);
-    await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+    // The order is given before the game opens: on this screen the panel of Bohemia covers Saxony.
+    await openGame(
+      page,
+      giveOrder(newGame(world, 'CSK', 96), world, { from: 'bohemia', to: 'saxony', size: 13_251 }),
+    );
     await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 
     const card = page.locator('app-turn-report');

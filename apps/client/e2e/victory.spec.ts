@@ -22,12 +22,15 @@ test('reports the last country destroyed, then the victory, shares its record an
   await openGame(page, lastStand);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 30');
 
-  // Half of Bohemia's garrison outnumbers Upper Austria's at its strength, as at the start.
+  // Austria raises a fort in Upper Austria as the turn ends, and its 6,270 are worth 2.5 attackers
+  // each behind it: more than half of Bohemia's garrison, less than the whole.
   await pick(page, 'bohemia', isMobile);
   await expect(panel.locator('.region')).toHaveText('Bohemia');
   await panel.getByRole('button', { name: 'Move' }).click();
   await pick(page, 'upper-austria', isMobile);
-  await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('slider').fill(String(world.army.get('bohemia')));
+  await dialog.getByRole('button', { name: 'Send' }).click();
   await nextTurn.click();
 
   await expect(report).toContainText('Upper Austria captured');

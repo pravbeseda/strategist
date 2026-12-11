@@ -2,10 +2,12 @@ import { aiDeclarations, aiEspionage, aiFortify, aiOrders, aiPeace, aiRecruits }
 import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 import { espionageBudget, spiedRegions } from './espionage.ts';
 import {
+  attackerStrength,
   budget,
   countriesAtWar,
-  fortStrength,
+  defenderStrength,
   sidesOf,
+  soldiersWorth,
   SOLDIER_UPKEEP,
   withForts,
   withRecruits,
@@ -45,6 +47,9 @@ export interface Battle {
   readonly captured: boolean;
   /** The fort level of the region as the battle began, 0 without a fort. */
   readonly fort: number;
+  /** The strength of each side's soldiers, by `attackerStrength` and `defenderStrength`. */
+  readonly attackerStrength: number;
+  readonly defenderStrength: number;
 }
 
 /** A turn played: the state it ended in and the battles fought, in the order they were fought. */
@@ -75,14 +80,14 @@ interface CountryOrder extends Order {
  * each, in an order the seed decides, then the second, and so on. An order is skipped once its
  * region has changed hands during the turn, even when won back, and takes what is left of the
  * garrison when fewer soldiers stand there than it was given. It goes to its target as it stands by
- * then: into a region of its own country it joins the garrison; into another it fights, each
- * defender worth the attackers `defenderStrength` gives for the fort of its region: a detachment
- * above that many times the garrison captures the region with what is left over once it has lost
- * that many, rounded up, and a smaller one falls, taking a defender for every that many attackers,
- * rounded down. A region taken from its garrison loses its fort, and one taken empty hands it to
- * its taker whole. An order into another country's region is skipped unless the two
- * are at war by then, save the player's into a region still held by whoever held it as the turn
- * began, which starts a war. A war's calm begins with the next turn, and begins anew whenever a
+ * then: into a region of its own country it joins the garrison; into another it fights, the
+ * garrison at its `defenderStrength` as the region then stands and the detachment at its
+ * `attackerStrength`, by the reputations the turn began with: a detachment above what the garrison
+ * is worth, as `soldiersWorth` gives it, captures the region with what is left over once it has
+ * lost that, rounded up, and a smaller one falls, taking the defenders it is worth, rounded down. A
+ * region taken from its garrison loses its fort, and one taken empty hands it to its taker whole.
+ * An order into another country's region is skipped unless the two are at war by then, save the
+ * player's into a region still held by whoever held it as the turn began, which starts a war. A war's calm begins with the next turn, and begins anew whenever a
  * side the AI plays takes a region of the other; a country that loses its last region is
  * destroyed, and a war with a country holding none ends. Each battle gives both its sides a
  * sighting of its region's garrison as the battle left it, the last battle for a region deciding;
@@ -146,10 +151,16 @@ export function endTurn(state: GameState, world: World): Turn {
       return;
     }
     const fort = forts.get(to) ?? 0;
-    const strength = fortStrength(fort);
-    const captured = size > garrison * strength;
-    const attackersLeft = captured ? size - Math.ceil(garrison * strength) : 0;
-    const defendersLeft = captured ? 0 : garrison - Math.floor(size / strength);
+    const region = { forts: { [to]: fort }, ownership, countries: state.countries };
+    const defending = defenderStrength(region, world, to).total;
+    const attacking = attackerStrength(state, country);
+    // The attackers of the detachment the garrison is worth.
+    const resistance = soldiersWorth(garrison, defending, attacking);
+    const captured = size > resistance;
+    const attackersLeft = captured ? size - Math.ceil(resistance) : 0;
+    const defendersLeft = captured
+      ? 0
+      : garrison - Math.floor(soldiersWorth(size, attacking, defending));
     army[to] = attackersLeft + defendersLeft;
     if (captured) {
       ownership[to] = country;
@@ -166,6 +177,8 @@ export function endTurn(state: GameState, world: World): Turn {
       defendersLeft,
       captured,
       fort,
+      attackerStrength: attacking,
+      defenderStrength: defending,
     });
     const sides = sidesOf(country, holder);
     if (!wars.has(sides.join()) || (captured && country !== player)) {
