@@ -90,6 +90,8 @@ describe('describeTurn', () => {
         defendersLeft: 18_000,
         captured: false,
         fort: 2,
+        attackerStrength: 0.95,
+        defenderStrength: 3.125,
       },
     ],
     declarations: [{ country: 'DEU', enemy: 'FRA' }],
@@ -112,7 +114,7 @@ describe('describeTurn', () => {
       'Fortifying: Lorraine',
       'Espionage: 50,000 a border',
       'Battles, in the order fought:',
-      '- Basel: FRA 8,000 against CHE 24,000 behind a fort of level 2, held; 18,000 left',
+      '- Basel: FRA 8,000 ×0.95 against CHE 24,000 ×3.125 behind a fort of level 2, held; 18,000 left',
       'War rolls, declaring below the chance the relations give: CHE on DEU 0.500 of 0.050 at 0; DEU on FRA 0.130 of 0.200 at 0 declares',
       'Declarations: DEU on FRA',
       'Deserters: 1,200',
@@ -148,6 +150,8 @@ describe('describeTurn', () => {
           defendersLeft: 0,
           captured: true,
           fort: 0,
+          attackerStrength: 1,
+          defenderStrength: 1.78125,
         },
       ],
       declarations: [],
@@ -168,7 +172,7 @@ describe('describeTurn', () => {
     expect(describeTurn(world, played, { played: idle, turn: quiet })).toEqual([
       '## Turn 10',
       'Battles, in the order fought:',
-      '- Basel: FRA 100,000 against CHE 24,000, captured; 28,000 left',
+      '- Basel: FRA 100,000 against CHE 24,000 ×1.781, captured; 28,000 left',
       'War rolls, declaring below the chance the relations give: DEU on FRA 0.500 of 0.200 at 0',
       'Destroyed: CHE',
       'Standing:',
@@ -361,6 +365,8 @@ describe('describeTurn', () => {
         attackersLeft: 0,
         captured: false,
         fort: 0,
+        attackerStrength: 1,
+        defenderStrength: 1,
       };
       const turn = quiet({
         battles: [
@@ -399,6 +405,8 @@ describe('describeTurn', () => {
             defendersLeft: 11_000,
             captured: false,
             fort: 0,
+            attackerStrength: 1,
+            defenderStrength: 1,
           },
         ],
       });

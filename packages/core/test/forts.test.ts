@@ -28,25 +28,25 @@ const fortified = (treasury: number, forts: Readonly<Record<string, number>> = {
 });
 
 describe('defenderStrength', () => {
-  it('is the attackers a defender is worth at the fort level of its region, 1.5 without one', () => {
+  it("takes the fort's factor from the fort level of its region, 1.5 without one", () => {
     const state = fortified(0, { brittany: 1, normandy: 2, bavaria: 3 });
+    const fort = (region: string) => defenderStrength(state, world, region).fort;
 
     expect(FORT_STRENGTH).toEqual([1.5, 2, 2.5, 3]);
-    expect(defenderStrength(state, 'alsace')).toBe(1.5);
-    expect(defenderStrength(state, 'brittany')).toBe(2);
-    expect(defenderStrength(state, 'normandy')).toBe(2.5);
-    expect(defenderStrength(state, 'bavaria')).toBe(3);
+    expect(fort('alsace')).toBe(1.5);
+    expect(fort('brittany')).toBe(2);
+    expect(fort('normandy')).toBe(2.5);
+    expect(fort('bavaria')).toBe(3);
   });
 });
 
 describe('nextFort', () => {
-  it('is the level a region of the player rises to, its price and the strength it gives', () => {
+  it('is the level a region of the player rises to, and its price', () => {
     expect(FORT_PRICE).toBe(1_000_000);
-    expect(nextFort(start, 'brittany')).toEqual({ level: 1, price: 1_000_000, strength: 2 });
+    expect(nextFort(start, 'brittany')).toEqual({ level: 1, price: 1_000_000 });
     expect(nextFort(fortified(0, { brittany: 2 }), 'brittany')).toEqual({
       level: 3,
       price: 3_000_000,
-      strength: 3,
     });
   });
 

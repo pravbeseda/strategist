@@ -18,7 +18,10 @@ import {
 } from './testing';
 import { TurnReport } from './turn-report';
 
-/** An attack of France on Bavaria that Germany repels, unless `changes` say otherwise. */
+/**
+ * An attack of France on Bavaria that Germany repels, both sides at a strength of 1, unless
+ * `changes` say otherwise.
+ */
 const battle = (changes: Partial<Battle>): Battle => ({
   region: 'bavaria',
   attacker: 'FRA',
@@ -29,6 +32,8 @@ const battle = (changes: Partial<Battle>): Battle => ({
   defendersLeft: 1,
   captured: false,
   fort: 0,
+  attackerStrength: 1,
+  defenderStrength: 1,
   ...changes,
 });
 
@@ -412,6 +417,42 @@ describe('TurnReport', () => {
       `${grouped('en', 4_000)} 2 ${grouped('en', 3_000)}`,
       `${grouped('en', 9_000)} 1 ${grouped('en', 7_600)}`,
     ]);
+  });
+
+  it('names the strength of each side other than 1 after its soldiers, in the sentence and the bar', async () => {
+    const { texts, sentences, speakRussian } = await render({
+      battles: [
+        battle({
+          attackers: 4_000,
+          defenders: 3_000,
+          defendersLeft: 1_000,
+          attackerStrength: 0.95,
+          defenderStrength: 1.875,
+        }),
+        defence({
+          attackers: 7_600,
+          defenders: 9_000,
+          defendersLeft: 5_200,
+          defenderStrength: 2.5,
+        }),
+      ],
+    });
+
+    expect(sentences()).toContain(
+      `Ours: ${grouped('en', 4_000)} ×0.95 · enemy: ${grouped('en', 3_000)} ×1.88 · survived: 0`,
+    );
+    expect(sentences()).toContain(
+      `Ours: ${grouped('en', 9_000)} ×2.5 · enemy: ${grouped('en', 7_600)} · survived: ${grouped('en', 5_200)}`,
+    );
+    expect(texts('.fight')).toEqual([
+      `${grouped('en', 4_000)} ×0.95 ${grouped('en', 3_000)} ×1.88`,
+      `${grouped('en', 9_000)} ×2.5 ${grouped('en', 7_600)}`,
+    ]);
+
+    await speakRussian();
+    expect(sentences()).toContain(
+      `Наши: ${grouped('ru', 4_000)} ×0,95 · противник: ${grouped('ru', 3_000)} ×1,88 · уцелело: 0`,
+    );
   });
 
   it('shows the wars, the peace and the countries destroyed elsewhere as chips with names', async () => {

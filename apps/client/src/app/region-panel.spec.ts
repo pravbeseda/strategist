@@ -96,14 +96,23 @@ async function renderWars(
 const grouped = (language: string, people: number) =>
   new Intl.NumberFormat(language).format(people);
 
-/** The panel in a stored game of France at its start with `forts`, over `region`. */
-async function renderForts(forts: Readonly<Record<string, number>>, region: string) {
+/**
+ * The panel in a stored game of France at its start with `forts` and the regions of `ownership`
+ * changed, over `region`.
+ */
+async function renderForts(
+  forts: Readonly<Record<string, number>>,
+  region: string,
+  ownership: Readonly<Record<string, string>> = {},
+) {
   TestBed.configureTestingModule({
     imports: [RegionPanel, TEST_TRANSLOCO],
     providers: TEST_DEVICE,
   });
+  const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
   TestBed.inject(MemoryGameStorage).saved = toSave({
-    ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+    ...start,
+    ownership: { ...start.ownership, ...ownership },
     forts,
   });
   await loadTestWorld();
@@ -379,20 +388,39 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.recruiting')).toBeNull();
   });
 
-  it('shows the fort of any region and the strength it gives a defender, in either language', async () => {
+  it("shows the fort of any region and a defender's strength with its factors, in either language", async () => {
     const { fixture, element } = await renderForts({ normandy: 2 }, 'bavaria');
     const fort = () => element.querySelector('.fort')?.textContent.trim();
+    const strength = () =>
+      element.querySelector('.strength')?.textContent.replace(/\s+/g, ' ').trim();
 
-    expect(fort()).toBe('No fort · a defender is worth 1.5 attackers');
+    expect(fort()).toBe('No fort');
+    expect(strength()).toBe("A defender's strength: 1.88 · no fort ×1.5 · own land ×1.25");
 
     TestBed.inject(SelectionStore).pick('normandy');
     await fixture.whenStable();
-    expect(fort()).toBe('Fort: level 2 · a defender is worth 2.5 attackers');
+    expect(fort()).toBe('Fort: level 2');
+    expect(strength()).toBe("A defender's strength: 3.13 · fort ×2.5 · own land ×1.25");
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(fort()).toBe('Укрепление: 2-й уровень · сила защитника: 2,5');
+    expect(fort()).toBe('Укрепление: 2-й уровень');
+    expect(strength()).toBe('Сила защитника: 3,13 · укрепление ×2,5 · своя земля ×1,25');
+  });
+
+  it("shows a defender's strength alone where motivation adds no factor", async () => {
+    const { element } = await renderForts({ bavaria: 1 }, 'bavaria', { bavaria: 'FRA' });
+
+    expect(element.querySelector('.strength')?.textContent.trim()).toBe("A defender's strength: 2");
+  });
+
+  it("counts the reputation of the region's holder in a defender's strength", async () => {
+    const { element } = await renderWars([], [], { DEU: -40 });
+
+    expect(element.querySelector('.strength')?.textContent.replace(/\s+/g, ' ').trim()).toBe(
+      "A defender's strength: 1.5 · no fort ×1.5 · own land ×1.25 · reputation ×0.8",
+    );
   });
 
   it("offers the next fort level of a region of the player's, orders it, and cancels it with its ✕", async () => {
@@ -400,7 +428,7 @@ describe('RegionPanel', () => {
     const game = TestBed.inject(GameStore);
     const next = () => element.querySelector('.next-fort')?.textContent.trim();
 
-    expect(next()).toBe(`Level 1 for ${grouped('en', 1_000_000)}: a defender worth 2 attackers`);
+    expect(next()).toBe(`Level 1 for ${grouped('en', 1_000_000)} · a defender's strength: 2.5`);
     expect(button(element, en.panel.fortify)?.disabled).toBe(false);
 
     button(element, en.panel.fortify)?.click();
@@ -553,12 +581,12 @@ describe('RegionPanel', () => {
     const { element, fixture } = await renderWars([], [], { DEU: -40, FRA: -12 });
     const reputation = () => element.querySelector('.relations + .reputation')?.textContent.trim();
 
-    expect(reputation()).toBe('Reputation: −40');
+    expect(reputation()).toBe("Reputation: −40 · soldiers' strength ×0.8");
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(reputation()).toBe('Репутация: −40');
+    expect(reputation()).toBe('Репутация: −40 · сила солдат ×0,8');
   });
 
   it("tells the player's own reputation on a region of theirs", async () => {
@@ -567,7 +595,9 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
 
-    expect(element.querySelector('.reputation')?.textContent.trim()).toBe('Reputation: −12');
+    expect(element.querySelector('.reputation')?.textContent.trim()).toBe(
+      "Reputation: −12 · soldiers' strength ×0.94",
+    );
   });
 
   it('tells no reputation while it is clean', async () => {

@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  attackerStrength,
   defenderStrength,
   enemies,
   fortLevel,
@@ -15,7 +16,7 @@ import {
   relationsLevel,
   turnsToPeace,
 } from '@strategist/core';
-import type { GameState, RegionId } from '@strategist/core';
+import type { Defence, GameState, RegionId, World } from '@strategist/core';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { CountryFlag } from './country-flag';
@@ -31,9 +32,10 @@ import { WorldStore } from './world';
  * The selected region and its country, in the player's language, with the turns to peace when at
  * war with the player, and at 0 the `Make peace` that asks to end the war; for a foreign country,
  * its relations with the player, in a word and the number, and its wars with other countries; for
- * any country, its reputation once it is not clean; for any region in a game, its fort and the
- * strength it gives a defender; for a region of the player's, its orders, recruitment and fort
- * ordered, the next fort level with its price and strength, the `Move` that gives another order,
+ * any country, its reputation once it is not clean and its soldiers' strength by it; for any region
+ * in a game, its fort and a defender's strength, with its factors where motivation adds one; for a
+ * region of the player's, its orders, recruitment and fort ordered, the next fort level with its
+ * price and the strength a defender would have behind it, the `Move` that gives another order,
  * the `Recruit` that sets the recruitment and the `Fortify` that orders the next level, disabled
  * while the free treasury does not pay for it.
  */
@@ -60,8 +62,8 @@ import { WorldStore } from './world';
           }}
         </p>
       }
-      @if (details.reputation; as value) {
-        <p class="reputation">{{ 'panel.reputation' | transloco: { value } }}</p>
+      @if (details.reputation; as reputation) {
+        <p class="reputation">{{ 'panel.reputation' | transloco: reputation }}</p>
       }
       @if (details.wars; as countries) {
         <p class="wars">{{ 'panel.wars' | transloco: { countries } }}</p>
@@ -74,6 +76,14 @@ import { WorldStore } from './world';
       }
       @if (details.fort; as fort) {
         <p class="fort">{{ fort.key | transloco: fort.params }}</p>
+      }
+      @if (details.strength; as strength) {
+        <p class="strength">
+          {{ 'panel.strength' | transloco: { strength: strength.total } }}
+          @for (factor of strength.factors; track factor.key) {
+            · {{ factor.key | transloco: factor.params }}
+          }
+        </p>
       }
       @if (details.orderedOut; as soldiers) {
         <p class="ordered-out">{{ 'panel.orderedOut' | transloco: { soldiers } }}</p>
@@ -221,6 +231,7 @@ import { WorldStore } from './world';
     .order,
     .recruiting,
     .fort,
+    .strength,
     .fortifying,
     .next-fort {
       margin-top: 2px;
@@ -303,7 +314,7 @@ export class RegionPanel {
     const language = this.preferences.language();
     const grouped = (count: number | undefined) =>
       count === undefined ? undefined : new Intl.NumberFormat(language).format(Math.round(count));
-    const decimal = new Intl.NumberFormat(language);
+    const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
     const state = this.game.state();
     const ordered = state ? orderedOut(state, id) : 0;
     const foreign = state !== undefined && country.id !== state.country;
@@ -322,7 +333,13 @@ export class RegionPanel {
       relations: foreign
         ? relationsLine(relationsBetween(state, state.country, country.id), language)
         : undefined,
-      reputation: reputation ? signed(reputation, language) : undefined,
+      reputation:
+        state && reputation
+          ? {
+              value: signed(reputation, language),
+              strength: decimal.format(attackerStrength(state, country.id)),
+            }
+          : undefined,
       wars: wars.length > 0 ? wars.join(', ') : undefined,
       cancelsOrders: state !== undefined && ordersAgainst(state, country.id).length > 0,
       population: grouped(state?.population[id]),
@@ -345,29 +362,55 @@ export class RegionPanel {
       moving: this.move.from() === id,
       recruiting: grouped(state?.recruits[id]),
       canRecruit: state !== undefined && recruitable(state, id) > 0,
-      fort: state && fortLine(fortLevel(state, id), decimal.format(defenderStrength(state, id))),
+      fort: state && fortLine(fortLevel(state, id)),
+      strength:
+        state &&
+        strengthLine(defenderStrength(state, loaded.world, id), fortLevel(state, id), decimal),
       fortifying: state?.fortifying.includes(id) ? fortLevel(state, id) + 1 : undefined,
-      nextFort: state && nextFortLine(state, id, grouped, decimal),
+      nextFort: state && nextFortLine(state, loaded.world, id, grouped, decimal),
     };
   });
 }
 
-/** The panel's line for a fort: its level, if any, and the strength it gives a defender. */
-function fortLine(
-  level: number,
-  strength: string,
-): { key: string; params: Record<string, unknown> } {
-  return level > 0
-    ? { key: 'panel.fort', params: { level, strength } }
-    : { key: 'panel.noFort', params: { strength } };
+/** The panel's line for a fort: its level, if any. */
+function fortLine(level: number): { key: string; params: Record<string, unknown> } {
+  return level > 0 ? { key: 'panel.fort', params: { level } } : { key: 'panel.noFort', params: {} };
 }
 
 /**
- * The next fort level of the player's `region`, with its price and strength as the language writes
- * them, and whether the free treasury pays for it; none where `nextFort` gives none.
+ * The panel's line for a defender's strength: the total, and its factors other than 1 with the
+ * fort's among them, or none while motivation adds no factor.
+ */
+function strengthLine(
+  defence: Defence,
+  level: number,
+  decimal: Intl.NumberFormat,
+): { total: string; factors: { key: string; params: Record<string, string> }[] } {
+  const motivation = [
+    { key: 'panel.homeFactor', value: defence.home },
+    { key: 'panel.reputationFactor', value: defence.reputation },
+  ].filter(({ value }) => value !== 1);
+  const fort = {
+    key: level > 0 ? 'panel.fortFactor' : 'panel.noFortFactor',
+    value: defence.fort,
+  };
+  return {
+    total: decimal.format(defence.total),
+    factors: (motivation.length > 0 ? [fort, ...motivation] : []).map(({ key, value }) => ({
+      key,
+      params: { value: decimal.format(value) },
+    })),
+  };
+}
+
+/**
+ * The next fort level of the player's `region`, with its price and the strength of a defender
+ * behind it as the language writes them, and whether the free treasury pays for it; none where
+ * `nextFort` gives none.
  */
 function nextFortLine(
   state: GameState,
+  world: World,
   region: RegionId,
   grouped: (count: number) => string | undefined,
   decimal: Intl.NumberFormat,
@@ -377,7 +420,7 @@ function nextFortLine(
     next && {
       level: next.level,
       price: grouped(next.price),
-      strength: decimal.format(next.strength),
+      strength: decimal.format(defenderStrength(state, world, region, next.level).total),
       affordable: next.price <= freeTreasury(state),
     }
   );

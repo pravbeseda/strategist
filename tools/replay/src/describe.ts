@@ -21,6 +21,10 @@ const count = (value: number): string => Math.round(value).toLocaleString('en-GB
 
 const signed = (value: number): string => `${value > 0 ? '+' : ''}${String(value)}`;
 
+/** A side's strength in a battle, after its soldiers; nothing for a strength of 1. */
+const strength = (value: number): string =>
+  value === 1 ? '' : ` ×${String(Number(value.toFixed(3)))}`;
+
 const declaration = ({ country, enemy }: Declaration): string => `${country} on ${enemy}`;
 
 const pair = (sides: War['sides']): string => sides.join('–');
@@ -36,8 +40,8 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 
 /**
  * A turn played again, for reading: the player's input, the battles in the order fought, each with
- * the fort that stood and the garrison another country planned its attack against where it met
- * another, the war rolls of
+ * the strength of each side other than 1, the fort that stood and the garrison another country
+ * planned its attack against where it met another, the war rolls of
  * every pair, each with the chance it drew against and the relations of the pair as the turn began,
  * the declarations, the peace rolls of every war between two other countries, the wars they ended,
  * the countries destroyed, the deserters, the player's relations that moved, each country with its
@@ -75,6 +79,9 @@ export function describeTurn(
   if (turn.battles.length > 0) lines.push('Battles, in the order fought:');
   for (const battle of turn.battles) {
     const { attacker, defender, attackers, defenders, captured, fort } = battle;
+    const sides =
+      `${attacker} ${count(attackers)}${strength(battle.attackerStrength)} against ` +
+      `${defender} ${count(defenders)}${strength(battle.defenderStrength)}`;
     const left = battle.attackersLeft + battle.defendersLeft;
     // The garrison the AI planned its attack against, where the attack met another. Soldiers it
     // sent to a region of its own that fell before they came planned no attack.
@@ -82,8 +89,7 @@ export function describeTurn(
     const planned = attacker !== played.country && played.ownership[battle.region] !== attacker;
     const surprised = planned && expected !== defenders;
     lines.push(
-      `- ${region(battle.region)}: ${attacker} ${count(attackers)} against ${defender} ` +
-        `${count(defenders)}${fort > 0 ? ` behind a fort of level ${String(fort)}` : ''}` +
+      `- ${region(battle.region)}: ${sides}${fort > 0 ? ` behind a fort of level ${String(fort)}` : ''}` +
         `${surprised ? ` (expected ${count(expected)})` : ''}, ` +
         `${captured ? 'captured' : 'held'}; ${count(left)} left`,
     );
