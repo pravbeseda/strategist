@@ -16,6 +16,7 @@ import {
   relationsLevel,
   turnsToPeace,
   uprising,
+  withRecruits,
 } from '@strategist/core';
 import type { Defence, GameState, RegionId, World } from '@strategist/core';
 
@@ -443,9 +444,7 @@ function partisansLine(
   grouped: (count: number) => string | undefined,
 ): { partisans: string | undefined; turns: number } | undefined {
   // The player's recruits leave the people before the partisans rise.
-  const people = (state.population[region] ?? 0) - (state.recruits[region] ?? 0);
-  const recruited = { ...state, population: { ...state.population, [region]: people } };
-  const rising = uprising(recruited, world, region);
+  const rising = uprising(withRecruits(state, state.recruits), world, region);
   return rising && { partisans: grouped(rising.partisans), turns: rising.turns };
 }
 
