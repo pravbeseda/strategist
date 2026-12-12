@@ -58,6 +58,7 @@ const save = {
     FRA: { bavaria: { turn: 2, soldiers: 27_500 } },
     DEU: { normandy: { turn: 1, soldiers: 9_000 } },
   },
+  taken: {},
 };
 const order = save.orders[0];
 const war = (sides: unknown, calmSince: unknown) => ({ sides, calmSince });
@@ -94,6 +95,13 @@ const firstTurn = {
   intel: {},
   countries: { ...save.countries, FRA: { ...save.countries.FRA, reputation: 0 } },
 };
+/** The save with Germany holding Normandy, which France held as the game began, since `taken`. */
+const occupied = (taken: unknown) => ({
+  ...save,
+  ownership: { ...save.ownership, normandy: 'DEU' },
+  intel: { FRA: save.intel.FRA },
+  taken: { normandy: taken },
+});
 /** The save with Germany's state changed by `values`. */
 const germany = (values: Record<string, unknown>) => ({
   ...save,
@@ -178,6 +186,11 @@ describe('toSave and fromSave', () => {
 
     expect(fromSave(world, spied)?.intel).toEqual(spied.intel);
     expect(fromSave(world, german)?.intel).toEqual(german.intel);
+  });
+
+  it('load the turn each occupied region was taken, while its people may still rise', () => {
+    expect(fromSave(world, occupied(1))?.taken).toEqual({ normandy: 1 });
+    expect(fromSave(world, occupied(2))?.taken).toEqual({ normandy: 2 });
   });
 
   it('load the sums for the spies, set aside and paid', () => {
@@ -407,6 +420,17 @@ describe('toSave and fromSave', () => {
         },
       },
     ],
+    ['no turns taken', { ...save, taken: undefined }],
+    ['turns taken that are not an object', { ...save, taken: [] }],
+    ['a turn taken of a region not on the map', { ...save, taken: { atlantis: 2 } }],
+    [
+      'a turn taken of a region its holder held as the game began',
+      { ...save, taken: { brittany: 2 } },
+    ],
+    ['a turn taken that has not yet ended', occupied(3)],
+    ['a turn taken of 0', occupied(0)],
+    ['a turn taken within a turn', occupied(1.5)],
+    ['a turn taken whose people rise no more', { ...occupied(2), turn: 6 }],
     ['no seed', { ...save, seed: undefined }],
     ['a negative seed', { ...save, seed: -1 }],
     ['a fractional seed', { ...save, seed: 0.5 }],

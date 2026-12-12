@@ -837,7 +837,8 @@ describe('the queue in endTurn', () => {
     const lost = everySeed(emptying).find(({ state }) => state.army.lorraine === 3_000);
 
     expect(lost?.state.ownership.alsace).toBe('DEU');
-    expect(lost?.state.army.alsace).toBe(25_000 - 18_750);
+    // Alsace's 1,900 partisans then take 1,266 of what is left, at a strength of 1.5.
+    expect(lost?.state.army.alsace).toBe(25_000 - 18_750 - 1_266);
   });
 
   describe('with Alsace reinforced from Lorraine, then emptied into it', () => {
@@ -1126,13 +1127,13 @@ describe('wars between countries in endTurn', () => {
   });
 
   it('gives both sides of a battle a sighting of its region, the side that lost it too', () => {
-    // 20,000 of Alsace's 30,000 take Saarland from its 8,000, worth 15,000, and France's spies
-    // outbid Germany's.
+    // 20,000 of Alsace's 30,000 take Saarland from its 8,000, worth 15,000, Saarland's 1,000
+    // partisans take 666 of the 5,000 left, and France's spies outbid Germany's.
     const armed = setEspionage(onTheRhine({ alsace: 30_000 }), 100_000);
 
     const turn = endTurn(order(armed, 'alsace', 'saarland', 20_000), rhine);
 
-    expect(turn.state.intel.DEU?.saarland).toEqual({ turn: 1, soldiers: 5_000 });
+    expect(turn.state.intel.DEU?.saarland).toEqual({ turn: 1, soldiers: 4_334 });
     expect(turn.state.intel.FRA?.saarland).toBeUndefined();
   });
 

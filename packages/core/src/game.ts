@@ -80,6 +80,11 @@ export interface GameState {
   readonly forts: Readonly<Record<RegionId, number>>;
   /** The player's regions whose fort rises a level at the end of the turn, in the order ordered. */
   readonly fortifying: readonly RegionId[];
+  /**
+   * The turn each region held by a country that did not hold it as the game began was taken in,
+   * kept for the `PARTISAN_TURNS` its people may rise in, as `uprising` gives them.
+   */
+  readonly taken: Readonly<Record<RegionId, number>>;
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
 }
@@ -117,6 +122,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     forts: {},
     fortifying: [],
     intel: {},
+    taken: {},
   };
 }
 

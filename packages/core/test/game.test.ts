@@ -51,6 +51,7 @@ describe('newGame', () => {
       forts: {},
       fortifying: [],
       intel: {},
+      taken: {},
     });
   });
 });
