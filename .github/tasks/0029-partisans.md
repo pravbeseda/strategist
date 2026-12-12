@@ -57,7 +57,9 @@ With the 4 turns of Q1, every row with the AI's guard; the share is of a region'
 
 A region of the median 2.8 million people raises 2,767 partisans a turn at 0.1 %; a garrison at a strength of 1.5, no fort and a clean reputation, loses 1,844 of them a turn, 7,400 over the 4 turns, two thirds of the median garrison of 11,069.
 
-"Revival" lets a destroyed country's partisans rise and bring it back, within 8 or 20 turns of its fall or at any time; without it, only a country still holding a region gets land back. In a row with revival a player survives by holding a region at turn 120, back after a fall the game now ends at. Every turn at 0.1 % the people lose 118 million partisans in a game, 87 million soldiers with them; an uprising at 0.2 % raises 47 million, who stay as garrisons, and 21 million soldiers fall.
+"Revival" lets a destroyed country's partisans rise and bring it back, within 8 or 20 turns of its fall or at any time; without it, only a country still holding a region gets land back. In a row with revival a player survives by holding a region at turn 120, back after a fall the game now ends at. In a game of the world, every turn at 0.1 % raises 11 million partisans, who take 8 million soldiers with them; an uprising at 0.2 % raises 5 million, who stay as garrisons, and 2 million soldiers fall; the 4 turns at 0.1 % raise 5 million and cost 4 million soldiers. The first count of these, sent to the owner with Q1, was about ten times too high: it added the games of the small countries to those of the world.
+
+As built, the same seeds give 232 games of 256 survived by the scripted player and 30 by the passive one, 169 declarations, 21.4 countries left and the largest country at 15 % of the regions, 29 % of them held by their first owner: the row of the decision, within the noise.
 
 ## Open questions
 
@@ -65,7 +67,7 @@ A region of the median 2.8 million people raises 2,767 partisans a turn at 0.1 %
 
 Partisans of every occupied region attack its garrison each turn, bleeding it when they lose; or they rise only on a turn they outnumber it, and an occupier with enough soldiers there sees none.
 
-**Decision:** (the owner's) every turn, but only for 4 turns after the region is taken: the turn it is taken and the three after it, each capture of occupied land starting the 4 turns anew. Holding a fresh conquest costs soldiers each turn, and an old one costs nothing. Rejected: an uprising only when it wins (a threshold the occupier meets once and forgets), every turn without an end (118 million people and 87 million soldiers lost in a game).
+**Decision:** (the owner's) every turn, but only for 4 turns after the region is taken: the turn it is taken and the three after it, each capture of occupied land starting the 4 turns anew. Holding a fresh conquest costs soldiers each turn, and an old one costs nothing. Rejected: an uprising only when it wins (a threshold the occupier meets once and forgets), every turn without an end (11 million partisans and 8 million soldiers lost in a game, 1 % of the people at turn 120).
 
 ### Q2: The share of the people that rises
 
@@ -83,7 +85,7 @@ Never, within some turns of its fall, or at any time.
 
 The partisans of a region and the garrison that holds it in the panel, the uprisings in the turn report and in the battle bar.
 
-**Decision:** (the owner's) the panel and the report. The region panel of any occupied region in its 4 turns, whoever holds it, since people are seen by all: `Partisans: 2,767 a turn · 3 turns left` / `Партизаны: 2 767 за ход · ещё 3 хода`, the turns counting the risings still to come, this turn's among them. The turn report shows each rising against the player's garrison as a battle in its region's group, the partisans' side with their country's flag and a partisans' icon, and the region held or lost; a region of the player's taken back by its partisans heads its group as returned: `Partisans returned Brittany` / `Партизаны вернули регион Бретань`. Risings between other countries stay out of the report, and so does one of the player's partisans that fails. The icon comes from game-icons.net, chosen by the owner from candidates. Rejected: a mark on the map's army marker (a renderer change, and little room on a 320 px screen, while conquests are few), the report only when a region changes hands (a garrison that melts with nothing on the screen to explain it, rejected in plan 0028).
+**Decision:** (the owner's) the panel and the report. The region panel of any occupied region in its 4 turns, whoever holds it, since people are seen by all: `Partisans: 2,767 a turn · turns left: 3` / `Партизаны: 2 767 за ход · ходов осталось: 3`, the turns counting the risings still to come, this turn's among them, and written after a label, as `Turns to peace: 3` is, so that Russian needs no plural. The turn report shows each rising against the player's garrison as a battle in its region's group, the partisans' side with their country's flag and a partisans' icon, and the region held or lost; a region of the player's taken back by its partisans heads its group as returned: `Partisans returned Brittany` / `Партизаны вернули регион Бретань`. Risings between other countries stay out of the report, and so does one of the player's partisans that fails. The icon is game-icons.net's `torch` by Delapouite, which the owner chose from ten candidates: at the 12 px of a bar it keeps its shape beside the fort's tower and the army's shield. Rejected: a mark on the map's army marker (a renderer change, and little room on a 320 px screen, while conquests are few), the report only when a region changes hands (a garrison that melts with nothing on the screen to explain it, rejected in plan 0028).
 
 ## Implementation steps
 
