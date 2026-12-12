@@ -337,7 +337,6 @@ describe('describeTurn', () => {
     it('tells a declaration of war, and every country at war in the standing', () => {
       const turn = quiet({
         state: { ...idle, turn: 11, wars: [{ sides: ['CHE', 'DEU'], calmSince: 11 }] },
-        risings: [],
         declarations: [{ country: 'DEU', enemy: 'CHE' }],
         warRolls: [{ country: 'DEU', enemy: 'CHE', roll: 0.0123, chance: 0.05 }],
       });

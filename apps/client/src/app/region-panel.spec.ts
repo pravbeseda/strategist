@@ -440,6 +440,30 @@ describe('RegionPanel', () => {
     expect(partisans()).toBeUndefined();
   });
 
+  it("counts the people the player's recruits take from a region before its partisans rise", async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      turn: 3,
+      ownership: { ...start.ownership, bavaria: 'FRA', tyrol: 'DEU' },
+      recruits: { bavaria: 5_000 },
+      taken: { bavaria: 2 },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+
+    // 0.1 % of Bavaria's 13,100,000 less the 5,000 recruits.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.partisans')?.textContent.trim(),
+    ).toBe('Partisans: 13,095 a turn · turns left: 3');
+  });
+
   it("shows a defender's strength alone where motivation adds no factor", async () => {
     const { element } = await renderForts({ bavaria: 1 }, 'bavaria', { bavaria: 'FRA' });
 

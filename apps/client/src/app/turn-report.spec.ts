@@ -453,6 +453,37 @@ describe('TurnReport', () => {
     );
   });
 
+  it('heads a region of the player lost in a battle and taken back by its partisans in the same turn as returned', async () => {
+    const { element } = await render(
+      {
+        battles: [
+          defence({
+            attackers: 30_000,
+            defenders: 10_000,
+            attackersLeft: 15_000,
+            defendersLeft: 0,
+            captured: true,
+          }),
+        ],
+        risings: [
+          defence({
+            attacker: 'FRA',
+            defender: 'DEU',
+            attackers: 3_300,
+            defenders: 1_000,
+            attackersLeft: 1_800,
+            defendersLeft: 0,
+            captured: true,
+            defenderStrength: 1.5,
+          }),
+        ],
+      },
+      { normandy: 1_800 },
+    );
+
+    expect(element.querySelector('.region')?.getAttribute('data-outcome')).toBe('returned');
+  });
+
   it('tells the garrison of a region as the game holds it, whatever its last battle left', async () => {
     const { texts, sentences } = await render(
       {

@@ -546,8 +546,10 @@ export class TurnReport {
     }
     const regions = [...fought].map(([id, { wasOurs, last, fights }]): RegionBattles => {
       const name = world?.regions.get(id)?.names[language] ?? id;
-      const taken = last.partisans === 'ours' ? 'returned' : 'captured';
-      const outcome = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? taken : 'repelled';
+      // The player's partisans take back what the turn's battles may have lost first.
+      const returned = last.won && last.partisans === 'ours';
+      const kept = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? 'captured' : 'repelled';
+      const outcome = returned ? 'returned' : kept;
       return {
         id,
         name,

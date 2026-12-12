@@ -432,14 +432,20 @@ function nextFortLine(
   );
 }
 
-/** The panel's line for the partisans of `region`: how many rise a turn and for how many turns. */
+/**
+ * The panel's line for the partisans of `region`: how many rise as the turn ends, the player's
+ * recruitment there counted, and for how many turns.
+ */
 function partisansLine(
   state: GameState,
   world: World,
   region: RegionId,
   grouped: (count: number) => string | undefined,
 ): { partisans: string | undefined; turns: number } | undefined {
-  const rising = uprising(state, world, region);
+  // The player's recruits leave the people before the partisans rise.
+  const people = (state.population[region] ?? 0) - (state.recruits[region] ?? 0);
+  const recruited = { ...state, population: { ...state.population, [region]: people } };
+  const rising = uprising(recruited, world, region);
   return rising && { partisans: grouped(rising.partisans), turns: rising.turns };
 }
 
