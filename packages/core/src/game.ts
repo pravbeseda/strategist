@@ -246,8 +246,9 @@ export function budget(
 ): Budget {
   const { population, army } = countryTotals(state, country);
   const taxes = population * TAX_PER_PERSON;
+  // The share first, so that the worst reputation's share of 1 withholds the taxes exactly.
   const sanctions =
-    (taxes * Math.abs(state.countries[country]?.reputation ?? 0)) / REPUTATION_LIMIT;
+    taxes * (Math.abs(state.countries[country]?.reputation ?? 0) / REPUTATION_LIMIT);
   const upkeep = army * SOLDIER_UPKEEP;
   return { taxes, sanctions, upkeep, income: taxes - sanctions - upkeep };
 }

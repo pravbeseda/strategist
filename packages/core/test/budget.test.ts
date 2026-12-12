@@ -61,6 +61,23 @@ describe('budget', () => {
       });
     });
 
+    it('withholds no more than the taxes at the worst reputation, whatever the people', () => {
+      // Taxes the floating point rounds up once multiplied by 100 and divided back.
+      const people = 194_582_164.59249598;
+      const unarmed: GameState = {
+        ...reputed(-100),
+        population: { ...start.population, brittany: people, normandy: 0, corsica: 0, alsace: 0 },
+        army: { bavaria: start.army['bavaria'] ?? 0 },
+      };
+
+      expect(budget(unarmed, 'FRA')).toEqual({
+        taxes: people,
+        sanctions: people,
+        upkeep: 0,
+        income: 0,
+      });
+    });
+
     it("leaves another country's taxes as they are", () => {
       expect(budget(reputed(-40), 'DEU').sanctions).toBe(0);
     });
