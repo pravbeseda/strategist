@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { budget, newGame } from '../src/index.ts';
+import { budget, endTurn, newGame } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
 import { france as world, funds } from './worlds.ts';
 
@@ -59,6 +59,37 @@ describe('budget', () => {
         upkeep: 450_000,
         income: -450_000,
       });
+    });
+
+    it('withholds no more than the taxes at the worst reputation, whatever the people', () => {
+      // Taxes the floating point rounds up once multiplied by 100 and divided back.
+      const people = 194_582_164.59249598;
+      const unarmed: GameState = {
+        ...reputed(-100),
+        population: { ...start.population, brittany: people, normandy: 0, corsica: 0, alsace: 0 },
+        army: { bavaria: start.army['bavaria'] ?? 0 },
+      };
+
+      expect(budget(unarmed, 'FRA')).toEqual({
+        taxes: people,
+        sanctions: people,
+        upkeep: 0,
+        income: 0,
+      });
+    });
+
+    it('leaves a country without soldiers at the worst reputation out of debt for a turn', () => {
+      const people = 194_582_164.59249598;
+      const unarmed: GameState = {
+        ...reputed(-100),
+        population: { ...start.population, brittany: people, normandy: 0, corsica: 0, alsace: 0 },
+        army: { bavaria: start.army['bavaria'] ?? 0 },
+      };
+
+      const { state } = endTurn(unarmed, world);
+      expect(state.countries['FRA']?.treasury).toBe(0);
+      expect(Object.values(state.army).every(Number.isSafeInteger)).toBe(true);
+      expect(Object.values(state.population).every(Number.isFinite)).toBe(true);
     });
 
     it("leaves another country's taxes as they are", () => {

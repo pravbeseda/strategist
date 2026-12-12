@@ -80,6 +80,11 @@ export interface GameState {
   readonly forts: Readonly<Record<RegionId, number>>;
   /** The player's regions whose fort rises a level at the end of the turn, in the order ordered. */
   readonly fortifying: readonly RegionId[];
+  /**
+   * The turn each region held by a country that did not hold it as the game began was taken in,
+   * kept for the `PARTISAN_TURNS` its people may rise in, as `uprising` gives them.
+   */
+  readonly taken: Readonly<Record<RegionId, number>>;
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
 }
@@ -117,6 +122,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     forts: {},
     fortifying: [],
     intel: {},
+    taken: {},
   };
 }
 
@@ -246,8 +252,9 @@ export function budget(
 ): Budget {
   const { population, army } = countryTotals(state, country);
   const taxes = population * TAX_PER_PERSON;
+  // The share first, so that the worst reputation's share of 1 withholds the taxes exactly.
   const sanctions =
-    (taxes * Math.abs(state.countries[country]?.reputation ?? 0)) / REPUTATION_LIMIT;
+    taxes * (Math.abs(state.countries[country]?.reputation ?? 0) / REPUTATION_LIMIT);
   const upkeep = army * SOLDIER_UPKEEP;
   return { taxes, sanctions, upkeep, income: taxes - sanctions - upkeep };
 }

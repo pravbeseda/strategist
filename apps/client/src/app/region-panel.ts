@@ -15,6 +15,8 @@ import {
   relationsBetween,
   relationsLevel,
   turnsToPeace,
+  uprising,
+  withRecruits,
 } from '@strategist/core';
 import type { Defence, GameState, RegionId, World } from '@strategist/core';
 
@@ -33,11 +35,12 @@ import { WorldStore } from './world';
  * war with the player, and at 0 the `Make peace` that asks to end the war; for a foreign country,
  * its relations with the player, in a word and the number, and its wars with other countries; for
  * any country, its reputation once it is not clean and its soldiers' strength by it; for any region
- * in a game, its fort and a defender's strength, with its factors where motivation adds one; for a
- * region of the player's, its orders, recruitment and fort ordered, the next fort level with its
- * price and the strength a defender would have behind it, the `Move` that gives another order,
- * the `Recruit` that sets the recruitment and the `Fortify` that orders the next level, disabled
- * while the free treasury does not pay for it.
+ * in a game, its fort and a defender's strength, with its factors where motivation adds one, and
+ * the partisans that rise there each turn and the turns they still rise for; for a region of the
+ * player's, its orders, recruitment and fort ordered, the next fort level with its price and the
+ * strength a defender would have behind it, the `Move` that gives another order, the `Recruit` that
+ * sets the recruitment and the `Fortify` that orders the next level, disabled while the free
+ * treasury does not pay for it.
  */
 @Component({
   selector: 'app-region-panel',
@@ -84,6 +87,9 @@ import { WorldStore } from './world';
             · {{ factor.key | transloco: factor.params }}
           }
         </p>
+      }
+      @if (details.partisans; as partisans) {
+        <p class="partisans">{{ 'panel.partisans' | transloco: partisans }}</p>
       }
       @if (details.orderedOut; as soldiers) {
         <p class="ordered-out">{{ 'panel.orderedOut' | transloco: { soldiers } }}</p>
@@ -366,6 +372,7 @@ export class RegionPanel {
       strength:
         state &&
         strengthLine(defenderStrength(state, loaded.world, id), fortLevel(state, id), decimal),
+      partisans: state && partisansLine(state, loaded.world, id, grouped),
       fortifying: state?.fortifying.includes(id) ? fortLevel(state, id) + 1 : undefined,
       nextFort: state && nextFortLine(state, loaded.world, id, grouped, decimal),
     };
@@ -424,6 +431,21 @@ function nextFortLine(
       affordable: next.price <= freeTreasury(state),
     }
   );
+}
+
+/**
+ * The panel's line for the partisans of `region`: how many rise as the turn ends, the player's
+ * recruitment there counted, and for how many turns.
+ */
+function partisansLine(
+  state: GameState,
+  world: World,
+  region: RegionId,
+  grouped: (count: number) => string | undefined,
+): { partisans: string | undefined; turns: number } | undefined {
+  // The player's recruits leave the people before the partisans rise.
+  const rising = uprising(withRecruits(state, state.recruits), world, region);
+  return rising && { partisans: grouped(rising.partisans), turns: rising.turns };
 }
 
 /** The panel's line for relations: the key of their word, and the number with its sign. */

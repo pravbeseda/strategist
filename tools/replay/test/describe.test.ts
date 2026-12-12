@@ -94,6 +94,7 @@ describe('describeTurn', () => {
         defenderStrength: 3.125,
       },
     ],
+    risings: [],
     declarations: [{ country: 'DEU', enemy: 'FRA' }],
     warRolls: [
       { country: 'CHE', enemy: 'DEU', roll: 0.5, chance: 0.05 },
@@ -154,6 +155,7 @@ describe('describeTurn', () => {
           defenderStrength: 1.78125,
         },
       ],
+      risings: [],
       declarations: [],
       warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.5, chance: 0.2 }],
       peace: [],
@@ -196,6 +198,7 @@ describe('describeTurn', () => {
     const ending = (state: GameState): Turn => ({
       state: { ...state, turn: 11 },
       battles: [],
+      risings: [],
       declarations: [],
       warRolls: [],
       peace: [],
@@ -241,6 +244,7 @@ describe('describeTurn', () => {
     const ending = (relations: GameState['relations']): Turn => ({
       state: { ...strained, turn: 11, relations },
       battles: [],
+      risings: [],
       declarations: [],
       warRolls: [],
       peace: [],
@@ -320,6 +324,7 @@ describe('describeTurn', () => {
     const quiet = (changes: Partial<Turn>): Turn => ({
       state: { ...idle, turn: 11 },
       battles: [],
+      risings: [],
       declarations: [],
       warRolls: [],
       peace: [],
@@ -414,6 +419,31 @@ describe('describeTurn', () => {
       expect(describeTurn(world, idle, { played: idle, turn })[2]).toBe(
         '- Saarland: DEU 2,000 against FRA 12,000, held; 11,000 left',
       );
+    });
+
+    it('tells the risings of partisans after the battles', () => {
+      const turn = quiet({
+        risings: [
+          {
+            region: 'saarland',
+            attacker: 'DEU',
+            defender: 'FRA',
+            attackers: 1_000,
+            defenders: 2_000,
+            attackersLeft: 0,
+            defendersLeft: 1_334,
+            captured: false,
+            fort: 0,
+            attackerStrength: 1,
+            defenderStrength: 1.5,
+          },
+        ],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 3)).toEqual([
+        'Risings, in the order of the map:',
+        '- Saarland: DEU partisans 1,000 against FRA 2,000 ×1.5, held; 1,334 left',
+      ]);
     });
 
     it('tells the rolls for peace, and the wars ended', () => {

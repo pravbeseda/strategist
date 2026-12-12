@@ -9,6 +9,7 @@ import {
   relationsBetween,
 } from '@strategist/core';
 import type {
+  Battle,
   Declaration,
   GameState,
   RecordPart,
@@ -41,14 +42,15 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 /**
  * A turn played again, for reading: the player's input, the battles in the order fought, each with
  * the strength of each side other than 1, the fort that stood and the garrison another country
- * planned its attack against where it met another, the war rolls of
- * every pair, each with the chance it drew against and the relations of the pair as the turn began,
- * the declarations, the peace rolls of every war between two other countries, the wars they ended,
- * the countries destroyed, the deserters, the player's relations that moved, each country with its
- * new value, and the reputations that fell, then where the player and every country at war stand
- * after it, with what reputation and at war with whom, and the neighbours whose border garrisons
- * the player's spies see through the turn that begins, and those whose spies see the player's.
- * `before` is the state the turn began in. A part the turn did not have is left out.
+ * planned its attack against where it met another, the risings of partisans that followed, the war
+ * rolls of every pair, each with the chance it drew against and the relations of the pair as the
+ * turn began, the declarations, the peace rolls of every war between two other countries, the wars
+ * they ended, the countries destroyed, the deserters, the player's relations that moved, each
+ * country with its new value, and the reputations that fell, then where the player and every
+ * country at war stand after it, with what reputation and at war with whom, and the neighbours
+ * whose border garrisons the player's spies see through the turn that begins, and those whose spies
+ * see the player's. `before` is the state the turn began in. A part the turn did not have is left
+ * out.
  */
 export function describeTurn(
   world: World,
@@ -76,24 +78,29 @@ export function describeTurn(
   add('Fortifying', played.fortifying.map(region));
   const espionage = played.countries[played.country]?.espionage ?? 0;
   if (espionage > 0) lines.push(`Espionage: ${count(espionage)} a border`);
-  if (turn.battles.length > 0) lines.push('Battles, in the order fought:');
-  for (const battle of turn.battles) {
-    const { attacker, defender, attackers, defenders, captured, fort } = battle;
+  const fought = (battle: Battle, attacking: string, note: string): string => {
+    const { defender, attackers, defenders, captured, fort } = battle;
     const sides =
-      `${attacker} ${count(attackers)}${strength(battle.attackerStrength)} against ` +
+      `${attacking} ${count(attackers)}${strength(battle.attackerStrength)} against ` +
       `${defender} ${count(defenders)}${strength(battle.defenderStrength)}`;
     const left = battle.attackersLeft + battle.defendersLeft;
+    return (
+      `- ${region(battle.region)}: ${sides}${fort > 0 ? ` behind a fort of level ${String(fort)}` : ''}` +
+      `${note}, ${captured ? 'captured' : 'held'}; ${count(left)} left`
+    );
+  };
+  if (turn.battles.length > 0) lines.push('Battles, in the order fought:');
+  for (const battle of turn.battles) {
     // The garrison the AI planned its attack against, where the attack met another. Soldiers it
     // sent to a region of its own that fell before they came planned no attack.
+    const { attacker, defenders } = battle;
     const expected = assumedGarrison(played, attacker, battle.region);
     const planned = attacker !== played.country && played.ownership[battle.region] !== attacker;
     const surprised = planned && expected !== defenders;
-    lines.push(
-      `- ${region(battle.region)}: ${sides}${fort > 0 ? ` behind a fort of level ${String(fort)}` : ''}` +
-        `${surprised ? ` (expected ${count(expected)})` : ''}, ` +
-        `${captured ? 'captured' : 'held'}; ${count(left)} left`,
-    );
+    lines.push(fought(battle, attacker, surprised ? ` (expected ${count(expected)})` : ''));
   }
+  if (turn.risings.length > 0) lines.push('Risings, in the order of the map:');
+  for (const rising of turn.risings) lines.push(fought(rising, `${rising.attacker} partisans`, ''));
   const declared = new Set(turn.declarations.map(declaration));
   add(
     'War rolls, declaring below the chance the relations give',

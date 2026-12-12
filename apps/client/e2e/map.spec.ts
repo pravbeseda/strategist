@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
-import { giveOrder, newGame } from '@strategist/core';
+import { giveOrder, newGame, PARTISAN_RATE } from '@strategist/core';
 
 import {
   expectCanvas,
@@ -242,7 +242,7 @@ test('queues half of a garrison for a neighbour, which it joins at the end of th
   expect(await army()).toBe(moravia + half);
 });
 
-test('captures a neighbour with more attackers than its defenders are worth, and keeps it after a reload', async ({
+test('captures a neighbour with more attackers than its defenders are worth, holds it against its partisans, and keeps it after a reload', async ({
   page,
   isMobile,
 }) => {
@@ -269,8 +269,13 @@ test('captures a neighbour with more attackers than its defenders are worth, and
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
   await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
-  // On Austrian land without a fort, each defender is worth 1.5 × 1.25 attackers.
-  expect(await army()).toBe(half - Math.ceil(1.875 * defenders));
+  // On Austrian land without a fort, each defender is worth 1.5 × 1.25 attackers; then the region's
+  // partisans strike the survivors, each of whom is worth 1.5 of them off Czechoslovak land.
+  const partisans = Math.floor((world.population.get('upper-austria') ?? 0) * PARTISAN_RATE);
+  expect(await army()).toBe(half - Math.ceil(1.875 * defenders) - Math.floor(partisans / 1.5));
+  await expect(panel.locator('.partisans')).toHaveText(
+    `Partisans: ${partisans.toLocaleString('en')} a turn · turns left: 3`,
+  );
 
   await page.reload();
   await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });

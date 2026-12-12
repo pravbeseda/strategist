@@ -409,6 +409,61 @@ describe('RegionPanel', () => {
     expect(strength()).toBe('Сила защитника: 3,13 · укрепление ×2,5 · своя земля ×1,25');
   });
 
+  it('shows the partisans of a region taken while they rise, in either language', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      turn: 3,
+      ownership: { ...start.ownership, normandy: 'DEU' },
+      taken: { normandy: 2 },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    const partisans = () => element.querySelector('.partisans')?.textContent.trim();
+    TestBed.inject(SelectionStore).pick('normandy');
+    await fixture.whenStable();
+
+    expect(partisans()).toBe('Partisans: 3,300 a turn · turns left: 3');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(partisans()).toBe(`Партизаны: ${grouped('ru', 3_300)} за ход · ходов осталось: 3`);
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    expect(partisans()).toBeUndefined();
+  });
+
+  it("counts the people the player's recruits take from a region before its partisans rise", async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      turn: 3,
+      ownership: { ...start.ownership, bavaria: 'FRA', tyrol: 'DEU' },
+      recruits: { bavaria: 5_000 },
+      taken: { bavaria: 2 },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+
+    // 0.1 % of Bavaria's 13,100,000 less the 5,000 recruits.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.partisans')?.textContent.trim(),
+    ).toBe('Partisans: 13,095 a turn · turns left: 3');
+  });
+
   it("shows a defender's strength alone where motivation adds no factor", async () => {
     const { element } = await renderForts({ bavaria: 1 }, 'bavaria', { bavaria: 'FRA' });
 

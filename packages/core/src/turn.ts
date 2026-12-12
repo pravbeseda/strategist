@@ -14,6 +14,7 @@ import {
 } from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
+import { PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './partisans.ts';
 import { shuffle } from './random.ts';
 import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
@@ -56,6 +57,11 @@ export interface Battle {
 export interface Turn {
   readonly state: GameState;
   readonly battles: readonly Battle[];
+  /**
+   * The risings that followed the battles, in the order of the map: each a battle of the region's
+   * partisans, at `PARTISAN_STRENGTH`, for the country that held it as the game began.
+   */
+  readonly risings: readonly Battle[];
   /** The declarations of war at the end of the turn, in the order `aiDeclarations` draws them. */
   readonly declarations: readonly Declaration[];
   /** The roll of each pair that weighed a declaration, in the order drawn. */
@@ -85,28 +91,33 @@ interface CountryOrder extends Order {
  * `attackerStrength`, by the reputations the turn began with: a detachment above what the garrison
  * is worth, as `soldiersWorth` gives it, captures the region with what is left over once it has
  * lost that, rounded up, and a smaller one falls, taking the defenders it is worth, rounded down. A
- * region taken from its garrison loses its fort, and one taken empty hands it to its taker whole.
- * An order into another country's region is skipped unless the two are at war by then, save the
- * player's into a region still held by whoever held it as the turn began, which starts a war. A war's calm begins with the next turn, and begins anew whenever a
- * side the AI plays takes a region of the other; a country that loses its last region is
- * destroyed, and a war with a country holding none ends. Each battle gives both its sides a
- * sighting of its region's garrison as the battle left it, the last battle for a region deciding;
- * a region taken in a battle loses the sightings of every other country, a country keeps none of a
- * region it holds, and a country destroyed keeps none, save the player. Before the queues run, the
- * forts the player ordered and those `aiFortify` plans for every other country from the state as
- * the turn began rise a level, paid for; then the recruits of the player and of every country at
- * war, which the AI plans from the state those forts leave, join their garrisons, so they defend
- * but march from the next turn. Once the battles
- * are over, every country adds to its treasury the income `budget` gives for the regions it holds,
- * by the reputation the turn began with, less what `espionageBudget` gives for its spies: the sum
- * the player set aside for a border, or the one `aiEspionage` plans from the state as the turn
- * began. A treasury this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the
- * people of their regions before the people grow. Then the spies report: each country gets a
- * sighting of the garrison of each of its border regions whose holder paid less for a border, dated
- * by the turn that begins. Last, from the state the turn ended in, the countries `aiDeclarations`
- * picks declare war, by the relations the turn began with, calm from the next turn, and then the
- * wars `aiPeace` picks end; `relationsAfter` gives the relations all of this leaves, and
- * `withReputations` every country's reputation.
+ * region taken from its garrison loses its fort, and one taken empty hands it to its taker whole. A
+ * region taken by a country that did not hold it as the game began starts the turns `uprising`
+ * counts, and one taken back by the country that did ends them. An order into another country's
+ * region is skipped unless the two are at war by then, save the player's into a region still held
+ * by whoever held it as the turn began, which starts a war. A war's calm begins with the next turn,
+ * and begins anew whenever a side the AI plays takes a region of the other; a country that loses
+ * its last region is destroyed, and a war with a country holding none ends. Once the queues have
+ * run, the partisans `uprising` raises in each region from the map as the battles left it leave its
+ * people and fight its garrison by the same rule, at `PARTISAN_STRENGTH`, taking the region for the
+ * country they fight for; a rising starts no war, moves no relations, costs no reputation and
+ * leaves every war's calm as it was. Each battle and each rising gives both its sides a sighting of
+ * its region's garrison as the battle left it, the last battle for a region deciding; a region
+ * taken in either loses the sightings of every other country, a country keeps none of a region it
+ * holds, and a country destroyed keeps none, save the player. Before the queues run, the forts the
+ * player ordered and those `aiFortify` plans for every other country from the state as the turn
+ * began rise a level, paid for; then the recruits of the player and of every other country, which
+ * `aiRecruits` plans from the state those forts leave, join their garrisons, so they defend but
+ * march from the next turn. Once the risings are over, every country adds to its treasury the
+ * income `budget` gives for the regions it holds, by the reputation the turn began with, less what
+ * `espionageBudget` gives for its spies: the sum the player set aside for a border, or the one
+ * `aiEspionage` plans from the state as the turn began. A treasury this leaves below 0 is cleared
+ * by the soldiers it cannot pay, who desert to the people of their regions before the people grow.
+ * Then the spies report: each country gets a sighting of the garrison of each of its border regions
+ * whose holder paid less for a border, dated by the turn that begins. Last, from the state the turn
+ * ended in, the countries `aiDeclarations` picks declare war, by the relations the turn began with,
+ * calm from the next turn, and then the wars `aiPeace` picks end; `relationsAfter` gives the
+ * relations all of this leaves, and `withReputations` every country's reputation.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const player = state.country;
@@ -123,7 +134,8 @@ export function endTurn(state: GameState, world: World): Turn {
       country === player ? [] : (aiFortify(state, world, country) ?? []),
     ),
   ]);
-  const recruits = fighters.reduce(
+  const recruiters = [...world.countries.keys()].filter((country) => country !== player);
+  const recruits = recruiters.reduce(
     (all, country) => ({ ...all, ...aiRecruits(fortified, world, country) }),
     state.recruits,
   );
@@ -131,6 +143,7 @@ export function endTurn(state: GameState, world: World): Turn {
   const army = { ...recruited.army };
   const forts = new Map(Object.entries(recruited.forts));
   const ownership = { ...state.ownership };
+  const taken = new Map(Object.entries(state.taken));
   const wars = new Map<string, War>(state.wars.map((war) => [war.sides.join(), war]));
   const battles: Battle[] = [];
   // Whoever took or retook a region this turn did not start it there, so it sends no more orders.
@@ -154,18 +167,14 @@ export function endTurn(state: GameState, world: World): Turn {
     const region = { forts: { [to]: fort }, ownership, countries: state.countries };
     const defending = defenderStrength(region, world, to).total;
     const attacking = attackerStrength(state, country);
-    // The attackers of the detachment the garrison is worth.
-    const resistance = soldiersWorth(garrison, defending, attacking);
-    const captured = size > resistance;
-    const attackersLeft = captured ? size - Math.ceil(resistance) : 0;
-    const defendersLeft = captured
-      ? 0
-      : garrison - Math.floor(soldiersWorth(size, attacking, defending));
+    const { captured, attackersLeft, defendersLeft } = fight(size, attacking, garrison, defending);
     army[to] = attackersLeft + defendersLeft;
     if (captured) {
       ownership[to] = country;
       changedHands.add(to);
       if (garrison > 0) forts.delete(to);
+      if (world.ownership.get(to) === country) taken.delete(to);
+      else taken.set(to, state.turn);
     }
     battles.push({
       region: to,
@@ -197,6 +206,45 @@ export function endTurn(state: GameState, world: World): Turn {
     slice.items.forEach(run);
   }
 
+  const population = { ...recruited.population };
+  const risings: Battle[] = [];
+  // The risings are as one: each reads the map as the battles left it, which no rising before it
+  // changes but in its own region, so the order of the map decides nothing.
+  const afterBattles = {
+    turn: state.turn,
+    taken: Object.fromEntries(taken),
+    ownership: { ...ownership },
+  };
+  for (const region of world.regions.keys()) {
+    const rising = uprising({ ...afterBattles, population }, world, region);
+    const holder = ownership[region];
+    if (!rising || holder === undefined) continue;
+    const garrison = army[region] ?? 0;
+    const fort = forts.get(region) ?? 0;
+    const held = { forts: { [region]: fort }, ownership, countries: state.countries };
+    const defending = defenderStrength(held, world, region).total;
+    const { partisans, country } = rising;
+    const result = fight(partisans, PARTISAN_STRENGTH, garrison, defending);
+    population[region] = (population[region] ?? 0) - partisans;
+    army[region] = result.attackersLeft + result.defendersLeft;
+    if (result.captured) {
+      ownership[region] = country;
+      taken.delete(region);
+      if (garrison > 0) forts.delete(region);
+    }
+    risings.push({
+      region,
+      attacker: country,
+      defender: holder,
+      attackers: partisans,
+      defenders: garrison,
+      ...result,
+      fort,
+      attackerStrength: PARTISAN_STRENGTH,
+      defenderStrength: defending,
+    });
+  }
+
   const sightings = new Map<CountryId, Map<RegionId, Sighting>>(
     Object.entries(state.intel).map(([country, seen]) => [country, new Map(Object.entries(seen))]),
   );
@@ -205,7 +253,10 @@ export function endTurn(state: GameState, world: World): Turn {
     sightings.set(country, seen);
     return seen;
   };
-  for (const { region, attacker, defender, attackersLeft, defendersLeft, captured } of battles) {
+  for (const { region, attacker, defender, attackersLeft, defendersLeft, captured } of [
+    ...battles,
+    ...risings,
+  ]) {
     // The garrison a captured region held was another country's, so only its battle tells of it.
     if (captured) for (const seen of sightings.values()) seen.delete(region);
     for (const side of [attacker, defender]) {
@@ -219,19 +270,19 @@ export function endTurn(state: GameState, world: World): Turn {
     .sort();
 
   // The budgets of the turn, by the reputations it began with.
-  const afterBattles = {
+  const afterFighting = {
     countries: recruited.countries,
     ownership,
-    population: recruited.population,
+    population,
     army,
   };
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
   for (const [country, values] of Object.entries(recruited.countries)) {
     const espionage = country === player ? values.espionage : aiEspionage(state, world, country);
-    const spies = espionageBudget(afterBattles, world, country, espionage);
+    const spies = espionageBudget(afterFighting, world, country, espionage);
     // The spies are paid from an income above 0 alone, so they leave no treasury in debt.
-    const treasury = values.treasury + budget(afterBattles, country).income - spies.total;
+    const treasury = values.treasury + budget(afterFighting, country).income - spies.total;
     countries[country] = {
       ...values,
       treasury: Math.max(0, treasury),
@@ -240,7 +291,6 @@ export function endTurn(state: GameState, world: World): Turn {
     };
     if (treasury < 0) unpaid.push([country, Math.ceil(-treasury / SOLDIER_UPKEEP)]);
   }
-  const population = { ...recruited.population };
   for (const [country, deserters] of unpaid) {
     const regions = [...world.regions.keys()].filter((region) => ownership[region] === country);
     desert(regions, deserters, army, population);
@@ -282,6 +332,9 @@ export function endTurn(state: GameState, world: World): Turn {
     forts: Object.fromEntries(forts),
     fortifying: [],
     intel,
+    taken: Object.fromEntries(
+      [...taken].filter(([, turn]) => turn + PARTISAN_TURNS > state.turn + 1),
+    ),
   };
   const declared = aiDeclarations(ended, world);
   const afterDeclarations: GameState = {
@@ -310,6 +363,7 @@ export function endTurn(state: GameState, world: World): Turn {
       countries: withReputations(afterPeace.countries, state, events, world),
     },
     battles,
+    risings,
     declarations: declared.declarations,
     warRolls: declared.rolls,
     peace: peace.peace,
@@ -346,4 +400,26 @@ function desert(
     army[region] = (army[region] ?? 0) - lost;
     population[region] = (population[region] ?? 0) + lost;
   }
+}
+
+/**
+ * A fight of `attackers` at strength `attacking` against `garrison` at strength `defending`, as
+ * `endTurn` gives it.
+ */
+function fight(
+  attackers: number,
+  attacking: number,
+  garrison: number,
+  defending: number,
+): Pick<Battle, 'captured' | 'attackersLeft' | 'defendersLeft'> {
+  // The attackers the garrison is worth.
+  const resistance = soldiersWorth(garrison, defending, attacking);
+  const captured = attackers > resistance;
+  return {
+    captured,
+    attackersLeft: captured ? attackers - Math.ceil(resistance) : 0,
+    defendersLeft: captured
+      ? 0
+      : garrison - Math.floor(soldiersWorth(attackers, attacking, defending)),
+  };
 }

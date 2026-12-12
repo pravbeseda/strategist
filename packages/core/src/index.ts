@@ -67,6 +67,8 @@ export type {
   War,
 } from './game.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
+export { PARTISAN_RATE, PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './partisans.ts';
+export type { Uprising } from './partisans.ts';
 export type { Seed } from './random.ts';
 export { RANKED_STATS, ranking } from './ranking.ts';
 export type { RankedStat, RankingEntry } from './ranking.ts';

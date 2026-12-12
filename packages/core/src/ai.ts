@@ -24,6 +24,7 @@ import {
 } from './game.ts';
 import type { GameState, Order, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
+import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import { draw } from './random.ts';
 import type { Seed } from './random.ts';
 import { declarationChance, relationsBetween } from './relations.ts';
@@ -31,12 +32,12 @@ import { declarationChance, relationsBetween } from './relations.ts';
 /**
  * The orders of `country` against every country at war with it, planned from its own garrisons as
  * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
- * Each of its regions next to an enemy sends half its garrison, rounded up, at the weakest
- * neighbouring region of any enemy whose garrison that half `outnumbers`, the first of its
- * neighbours among equals, and otherwise stays. Then each of its regions away from the enemy
- * sends half its garrison one step towards the nearest region next to one, counted over the
- * country's own regions, the first on the map among equally near ones; a region with no way there
- * stays.
+ * Each of its regions next to an enemy sends what is `sendable`, half its garrison but never the
+ * guard its partisans call for, at the weakest neighbouring region of any enemy whose garrison that
+ * `outnumbers`, the first of its neighbours among equals, and otherwise stays. Then each of its
+ * regions away from the enemy sends what is sendable one step towards the nearest region next to
+ * one, counted over the country's own regions, the first on the map among equally near ones; a
+ * region with no way there stays.
  */
 export function aiOrders(state: GameState, world: World, country: CountryId): Order[] {
   const isFoe = enemyRegion(state, country);
@@ -57,7 +58,9 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
         target = neighbour;
       }
     }
-    if (target !== undefined) attacks.push({ from: region, to: target, size: half(state, region) });
+    if (target !== undefined) {
+      attacks.push({ from: region, to: target, size: sendable(state, world, region) });
+    }
   }
 
   // Steps to the front over the country's own regions, outwards from it.
@@ -72,7 +75,7 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
   const moves: Order[] = [];
   for (const region of regions) {
     const step = steps.get(region);
-    const size = half(state, region);
+    const size = sendable(state, world, region);
     if (!step || size < 1) continue;
     const nearer = regions.find(
       (other) => steps.get(other) === step - 1 && neighboursOf(world, region).has(other),
@@ -84,22 +87,32 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
 
 /**
  * The recruitment of `country`, planned from `state`, which `endTurn` gives once the forts of the
- * turn are paid for: its whole treasury spent on its regions next to a country at war with it, in
- * proportion to their people, each rounded down and held to its limit, the coins left over kept.
+ * turn are paid for: first, in the order of the map, the soldiers each of its regions lacks of its
+ * `guard`, as far as its treasury pays; then the rest of its treasury spent on its regions next to
+ * a country at war with it, in proportion to their people, each rounded down; each region held to
+ * its limit, the coins left over kept.
  */
 export function aiRecruits(
   state: GameState,
   world: World,
   country: CountryId,
 ): Record<RegionId, number> {
+  const recruits: Record<RegionId, number> = {};
+  let affordable = affordableRecruits(state, country);
+  for (const region of regionsOf(state, world, country)) {
+    const lacking = guard(state, world, region) - (state.army[region] ?? 0);
+    const size = Math.min(lacking, recruitLimit(state, region), affordable);
+    if (size > 0) {
+      recruits[region] = size;
+      affordable -= size;
+    }
+  }
   const front = frontOf(state, world, country);
   const people = front.reduce((sum, region) => sum + (state.population[region] ?? 0), 0);
-  const affordable = affordableRecruits(state, country);
-  const recruits: Record<RegionId, number> = {};
   for (const region of front) {
     const share = Math.floor((affordable * (state.population[region] ?? 0)) / people);
-    const size = Math.min(recruitLimit(state, region), share);
-    if (size > 0) recruits[region] = size;
+    const size = Math.min(recruitLimit(state, region) - (recruits[region] ?? 0), share);
+    if (size > 0) recruits[region] = (recruits[region] ?? 0) + size;
   }
   return recruits;
 }
@@ -185,8 +198,8 @@ export interface WarRoll extends Declaration {
 /**
  * The declarations of war the AI makes as `state` stands, the rolls that decided, and the seed after
  * the rolls. Each country other than the player's draws a number from the seed for each neighbour at
- * peace with it on which its attacks find a target, a region whose garrison half the garrison of
- * one of its own `outnumbers` as far as it knows, and declares war when the number falls below the
+ * peace with it on which its attacks find a target, a region whose garrison what one of its own
+ * may send `outnumbers` as far as it knows, and declares war when the number falls below the
  * chance `declarationChance` gives their relations, the same against the player as against any
  * other country; a friendly country draws and never declares.
  * Pairs draw in the order of the declaring country's id, then the target's, and a war declared
@@ -249,8 +262,8 @@ export function aiPeace(state: GameState): {
 
 /**
  * The countries on which the attacks of `country` find a target: a neighbouring region of theirs
- * whose garrison half the garrison of one of its own `outnumbers` as far as it knows, in the order
- * of their ids.
+ * whose garrison what one of its own may send `outnumbers` as far as it knows, in the order of
+ * their ids.
  */
 function targets(state: GameState, world: World, country: CountryId): CountryId[] {
   const found = new Set<CountryId>();
@@ -308,14 +321,29 @@ function neighboursOf(world: World, region: RegionId): ReadonlySet<RegionId> {
   return world.neighbours.get(region) ?? new Set();
 }
 
-/** Half the garrison of `region`, rounded up: what the AI sends out of it. */
-function half(state: GameState, region: RegionId): number {
-  return Math.ceil((state.army[region] ?? 0) / 2);
+/**
+ * What the AI sends out of `region`: half its garrison, rounded up, held to what is above its
+ * `guard`.
+ */
+function sendable(state: GameState, world: World, region: RegionId): number {
+  const garrison = state.army[region] ?? 0;
+  return Math.max(0, Math.min(Math.ceil(garrison / 2), garrison - guard(state, world, region)));
 }
 
 /**
- * Whether half the garrison of `from`, a region of `country`, is more than the garrison the country
- * takes `to` to hold is worth, its soldiers at `defenderStrength` against the country's
+ * The soldiers the garrison of `region` needs to hold against the partisans `uprising` raises
+ * there this turn: what they are worth at its `defenderStrength`, rounded up; 0 where none rise.
+ */
+function guard(state: GameState, world: World, region: RegionId): number {
+  const rising = uprising(state, world, region);
+  if (!rising) return 0;
+  const defence = defenderStrength(state, world, region).total;
+  return Math.ceil(soldiersWorth(rising.partisans, PARTISAN_STRENGTH, defence));
+}
+
+/**
+ * Whether what is `sendable` from `from`, a region of `country`, is more than the garrison the
+ * country takes `to` to hold is worth, its soldiers at `defenderStrength` against the country's
  * `attackerStrength`.
  */
 function outnumbers(
@@ -327,5 +355,8 @@ function outnumbers(
 ): boolean {
   const garrison = assumedGarrison(state, country, to);
   const defence = defenderStrength(state, world, to).total;
-  return half(state, from) > soldiersWorth(garrison, defence, attackerStrength(state, country));
+  return (
+    sendable(state, world, from) >
+    soldiersWorth(garrison, defence, attackerStrength(state, country))
+  );
 }
