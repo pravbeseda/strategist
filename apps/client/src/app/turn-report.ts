@@ -6,6 +6,7 @@ import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import type { Report } from './game';
 import { ICONS } from './icons';
+import type { Icon } from './icons';
 import { Preferences } from './preferences';
 import { WorldStore } from './world';
 
@@ -20,7 +21,10 @@ interface Country {
   readonly name: string;
 }
 
-/** A battle from the player's side. */
+/** A side of a battle, the player's or the other. */
+type Side = 'ours' | 'foes';
+
+/** A battle or a rising from the player's side. */
 interface Fight {
   readonly enemy: CountryId;
   /** The soldiers each side began with, which its part of the bar is as wide as. */
@@ -33,17 +37,22 @@ interface Fight {
    */
   readonly sides: Readonly<Record<'ours' | 'enemy' | 'survived', string>>;
   /** The fort that stood and the side it stood with, if one did. */
-  readonly fort: { readonly level: number; readonly side: 'ours' | 'foes' } | undefined;
+  readonly fort: { readonly level: number; readonly side: Side } | undefined;
+  /** The side the partisans fought on, in a rising. */
+  readonly partisans: Side | undefined;
   /** The sentence of both sides, which names the fort that stood. */
   readonly sentence: Sentence;
 }
 
-/** The battles for a region in the order fought, and what they came to. */
+/** The battles for a region in the order fought, then its rising, and what they came to. */
 interface RegionBattles {
   readonly id: RegionId;
   readonly name: string;
-  /** Whose the region was before the first battle, and whose it is after the last. */
-  readonly outcome: 'captured' | 'repelled' | 'held' | 'lost';
+  /**
+   * Whose the region was before the first fight, and whose it is after the last: `returned` when
+   * the player's partisans took it.
+   */
+  readonly outcome: 'captured' | 'returned' | 'repelled' | 'held' | 'lost';
   readonly won: boolean;
   readonly sentence: Sentence;
   /** The player's garrison in the region as the turn ended, as the map shows it; none if lost. */
@@ -61,10 +70,10 @@ interface Pair {
 
 /**
  * What the turn just ended tells the player, over the map, in marks, flags and numbers: the
- * soldiers deserted unpaid, the wars declared on the player, the battles for each region under a
- * head that tells what they came to and the garrison the turn left there, each battle a bar of its
- * two sides with their strengths other than 1, then the other countries' wars, peace and
- * destruction. Each row carries its sentence for a screen reader.
+ * soldiers deserted unpaid, the wars declared on the player, the battles and risings for each
+ * region under a head that tells what they came to and the garrison the turn left there, each a bar
+ * of its two sides with their strengths other than 1 and the partisans marked on theirs, then the
+ * other countries' wars, peace and destruction. Each row carries its sentence for a screen reader.
  */
 @Component({
   selector: 'app-turn-report',
@@ -130,7 +139,7 @@ interface Pair {
                   }
                   <span class="where" aria-hidden="true">
                     <svg viewBox="0 0 512 512">
-                      <path [attr.d]="icons[region.outcome].path" />
+                      <path [attr.d]="outcomeIcons[region.outcome].path" />
                     </svg>
                     <b>{{ region.name }}</b>
                     <span class="left">
@@ -150,6 +159,12 @@ interface Pair {
                           [class.beaten]="!fight.won"
                           [style.flex-grow]="fight.ours"
                           >{{ fight.sides.ours }}
+                          @if (fight.partisans === 'ours') {
+                            <span class="partisans-mark"
+                              ><svg viewBox="0 0 512 512">
+                                <path [attr.d]="icons.partisans.path" /></svg
+                            ></span>
+                          }
                           @if (fight.fort?.side === 'ours') {
                             <span class="fort-mark"
                               ><svg viewBox="0 0 512 512"><path [attr.d]="icons.fort.path" /></svg
@@ -167,6 +182,12 @@ interface Pair {
                               ><svg viewBox="0 0 512 512"><path [attr.d]="icons.fort.path" /></svg
                               >{{ fight.fort?.level }}</span
                             >
+                          }
+                          @if (fight.partisans === 'foes') {
+                            <span class="partisans-mark"
+                              ><svg viewBox="0 0 512 512">
+                                <path [attr.d]="icons.partisans.path" /></svg
+                            ></span>
                           }
                           {{ fight.sides.enemy }}</span
                         >
@@ -372,7 +393,8 @@ interface Pair {
       color: var(--on-war);
     }
     /* The fort's tower and level, smaller than the soldiers and set apart from them. */
-    .fort-mark {
+    .fort-mark,
+    .partisans-mark {
       display: inline-flex;
       align-items: center;
       gap: 1px;
@@ -381,7 +403,8 @@ interface Pair {
       background: rgb(0 0 0 / 18%);
       font-size: 12px;
     }
-    .fort-mark svg {
+    .fort-mark svg,
+    .partisans-mark svg {
       width: 12px;
       height: 12px;
     }
@@ -438,6 +461,13 @@ export class TurnReport {
   readonly closed = output();
 
   protected readonly icons = ICONS;
+  protected readonly outcomeIcons = {
+    captured: ICONS.captured,
+    returned: ICONS.partisans,
+    repelled: ICONS.repelled,
+    held: ICONS.held,
+    lost: ICONS.lost,
+  } as const satisfies Record<RegionBattles['outcome'], Icon>;
 
   /** The report's parts as the card shows them, in the player's language. */
   protected readonly view = computed(() => {
@@ -456,7 +486,7 @@ export class TurnReport {
       name: world?.countries.get(id)?.names[language] ?? id,
     });
 
-    const fightOf = (battle: Battle): Fight => {
+    const fightOf = (battle: Battle, rising: boolean): Fight => {
       const attacked = battle.attacker === player;
       const [ours, foes, left, ourStrength, foeStrength] = attacked
         ? [
@@ -478,6 +508,12 @@ export class TurnReport {
         enemy: side(foes, foeStrength),
         survived: grouped.format(left),
       };
+      const partisans = rising ? (attacked ? 'ours' : 'foes') : undefined;
+      const key = {
+        ours: 'report.sidesOurPartisans',
+        foes: 'report.sidesPartisans',
+        none: 'report.sides',
+      }[partisans ?? 'none'];
       return {
         enemy: attacked ? battle.defender : battle.attacker,
         ours,
@@ -486,17 +522,22 @@ export class TurnReport {
         sides,
         fort:
           battle.fort > 0 ? { level: battle.fort, side: attacked ? 'foes' : 'ours' } : undefined,
+        partisans,
         sentence:
           battle.fort > 0
-            ? { key: 'report.sidesFort', params: { ...sides, fort: String(battle.fort) } }
-            : { key: 'report.sides', params: sides },
+            ? { key: `${key}Fort`, params: { ...sides, fort: String(battle.fort) } }
+            : { key, params: sides },
       };
     };
-    // In the order the first battle for each region was fought.
+    // In the order the first fight for each region was fought, the risings after the battles.
     const fought = new Map<RegionId, { wasOurs: boolean; last: Fight; fights: Fight[] }>();
-    for (const battle of report.battles) {
+    const all = [
+      ...report.battles.map((battle) => ({ battle, rising: false })),
+      ...report.risings.map((battle) => ({ battle, rising: true })),
+    ];
+    for (const { battle, rising } of all) {
       const before = fought.get(battle.region);
-      const last = fightOf(battle);
+      const last = fightOf(battle, rising);
       fought.set(battle.region, {
         wasOurs: before?.wasOurs ?? battle.defender === player,
         last,
@@ -505,7 +546,8 @@ export class TurnReport {
     }
     const regions = [...fought].map(([id, { wasOurs, last, fights }]): RegionBattles => {
       const name = world?.regions.get(id)?.names[language] ?? id;
-      const outcome = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? 'captured' : 'repelled';
+      const taken = last.partisans === 'ours' ? 'returned' : 'captured';
+      const outcome = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? taken : 'repelled';
       return {
         id,
         name,

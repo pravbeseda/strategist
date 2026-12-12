@@ -63,7 +63,15 @@ async function render(report?: Partial<Report>, army?: Readonly<Record<string, n
   const fixture = TestBed.createComponent(TurnReport);
   fixture.componentRef.setInput(
     'report',
-    report && { battles: [], declarations: [], destroyed: [], peace: [], deserters: 0, ...report },
+    report && {
+      battles: [],
+      risings: [],
+      declarations: [],
+      destroyed: [],
+      peace: [],
+      deserters: 0,
+      ...report,
+    },
   );
   let closed = 0;
   fixture.componentInstance.closed.subscribe(() => closed++);
@@ -339,6 +347,109 @@ describe('TurnReport', () => {
     // The battles of a region, in the order fought.
     expect(texts('.region:first-child .ours')).toEqual(
       [4_000, 10_000].map((soldiers) => grouped('en', soldiers)),
+    );
+  });
+
+  it("tells a rising against the player's garrison under its region, the partisans marked on their side", async () => {
+    const { element, sentences, flags, speakRussian } = await render(
+      {
+        battles: [
+          battle({ attackers: 13_200, defenders: 100, attackersLeft: 13_000, captured: true }),
+        ],
+        risings: [
+          battle({
+            attacker: 'DEU',
+            defender: 'FRA',
+            attackers: 13_100,
+            defenders: 13_000,
+            defendersLeft: 4_267,
+            defenderStrength: 1.5,
+          }),
+          defence({
+            attackers: 3_300,
+            defenders: 1_000,
+            attackersLeft: 1_800,
+            defendersLeft: 0,
+            captured: true,
+            defenderStrength: 1.5,
+          }),
+        ],
+      },
+      { bavaria: 4_267, normandy: 0 },
+    );
+    const regions = [...element.querySelectorAll('.region')];
+    const mark = (side: string) =>
+      [...element.querySelectorAll(`.${side} .partisans-mark path`)].map((path) =>
+        path.getAttribute('d'),
+      );
+
+    expect(regions.map((region) => region.getAttribute('data-outcome'))).toEqual([
+      'captured',
+      'lost',
+    ]);
+    expect(regions.map((region) => region.querySelectorAll('.fight').length)).toEqual([2, 1]);
+    expect(mark('foes')).toEqual([ICONS.partisans.path, ICONS.partisans.path]);
+    expect(mark('ours')).toEqual([]);
+    expect(flags('.fight')).toEqual([
+      flagOf('FRA'),
+      flagOf('DEU'),
+      flagOf('FRA'),
+      flagOf('DEU'),
+      flagOf('FRA'),
+      flagOf('DEU'),
+    ]);
+    expect(sentences()).toEqual([
+      'Bavaria captured',
+      `Army: ${grouped('en', 4_267)}`,
+      `Ours: ${grouped('en', 13_200)} · enemy: 100 · survived: ${grouped('en', 13_000)}`,
+      `Ours: ${grouped('en', 13_000)} ×1.5 · partisans: ${grouped('en', 13_100)} · survived: ${grouped('en', 4_267)}`,
+      'Normandy lost to Germany',
+      `Ours: ${grouped('en', 1_000)} ×1.5 · partisans: ${grouped('en', 3_300)} · survived: 0`,
+    ]);
+
+    await speakRussian();
+    expect(sentences()[3]).toBe(
+      `Наши: ${grouped('ru', 13_000)} ×1,5 · партизаны: ${grouped('ru', 13_100)} · уцелело: ${grouped('ru', 4_267)}`,
+    );
+  });
+
+  it('heads a region of the player its partisans took back as returned', async () => {
+    const { element, texts, marks, sentences, speakRussian } = await render(
+      {
+        risings: [
+          defence({
+            region: 'brittany',
+            attacker: 'FRA',
+            defender: 'DEU',
+            attackers: 3_400,
+            defenders: 1_000,
+            attackersLeft: 1_900,
+            defendersLeft: 0,
+            captured: true,
+            fort: 1,
+            defenderStrength: 1.5,
+          }),
+        ],
+      },
+      { brittany: 1_900 },
+    );
+    const towers = (selector: string) => element.querySelectorAll(`${selector} .fort-mark`).length;
+
+    expect(element.querySelector('.region')?.getAttribute('data-outcome')).toBe('returned');
+    expect(marks('.where')).toEqual([ICONS.partisans.path, ICONS.army.path]);
+    expect(element.querySelectorAll('.ours .partisans-mark').length).toBe(1);
+    expect([towers('.ours'), towers('.foes')]).toEqual([0, 1]);
+    expect(texts('.where')).toEqual([`Brittany ${grouped('en', 1_900)}`]);
+    expect(sentences()).toEqual([
+      'Partisans returned Brittany',
+      `Army: ${grouped('en', 1_900)}`,
+      `Our partisans: ${grouped('en', 3_400)} · enemy: ${grouped('en', 1_000)} ×1.5 · fort 1 · survived: ${grouped('en', 1_900)}`,
+    ]);
+
+    await speakRussian();
+    expect(sentences().slice(0, 1)).toEqual(['Партизаны вернули регион Бретань']);
+    expect(sentences()[2]).toBe(
+      `Наши партизаны: ${grouped('ru', 3_400)} · противник: ${grouped('ru', 1_000)} ×1,5 · укрепление: 1 · уцелело: ${grouped('ru', 1_900)}`,
     );
   });
 

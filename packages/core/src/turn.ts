@@ -92,32 +92,32 @@ interface CountryOrder extends Order {
  * is worth, as `soldiersWorth` gives it, captures the region with what is left over once it has
  * lost that, rounded up, and a smaller one falls, taking the defenders it is worth, rounded down. A
  * region taken from its garrison loses its fort, and one taken empty hands it to its taker whole. A
- * region taken from the country that held it as the game began, or from another that did not,
- * starts the turns `uprising` counts, and one taken back by that country ends them. An order into
- * another country's region is skipped unless the two are at war by then, save the player's into a
- * region still held by whoever held it as the turn began, which starts a war. A war's calm begins
- * with the next turn, and begins anew whenever a side the AI plays takes a region of the other; a
- * country that loses its last region is destroyed, and a war with a country holding none ends. Once
- * the queues have run, the partisans `uprising` raises in each region, in the order of the map,
- * leave its people and fight its garrison by the same rule, at `PARTISAN_STRENGTH`, taking the
- * region for the country they fight for; a rising starts no war, moves no relations, costs no
- * reputation and leaves every war's calm as it was. Each battle and each rising gives both its
- * sides a sighting of its region's garrison as the battle left it, the last battle for a region
- * deciding; a region taken in either loses the sightings of every other country, a country keeps
- * none of a region it holds, and a country destroyed keeps none, save the player. Before the queues
- * run, the forts the player ordered and those `aiFortify` plans for every other country from the
- * state as the turn began rise a level, paid for; then the recruits of the player and of every
- * other country, which `aiRecruits` plans from the state those forts leave, join their garrisons,
- * so they defend but march from the next turn. Once the risings are over, every country adds to its
- * treasury the income `budget` gives for the regions it holds, by the reputation the turn began
- * with, less what `espionageBudget` gives for its spies: the sum the player set aside for a border,
- * or the one `aiEspionage` plans from the state as the turn began. A treasury this leaves below 0
- * is cleared by the soldiers it cannot pay, who desert to the people of their regions before the
- * people grow. Then the spies report: each country gets a sighting of the garrison of each of its
- * border regions whose holder paid less for a border, dated by the turn that begins. Last, from the
- * state the turn ended in, the countries `aiDeclarations` picks declare war, by the relations the
- * turn began with, calm from the next turn, and then the wars `aiPeace` picks end; `relationsAfter`
- * gives the relations all of this leaves, and `withReputations` every country's reputation.
+ * region taken by a country that did not hold it as the game began starts the turns `uprising`
+ * counts, and one taken back by the country that did ends them. An order into another country's
+ * region is skipped unless the two are at war by then, save the player's into a region still held
+ * by whoever held it as the turn began, which starts a war. A war's calm begins with the next turn,
+ * and begins anew whenever a side the AI plays takes a region of the other; a country that loses
+ * its last region is destroyed, and a war with a country holding none ends. Once the queues have
+ * run, the partisans `uprising` raises in each region, in the order of the map, leave its people
+ * and fight its garrison by the same rule, at `PARTISAN_STRENGTH`, taking the region for the
+ * country they fight for; a rising starts no war, moves no relations, costs no reputation and
+ * leaves every war's calm as it was. Each battle and each rising gives both its sides a sighting of
+ * its region's garrison as the battle left it, the last battle for a region deciding; a region
+ * taken in either loses the sightings of every other country, a country keeps none of a region it
+ * holds, and a country destroyed keeps none, save the player. Before the queues run, the forts the
+ * player ordered and those `aiFortify` plans for every other country from the state as the turn
+ * began rise a level, paid for; then the recruits of the player and of every other country, which
+ * `aiRecruits` plans from the state those forts leave, join their garrisons, so they defend but
+ * march from the next turn. Once the risings are over, every country adds to its treasury the
+ * income `budget` gives for the regions it holds, by the reputation the turn began with, less what
+ * `espionageBudget` gives for its spies: the sum the player set aside for a border, or the one
+ * `aiEspionage` plans from the state as the turn began. A treasury this leaves below 0 is cleared
+ * by the soldiers it cannot pay, who desert to the people of their regions before the people grow.
+ * Then the spies report: each country gets a sighting of the garrison of each of its border regions
+ * whose holder paid less for a border, dated by the turn that begins. Last, from the state the turn
+ * ended in, the countries `aiDeclarations` picks declare war, by the relations the turn began with,
+ * calm from the next turn, and then the wars `aiPeace` picks end; `relationsAfter` gives the
+ * relations all of this leaves, and `withReputations` every country's reputation.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const player = state.country;

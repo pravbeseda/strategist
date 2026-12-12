@@ -74,6 +74,7 @@ describe('GameStore', () => {
       forts: { normandy: 2, bavaria: 1 },
       fortifying: [],
       intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },
+      taken: {},
     };
     const { game } = await start({ version: SAVE_VERSION, ...stored });
 
@@ -200,6 +201,7 @@ describe('GameStore', () => {
       destroyed: [],
       peace: [],
       deserters: 0,
+      risings: [],
     });
     game.closeReport();
     expect(game.report()).toBeUndefined();
@@ -234,6 +236,7 @@ describe('GameStore', () => {
       destroyed: [],
       peace: [],
       deserters: 343_600,
+      risings: [],
     });
 
     game.closeReport();
@@ -255,6 +258,7 @@ describe('GameStore', () => {
       destroyed: [],
       peace: [],
       deserters: 0,
+      risings: [],
     });
   });
 
@@ -272,7 +276,50 @@ describe('GameStore', () => {
       destroyed: [],
       peace: [],
       deserters: 0,
+      risings: [],
     });
+  });
+
+  it("reports a rising against the player's garrison, and none of others", async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    // France holds Bavaria, taken last turn, against its 13,100 partisans; Austria Normandy against
+    // France's 3,300; Germany holds Tyrol, so that it holds a region.
+    const { game } = await start(
+      toSave({
+        ...fresh,
+        turn: 3,
+        ownership: { brittany: 'FRA', normandy: 'AUT', bavaria: 'FRA', tyrol: 'DEU' },
+        army: { ...fresh.army, normandy: 100_000, bavaria: 100_000 },
+        taken: { normandy: 2, bavaria: 2 },
+      }),
+    );
+
+    game.endTurn();
+    expect(game.report()?.risings).toMatchObject([
+      { region: 'bavaria', attacker: 'DEU', defender: 'FRA', captured: false },
+    ]);
+  });
+
+  it('reports a region of the player its partisans take back, and not a rising of theirs that fails', async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0 };
+    // Austria holds Normandy with 1,000 soldiers, worth 1,500 against France's 3,300 partisans, and
+    // Brittany with 100,000.
+    const { game } = await start(
+      toSave({
+        ...fresh,
+        turn: 3,
+        countries: { ...fresh.countries, AUT: poor },
+        ownership: { ...fresh.ownership, brittany: 'AUT', normandy: 'AUT', bavaria: 'FRA' },
+        army: { ...fresh.army, brittany: 100_000, normandy: 1_000, bavaria: 100_000 },
+        taken: { brittany: 2, normandy: 2 },
+      }),
+    );
+
+    game.endTurn();
+    expect(game.report()?.risings).toMatchObject([
+      { region: 'normandy', attacker: 'FRA', defender: 'AUT', captured: true },
+    ]);
   });
 
   it('reports a country another destroys, but not the battle in which it fell', async () => {
@@ -295,6 +342,7 @@ describe('GameStore', () => {
       destroyed: ['AUT'],
       peace: [],
       deserters: 0,
+      risings: [],
     });
   });
 

@@ -32,8 +32,8 @@ import { declarationChance, relationsBetween } from './relations.ts';
 /**
  * The orders of `country` against every country at war with it, planned from its own garrisons as
  * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
- * Each of its regions next to an enemy sends what is `sendable`, half its garrison above what
- * its partisans need held, at the weakest neighbouring region of any enemy whose garrison that
+ * Each of its regions next to an enemy sends what is `sendable`, half its garrison but never the
+ * guard its partisans call for, at the weakest neighbouring region of any enemy whose garrison that
  * `outnumbers`, the first of its neighbours among equals, and otherwise stays. Then each of its
  * regions away from the enemy sends what is sendable one step towards the nearest region next to
  * one, counted over the country's own regions, the first on the map among equally near ones; a

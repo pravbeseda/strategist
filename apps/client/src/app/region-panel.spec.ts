@@ -409,6 +409,37 @@ describe('RegionPanel', () => {
     expect(strength()).toBe('Сила защитника: 3,13 · укрепление ×2,5 · своя земля ×1,25');
   });
 
+  it('shows the partisans of a region taken while they rise, in either language', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      turn: 3,
+      ownership: { ...start.ownership, normandy: 'DEU' },
+      taken: { normandy: 2 },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    const partisans = () => element.querySelector('.partisans')?.textContent.trim();
+    TestBed.inject(SelectionStore).pick('normandy');
+    await fixture.whenStable();
+
+    expect(partisans()).toBe('Partisans: 3,300 a turn · turns left: 3');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(partisans()).toBe(`Партизаны: ${grouped('ru', 3_300)} за ход · ходов осталось: 3`);
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    expect(partisans()).toBeUndefined();
+  });
+
   it("shows a defender's strength alone where motivation adds no factor", async () => {
     const { element } = await renderForts({ bavaria: 1 }, 'bavaria', { bavaria: 'FRA' });
 
