@@ -98,8 +98,8 @@ interface CountryOrder extends Order {
  * by whoever held it as the turn began, which starts a war. A war's calm begins with the next turn,
  * and begins anew whenever a side the AI plays takes a region of the other; a country that loses
  * its last region is destroyed, and a war with a country holding none ends. Once the queues have
- * run, the partisans `uprising` raises in each region, in the order of the map, leave its people
- * and fight its garrison by the same rule, at `PARTISAN_STRENGTH`, taking the region for the
+ * run, the partisans `uprising` raises in each region from the map as the battles left it leave its
+ * people and fight its garrison by the same rule, at `PARTISAN_STRENGTH`, taking the region for the
  * country they fight for; a rising starts no war, moves no relations, costs no reputation and
  * leaves every war's calm as it was. Each battle and each rising gives both its sides a sighting of
  * its region's garrison as the battle left it, the last battle for a region deciding; a region
@@ -208,14 +208,15 @@ export function endTurn(state: GameState, world: World): Turn {
 
   const population = { ...recruited.population };
   const risings: Battle[] = [];
-  // Each region reads only its own turn taken, which no rising before it changes.
-  const takenAfterBattles = Object.fromEntries(taken);
+  // The risings are as one: each reads the map as the battles left it, which no rising before it
+  // changes but in its own region, so the order of the map decides nothing.
+  const afterBattles = {
+    turn: state.turn,
+    taken: Object.fromEntries(taken),
+    ownership: { ...ownership },
+  };
   for (const region of world.regions.keys()) {
-    const rising = uprising(
-      { turn: state.turn, taken: takenAfterBattles, ownership, population },
-      world,
-      region,
-    );
+    const rising = uprising({ ...afterBattles, population }, world, region);
     const holder = ownership[region];
     if (!rising || holder === undefined) continue;
     const garrison = army[region] ?? 0;
@@ -269,7 +270,7 @@ export function endTurn(state: GameState, world: World): Turn {
     .sort();
 
   // The budgets of the turn, by the reputations it began with.
-  const afterBattles = {
+  const afterFighting = {
     countries: recruited.countries,
     ownership,
     population,
@@ -279,9 +280,9 @@ export function endTurn(state: GameState, world: World): Turn {
   const unpaid: [CountryId, number][] = [];
   for (const [country, values] of Object.entries(recruited.countries)) {
     const espionage = country === player ? values.espionage : aiEspionage(state, world, country);
-    const spies = espionageBudget(afterBattles, world, country, espionage);
+    const spies = espionageBudget(afterFighting, world, country, espionage);
     // The spies are paid from an income above 0 alone, so they leave no treasury in debt.
-    const treasury = values.treasury + budget(afterBattles, country).income - spies.total;
+    const treasury = values.treasury + budget(afterFighting, country).income - spies.total;
     countries[country] = {
       ...values,
       treasury: Math.max(0, treasury),

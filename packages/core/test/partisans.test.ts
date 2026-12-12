@@ -200,6 +200,27 @@ describe('risings', () => {
     expect(lost.intel['DEU']).toEqual({ normandy: { turn: 2, soldiers: 3_300 } });
   });
 
+  it('rise at once, for every country that held a region as the battles ended, whatever the order of the map', () => {
+    // Switzerland holds only Alsace, which France's partisans take back, and Germany holds Basel,
+    // which comes later on the map; Switzerland still held a region as the battles ended.
+    const start = newGame(rhine, 'FRA', 7);
+    const state = {
+      ...start,
+      turn: 2,
+      countries: { FRA: funds(0), DEU: funds(0), CHE: funds(0) },
+      ownership: { ...start.ownership, alsace: 'CHE', basel: 'DEU' },
+      army: { ...start.army, alsace: 0, basel: 0 },
+      taken: { alsace: 1, basel: 1 },
+    };
+    const turn = endTurn(state, rhine);
+
+    expect(turn.risings).toMatchObject([
+      { region: 'alsace', attacker: 'FRA', captured: true },
+      { region: 'basel', attacker: 'CHE', captured: true },
+    ]);
+    expect(turn.destroyed).toEqual([]);
+  });
+
   it('destroy a country that loses its last region to them, the player too', () => {
     const lastRegion = (player: CountryId): GameState => {
       const state = occupied(player, 2, 1, 0);
