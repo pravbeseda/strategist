@@ -21,7 +21,8 @@ import {
 } from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
-import { PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './partisans.ts';
+import { PARTISAN_STRENGTH, PARTISAN_TURNS, rebellions, uprising } from './partisans.ts';
+import type { Rebellion } from './partisans.ts';
 import { shuffle } from './random.ts';
 import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
@@ -72,6 +73,8 @@ export interface Turn {
   readonly risings: readonly Battle[];
   /** The regions whose largest nation the turn's culture changed, in the order of the map. */
   readonly shifts: readonly NationShift[];
+  /** The regions that rebelled as the turn ended, to rise from the next, in the order drawn. */
+  readonly rebellions: readonly Rebellion[];
   /** The declarations of war at the end of the turn, in the order `aiDeclarations` draws them. */
   readonly declarations: readonly Declaration[];
   /** The roll of each pair that weighed a declaration, in the order drawn. */
@@ -130,7 +133,9 @@ interface CountryOrder extends Order {
  * whose holder paid less for a border, dated by the turn that begins. Last, from the state the turn
  * ended in, the countries `aiDeclarations` picks declare war, by the relations the turn began with,
  * calm from the next turn, and then the wars `aiPeace` picks end; `relationsAfter` gives the
- * relations all of this leaves, and `withReputations` every country's reputation.
+ * relations all of this leaves, and `withReputations` every country's reputation. From the state
+ * this gives, `rebellions` picks the regions that rebel, whose people `uprising` raises from the
+ * next turn.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const player = state.country;
@@ -377,15 +382,25 @@ export function endTurn(state: GameState, world: World): Turn {
     seed: peace.seed,
   };
   const events = { battles, declarations: declared.declarations };
+  const left: GameState = {
+    ...afterPeace,
+    relations: relationsAfter(state, events, afterPeace),
+    countries: withReputations(afterPeace.countries, state, events),
+  };
+  const rebelled = rebellions(left, world);
   return {
     state: {
-      ...afterPeace,
-      relations: relationsAfter(state, events, afterPeace),
-      countries: withReputations(afterPeace.countries, state, events),
+      ...left,
+      taken: {
+        ...left.taken,
+        ...Object.fromEntries(rebelled.rebellions.map(({ region }) => [region, left.turn])),
+      },
+      seed: rebelled.seed,
     },
     battles,
     risings,
     shifts: nationShifts(state, ended, world),
+    rebellions: rebelled.rebellions,
     declarations: declared.declarations,
     warRolls: declared.rolls,
     peace: peace.peace,

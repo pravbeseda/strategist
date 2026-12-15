@@ -71,11 +71,12 @@ interface Pair {
 
 /**
  * What the turn just ended tells the player, over the map, in marks, flags and numbers: the
- * soldiers deserted unpaid, the wars declared on the player, the battles and risings for each
- * region under a head that tells what they came to and the garrison the turn left there, each a bar
- * of its two sides with their strengths other than 1 and the partisans marked on theirs, then the
- * other countries' wars, peace and destruction, and last the regions near the player whose largest
- * nation changed. Each row carries its sentence for a screen reader.
+ * soldiers deserted unpaid, the wars declared on the player, the rebellions for the player or in a
+ * region of the player's, the battles and risings for each region under a head that tells what they
+ * came to and the garrison the turn left there, each a bar of its two sides with their strengths
+ * other than 1 and the partisans marked on theirs, then the other countries' wars, peace and
+ * destruction, and last the regions near the player whose largest nation changed. Each row carries
+ * its sentence for a screen reader.
  */
 @Component({
   selector: 'app-turn-report',
@@ -95,7 +96,7 @@ interface Pair {
       </div>
       @if (view(); as view) {
         <div class="parts">
-          @if (view.deserters || view.declared.length > 0) {
+          @if (view.deserters || view.declared.length > 0 || view.rebellions.length > 0) {
             <ul class="mine">
               @if (view.deserters; as soldiers) {
                 <li class="deserters">
@@ -122,6 +123,24 @@ interface Pair {
                       <app-country-flag [country]="country.id" />{{ country.name }}
                     </span>
                     <span class="tag">{{ 'report.warOnYou' | transloco }}</span>
+                  </span>
+                </li>
+              }
+              @for (rebellion of view.rebellions; track rebellion.id) {
+                <li class="rebellion" [class.won]="rebellion.ours">
+                  <span class="row">
+                    <span class="disk" aria-hidden="true">
+                      <svg viewBox="0 0 512 512"><path [attr.d]="icons.partisans.path" /></svg>
+                    </span>
+                    <span>
+                      <b>{{ rebellion.region }}</b>
+                      <span class="rebels">
+                        <app-country-flag [country]="rebellion.nation.id" />{{
+                          (rebellion.ours ? 'report.rebelledForUs' : 'report.rebelledAgainstUs')
+                            | transloco: { nation: rebellion.nation.name }
+                        }}
+                      </span>
+                    </span>
                   </span>
                 </li>
               }
@@ -319,6 +338,23 @@ interface Pair {
     .declared .row {
       grid-template-columns: 30px minmax(0, 1fr) auto;
       gap: 10px;
+    }
+    .rebellion .row {
+      grid-template-columns: 30px minmax(0, 1fr);
+      gap: 10px;
+    }
+    .rebellion .disk {
+      background: var(--war);
+      color: var(--on-war);
+    }
+    .rebellion.won .disk {
+      background: var(--good);
+      color: var(--on-good);
+    }
+    .rebels {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     .disk {
       display: grid;
@@ -582,6 +618,10 @@ export class TurnReport {
       };
     });
 
+    const nationOf = (id: CountryId): Country => ({
+      id,
+      name: world?.countries.get(id)?.nation[language] ?? id,
+    });
     const pair = (peace: boolean, one: Country, other: Country): Pair => ({
       peace,
       one,
@@ -597,6 +637,12 @@ export class TurnReport {
         .filter(({ enemy }) => enemy === player)
         .map(({ country }) => named(country)),
       regions,
+      rebellions: report.rebellions.map(({ region, country }) => ({
+        id: region,
+        region: world?.regions.get(region)?.names[language] ?? region,
+        ours: country === player,
+        nation: nationOf(country),
+      })),
       pairs: [
         ...report.declarations
           .filter(({ enemy }) => enemy !== player)
@@ -606,7 +652,7 @@ export class TurnReport {
       destroyed: report.destroyed.map(named),
       shifts: report.shifts.map(({ region, nation }) => ({
         region: world?.regions.get(region)?.names[language] ?? region,
-        nation: { id: nation, name: world?.countries.get(nation)?.nation[language] ?? nation },
+        nation: nationOf(nation),
       })),
     };
   });

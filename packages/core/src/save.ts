@@ -68,7 +68,7 @@ export function toSave(state: GameState): SavedGame {
  * a set of countries or regions other than the world's, wars not of two different countries of the
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, forts of no level there is, orders, forts ordered or
- * recruitment its ownership, forts, people or treasury forbid, a turn taken not yet ended or whose
+ * recruitment its ownership, forts, people or treasury forbid, a turn taken not yet begun or whose
  * people rise no more, spies paid or a reputation lost before a turn has ended, a reputation out of
  * its bounds, a share of income for culture that is not a whole percent up to all of it, a
  * country's sightings of its own regions, of a turn not yet played or of this turn where its spies
@@ -295,8 +295,8 @@ function readForts(world: World, value: unknown): Record<RegionId, number> | und
 }
 
 /**
- * The turns regions of the world were taken in, each ended before the game's turn and recent enough
- * for its people to rise still.
+ * The turns regions of the world were taken in or began to rebel in, none after the game's turn and
+ * each recent enough for its people to rise still.
  */
 function readTaken(
   world: World,
@@ -306,7 +306,7 @@ function readTaken(
   if (!isRecord(value)) return undefined;
   const taken: Record<RegionId, number> = {};
   for (const [region, turn] of Object.entries(value)) {
-    const rising = isCount(turn) && turn >= 1 && turn < now && turn + PARTISAN_TURNS > now;
+    const rising = isCount(turn) && turn >= 1 && turn <= now && turn + PARTISAN_TURNS > now;
     if (!world.regions.has(region) || !rising) return undefined;
     taken[region] = turn;
   }

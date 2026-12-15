@@ -108,6 +108,12 @@ export function describeTurn(
     'Largest nations',
     turn.shifts.map(({ region: id, nation, previous }) => `${region(id)} ${previous} → ${nation}`),
   );
+  add(
+    'Rebellions',
+    turn.rebellions.map(
+      ({ region: id, country, holder }) => `${region(id)} for ${country} against ${holder}`,
+    ),
+  );
   const declared = new Set(turn.declarations.map(declaration));
   add(
     'War rolls, declaring below the chance the relations give',

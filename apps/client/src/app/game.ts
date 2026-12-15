@@ -59,12 +59,20 @@ export const COMMIT = new InjectionToken<string>('commit', {
 /**
  * What a turn tells the player: the wars declared, the player's battles, the risings against the
  * player's garrisons and those of the player's partisans that won a region, the regions of the
- * player's or next to one, as the turn left them, whose largest nation changed, the countries
- * destroyed, the wars ended in peace, the soldiers deserted.
+ * player's or next to one, as the turn left them, whose largest nation changed, the rebellions for
+ * the player or in a region of the player's, the countries destroyed, the wars ended in peace, the
+ * soldiers deserted.
  */
 export type Report = Pick<
   Turn,
-  'battles' | 'risings' | 'shifts' | 'declarations' | 'destroyed' | 'peace' | 'deserters'
+  | 'battles'
+  | 'risings'
+  | 'shifts'
+  | 'rebellions'
+  | 'declarations'
+  | 'destroyed'
+  | 'peace'
+  | 'deserters'
 >;
 
 /**
@@ -161,12 +169,12 @@ export class GameStore {
     const shifts = turn.shifts.filter(
       ({ region }) => turn.state.ownership[region] === state.country || near.has(region),
     );
-    const told =
-      deserters > 0 ||
-      [battles, risings, shifts, declarations, destroyed, peace].some((part) => part.length > 0);
-    this.lastReport.set(
-      told ? { battles, risings, shifts, declarations, destroyed, peace, deserters } : undefined,
+    const rebellions = turn.rebellions.filter(({ country, holder }) =>
+      [country, holder].includes(state.country),
     );
+    const parts = { battles, risings, shifts, rebellions, declarations, destroyed, peace };
+    const told = deserters > 0 || Object.values(parts).some((part) => part.length > 0);
+    this.lastReport.set(told ? { ...parts, deserters } : undefined);
   }
 
   closeReport(): void {

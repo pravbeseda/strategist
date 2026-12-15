@@ -12,6 +12,8 @@ import {
   orderedOut,
   ordersAgainst,
   orderTargets,
+  rebelsFor,
+  REBELLION_CHANCE,
   recruitable,
   relationsBetween,
   relationsLevel,
@@ -19,7 +21,7 @@ import {
   uprising,
   withRecruits,
 } from '@strategist/core';
-import type { CountryId, Defence, GameState, RegionId } from '@strategist/core';
+import type { CountryId, Defence, GameState, RegionId, World } from '@strategist/core';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { CountryFlag } from './country-flag';
@@ -37,11 +39,11 @@ import { WorldStore } from './world';
  * its relations with the player, in a word and the number, and its wars with other countries; for
  * any country, its reputation once it is not clean and its soldiers' strength by it; for any region
  * in a game, its nations, its fort and a defender's strength, with its factors where motivation
- * adds one, and the partisans that rise there each turn and the turns they still rise for; for a
- * region of the player's, its orders, recruitment and fort ordered, the next fort level with its
- * price and the strength a defender would have behind it, the `Move` that gives another order, the
- * `Recruit` that sets the recruitment and the `Fortify` that orders the next level, disabled while
- * the free treasury does not pay for it.
+ * adds one, and the partisans that rise there each turn and the turns they still rise for, or the
+ * chance that its people rebel; for a region of the player's, its orders, recruitment and fort
+ * ordered, the next fort level with its price and the strength a defender would have behind it, the
+ * `Move` that gives another order, the `Recruit` that sets the recruitment and the `Fortify` that
+ * orders the next level, disabled while the free treasury does not pay for it.
  */
 @Component({
   selector: 'app-region-panel',
@@ -102,6 +104,9 @@ import { WorldStore } from './world';
       }
       @if (details.partisans; as partisans) {
         <p class="partisans">{{ 'panel.partisans' | transloco: partisans }}</p>
+      }
+      @if (details.rebels; as rebels) {
+        <p class="rebels">{{ rebels.key | transloco: rebels.params }}</p>
       }
       @if (details.orderedOut; as soldiers) {
         <p class="ordered-out">{{ 'panel.orderedOut' | transloco: { soldiers } }}</p>
@@ -250,6 +255,8 @@ import { WorldStore } from './world';
     .recruiting,
     .fort,
     .strength,
+    .partisans,
+    .rebels,
     .fortifying,
     .next-fort {
       margin-top: 2px;
@@ -333,6 +340,8 @@ export class RegionPanel {
     const grouped = (count: number | undefined) =>
       count === undefined ? undefined : new Intl.NumberFormat(language).format(Math.round(count));
     const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
+    const percent = new Intl.NumberFormat(language, { style: 'percent' });
+    const nation = (of: CountryId) => loaded.world.countries.get(of)?.nation[language] ?? of;
     const state = this.game.state();
     const ordered = state ? orderedOut(state, id) : 0;
     const foreign = state !== undefined && country.id !== state.country;
@@ -361,13 +370,7 @@ export class RegionPanel {
       wars: wars.length > 0 ? wars.join(', ') : undefined,
       cancelsOrders: state !== undefined && ordersAgainst(state, country.id).length > 0,
       population: grouped(state?.population[id]),
-      nations:
-        state &&
-        nationsLine(
-          nationShares(state, id),
-          (nation) => loaded.world.countries.get(nation)?.nation[language] ?? nation,
-          new Intl.NumberFormat(language, { style: 'percent' }),
-        ),
+      nations: state && nationsLine(nationShares(state, id), nation, percent),
       army: state && armyLine(knownGarrison(state, id), grouped),
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,
       // Numbered by their place in the whole queue, which is the order they run in.
@@ -390,6 +393,7 @@ export class RegionPanel {
       fort: state && fortLine(fortLevel(state, id)),
       strength: state && strengthLine(defenderStrength(state, id), fortLevel(state, id), decimal),
       partisans: state && partisansLine(state, id, grouped),
+      rebels: state && rebelsLine(state, loaded.world, id, nation, percent),
       fortifying: state?.fortifying.includes(id) ? fortLevel(state, id) + 1 : undefined,
       nextFort: state && nextFortLine(state, id, grouped, decimal),
     };
@@ -480,6 +484,22 @@ function partisansLine(
   // The player's recruits leave the people before the partisans rise.
   const rising = uprising(withRecruits(state, state.recruits), region);
   return rising && { partisans: grouped(rising.partisans), turns: rising.turns };
+}
+
+/** The panel's line for a region that may rebel: for the player or for which nation's country. */
+function rebelsLine(
+  state: GameState,
+  world: World,
+  region: RegionId,
+  name: (nation: CountryId) => string,
+  percent: Intl.NumberFormat,
+): { key: string; params: Record<string, string> } | undefined {
+  const country = rebelsFor(state, world, region);
+  if (country === undefined) return undefined;
+  const chance = percent.format(REBELLION_CHANCE);
+  return country === state.country
+    ? { key: 'panel.mayRebelForUs', params: { chance } }
+    : { key: 'panel.mayRebel', params: { nation: name(country), chance } };
 }
 
 /** The panel's line for relations: the key of their word, and the number with its sign. */
