@@ -97,6 +97,7 @@ export {
 } from './relations.ts';
 export type { RelationsLevel } from './relations.ts';
 export {
+  conquestCost,
   REPUTATION_CONQUEST_COST,
   REPUTATION_HEALING,
   REPUTATION_WAR_COST,

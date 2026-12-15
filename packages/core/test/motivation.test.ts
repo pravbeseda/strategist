@@ -25,7 +25,7 @@ const reputed = (fra: number, deu: number, state: GameState = start): GameState 
   countries: { FRA: { ...funds(0), reputation: fra }, DEU: { ...funds(0), reputation: deu } },
 });
 
-/** Germany holding Normandy, which France held as the game began, with `garrison` soldiers. */
+/** Germany holding Normandy, whose people are French, with `garrison` soldiers. */
 const occupied = (garrison: number): GameState => ({
   ...reputed(0, 0),
   ownership: { ...start.ownership, normandy: 'DEU' },
@@ -50,16 +50,24 @@ describe('defence', () => {
 });
 
 describe('defenderStrength', () => {
-  it('counts own land where the holder held the region as the game began', () => {
-    expect(defenderStrength(start, world, 'bavaria').total).toBe(1.875);
-    expect(defenderStrength(occupied(0), world, 'normandy')).toEqual(defence(0, false, 0));
+  it("counts own land where the holder's nation is the largest, whoever held the region first", () => {
+    const germans = { ...start.nations, normandy: { FRA: 4, DEU: 5 } };
+
+    expect(defenderStrength(start, 'bavaria').total).toBe(1.875);
+    expect(defenderStrength(occupied(0), 'normandy')).toEqual(defence(0, false, 0));
+    expect(defenderStrength({ ...occupied(0), nations: germans }, 'normandy')).toEqual(
+      defence(0, true, 0),
+    );
+    expect(defenderStrength({ ...start, nations: germans }, 'normandy')).toEqual(
+      defence(0, false, 0),
+    );
   });
 
   it("takes the fort of the region, or the level given, and the holder's reputation", () => {
     const state = { ...reputed(0, -40), forts: { bavaria: 2 } };
 
-    expect(defenderStrength(state, world, 'bavaria')).toEqual(defence(2, true, -40));
-    expect(defenderStrength(state, world, 'bavaria', 3)).toEqual(defence(3, true, -40));
+    expect(defenderStrength(state, 'bavaria')).toEqual(defence(2, true, -40));
+    expect(defenderStrength(state, 'bavaria', 3)).toEqual(defence(3, true, -40));
   });
 });
 
@@ -81,6 +89,19 @@ describe('motivation in battles', () => {
     expect(attack(occupied(1_000), 'brittany', 'normandy', 1_501).battles).toMatchObject([
       { captured: true, attackersLeft: 1, defendersLeft: 0, defenderStrength: 1.5 },
     ]);
+  });
+
+  it("gives a conqueror own land's strength where its nation is the largest, as the turn began", () => {
+    // The Germans outnumber the French until the turn's culture, which comes after the battle.
+    const state: GameState = {
+      ...occupied(1_000),
+      countries: { FRA: { ...funds(1_000_000), culture: 100 }, DEU: funds(0) },
+      nations: { ...start.nations, normandy: { FRA: 4, DEU: 4.000001 } },
+    };
+    const turn = attack(state, 'brittany', 'normandy', 1_875);
+
+    expect(turn.battles).toMatchObject([{ captured: false, defenderStrength: 1.875 }]);
+    expect(turn.shifts).toContainEqual({ region: 'normandy', nation: 'FRA', previous: 'DEU' });
   });
 
   it("weakens the soldiers of a country with a bad reputation, the attacker's", () => {

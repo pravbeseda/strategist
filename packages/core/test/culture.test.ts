@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { isOwnLand } from '../src/culture.ts';
 import {
   AI_CULTURE_SHARE,
   aiCulture,
@@ -54,6 +55,25 @@ describe('largestNation and nationShares', () => {
     expect(largestNation(mixed({}), 'normandy')).toBeUndefined();
     expect(largestNation(mixed({}), 'brittany')).toBeUndefined();
     expect(nationShares(mixed({}), 'normandy')).toEqual([]);
+  });
+});
+
+describe('isOwnLand', () => {
+  it('is true of the country of the largest nation alone, whoever held the region first', () => {
+    const state = { nations: { normandy: { DEU: 3, FRA: 2, CHE: 2 } } };
+
+    expect(isOwnLand(start, 'normandy', 'FRA')).toBe(true);
+    expect(isOwnLand(start, 'normandy', 'DEU')).toBe(false);
+    expect(isOwnLand(state, 'normandy', 'DEU')).toBe(true);
+    expect(isOwnLand(state, 'normandy', 'FRA')).toBe(false);
+  });
+
+  it('is true of the first country by id among equals, and of none without points', () => {
+    const state = { nations: { normandy: { FRA: 2, DEU: 2 } } };
+
+    expect(isOwnLand(state, 'normandy', 'DEU')).toBe(true);
+    expect(isOwnLand(state, 'normandy', 'FRA')).toBe(false);
+    expect(isOwnLand({ nations: {} }, 'normandy', 'FRA')).toBe(false);
   });
 });
 

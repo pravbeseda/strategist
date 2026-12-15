@@ -19,7 +19,7 @@ import {
   uprising,
   withRecruits,
 } from '@strategist/core';
-import type { CountryId, Defence, GameState, RegionId, World } from '@strategist/core';
+import type { CountryId, Defence, GameState, RegionId } from '@strategist/core';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { CountryFlag } from './country-flag';
@@ -388,12 +388,10 @@ export class RegionPanel {
       recruiting: grouped(state?.recruits[id]),
       canRecruit: state !== undefined && recruitable(state, id) > 0,
       fort: state && fortLine(fortLevel(state, id)),
-      strength:
-        state &&
-        strengthLine(defenderStrength(state, loaded.world, id), fortLevel(state, id), decimal),
+      strength: state && strengthLine(defenderStrength(state, id), fortLevel(state, id), decimal),
       partisans: state && partisansLine(state, id, grouped),
       fortifying: state?.fortifying.includes(id) ? fortLevel(state, id) + 1 : undefined,
-      nextFort: state && nextFortLine(state, loaded.world, id, grouped, decimal),
+      nextFort: state && nextFortLine(state, id, grouped, decimal),
     };
   });
 }
@@ -455,7 +453,6 @@ function strengthLine(
  */
 function nextFortLine(
   state: GameState,
-  world: World,
   region: RegionId,
   grouped: (count: number) => string | undefined,
   decimal: Intl.NumberFormat,
@@ -465,7 +462,7 @@ function nextFortLine(
     next && {
       level: next.level,
       price: grouped(next.price),
-      strength: decimal.format(defenderStrength(state, world, region, next.level).total),
+      strength: decimal.format(defenderStrength(state, region, next.level).total),
       affordable: next.price <= freeTreasury(state),
     }
   );

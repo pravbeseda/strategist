@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import { sidesOf } from '../src/game.ts';
 import {
+  conquestCost,
+  newGame,
   REPUTATION_CONQUEST_COST,
   REPUTATION_HEALING,
   REPUTATION_LIMIT,
   REPUTATION_WAR_COST,
   withReputations,
 } from '../src/index.ts';
-import type { CountryId, CountryState, RegionId, War } from '../src/index.ts';
+import type { CountryId, CountryState, GameState, RegionId, War } from '../src/index.ts';
 import { funds, rhine as world } from './worlds.ts';
+
+const start = newGame(world, 'FRA', 7);
 
 /** The countries of the Rhine, each with the reputation given, or 0. */
 const reputed = (
@@ -33,23 +37,35 @@ const battle = (region: RegionId, attacker: CountryId, defender: CountryId, capt
 });
 const quiet = { battles: [], declarations: [] };
 
-/** The reputations a turn leaves, by country. */
+/** The reputations a turn leaves, by country; each region of its first owner's nation unless given. */
 const after = (
   countries: Record<CountryId, CountryState>,
   wars: War[],
   turn: Parameters<typeof withReputations>[2],
+  nations: GameState['nations'] = start.nations,
 ): Record<CountryId, number> =>
   Object.fromEntries(
-    Object.entries(withReputations(countries, { wars }, turn, world)).map(
+    Object.entries(withReputations(countries, { wars, nations }, turn)).map(
       ([country, { reputation }]) => [country, reputation],
     ),
   );
+
+describe('conquestCost', () => {
+  it("is REPUTATION_CONQUEST_COST, and nothing where the captor's nation is the largest", () => {
+    const state = { nations: { ...start.nations, baden: { DEU: 4, FRA: 5 } } };
+
+    expect(conquestCost(start, 'baden', 'FRA')).toBe(REPUTATION_CONQUEST_COST);
+    expect(conquestCost(start, 'alsace', 'FRA')).toBe(0);
+    expect(conquestCost(state, 'baden', 'FRA')).toBe(0);
+    expect(conquestCost(state, 'baden', 'DEU')).toBe(REPUTATION_CONQUEST_COST);
+  });
+});
 
 describe('withReputations', () => {
   it('leaves a clean reputation clean through a quiet turn, and every other value as it was', () => {
     const countries = reputed();
 
-    expect(withReputations(countries, { wars: [] }, quiet, world)).toEqual(countries);
+    expect(withReputations(countries, { ...start, wars: [] }, quiet)).toEqual(countries);
   });
 
   it('takes REPUTATION_WAR_COST from a country that declares war, and nothing from its target', () => {
@@ -78,7 +94,7 @@ describe('withReputations', () => {
     expect(after(reputed(), [war('DEU', 'FRA')], turn)).toEqual({ FRA: 0, DEU: 0, CHE: 0 });
   });
 
-  it('takes REPUTATION_CONQUEST_COST from the captor of each region it did not hold as the game began', () => {
+  it('takes REPUTATION_CONQUEST_COST from the captor of each region of another nation', () => {
     const turn = {
       battles: [battle('baden', 'FRA', 'DEU', true), battle('saarland', 'FRA', 'DEU', true)],
       declarations: [],
@@ -91,18 +107,34 @@ describe('withReputations', () => {
     });
   });
 
-  it('takes nothing from a country that takes back a region it held as the game began, and mends nothing in that turn', () => {
-    // Alsace and Lorraine are France's at the start, Saarland Germany's.
+  it('takes nothing from a country that takes a region of its nation, and mends nothing in that turn', () => {
+    // Alsace is of the French, Saarland of the Germans, and Basel of the French by their culture.
     const turn = {
-      battles: [battle('alsace', 'FRA', 'DEU', true), battle('saarland', 'DEU', 'FRA', true)],
+      battles: [
+        battle('alsace', 'FRA', 'DEU', true),
+        battle('saarland', 'DEU', 'FRA', true),
+        battle('basel', 'FRA', 'CHE', true),
+      ],
       declarations: [],
     };
 
-    expect(after(reputed({ FRA: -40, CHE: -40 }), [war('DEU', 'FRA')], turn)).toEqual({
+    const wars = [war('DEU', 'FRA'), war('CHE', 'FRA')];
+    const nations = { ...start.nations, basel: { CHE: 4, FRA: 5 } };
+
+    expect(after(reputed({ FRA: -40, CHE: -40 }), wars, turn, nations)).toEqual({
       FRA: -40,
       DEU: 0,
       CHE: -40 + REPUTATION_HEALING,
     });
+  });
+
+  it('takes it from a first owner that takes back a region of another nation', () => {
+    const turn = { battles: [battle('alsace', 'FRA', 'DEU', true)], declarations: [] };
+    const nations = { ...start.nations, alsace: { FRA: 4, DEU: 5 } };
+
+    expect(after(reputed(), [war('DEU', 'FRA')], turn, nations).FRA).toBe(
+      -REPUTATION_CONQUEST_COST,
+    );
   });
 
   it('takes both from a country that starts a war with a region conquered', () => {

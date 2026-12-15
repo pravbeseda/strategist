@@ -125,7 +125,7 @@ interface CountryOrder extends Order {
  * this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people of their
  * regions before the people grow. Then the coins spent on culture spread as `spreadCulture` gives,
  * by the people the deserters leave, and `Turn.shifts` lists the regions whose largest nation
- * they changed.
+ * they changed; own land this turn goes by the nations it began with.
  * Then the spies report: each country gets a sighting of the garrison of each of its border regions
  * whose holder paid less for a border, dated by the turn that begins. Last, from the state the turn
  * ended in, the countries `aiDeclarations` picks declare war, by the relations the turn began with,
@@ -177,8 +177,8 @@ export function endTurn(state: GameState, world: World): Turn {
       return;
     }
     const fort = forts.get(to) ?? 0;
-    const region = { forts: { [to]: fort }, ownership, countries: state.countries };
-    const defending = defenderStrength(region, world, to).total;
+    const region = { ...state, forts: { [to]: fort }, ownership };
+    const defending = defenderStrength(region, to).total;
     const attacking = attackerStrength(state, country);
     const { captured, attackersLeft, defendersLeft } = fight(size, attacking, garrison, defending);
     army[to] = attackersLeft + defendersLeft;
@@ -234,8 +234,8 @@ export function endTurn(state: GameState, world: World): Turn {
     if (!rising || holder === undefined) continue;
     const garrison = army[region] ?? 0;
     const fort = forts.get(region) ?? 0;
-    const held = { forts: { [region]: fort }, ownership, countries: state.countries };
-    const defending = defenderStrength(held, world, region).total;
+    const held = { ...state, forts: { [region]: fort }, ownership };
+    const defending = defenderStrength(held, region).total;
     const { partisans, country } = rising;
     const result = fight(partisans, PARTISAN_STRENGTH, garrison, defending);
     population[region] = (population[region] ?? 0) - partisans;
@@ -381,7 +381,7 @@ export function endTurn(state: GameState, world: World): Turn {
     state: {
       ...afterPeace,
       relations: relationsAfter(state, events, afterPeace),
-      countries: withReputations(afterPeace.countries, state, events, world),
+      countries: withReputations(afterPeace.countries, state, events),
     },
     battles,
     risings,

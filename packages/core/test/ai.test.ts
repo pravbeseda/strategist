@@ -81,6 +81,9 @@ describe('aiOrders', () => {
     expect(aiOrders(taken, rhine, 'DEU')).toEqual([
       { from: 'saarland', to: 'lorraine', size: 5_000 },
     ]);
+    // Once the Swiss are the most numerous there, it is Swiss land, at 1.875 again.
+    const settled = { ...taken.nations, lorraine: { FRA: 4, CHE: 5 } };
+    expect(aiOrders({ ...taken, nations: settled }, rhine, 'DEU')).toEqual([]);
     // At a reputation of −40 its own soldiers fight at 0.8, and 5,000 fall short of 4,500 / 0.8.
     const reputed = {
       ...taken,

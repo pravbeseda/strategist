@@ -1,6 +1,7 @@
+import { isOwnLand } from './culture.ts';
 import { FORT_STRENGTH, fortLevel, REPUTATION_LIMIT } from './game.ts';
 import type { GameState } from './game.ts';
-import type { CountryId, RegionId, World } from './model.ts';
+import type { CountryId, RegionId } from './model.ts';
 
 /** The factor of a defender's strength behind a fort of `level`, 0 for none. */
 export function fortStrength(level: number): number {
@@ -9,7 +10,7 @@ export function fortStrength(level: number): number {
   return strength;
 }
 
-/** What a defender's strength is multiplied by on land its country held as the game began. */
+/** What a defender's strength is multiplied by on its country's own land, as `isOwnLand` gives it. */
 export const HOME_STRENGTH = 1.25;
 
 /** The share of a soldier's strength the worst reputation of its country takes. */
@@ -33,8 +34,8 @@ export interface Defence {
 }
 
 /**
- * The strength of a defender behind a fort of `level`, on land its country held as the game began
- * when `home`, for a country of `reputation`.
+ * The strength of a defender behind a fort of `level`, on its country's own land when `home`, for a
+ * country of `reputation`.
  */
 export function defence(level: number, home: boolean, reputation: number): Defence {
   const factors = {
@@ -47,13 +48,12 @@ export function defence(level: number, home: boolean, reputation: number): Defen
 
 /** The strength of a defender of `region` for its holder, behind its fort or one of `level`. */
 export function defenderStrength(
-  state: Pick<GameState, 'forts' | 'ownership' | 'countries'>,
-  world: World,
+  state: Pick<GameState, 'forts' | 'ownership' | 'countries' | 'nations'>,
   region: RegionId,
   level: number = fortLevel(state, region),
 ): Defence {
   const holder = state.ownership[region];
-  const home = holder !== undefined && world.ownership.get(region) === holder;
+  const home = holder !== undefined && isOwnLand(state, region, holder);
   const reputation = holder === undefined ? 0 : (state.countries[holder]?.reputation ?? 0);
   return defence(level, home, reputation);
 }
