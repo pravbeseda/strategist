@@ -1,3 +1,4 @@
+import { MAX_CULTURE_SHARE, setCulture } from './culture.ts';
 import { setEspionage } from './espionage.ts';
 import { enemies, fortify, giveOrder, makePeace, setRecruitment, warBetween } from './game.ts';
 import type { GameState, Order } from './game.ts';
@@ -10,7 +11,7 @@ import { endTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 
 /** Raised whenever the shape of a game record changes; older records are then refused. */
-export const RECORD_VERSION = 3;
+export const RECORD_VERSION = 4;
 
 /** The player's part of a turn as they ended it, and the seed the turn ended with. */
 export interface RecordedTurn {
@@ -27,6 +28,8 @@ export interface RecordedTurn {
   readonly fortifying: readonly RegionId[];
   /** The coins set aside for the spies on each border. */
   readonly espionage: number;
+  /** The whole percent of income spent on culture. */
+  readonly culture: number;
 }
 
 /** The turns of a game played on one commit, from the save of the turn they began on. */
@@ -72,6 +75,7 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     recruits,
     fortifying,
     espionage: played.countries[played.country]?.espionage ?? 0,
+    culture: played.countries[played.country]?.culture ?? 0,
   };
   return {
     ...record,
@@ -141,12 +145,16 @@ function isStart(world: World, value: unknown): value is RecordPart['start'] {
 
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
-  const { seed, wars, orders, recruits, fortifying, espionage } = value;
+  const { seed, wars, orders, recruits, fortifying, espionage, culture } = value;
   return (
     isSeed(seed) &&
     typeof espionage === 'number' &&
     Number.isSafeInteger(espionage) &&
     espionage >= 0 &&
+    typeof culture === 'number' &&
+    Number.isSafeInteger(culture) &&
+    culture >= 0 &&
+    culture <= MAX_CULTURE_SHARE &&
     Array.isArray(wars) &&
     wars.every((country) => typeof country === 'string' && world.countries.has(country)) &&
     Array.isArray(orders) &&
@@ -191,7 +199,7 @@ export class ReplayError extends Error {
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
  * peace with every country no longer at war, gives the orders in their order, orders the forts in
- * theirs and sets the recruits and the sum for the spies, through the rules the client plays by, then ends the turn. Throws
+ * theirs and sets the recruits, the sum for the spies and the share for culture, through the rules the client plays by, then ends the turn. Throws
  * `ReplayError` at the first turn whose seed differs from the recorded one, which means the rules
  * differ from those it was played by, or whose input the rules forbid.
  */
@@ -224,7 +232,7 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
       (now, [region, size]) => setRecruitment(now, region, size),
       played,
     );
-    return setEspionage(played, entry.espionage);
+    return setCulture(setEspionage(played, entry.espionage), entry.culture);
   } catch (error) {
     if (error instanceof RangeError) throw new ReplayError(state.turn, error.message);
     throw error;

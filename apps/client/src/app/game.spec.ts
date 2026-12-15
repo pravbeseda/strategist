@@ -62,9 +62,15 @@ describe('GameStore', () => {
       relations: [{ sides: ['DEU', 'FRA'], value: -45 }],
       seed: 9,
       countries: {
-        FRA: { treasury: 12_345.6, espionage: 700, espionagePaid: 600, reputation: -12 },
-        DEU: { treasury: 78.9, espionage: 0, espionagePaid: 0, reputation: 0 },
-        AUT: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0 },
+        FRA: {
+          treasury: 12_345.6,
+          espionage: 700,
+          espionagePaid: 600,
+          reputation: -12,
+          culture: 15,
+        },
+        DEU: { treasury: 78.9, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 },
+        AUT: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 },
       },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
       population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7, tyrol: 7.6e5 },
@@ -75,6 +81,12 @@ describe('GameStore', () => {
       fortifying: [],
       intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },
       taken: {},
+      nations: {
+        brittany: { FRA: 4.3 },
+        normandy: { FRA: 4.3, DEU: 0.2 },
+        bavaria: { DEU: 4.2 },
+        tyrol: { AUT: 4 },
+      },
     };
     const { game } = await start({ version: SAVE_VERSION, ...stored });
 
@@ -221,7 +233,7 @@ describe('GameStore', () => {
         ...fresh,
         countries: {
           ...fresh.countries,
-          FRA: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0 },
+          FRA: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 },
         },
         // On the border, so that what desertion leaves there still gives Germany no target.
         army: { ...fresh.army, normandy: 1_000_000 },
@@ -302,7 +314,7 @@ describe('GameStore', () => {
 
   it('reports a region of the player its partisans take back, and not a rising of theirs that fails', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0 };
+    const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
     // Austria holds Normandy with 1,000 soldiers, worth 1,500 against France's 3,300 partisans, and
     // Brittany with 100,000.
     const { game } = await start(

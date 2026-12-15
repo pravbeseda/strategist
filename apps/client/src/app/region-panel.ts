@@ -372,7 +372,7 @@ export class RegionPanel {
       strength:
         state &&
         strengthLine(defenderStrength(state, loaded.world, id), fortLevel(state, id), decimal),
-      partisans: state && partisansLine(state, loaded.world, id, grouped),
+      partisans: state && partisansLine(state, id, grouped),
       fortifying: state?.fortifying.includes(id) ? fortLevel(state, id) + 1 : undefined,
       nextFort: state && nextFortLine(state, loaded.world, id, grouped, decimal),
     };
@@ -439,12 +439,11 @@ function nextFortLine(
  */
 function partisansLine(
   state: GameState,
-  world: World,
   region: RegionId,
   grouped: (count: number) => string | undefined,
 ): { partisans: string | undefined; turns: number } | undefined {
   // The player's recruits leave the people before the partisans rise.
-  const rising = uprising(withRecruits(state, state.recruits), world, region);
+  const rising = uprising(withRecruits(state, state.recruits), region);
   return rising && { partisans: grouped(rising.partisans), turns: rising.turns };
 }
 

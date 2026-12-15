@@ -1,3 +1,4 @@
+import { MAX_CULTURE_SHARE } from './culture.ts';
 import { spiedRegions } from './espionage.ts';
 import {
   freeTreasury,
@@ -9,7 +10,7 @@ import {
   REPUTATION_LIMIT,
   warBetween,
 } from './game.ts';
-import type { CountryState, GameState, Order, Relation, Sighting, War } from './game.ts';
+import type { CountryState, GameState, Nations, Order, Relation, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_TURNS } from './partisans.ts';
 import { isSeed } from './random.ts';
@@ -17,7 +18,7 @@ import type { Seed } from './random.ts';
 import { RELATIONS_LIMIT } from './relations.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -37,6 +38,7 @@ export interface SavedGame {
   readonly fortifying: readonly RegionId[];
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
   readonly taken: Readonly<Record<RegionId, number>>;
+  readonly nations: Readonly<Record<RegionId, Nations>>;
 }
 
 export function toSave(state: GameState): SavedGame {
@@ -57,6 +59,7 @@ export function toSave(state: GameState): SavedGame {
     fortifying: state.fortifying,
     intel: state.intel,
     taken: state.taken,
+    nations: state.nations,
   };
 }
 
@@ -65,11 +68,12 @@ export function toSave(state: GameState): SavedGame {
  * a set of countries or regions other than the world's, wars not of two different countries of the
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, forts of no level there is, orders, forts ordered or
- * recruitment its ownership, forts, people or treasury forbid, a turn taken of a region its holder
- * held as the game began, not yet ended or whose people rise no more, spies paid or a reputation
- * lost before a turn has ended, a reputation out of its bounds, a country's sightings of its own
- * regions, of a turn not yet played or of this turn where its spies see nothing, or values no game
- * can have or keep. Saves come from outside the code.
+ * recruitment its ownership, forts, people or treasury forbid, a turn taken not yet ended or whose
+ * people rise no more, spies paid or a reputation lost before a turn has ended, a reputation out of
+ * its bounds, a share of income for culture that is not a whole percent up to all of it, a
+ * country's sightings of its own regions, of a turn not yet played or of this turn where its spies
+ * see nothing, a region without a nation of points above 0, or values no game can have or keep.
+ * Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -107,8 +111,9 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     saved['recruits'],
   );
   const intel = readIntel(world, { turn, countries, ownership, army }, saved['intel']);
-  const taken = readTaken(world, { turn, ownership }, saved['taken']);
-  if (!recruits || !intel || !taken) return undefined;
+  const taken = readTaken(world, turn, saved['taken']);
+  const nations = readNations(world, saved['nations']);
+  if (!recruits || !intel || !taken || !nations) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
   const soldiers = [...Object.values(army), ...Object.values(recruits)].reduce(
@@ -132,6 +137,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     fortifying,
     intel,
     taken,
+    nations,
   };
 }
 
@@ -201,7 +207,8 @@ function readSides(world: World, value: unknown): [CountryId, CountryId] | undef
 
 /**
  * A state for exactly every country of the world, with no spy paid and no reputation lost at turn
- * 1, since the spies are first paid and a reputation first moves as it ends.
+ * 1, since the spies are first paid and a reputation first moves as it ends, and a whole percent of
+ * income for culture.
  */
 function readCountries(
   world: World,
@@ -212,7 +219,7 @@ function readCountries(
   const countries: Record<CountryId, CountryState> = {};
   for (const [country, state] of Object.entries(value)) {
     if (!world.countries.has(country) || !isRecord(state)) return undefined;
-    const { treasury, espionage, espionagePaid, reputation } = state;
+    const { treasury, espionage, espionagePaid, reputation, culture } = state;
     // Past the safe integers a treasury could no longer count single coins.
     const fits =
       typeof treasury === 'number' &&
@@ -224,9 +231,11 @@ function readCountries(
       Number.isSafeInteger(reputation) &&
       reputation <= 0 &&
       reputation >= -REPUTATION_LIMIT &&
+      isCount(culture) &&
+      culture <= MAX_CULTURE_SHARE &&
       (turn > 1 || (espionagePaid === 0 && reputation === 0));
     if (!fits) return undefined;
-    countries[country] = { treasury, espionage, espionagePaid, reputation };
+    countries[country] = { treasury, espionage, espionagePaid, reputation, culture };
   }
   return countries;
 }
@@ -286,25 +295,40 @@ function readForts(world: World, value: unknown): Record<RegionId, number> | und
 }
 
 /**
- * The turns regions were taken in, each of a region held by a country that did not hold it as the
- * game began, ended before the game's turn and recent enough for its people to rise still.
+ * The turns regions of the world were taken in, each ended before the game's turn and recent enough
+ * for its people to rise still.
  */
 function readTaken(
   world: World,
-  state: Pick<GameState, 'turn' | 'ownership'>,
+  now: number,
   value: unknown,
 ): Record<RegionId, number> | undefined {
   if (!isRecord(value)) return undefined;
   const taken: Record<RegionId, number> = {};
   for (const [region, turn] of Object.entries(value)) {
-    const occupied =
-      world.regions.has(region) && state.ownership[region] !== world.ownership.get(region);
-    const rising =
-      isCount(turn) && turn >= 1 && turn < state.turn && turn + PARTISAN_TURNS > state.turn;
-    if (!occupied || !rising) return undefined;
+    const rising = isCount(turn) && turn >= 1 && turn < now && turn + PARTISAN_TURNS > now;
+    if (!world.regions.has(region) || !rising) return undefined;
     taken[region] = turn;
   }
   return taken;
+}
+
+/**
+ * The nations of exactly every region of the world: points from 0 of countries of the world, some
+ * above 0. Past the safe integers growth would soon overflow to Infinity, which JSON cannot store.
+ */
+function readNations(world: World, value: unknown): Record<RegionId, Nations> | undefined {
+  const fits = (points: unknown) =>
+    isRecord(points) &&
+    Object.entries(points).every(
+      ([nation, count]) =>
+        world.countries.has(nation) &&
+        typeof count === 'number' &&
+        count >= 0 &&
+        count <= Number.MAX_SAFE_INTEGER,
+    ) &&
+    Object.values(points).some((count) => typeof count === 'number' && count > 0);
+  return readRegions<Nations>(world, value, fits);
 }
 
 /** Forts ordered in regions of the player's, each once, that `nextFort` and the treasury allow. */

@@ -42,7 +42,8 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 /**
  * A turn played again, for reading: the player's input, the battles in the order fought, each with
  * the strength of each side other than 1, the fort that stood and the garrison another country
- * planned its attack against where it met another, the risings of partisans that followed, the war
+ * planned its attack against where it met another, the risings of partisans that followed, the
+ * regions whose largest nation the turn's culture changed, the war
  * rolls of every pair, each with the chance it drew against and the relations of the pair as the
  * turn began, the declarations, the peace rolls of every war between two other countries, the wars
  * they ended, the countries destroyed, the deserters, the player's relations that moved, each
@@ -78,6 +79,8 @@ export function describeTurn(
   add('Fortifying', played.fortifying.map(region));
   const espionage = played.countries[played.country]?.espionage ?? 0;
   if (espionage > 0) lines.push(`Espionage: ${count(espionage)} a border`);
+  const culture = played.countries[played.country]?.culture ?? 0;
+  if (culture > 0) lines.push(`Culture: ${String(culture)} % of income`);
   const fought = (battle: Battle, attacking: string, note: string): string => {
     const { defender, attackers, defenders, captured, fort } = battle;
     const sides =
@@ -101,6 +104,10 @@ export function describeTurn(
   }
   if (turn.risings.length > 0) lines.push('Risings, in the order of the map:');
   for (const rising of turn.risings) lines.push(fought(rising, `${rising.attacker} partisans`, ''));
+  add(
+    'Largest nations',
+    turn.shifts.map(({ region: id, nation, previous }) => `${region(id)} ${previous} → ${nation}`),
+  );
   const declared = new Set(turn.declarations.map(declaration));
   add(
     'War rolls, declaring below the chance the relations give',

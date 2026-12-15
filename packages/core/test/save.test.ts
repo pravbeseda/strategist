@@ -54,8 +54,8 @@ const save = {
   relations: [{ sides: ['DEU', 'FRA'], value: -45 }],
   seed: 42,
   countries: {
-    FRA: { treasury: 1_234.5, espionage: 500, espionagePaid: 400, reputation: -40 },
-    DEU: { treasury: 98_765_432.1, espionage: 0, espionagePaid: 300, reputation: 0 },
+    FRA: { treasury: 1_234.5, espionage: 500, espionagePaid: 400, reputation: -40, culture: 35 },
+    DEU: { treasury: 98_765_432.1, espionage: 0, espionagePaid: 300, reputation: 0, culture: 0 },
   },
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
@@ -69,8 +69,15 @@ const save = {
     DEU: { normandy: { turn: 1, soldiers: 9_000 } },
   },
   taken: {},
+  nations: {
+    brittany: { FRA: 4.5 },
+    normandy: { FRA: 4.5, DEU: 0.19 },
+    bavaria: { DEU: 4.19, FRA: 0.5 },
+  },
 };
 const order = save.orders[0];
+/** The save with the nations of Normandy alone changed to `points`. */
+const mixed = (points: unknown) => ({ ...save, nations: { ...save.nations, normandy: points } });
 const war = (sides: unknown, calmSince: unknown) => ({ sides, calmSince });
 /** The save with `relations` alone. */
 const related = (...relations: [sides: unknown, value: unknown][]) => ({
@@ -105,7 +112,7 @@ const firstTurn = {
   intel: {},
   countries: { ...save.countries, FRA: { ...save.countries.FRA, reputation: 0 } },
 };
-/** The save with Germany holding Normandy, which France held as the game began, since `taken`. */
+/** The save with Germany holding Normandy since `taken`. */
 const occupied = (taken: unknown) => ({
   ...save,
   ownership: { ...save.ownership, normandy: 'DEU' },
@@ -198,9 +205,18 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, german)?.intel).toEqual(german.intel);
   });
 
-  it('load the turn each occupied region was taken, while its people may still rise', () => {
+  it('load the turn each region was taken, while its people may still rise', () => {
     expect(fromSave(world, occupied(1))?.taken).toEqual({ normandy: 1 });
     expect(fromSave(world, occupied(2))?.taken).toEqual({ normandy: 2 });
+    expect(fromSave(world, { ...save, taken: { brittany: 2 } })?.taken).toEqual({ brittany: 2 });
+  });
+
+  it('load the nations of every region and the shares of income spent on culture', () => {
+    const loaded = fromSave(world, mixed({ DEU: 0, FRA: 4 }));
+
+    expect(loaded?.nations.normandy).toEqual({ DEU: 0, FRA: 4 });
+    expect(loaded?.countries.FRA?.culture).toBe(35);
+    expect(fromSave(world, germany({ culture: 100 }))?.countries.DEU?.culture).toBe(100);
   });
 
   it('load the sums for the spies, set aside and paid', () => {
@@ -433,14 +449,27 @@ describe('toSave and fromSave', () => {
     ['no turns taken', { ...save, taken: undefined }],
     ['turns taken that are not an object', { ...save, taken: [] }],
     ['a turn taken of a region not on the map', { ...save, taken: { atlantis: 2 } }],
-    [
-      'a turn taken of a region its holder held as the game began',
-      { ...save, taken: { brittany: 2 } },
-    ],
     ['a turn taken that has not yet ended', occupied(3)],
     ['a turn taken of 0', occupied(0)],
     ['a turn taken within a turn', occupied(1.5)],
     ['a turn taken whose people rise no more', { ...occupied(2), turn: 6 }],
+    ['no nations', { ...save, nations: undefined }],
+    ['nations that are not an object', { ...save, nations: [] }],
+    [
+      'a region without nations',
+      { ...save, nations: { brittany: { FRA: 4 }, bavaria: { DEU: 4 } } },
+    ],
+    ['nations of a region not on the map', { ...save, nations: { ...save.nations, atlantis: {} } }],
+    ['a region with no nation', mixed({})],
+    ['a region whose nations have no points', mixed({ FRA: 0 })],
+    ['a nation not of the world', mixed({ FRA: 4, ATL: 1 })],
+    ['negative points', mixed({ FRA: 4, DEU: -1 })],
+    ['points that are not a number', mixed({ FRA: '4' })],
+    ['points past the safe integers', mixed({ FRA: Number.MAX_VALUE })],
+    ['no culture share', germany({ culture: undefined })],
+    ['a culture share above all the income', germany({ culture: 101 })],
+    ['a fractional culture share', germany({ culture: 2.5 })],
+    ['a negative culture share', germany({ culture: -1 })],
     ['no seed', { ...save, seed: undefined }],
     ['a negative seed', { ...save, seed: -1 }],
     ['a fractional seed', { ...save, seed: 0.5 }],

@@ -43,7 +43,7 @@ async function render({
           ? fresh.countries
           : {
               ...fresh.countries,
-              FRA: { treasury, espionage: 0, espionagePaid: 0, reputation },
+              FRA: { treasury, espionage: 0, espionagePaid: 0, reputation, culture: 0 },
             },
       army: { ...fresh.army, ...army },
     });

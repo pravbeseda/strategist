@@ -14,6 +14,7 @@ import {
   ReplayError,
   resumeRecord,
   SAVE_VERSION,
+  setCulture,
   setEspionage,
   setRecruitment,
   startRecord,
@@ -36,7 +37,7 @@ const moves: readonly ((state: GameState) => GameState)[] = [
     const ordered = giveOrder(peaceful, rhine, { from: 'alsace', to: 'lorraine', size: 2_000 });
     return setEspionage(fortify(setRecruitment(ordered, 'alsace', 500), 'lorraine'), 50_000);
   },
-  (state) => giveOrder(state, rhine, { from: 'alsace', to: 'basel', size: 8_000 }),
+  (state) => setCulture(giveOrder(state, rhine, { from: 'alsace', to: 'basel', size: 8_000 }), 30),
   (state) => setEspionage(state, 0),
 ];
 
@@ -65,7 +66,7 @@ describe('the game record', () => {
     });
   });
 
-  it('adds the wars, the orders, the recruits, the forts ordered and the sum for the spies as the player ends each turn, and the seed it ends with', () => {
+  it('adds the wars, the orders, the recruits, the forts ordered, the sum for the spies and the share for culture as the player ends each turn, and the seed it ends with', () => {
     const { part, turns } = play();
 
     expect(part.turns[0]).toEqual({
@@ -75,8 +76,10 @@ describe('the game record', () => {
       recruits: { alsace: 500 },
       fortifying: ['lorraine'],
       espionage: 50_000,
+      culture: 0,
     });
     expect(part.turns.map(({ espionage }) => espionage)).toEqual([50_000, 50_000, 0]);
+    expect(part.turns.map(({ culture }) => culture)).toEqual([0, 30, 30]);
   });
 
   it('adds a turn to the last part only', () => {
@@ -156,6 +159,7 @@ describe('replay', () => {
     expect(first?.played.orders).toEqual([{ from: 'alsace', to: 'lorraine', size: 2_000 }]);
     expect(first?.played.recruits).toEqual({ alsace: 500 });
     expect(first?.played.countries.FRA?.espionage).toBe(50_000);
+    expect([...replay(rhine, part)][1]?.played.countries.FRA?.culture).toBe(30);
     expect(first?.played.wars).toEqual([]);
   });
 
@@ -243,5 +247,8 @@ describe('fromRecord', () => {
     expect(fromRecord(rhine, withEntry({ espionage: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ espionage: -1 }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ espionage: 0.5 }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ culture: undefined }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ culture: 101 }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ culture: 2.5 }))).toBeUndefined();
   });
 });

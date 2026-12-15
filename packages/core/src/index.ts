@@ -1,5 +1,22 @@
-export { aiDeclarations, aiEspionage, aiFortify, aiOrders, aiPeace, aiRecruits } from './ai.ts';
+export {
+  aiCulture,
+  aiDeclarations,
+  aiEspionage,
+  aiFortify,
+  aiOrders,
+  aiPeace,
+  aiRecruits,
+} from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
+export {
+  AI_CULTURE_SHARE,
+  cultureSpending,
+  largestNation,
+  MAX_CULTURE_SHARE,
+  nationShares,
+  setCulture,
+} from './culture.ts';
+export type { NationShift } from './culture.ts';
 export {
   assumedGarrison,
   borderRegions,
@@ -36,6 +53,7 @@ export {
   makePeace,
   MAX_FORT_LEVEL,
   MOBILISATION_RATE,
+  NATION_START_POINTS,
   newGame,
   nextFort,
   orderedOut,
@@ -61,6 +79,7 @@ export type {
   Defence,
   FortStep,
   GameState,
+  Nations,
   Order,
   Relation,
   Sighting,

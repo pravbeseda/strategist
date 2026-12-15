@@ -39,13 +39,13 @@ describe('uprising', () => {
   it('raises a share of the people for the turns from the capture', () => {
     expect(PARTISAN_RATE).toBe(0.001);
     expect(PARTISAN_TURNS).toBe(4);
-    expect(uprising(occupied('DEU', 3, 3, 0), world, 'normandy')).toEqual({
+    expect(uprising(occupied('DEU', 3, 3, 0), 'normandy')).toEqual({
       country: 'FRA',
       partisans: 3_300,
       turns: 4,
     });
-    expect(uprising(occupied('DEU', 6, 3, 0), world, 'normandy')?.turns).toBe(1);
-    expect(uprising(occupied('DEU', 7, 3, 0), world, 'normandy')).toBeUndefined();
+    expect(uprising(occupied('DEU', 6, 3, 0), 'normandy')?.turns).toBe(1);
+    expect(uprising(occupied('DEU', 7, 3, 0), 'normandy')).toBeUndefined();
   });
 
   it('rounds the partisans down, and raises none from too few people', () => {
@@ -55,8 +55,8 @@ describe('uprising', () => {
       population: { ...state.population, normandy: people },
     });
 
-    expect(uprising(few(1_999.9), world, 'normandy')?.partisans).toBe(1);
-    expect(uprising(few(999.9), world, 'normandy')).toBeUndefined();
+    expect(uprising(few(1_999.9), 'normandy')?.partisans).toBe(1);
+    expect(uprising(few(999.9), 'normandy')).toBeUndefined();
   });
 
   it('raises none on land its holder held as the game began, or for a country destroyed', () => {
@@ -72,9 +72,37 @@ describe('uprising', () => {
       },
     };
 
-    expect(uprising(state, world, 'bavaria')).toBeUndefined();
-    expect(uprising({ ...state, taken: {} }, world, 'normandy')).toBeUndefined();
-    expect(uprising(conquered, world, 'normandy')).toBeUndefined();
+    expect(uprising(state, 'bavaria')).toBeUndefined();
+    expect(uprising({ ...state, taken: {} }, 'normandy')).toBeUndefined();
+    expect(uprising(conquered, 'normandy')).toBeUndefined();
+  });
+
+  it("raises the largest nation's share of the people, for that nation's country", () => {
+    const state = occupied('DEU', 3, 3, 0);
+    const mixed = (points: Record<string, number>) => ({
+      ...state,
+      nations: { ...state.nations, normandy: points },
+    });
+
+    expect(uprising(mixed({ FRA: 3, DEU: 1 }), 'normandy')).toEqual({
+      country: 'FRA',
+      partisans: 2_475,
+      turns: 4,
+    });
+    expect(uprising(mixed({ FRA: 1, DEU: 3 }), 'normandy')).toBeUndefined();
+  });
+
+  it('raises a third nation against the holder, for its own country', () => {
+    const start = newGame(rhine, 'CHE', 7);
+    const state = {
+      ...start,
+      turn: 3,
+      ownership: { ...start.ownership, alsace: 'DEU' },
+      taken: { alsace: 3 },
+      nations: { ...start.nations, alsace: { FRA: 1, DEU: 1.5, CHE: 2 } },
+    };
+
+    expect(uprising(state, 'alsace')).toEqual({ country: 'CHE', partisans: 844, turns: 4 });
   });
 });
 
@@ -119,6 +147,23 @@ describe('risings', () => {
     expect(turn.state.taken).toEqual({});
   });
 
+  it('rise against the first owner that takes back a region of another nation', () => {
+    const state = {
+      ...occupied('FRA', 2, 1, 100),
+      wars: [{ sides: ['DEU', 'FRA'] as const, calmSince: 2 }],
+      nations: { ...occupied('FRA', 2, 1, 100).nations, normandy: { FRA: 1, DEU: 3 } },
+    };
+    const retaken = endTurn(
+      giveOrder(state, world, { from: 'brittany', to: 'normandy', size: 5_000 }),
+      world,
+    );
+
+    expect(retaken.state.ownership['normandy']).toBe('FRA');
+    expect(retaken.risings).toMatchObject([
+      { region: 'normandy', attacker: 'DEU', defender: 'FRA', attackers: 2_475 },
+    ]);
+  });
+
   it('take the fort of a region with no soldiers whole, and pull down one they storm', () => {
     const empty = { ...occupied('DEU', 2, 1, 0), forts: { normandy: 2 } };
     const held = { ...occupied('DEU', 2, 1, 1_000), forts: { normandy: 2 } };
@@ -138,7 +183,7 @@ describe('risings', () => {
     expect(endTurn(occupied('DEU', 5, 1, 10_000), world).risings).toEqual([]);
   });
 
-  it('end once the region is taken back, and start anew when another occupier takes it', () => {
+  it('raise none in a region taken back by its own nation, and start anew when another occupier takes it', () => {
     const state = {
       ...occupied('FRA', 2, 1, 100),
       wars: [{ sides: ['DEU', 'FRA'] as const, calmSince: 2 }],
@@ -151,8 +196,9 @@ describe('risings', () => {
     expect(retaken.battles.find(({ region }) => region === 'normandy')).toMatchObject({
       captured: true,
     });
+    // Every capture starts the turns, but the French raise no partisans against France.
     expect(retaken.risings).toEqual([]);
-    expect(retaken.state.taken).toEqual({});
+    expect(retaken.state.taken).toEqual({ normandy: 2 });
 
     const swiss = newGame(rhine, 'CHE', 7);
     const german = {
