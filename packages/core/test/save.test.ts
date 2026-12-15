@@ -205,9 +205,10 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, german)?.intel).toEqual(german.intel);
   });
 
-  it('load the turn each region was taken, while its people may still rise', () => {
+  it('load the turn each region began to rise in, the one being played included', () => {
     expect(fromSave(world, occupied(1))?.taken).toEqual({ normandy: 1 });
     expect(fromSave(world, occupied(2))?.taken).toEqual({ normandy: 2 });
+    expect(fromSave(world, occupied(3))?.taken).toEqual({ normandy: 3 });
     expect(fromSave(world, { ...save, taken: { brittany: 2 } })?.taken).toEqual({ brittany: 2 });
   });
 
@@ -449,7 +450,7 @@ describe('toSave and fromSave', () => {
     ['no turns taken', { ...save, taken: undefined }],
     ['turns taken that are not an object', { ...save, taken: [] }],
     ['a turn taken of a region not on the map', { ...save, taken: { atlantis: 2 } }],
-    ['a turn taken that has not yet ended', occupied(3)],
+    ['a turn taken that has not yet begun', occupied(4)],
     ['a turn taken of 0', occupied(0)],
     ['a turn taken within a turn', occupied(1.5)],
     ['a turn taken whose people rise no more', { ...occupied(2), turn: 6 }],

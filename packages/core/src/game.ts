@@ -95,8 +95,8 @@ export interface GameState {
   /** The player's regions whose fort rises a level at the end of the turn, in the order ordered. */
   readonly fortifying: readonly RegionId[];
   /**
-   * The turn each region was last taken in, kept for the `PARTISAN_TURNS` its people may rise in,
-   * as `uprising` gives them.
+   * The turn each region was last taken in, or the first of its last rebellion, kept for the
+   * `PARTISAN_TURNS` its people may rise in, as `uprising` gives them.
    */
   readonly taken: Readonly<Record<RegionId, number>>;
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */

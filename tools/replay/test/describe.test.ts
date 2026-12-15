@@ -114,6 +114,7 @@ describe('describeTurn', () => {
     ],
     risings: [],
     shifts: [],
+    rebellions: [],
     declarations: [{ country: 'DEU', enemy: 'FRA' }],
     warRolls: [
       { country: 'CHE', enemy: 'DEU', roll: 0.5, chance: 0.05 },
@@ -177,6 +178,7 @@ describe('describeTurn', () => {
       ],
       risings: [],
       shifts: [],
+      rebellions: [],
       declarations: [],
       warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.5, chance: 0.2 }],
       peace: [],
@@ -221,6 +223,7 @@ describe('describeTurn', () => {
       battles: [],
       risings: [],
       shifts: [],
+      rebellions: [],
       declarations: [],
       warRolls: [],
       peace: [],
@@ -268,6 +271,7 @@ describe('describeTurn', () => {
       battles: [],
       risings: [],
       shifts: [],
+      rebellions: [],
       declarations: [],
       warRolls: [],
       peace: [],
@@ -349,6 +353,7 @@ describe('describeTurn', () => {
       battles: [],
       risings: [],
       shifts: [],
+      rebellions: [],
       declarations: [],
       warRolls: [],
       peace: [],
@@ -480,6 +485,19 @@ describe('describeTurn', () => {
 
       expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 2)).toEqual([
         'Largest nations: Saarland DEU → FRA; Basel CHE → DEU',
+      ]);
+    });
+
+    it('tells each region that rebelled, with the country it rebels for and its holder', () => {
+      const turn = quiet({
+        rebellions: [
+          { region: 'saarland', country: 'FRA', holder: 'DEU' },
+          { region: 'basel', country: 'CHE', holder: 'FRA' },
+        ],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 2)).toEqual([
+        'Rebellions: Saarland for FRA against DEU; Basel for CHE against FRA',
       ]);
     });
 
