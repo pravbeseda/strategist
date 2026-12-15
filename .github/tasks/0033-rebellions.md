@@ -56,6 +56,8 @@ Q3, the country with the better reputation:
 
 In every variant the regions go from large countries to small ones: a rising's winner holds 5 to 9 regions on average and its loser 20 to 28. The map stays within the noise.
 
+As built, at 0 % / 20 % / 50 % on culture: 0 / 3.8 / 7.3 regions join the player, who ends with 2.4 / 7.5 / 12.3 and survives in 230 / 221 / 213 games of 256; the world sees 98 rebellions a game, 12 % of them won, and keeps 20.1 countries, the largest with 16 % of the regions: the row of the decision, within the noise.
+
 ## Open questions
 
 ### Q1: How a region that rebels leaves
@@ -105,5 +107,5 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 ## Risks
 
 - **A slow reward:** at 20 % on culture the first region joins at about turn 65, 16 years in; the owner's games will tell whether that is too late.
-- **Culture as the best road:** at 50 % a small country ends with 12 regions and not 5.5, without an attack. It also falls in more games, 202 survived against 229 at 0 %.
+- **Culture as the best road:** at 50 % a small country ends with 12 regions and not 5.5, without an attack. It also falls in more games, 213 survived as built against 230 at 0 %, as before rebellions.
 - **Figures without a conqueror:** no player of the simulation attacks, so it does not tell how rebellions weigh on one who does.
