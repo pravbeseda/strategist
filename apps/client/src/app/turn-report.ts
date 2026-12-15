@@ -73,7 +73,8 @@ interface Pair {
  * soldiers deserted unpaid, the wars declared on the player, the battles and risings for each
  * region under a head that tells what they came to and the garrison the turn left there, each a bar
  * of its two sides with their strengths other than 1 and the partisans marked on theirs, then the
- * other countries' wars, peace and destruction. Each row carries its sentence for a screen reader.
+ * other countries' wars, peace and destruction, and last the regions near the player whose largest
+ * nation changed. Each row carries its sentence for a screen reader.
  */
 @Component({
   selector: 'app-turn-report',
@@ -199,7 +200,7 @@ interface Pair {
               }
             </ul>
           }
-          @if (view.pairs.length > 0 || view.destroyed.length > 0) {
+          @if (view.pairs.length > 0 || view.destroyed.length > 0 || view.shifts.length > 0) {
             <ul class="world">
               @for (pair of view.pairs; track $index) {
                 <li class="chip">
@@ -224,6 +225,18 @@ interface Pair {
                     <svg viewBox="0 0 512 512"><path [attr.d]="icons.destroyed.path" /></svg>
                     <app-country-flag class="gone" [country]="country.id" />
                     <s>{{ country.name }}</s>
+                  </span>
+                </li>
+              }
+              @for (shift of view.shifts; track shift.region) {
+                <li class="chip">
+                  <span class="unseen">{{
+                    'report.shift' | transloco: { region: shift.region, nation: shift.nation.name }
+                  }}</span>
+                  <span class="row" aria-hidden="true">
+                    <svg viewBox="0 0 512 512"><path [attr.d]="icons.culture.path" /></svg>
+                    {{ shift.region }}
+                    <app-country-flag [country]="shift.nation.id" />{{ shift.nation.name }}
                   </span>
                 </li>
               }
@@ -587,6 +600,10 @@ export class TurnReport {
         ...report.peace.map(([one, other]) => pair(true, named(one), named(other))),
       ],
       destroyed: report.destroyed.map(named),
+      shifts: report.shifts.map(({ region, nation }) => ({
+        region: world?.regions.get(region)?.names[language] ?? region,
+        nation: { id: nation, name: world?.countries.get(nation)?.nation[language] ?? nation },
+      })),
     };
   });
 }

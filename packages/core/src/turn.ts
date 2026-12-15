@@ -123,10 +123,11 @@ interface CountryOrder extends Order {
  * income `budget` gives for the regions it holds, by the reputation the turn began with, less what
  * `espionageBudget` gives for its spies: the sum the player set aside for a border, or the one
  * `aiEspionage` plans from the state as the turn began, and less what `cultureSpending` takes from
- * what is left for culture: the share the player set, or the one `aiCulture` plans. A treasury this
- * leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people of their regions
- * before the people grow. Then the coins spent on culture spread as `spreadCulture` gives, by the
- * people the deserters leave, and `Turn.shifts` lists the regions whose largest nation they changed.
+ * what is left for culture: the share the player set, or the one `aiCulture` plans. A treasury
+ * this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people of their
+ * regions before the people grow. Then the coins spent on culture spread as `spreadCulture` gives,
+ * by the people the deserters leave, and `Turn.shifts` lists the regions whose largest nation
+ * they changed.
  * Then the spies report: each country gets a sighting of the garrison of each of its border regions
  * whose holder paid less for a border, dated by the turn that begins. Last, from the state the turn
  * ended in, the countries `aiDeclarations` picks declare war, by the relations the turn began with,
@@ -297,7 +298,7 @@ export function endTurn(state: GameState, world: World): Turn {
     const espionage = country === player ? values.espionage : aiEspionage(state, world, country);
     const culture = country === player ? values.culture : aiCulture(state, country);
     const spies = espionageBudget(afterFighting, world, country, espionage);
-    // The spies and culture are paid from an income above 0 alone, so they leave no treasury in debt.
+    // Spies and culture are paid from an income above 0 alone, so they leave no treasury in debt.
     const income = budget(afterFighting, country).income - spies.total;
     const coins = cultureSpending(income, culture);
     spent.set(country, coins);

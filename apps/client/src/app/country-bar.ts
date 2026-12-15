@@ -12,10 +12,12 @@ import {
   ANNUAL_GROWTH,
   budget,
   countryTotals,
+  cultureSpending,
   espionageBudget,
   fortifyingCost,
   freeTreasury,
   growthPerTurn,
+  MAX_CULTURE_SHARE,
   RECRUIT_PRICE,
   SOLDIER_UPKEEP,
   TAX_PER_PERSON,
@@ -33,14 +35,23 @@ type Stat = 'treasury' | 'population' | 'army';
 
 const STATS: readonly Stat[] = ['treasury', 'population', 'army'];
 
+/** What a slider of the treasury card sets: the coins for a border's spies, or culture's share. */
+type Setting = 'espionage' | 'culture';
+
 /** A line of a card above its regions: what it counts, how, and how much. */
 interface Line {
   readonly key: string;
   readonly label: string;
   readonly note?: { readonly key: string; readonly params: Readonly<Record<string, string>> };
   readonly value: string;
-  /** The slider that sets the line's sum, in the row under it. */
-  readonly slider?: { readonly max: number; readonly step: number; readonly value: number };
+  /** The slider that sets the line's value, in the row under it, and the key of its name. */
+  readonly slider?: {
+    readonly setting: Setting;
+    readonly label: string;
+    readonly max: number;
+    readonly step: number;
+    readonly value: number;
+  };
 }
 
 /** A power of ten that takes a slider to `max` in fifty steps or more. */
@@ -54,8 +65,9 @@ function sliderStep(max: number): number {
  * The treasury is what is left once the recruitment and the forts ordered are paid, and the budget
  * counts the recruits, the levels of the forts and, under the taxes, what the country's reputation
  * withholds from them. The treasury's
- * card sets the coins for the spies on each border with a slider: its numbers follow the slider as
- * it moves, and the game takes the sum when it is let go.
+ * card sets the coins for the spies on each border and the share of the income for culture with a
+ * slider each: its numbers follow a slider as it moves, and the game takes the value when it is let
+ * go.
  */
 @Component({
   selector: 'app-country-bar',
@@ -127,7 +139,7 @@ function sliderStep(max: number): number {
                 <td class="number">{{ line.value }}</td>
               </tr>
               @if (line.slider; as slider) {
-                <tr class="slider">
+                <tr class="slider" [attr.data-slider]="slider.setting">
                   <td colspan="2">
                     <input
                       type="range"
@@ -135,9 +147,9 @@ function sliderStep(max: number): number {
                       [max]="slider.max"
                       [step]="slider.step"
                       [value]="slider.value"
-                      [attr.aria-label]="'country.espionageSum' | transloco"
-                      (input)="espionageDraft.set(sliderValue($event))"
-                      (change)="setEspionage(sliderValue($event))"
+                      [attr.aria-label]="slider.label | transloco"
+                      (input)="draft(slider.setting, sliderValue($event))"
+                      (change)="set(slider.setting, sliderValue($event))"
                     />
                   </td>
                 </tr>
@@ -290,12 +302,12 @@ export class CountryBar {
   private readonly statistics = viewChild.required(StatisticsDialog);
   protected readonly shown = signal<Stat | undefined>(undefined);
   /**
-   * The sum for the spies under the slider while it moves, before the game takes it; a card that
-   * closes or changes drops it.
+   * The value under each slider while it moves, before the game takes it; a card that closes or
+   * changes drops them.
    */
-  protected readonly espionageDraft = linkedSignal<Stat | undefined, number | undefined>({
+  private readonly drafts = linkedSignal<Stat | undefined, Partial<Record<Setting, number>>>({
     source: this.shown,
-    computation: () => undefined,
+    computation: () => ({}),
   });
   protected readonly statisticsIcon = ICONS.statistics.path;
 
@@ -332,13 +344,17 @@ export class CountryBar {
     const next = countryTotals(recruited, state.country);
     const percent = new Intl.NumberFormat(language, { style: 'percent' });
     const { taxes, sanctions, upkeep, income } = budget(recruited, state.country);
-    const reputation = state.countries[state.country]?.reputation ?? 0;
+    const own = state.countries[state.country];
+    const reputation = own?.reputation ?? 0;
+    const drafts = this.drafts();
     const spies = espionageBudget(
       recruited,
       loaded.world,
       state.country,
-      this.espionageDraft() ?? state.countries[state.country]?.espionage ?? 0,
+      drafts.espionage ?? own?.espionage ?? 0,
     );
+    const cultureShare = drafts.culture ?? own?.culture ?? 0;
+    const culture = cultureSpending(income - spies.total, cultureShare);
     const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
     const forts = fortifyingCost(state);
     const lines: Record<Stat, Line[]> = {
@@ -393,10 +409,34 @@ export class CountryBar {
           },
           value: amount(-spies.total),
           ...(spies.limit > 0
-            ? { slider: { max: spies.limit, step: sliderStep(spies.limit), value: spies.sum } }
+            ? {
+                slider: {
+                  setting: 'espionage' as const,
+                  label: 'country.espionageSum',
+                  max: spies.limit,
+                  step: sliderStep(spies.limit),
+                  value: spies.sum,
+                },
+              }
             : {}),
         },
-        { key: 'income', label: 'country.income', value: amount(income - spies.total) },
+        {
+          key: 'culture',
+          label: 'country.culture',
+          note: {
+            key: 'country.cultureBase',
+            params: { share: percent.format(cultureShare / MAX_CULTURE_SHARE) },
+          },
+          value: amount(-culture),
+          slider: {
+            setting: 'culture',
+            label: 'country.cultureShare',
+            max: MAX_CULTURE_SHARE,
+            step: 1,
+            value: cultureShare,
+          },
+        },
+        { key: 'income', label: 'country.income', value: amount(income - spies.total - culture) },
         ...(recruits > 0
           ? [
               {
@@ -482,9 +522,14 @@ export class CountryBar {
     return Number((event.target as HTMLInputElement).value);
   }
 
-  protected setEspionage(sum: number): void {
-    this.game.setEspionage(sum);
-    this.espionageDraft.set(undefined);
+  protected draft(setting: Setting, value: number): void {
+    this.drafts.update((drafts) => ({ ...drafts, [setting]: value }));
+  }
+
+  protected set(setting: Setting, value: number): void {
+    if (setting === 'espionage') this.game.setEspionage(value);
+    else this.game.setCulture(value);
+    this.drafts.update((drafts) => ({ ...drafts, [setting]: undefined }));
   }
 
   protected openStatistics(): void {

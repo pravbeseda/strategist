@@ -32,7 +32,10 @@ export interface CountryState {
   readonly culture: number;
 }
 
-/** The culture points of each nation in a region; a nation's share of its people is its share of them. */
+/**
+ * The culture points of each nation in a region; a nation's share of the region's people is its
+ * share of them.
+ */
 export type Nations = Readonly<Record<CountryId, number>>;
 
 /** The culture points of a region's first owner's nation as the game begins, its only nation. */

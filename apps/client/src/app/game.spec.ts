@@ -5,6 +5,7 @@ import {
   newGame,
   recordTurn,
   SAVE_VERSION,
+  setCulture,
   setEspionage,
   startRecord,
   toSave,
@@ -187,6 +188,17 @@ describe('GameStore', () => {
     );
   });
 
+  it('saves the share of the income for culture', async () => {
+    const { game, storage } = await start();
+    game.start('FRA');
+
+    game.setCulture(30);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(game.state()?.countries['FRA']?.culture).toBe(30);
+    expect(storage.saved).toEqual(toSave(setCulture(newGame(TEST_WORLD, 'FRA', TEST_SEED), 30)));
+  });
+
   it('reports the battles of the turn just ended, until closed or a new game asks for a country', async () => {
     const { game } = await start();
     game.start('FRA');
@@ -214,6 +226,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      shifts: [],
     });
     game.closeReport();
     expect(game.report()).toBeUndefined();
@@ -224,6 +237,23 @@ describe('GameStore', () => {
     ]);
     game.newGame();
     expect(game.report()).toBeUndefined();
+  });
+
+  it("reports the regions of the player's or next to one whose largest nation changed", async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    // Germany's culture, at peace, tips Normandy, the player's, and Tyrol, far from them.
+    const close = { FRA: 4, DEU: 3.95 };
+    const { game } = await start(
+      toSave({
+        ...fresh,
+        nations: { ...fresh.nations, normandy: close, tyrol: { AUT: 4, DEU: 3.95 } },
+      }),
+    );
+
+    game.endTurn();
+
+    expect(game.state()?.nations['tyrol']?.['DEU']).toBeGreaterThan(4);
+    expect(game.report()?.shifts).toEqual([{ region: 'normandy', nation: 'DEU', previous: 'FRA' }]);
   });
 
   it("reports the player's deserters, and nothing after a quiet turn", async () => {
@@ -249,6 +279,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 343_600,
       risings: [],
+      shifts: [],
     });
 
     game.closeReport();
@@ -271,6 +302,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      shifts: [],
     });
   });
 
@@ -289,6 +321,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      shifts: [],
     });
   });
 
@@ -355,6 +388,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      shifts: [],
     });
   });
 

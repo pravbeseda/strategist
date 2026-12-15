@@ -66,6 +66,7 @@ async function render(report?: Partial<Report>, army?: Readonly<Record<string, n
     report && {
       battles: [],
       risings: [],
+      shifts: [],
       declarations: [],
       destroyed: [],
       peace: [],
@@ -617,6 +618,35 @@ describe('TurnReport', () => {
       'Германия Австрия',
       'Австрия Германия',
       'Германия',
+    ]);
+  });
+
+  it('shows each region near the player whose largest nation changed as a chip, last', async () => {
+    const { texts, flags, marks, sentences, speakRussian } = await render({
+      destroyed: ['AUT'],
+      shifts: [
+        { region: 'normandy', nation: 'DEU', previous: 'FRA' },
+        { region: 'bavaria', nation: 'FRA', previous: 'DEU' },
+      ],
+    });
+
+    expect(sentences()).toEqual([
+      'Austria is destroyed',
+      'Normandy: the Germans are now the most numerous',
+      'Bavaria: the French are now the most numerous',
+    ]);
+    expect(texts('.chip > [aria-hidden]').slice(1)).toEqual(['Normandy Germans', 'Bavaria French']);
+    expect(flags('.chip').slice(1)).toEqual(['DEU', 'FRA'].map(flagOf));
+    expect(marks('.chip').slice(1)).toEqual([ICONS.culture.path, ICONS.culture.path]);
+
+    await speakRussian();
+    expect(sentences().slice(1)).toEqual([
+      'Нормандия: немцы теперь самые многочисленные',
+      'Бавария: французы теперь самые многочисленные',
+    ]);
+    expect(texts('.chip > [aria-hidden]').slice(1)).toEqual([
+      'Нормандия немцы',
+      'Бавария французы',
     ]);
   });
 

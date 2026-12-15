@@ -59,6 +59,8 @@ Q7, per person, the AI at 10 % at peace only:
 | 4            | turn 25 / turn 10                                                      | 3.2 / 10.7                                                    | 9 %                                  | 0.9 %              | 20.4           | 3.9 M     |
 | 8            | turn 46 / turn 19                                                      | 3.7 / 6.1                                                     | 1.5 %                                | 0.2 %              | 21.4           | 4.1 M     |
 
+As built, the same seeds give the figures of the decision row of Q7 to the last digit: 229 and 23 games of 256 survived by the scripted and the passive player, 160 declarations, 20.4 countries left, the largest country at 16 %, 8.7 % of the regions with a new largest nation, 0.9 % without a conquest, and 3.9 M partisans; a small country spending 20 % takes its first neighbour region at turn 25 and holds 3.2 of them at turn 120, at 50 % at turn 10 and 10.7.
+
 Culture moves the map within the noise and leaves a small country's survival as it was; a scripted defender spending 50 % on culture survives in 196 to 208 games of 256 against 229 at 0 %. It cuts partisans by about a quarter, since border regions mix in peacetime, and most regions that change their largest nation do so after a conquest, as the conqueror's culture fills them.
 
 ## Open questions

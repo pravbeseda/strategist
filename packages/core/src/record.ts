@@ -199,9 +199,10 @@ export class ReplayError extends Error {
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
  * peace with every country no longer at war, gives the orders in their order, orders the forts in
- * theirs and sets the recruits, the sum for the spies and the share for culture, through the rules the client plays by, then ends the turn. Throws
- * `ReplayError` at the first turn whose seed differs from the recorded one, which means the rules
- * differ from those it was played by, or whose input the rules forbid.
+ * theirs and sets the recruits, the sum for the spies and the share for culture, through the rules
+ * the client plays by, then ends the turn. Throws `ReplayError` at the first turn whose seed
+ * differs from the recorded one, which means the rules differ from those it was played by, or
+ * whose input the rules forbid.
  */
 export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn, void, void> {
   let state = fromSave(world, part.start);

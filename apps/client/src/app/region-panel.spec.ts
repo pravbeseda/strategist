@@ -9,7 +9,7 @@ import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
-import { RegionPanel } from './region-panel';
+import { nationsLine, RegionPanel } from './region-panel';
 import { SelectionStore } from './selection';
 import {
   loadTestWorld,
@@ -438,6 +438,55 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
     expect(partisans()).toBeUndefined();
+  });
+
+  it('shows the nations of a region, largest first, in either language', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      nations: { ...start.nations, normandy: { FRA: 6.2, DEU: 3.8 } },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    const nations = () =>
+      element.querySelector('.nations')?.textContent.replace(/\s+/g, ' ').trim();
+    TestBed.inject(SelectionStore).pick('normandy');
+    await fixture.whenStable();
+
+    expect(nations()).toBe('Nations: French 62% · Germans 38%');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(nations()).toBe('Нации: французы 62 % · немцы 38 %');
+
+    TestBed.inject(SelectionStore).pick('tyrol');
+    await fixture.whenStable();
+    expect(nations()).toBe('Нации: австрийцы 100 %');
+  });
+
+  it('names the three largest nations and gathers the rest as one share', () => {
+    const percent = new Intl.NumberFormat('en', { style: 'percent' });
+    const shares = [
+      { nation: 'FRA', share: 0.5 },
+      { nation: 'DEU', share: 0.3 },
+      { nation: 'AUT', share: 0.12 },
+      { nation: 'CHE', share: 0.05 },
+      { nation: 'ITA', share: 0.03 },
+    ];
+
+    expect(nationsLine(shares, (id) => id.toLowerCase(), percent)).toEqual([
+      { name: 'fra', share: '50%' },
+      { name: 'deu', share: '30%' },
+      { name: 'aut', share: '12%' },
+      { share: '8%' },
+    ]);
+    expect(nationsLine(shares.slice(0, 3), (id) => id, percent)).toHaveLength(3);
   });
 
   it("counts the people the player's recruits take from a region before its partisans rise", async () => {

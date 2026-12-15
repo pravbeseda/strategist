@@ -7,6 +7,7 @@ import {
   fortLevel,
   freeTreasury,
   knownGarrison,
+  nationShares,
   nextFort,
   orderedOut,
   ordersAgainst,
@@ -18,7 +19,7 @@ import {
   uprising,
   withRecruits,
 } from '@strategist/core';
-import type { Defence, GameState, RegionId, World } from '@strategist/core';
+import type { CountryId, Defence, GameState, RegionId, World } from '@strategist/core';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { CountryFlag } from './country-flag';
@@ -35,12 +36,12 @@ import { WorldStore } from './world';
  * war with the player, and at 0 the `Make peace` that asks to end the war; for a foreign country,
  * its relations with the player, in a word and the number, and its wars with other countries; for
  * any country, its reputation once it is not clean and its soldiers' strength by it; for any region
- * in a game, its fort and a defender's strength, with its factors where motivation adds one, and
- * the partisans that rise there each turn and the turns they still rise for; for a region of the
- * player's, its orders, recruitment and fort ordered, the next fort level with its price and the
- * strength a defender would have behind it, the `Move` that gives another order, the `Recruit` that
- * sets the recruitment and the `Fortify` that orders the next level, disabled while the free
- * treasury does not pay for it.
+ * in a game, its nations, its fort and a defender's strength, with its factors where motivation
+ * adds one, and the partisans that rise there each turn and the turns they still rise for; for a
+ * region of the player's, its orders, recruitment and fort ordered, the next fort level with its
+ * price and the strength a defender would have behind it, the `Move` that gives another order, the
+ * `Recruit` that sets the recruitment and the `Fortify` that orders the next level, disabled while
+ * the free treasury does not pay for it.
  */
 @Component({
   selector: 'app-region-panel',
@@ -73,6 +74,17 @@ import { WorldStore } from './world';
       }
       @if (details.population; as people) {
         <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
+      }
+      @if (details.nations; as nations) {
+        <p class="nations">
+          {{ 'panel.nations' | transloco }}
+          @for (nation of nations; track $index) {
+            @if (!$first) {
+              ·
+            }
+            {{ nation.name ?? ('panel.otherNations' | transloco) }} {{ nation.share }}
+          }
+        </p>
       }
       @if (details.army; as army) {
         <p class="army">{{ army.key | transloco: army.params }}</p>
@@ -349,6 +361,13 @@ export class RegionPanel {
       wars: wars.length > 0 ? wars.join(', ') : undefined,
       cancelsOrders: state !== undefined && ordersAgainst(state, country.id).length > 0,
       population: grouped(state?.population[id]),
+      nations:
+        state &&
+        nationsLine(
+          nationShares(state, id),
+          (nation) => loaded.world.countries.get(nation)?.nation[language] ?? nation,
+          new Intl.NumberFormat(language, { style: 'percent' }),
+        ),
       army: state && armyLine(knownGarrison(state, id), grouped),
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,
       // Numbered by their place in the whole queue, which is the order they run in.
@@ -377,6 +396,25 @@ export class RegionPanel {
       nextFort: state && nextFortLine(state, loaded.world, id, grouped, decimal),
     };
   });
+}
+
+/** The most nations the panel names; the rest share one entry. */
+const NAMED_NATIONS = 3;
+
+/**
+ * The panel's line for the nations of a region, largest first: the first `NAMED_NATIONS` by name,
+ * and the rest as one share without a name.
+ */
+export function nationsLine(
+  shares: readonly { readonly nation: CountryId; readonly share: number }[],
+  name: (nation: CountryId) => string,
+  percent: Intl.NumberFormat,
+): { readonly name?: string; readonly share: string }[] {
+  const named = shares
+    .slice(0, NAMED_NATIONS)
+    .map(({ nation, share }) => ({ name: name(nation), share: percent.format(share) }));
+  const rest = shares.slice(NAMED_NATIONS).reduce((sum, { share }) => sum + share, 0);
+  return rest > 0 ? [...named, { share: percent.format(rest) }] : named;
 }
 
 /** The panel's line for a fort: its level, if any. */

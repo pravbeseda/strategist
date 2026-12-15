@@ -314,8 +314,8 @@ function readTaken(
 }
 
 /**
- * The nations of exactly every region of the world: points from 0 of countries of the world, some
- * above 0. Past the safe integers growth would soon overflow to Infinity, which JSON cannot store.
+ * The nations of exactly every region of the world: points of countries of the world, from 0 to the
+ * safe integers, some above 0.
  */
 function readNations(world: World, value: unknown): Record<RegionId, Nations> | undefined {
   const fits = (points: unknown) =>
