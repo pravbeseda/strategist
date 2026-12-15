@@ -76,8 +76,3 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 
 - **A region lost for good:** a first owner whose region filled with its conqueror's nation pays to take it back as any conqueror does. Accepted: this is what culture is for.
 - **Figures without a cultural conqueror:** neither player of the simulation attacks, so it does not tell what a player gains who fills a neighbour's region with culture and then takes it. The owner's games will.
-</content>
-
-</invoke>
-<invoke name="Bash">
-<parameter name="command">pnpm exec prettier --write .github/tasks/0032-own-land-by-nation.md; git status -s
