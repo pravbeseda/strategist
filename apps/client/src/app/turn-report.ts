@@ -51,7 +51,7 @@ interface RegionBattles {
   /**
    * Whose the region was before the first fight, and whose it is after the last: `returned` when
    * the player's partisans took back a region of the player's, as the turn or the game began, and
-   * `joined` when they won one the player never held.
+   * `joined` when they won one that was the player's at neither.
    */
   readonly outcome: 'captured' | 'returned' | 'joined' | 'repelled' | 'held' | 'lost';
   readonly won: boolean;
@@ -562,7 +562,7 @@ export class TurnReport {
     const regions = [...fought].map(([id, { wasOurs, last, fights }]): RegionBattles => {
       const name = world?.regions.get(id)?.names[language] ?? id;
       // The player's partisans take back what the turn's battles may have lost first, or win for
-      // the player a region of its nation that was never the player's.
+      // the player a region of its nation that was not the player's as the turn or the game began.
       const partisansWon = last.won && last.partisans === 'ours';
       const ours = wasOurs || world?.ownership.get(id) === player;
       const kept = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? 'captured' : 'repelled';

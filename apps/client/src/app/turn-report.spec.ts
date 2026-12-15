@@ -454,7 +454,7 @@ describe('TurnReport', () => {
     );
   });
 
-  it('heads a region the player never held that its partisans won as joined', async () => {
+  it("heads a region its partisans won that was not the player's as the turn or the game began as joined", async () => {
     const { element, marks, sentences, speakRussian } = await render(
       {
         risings: [
