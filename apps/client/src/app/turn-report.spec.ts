@@ -454,6 +454,30 @@ describe('TurnReport', () => {
     );
   });
 
+  it('heads a region the player never held that its partisans won as joined', async () => {
+    const { element, marks, sentences, speakRussian } = await render(
+      {
+        risings: [
+          battle({
+            attackers: 3_000,
+            defenders: 1_000,
+            attackersLeft: 2_000,
+            defendersLeft: 0,
+            captured: true,
+          }),
+        ],
+      },
+      { bavaria: 2_000 },
+    );
+
+    expect(element.querySelector('.region')?.getAttribute('data-outcome')).toBe('joined');
+    expect(marks('.where')[0]).toBe(ICONS.partisans.path);
+    expect(sentences()[0]).toBe('Partisans won Bavaria for us');
+
+    await speakRussian();
+    expect(sentences()[0]).toBe('Партизаны присоединили регион Бавария');
+  });
+
   it('heads a region of the player lost in a battle and taken back by its partisans in the same turn as returned', async () => {
     const { element } = await render(
       {

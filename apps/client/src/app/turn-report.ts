@@ -50,9 +50,10 @@ interface RegionBattles {
   readonly name: string;
   /**
    * Whose the region was before the first fight, and whose it is after the last: `returned` when
-   * the player's partisans took it.
+   * the player's partisans took back a region of the player's, as the turn or the game began, and
+   * `joined` when they won one the player never held.
    */
-  readonly outcome: 'captured' | 'returned' | 'repelled' | 'held' | 'lost';
+  readonly outcome: 'captured' | 'returned' | 'joined' | 'repelled' | 'held' | 'lost';
   readonly won: boolean;
   readonly sentence: Sentence;
   /** The player's garrison in the region as the turn ended, as the map shows it; none if lost. */
@@ -477,6 +478,7 @@ export class TurnReport {
   protected readonly outcomeIcons = {
     captured: ICONS.captured,
     returned: ICONS.partisans,
+    joined: ICONS.partisans,
     repelled: ICONS.repelled,
     held: ICONS.held,
     lost: ICONS.lost,
@@ -559,10 +561,12 @@ export class TurnReport {
     }
     const regions = [...fought].map(([id, { wasOurs, last, fights }]): RegionBattles => {
       const name = world?.regions.get(id)?.names[language] ?? id;
-      // The player's partisans take back what the turn's battles may have lost first.
-      const returned = last.won && last.partisans === 'ours';
+      // The player's partisans take back what the turn's battles may have lost first, or win for
+      // the player a region of its nation that was never the player's.
+      const partisansWon = last.won && last.partisans === 'ours';
+      const ours = wasOurs || world?.ownership.get(id) === player;
       const kept = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? 'captured' : 'repelled';
-      const outcome = returned ? 'returned' : kept;
+      const outcome = partisansWon ? (ours ? 'returned' : 'joined') : kept;
       return {
         id,
         name,

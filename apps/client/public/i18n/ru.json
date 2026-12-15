@@ -157,6 +157,7 @@
     "lost": "Регион {{region}} потерян, противник: {{country}}",
     "held": "Регион {{region}} удержан, противник: {{country}}",
     "returned": "Партизаны вернули регион {{region}}",
+    "joined": "Партизаны присоединили регион {{region}}",
     "sides": "Наши: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
     "sidesFort": "Наши: {{ours}} · противник: {{enemy}} · укрепление: {{fort}} · уцелело: {{survived}}",
     "sidesPartisans": "Наши: {{ours}} · партизаны: {{enemy}} · уцелело: {{survived}}",
