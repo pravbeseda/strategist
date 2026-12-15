@@ -19,7 +19,7 @@ This is the last of the three steps of plan 0031 (its Q1), after culture (plan 0
 - **A rebellion is a rising (Q1),** the one a capture starts: for `PARTISAN_TURNS` turns, beginning with the next, `PARTISAN_RATE` of the nation's people rise against the garrison, and a win takes the region for their country with the partisans as its garrison. The holder has the turn between the rebellion and its first fight to strengthen the garrison, and the AI's `guard` does so by `uprising`. A rebellion once begun goes on when the reputations change; a region that held out may rebel again. As any rising, it starts no war, moves no relations and costs no reputation.
 - **`GameState.taken` holds a rebellion too:** the turn a region's people began to rise in, the one it was taken in or the first of its rebellion. The state keeps its shape and the save its version 19, since every older save still fits; its check now lets in the turn being played. The record stays at 4.
 - **`Turn.rebellions`** lists each region that rebelled as the turn ended, the country it rebels for and its holder.
-- **What the player sees (Q4).** The panel of any region that may rebel tells so, under its partisans' place: `May rebel to join us: 10% a turn` / `Может восстать за нас: 10 % за ход` for the player's nation, `The Austrians may rebel: 10% a turn` / `Могут восстать австрийцы: 10 % за ход` for another; once it rebels, the partisans' line takes over. The report has a line for each rebellion in a region of the player's or of the player's nation: `Bavaria: the Czechoslovaks have risen to join us` / `Бавария: чехословаки восстали и хотят к нам`, `Bohemia: the Austrians have risen to leave us` / `Богемия: австрийцы восстали и хотят отделиться`. Nations and not countries are named, since the data has only the nominative. The fights and their outcome are told as those of any partisans.
+- **What the player sees (Q4).** The panel of any region that may rebel tells so, under its partisans' place: `May rebel to join us: 10% a turn` / `Может восстать за нас: 10 % за ход` for the player's nation, `The Austrians may rebel: 10% a turn` / `Могут восстать австрийцы: 10 % за ход` for another; once it rebels, the partisans' line takes over. The report has a row for each rebellion in a region of the player's or of the player's nation, under the wars declared on the player, with the partisans' torch: `Bavaria` and `The Czechoslovaks have risen to join us` / `чехословаки восстали и хотят к нам`, `Bohemia` and `The Austrians have risen to leave us` / `австрийцы восстали и хотят отделиться`. Nations and not countries are named, since the data has only the nominative. The fights and their outcome are told as those of any partisans.
 
 ## Simulation
 
@@ -92,7 +92,7 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 
 ### Step 33.2 — Rebellions in the client
 
-- Client: the panel's line by `rebelsFor`; the report's line for a rebellion in a region of the player's or of its nation, with an icon from game-icons.net and its author in `icons.ts`; both languages.
+- Client: the panel's line by `rebelsFor`; the report's row for a rebellion in a region of the player's or of its nation; both languages.
 - Done when: the tests below pass, CI is green on every platform, and the owner has seen both lines on the web and on a 320 px screen.
 
 ## Testing plan

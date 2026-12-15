@@ -440,6 +440,76 @@ describe('RegionPanel', () => {
     expect(partisans()).toBeUndefined();
   });
 
+  it('tells that a region may rebel, for the player or for another, until it does', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const germany = start.countries['DEU'];
+    if (!germany) throw new Error('no Germany');
+    // Germany, of a worse reputation than France and Austria, holds French Normandy, Austrians in
+    // Bavaria next to Tyrol, and French Brittany, which rises already.
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      turn: 3,
+      countries: { ...start.countries, DEU: { ...germany, reputation: -10 } },
+      ownership: { brittany: 'DEU', normandy: 'DEU', bavaria: 'FRA', tyrol: 'AUT' },
+      nations: { ...start.nations, bavaria: { AUT: 5, FRA: 4 } },
+      taken: { brittany: 3 },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    const text = (selector: string) =>
+      element.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim();
+    const line = async (region: string) => {
+      TestBed.inject(SelectionStore).pick(region);
+      await fixture.whenStable();
+      return text('.rebels');
+    };
+
+    expect(await line('normandy')).toBe('May rebel to join us: 10% a turn');
+    expect(await line('brittany')).toBeUndefined();
+    expect(text('.partisans')).toBe('Partisans: 3,400 a turn · turns left: 4');
+    // Austria's reputation is no better than France's.
+    expect(await line('bavaria')).toBeUndefined();
+    expect(await line('tyrol')).toBeUndefined();
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    expect(await line('normandy')).toBe('Может восстать за нас: 10 % за ход');
+  });
+
+  it('names the nation of a region that may rebel for another country', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const france = start.countries['FRA'];
+    if (!france) throw new Error('no France');
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      turn: 3,
+      countries: { ...start.countries, FRA: { ...france, reputation: -10 } },
+      nations: { ...start.nations, normandy: { DEU: 5, FRA: 4 } },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    const line = () => element.querySelector('.rebels')?.textContent.replace(/\s+/g, ' ').trim();
+    TestBed.inject(SelectionStore).pick('normandy');
+    await fixture.whenStable();
+
+    expect(line()).toBe('The Germans may rebel: 10% a turn');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(line()).toBe('Могут восстать немцы: 10 % за ход');
+  });
+
   it('shows the nations of a region, largest first, in either language', async () => {
     TestBed.configureTestingModule({
       imports: [RegionPanel, TEST_TRANSLOCO],

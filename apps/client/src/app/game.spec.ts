@@ -10,6 +10,7 @@ import {
   startRecord,
   toSave,
 } from '@strategist/core';
+import type { GameState } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { GameStore } from './game';
@@ -227,6 +228,7 @@ describe('GameStore', () => {
       deserters: 0,
       risings: [],
       shifts: [],
+      rebellions: [],
     });
     game.closeReport();
     expect(game.report()).toBeUndefined();
@@ -280,6 +282,7 @@ describe('GameStore', () => {
       deserters: 343_600,
       risings: [],
       shifts: [],
+      rebellions: [],
     });
 
     game.closeReport();
@@ -303,6 +306,7 @@ describe('GameStore', () => {
       deserters: 0,
       risings: [],
       shifts: [],
+      rebellions: [],
     });
   });
 
@@ -322,6 +326,7 @@ describe('GameStore', () => {
       deserters: 0,
       risings: [],
       shifts: [],
+      rebellions: [],
     });
   });
 
@@ -389,7 +394,41 @@ describe('GameStore', () => {
       deserters: 0,
       risings: [],
       shifts: [],
+      rebellions: [],
     });
+  });
+
+  it("reports a rebellion for the player or in the player's region, and none between others", async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
+    /** The rebellions the report tells after a turn. */
+    const told = async (state: GameState) => {
+      const { game } = await start(toSave(state));
+      game.endTurn();
+      return game.report()?.rebellions;
+    };
+    // France holds Bavaria, whose Germans may rebel to join Germany in Tyrol, and Germany's
+    // reputation is the better; seed 53 makes them.
+    const ours: GameState = {
+      ...fresh,
+      turn: 3,
+      seed: 53,
+      countries: { FRA: { ...poor, reputation: -50 }, DEU: poor, AUT: poor },
+      ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'FRA', tyrol: 'DEU' },
+      nations: { ...fresh.nations, tyrol: { DEU: 4 } },
+      army: { brittany: 0, normandy: 0, bavaria: 100_000, tyrol: 0 },
+    };
+
+    expect(await told(ours)).toEqual([{ region: 'bavaria', country: 'DEU', holder: 'FRA' }]);
+    TestBed.resetTestingModule();
+    // The same rebellion against Austria is no business of the player's.
+    const theirs: GameState = {
+      ...ours,
+      countries: { FRA: poor, DEU: poor, AUT: { ...poor, reputation: -50 } },
+      ownership: { ...ours.ownership, bavaria: 'AUT' },
+    };
+    expect(endTurn(theirs, TEST_WORLD).rebellions).toHaveLength(1);
+    expect((await told(theirs)) ?? []).toEqual([]);
   });
 
   it.each([
