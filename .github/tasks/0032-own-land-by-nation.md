@@ -35,6 +35,8 @@ The core with the rule patched into a copy (the script is not in the repository)
 
 Every row is within the noise of the first: the rule leaves the map and the small countries' survival as they were, and the choice is one of sense. By turn 120, with the largest nation as the rule, about 46 of the 277 regions have no nation of more than a half, and in 12 of them the holder's is the largest; about 12 regions are own land of a country that did not hold them as the game began.
 
+As built, the same seeds give the figures of the largest nation's row to the last digit, at each share of culture.
+
 ## Open questions
 
 ### Q1: Whose own land a region is
