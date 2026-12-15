@@ -35,6 +35,8 @@ A copy of the core with the rules (the script is not in the repository) over 400
 | **Restraint, garrisons, attacks by the odds**  | 24.2 / 7.6                     | 100               | 106 / 177                                         | 7.7                          | −43                       | 36 / 66                         | 3.6   |
 | The same with an answer to culture, up to 50 % | 22.9 / 7.6                     | 96                | 136 / 200                                         | 3.5                          | −52                       | 29 / 53                         | 2.9   |
 
+As built, the same games leave 24.5 / 7.2 countries, the largest with 94 regions, 110 / 171 regions under 100 soldiers, 9.1 million soldiers, a mean reputation of −42, a peaceful Russia of 37 / 63 regions and a small country of 3.5: the row in bold, within the noise.
+
 - Garrisons alone change nothing (225 and 251 empty regions): a bankrupt country cannot pay them. They need the restraint.
 - Restraint on conquests in a war too leaves 30 countries at turn 120 and 15 at turn 400, the stiff map of the variants rejected in plans 0027 to 0029.
 - Other curves: a straight line leaves 169 to 179 empty regions at turn 200 and 239 to 243 at turn 400; the third and the fourth power leave 125 to 140 at turn 200 and as many as the square at turn 400.
@@ -70,7 +72,7 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 ### Step 34.2 — The AI by chance
 
 - Core: the restraint in `aiDeclarations`, the garrisons in `aiRecruits`, the odds in `aiOrders`; the shortcut note at `AI_CULTURE_SHARE`.
-- Replay tool: a war roll names the reputation of the declaring country beside the relations.
+- Replay tool: a war roll names the reputation of the country that rolled, when below 0, beside the relations.
 - Done when: the tests below pass, the simulation on the built core gives the row in bold within the noise, and CI is green on every platform.
 
 ## Testing plan
