@@ -144,7 +144,7 @@ export function endTurn(state: GameState, world: World): Turn {
   const queues = [
     state.orders.map((order) => ({ ...order, country: player })),
     ...fighters.map((country) =>
-      aiOrders(state, world, country).map((order) => ({ ...order, country })),
+      aiOrders(state, world, country, dice).map((order) => ({ ...order, country })),
     ),
   ];
   const fortified = withForts(state, [
@@ -155,7 +155,7 @@ export function endTurn(state: GameState, world: World): Turn {
   ]);
   const recruiters = [...world.countries.keys()].filter((country) => country !== player);
   const recruits = recruiters.reduce(
-    (all, country) => ({ ...all, ...aiRecruits(fortified, world, country) }),
+    (all, country) => ({ ...all, ...aiRecruits(fortified, world, country, dice) }),
     state.recruits,
   );
   const recruited = withRecruits(fortified, recruits);

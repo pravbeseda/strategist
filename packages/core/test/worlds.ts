@@ -1,5 +1,7 @@
+import { AI_ODDS_CERTAIN, AI_ODDS_NEVER } from '../src/ai.ts';
 import { loadWorld } from '../src/index.ts';
 import type { CountryId, CountryState, GameState } from '../src/index.ts';
+import { between, Dice } from '../src/random.ts';
 
 /**
  * A country holding `treasury` coins that sets nothing aside for spies, has paid none, has a clean
@@ -33,6 +35,20 @@ export const seeing = (state: GameState, ...countries: CountryId[]): GameState =
     ),
   },
 });
+
+/** Dice loaded to roll `values` in turn, and the last of them from then on. */
+export const loaded = (...values: number[]): Dice => {
+  const dice = new Dice(0);
+  let rolled = 0;
+  dice.roll = () => values[Math.min(rolled++, values.length - 1)] ?? 0;
+  return dice;
+};
+
+/** Dice by which a country the AI plays attacks whatever it outnumbers, and nothing else. */
+export const evenOdds = (): Dice => loaded(between(1, AI_ODDS_NEVER, AI_ODDS_CERTAIN));
+
+/** Dice that go against every chance short of a certainty. */
+export const against = (): Dice => loaded(1 - 2 ** -32);
 
 /** France and Germany: Brittany and Normandy are neighbours, Corsica an island. */
 export const france = loadWorld(

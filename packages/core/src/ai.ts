@@ -18,26 +18,42 @@ import {
   MAX_FORT_LEVEL,
   RECRUIT_PRICE,
   recruitLimit,
+  REPUTATION_LIMIT,
+  SOLDIER_UPKEEP,
   warBetween,
 } from './game.ts';
 import type { GameState, Order, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
+import { between } from './random.ts';
 import type { Dice } from './random.ts';
 import { declarationChance, relationsBetween } from './relations.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 
+/** The odds of an attack up to which a country the AI plays never makes it. */
+export const AI_ODDS_NEVER = 0.8;
+
+/** The odds of an attack from which a country the AI plays always makes it. */
+export const AI_ODDS_CERTAIN = 1.25;
+
+/** The share of a border region's people a country the AI plays keeps there as a garrison. */
+export const AI_GARRISON_SHARE = 0.004;
+
+/** The least a bad reputation leaves of the chance to declare war of a country the AI plays. */
+export const AI_RESTRAINT_FLOOR = 0.05;
+
 /**
  * The orders of `country` against every country at war with it, planned from its own garrisons as
  * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
- * Each of its regions next to an enemy sends what is `sendable`, half its garrison but never the
- * guard its partisans call for, at the weakest neighbouring region of any enemy whose garrison that
- * `outnumbers`, the first of its neighbours among equals, and otherwise stays. Then each of its
- * regions away from the enemy sends what is sendable one step towards the nearest region next to
- * one, counted over the country's own regions, the first on the map among equally near ones; a
- * region with no way there stays.
+ * Each of its regions next to an enemy rolls for each neighbouring region of any enemy, with a
+ * chance that rises with the `attackOdds` from nothing at `AI_ODDS_NEVER` to a certainty at
+ * `AI_ODDS_CERTAIN`, and sends what is `sendable`, half its garrison but never the guard its
+ * partisans call for, at the weakest of those whose roll came up, the first of its neighbours among
+ * equals; with none it stays. Then each of its regions away from the enemy sends what is sendable
+ * one step towards the nearest region next to one, counted over the country's own regions, the
+ * first on the map among equally near ones; a region with no way there stays.
  */
-export function aiOrders(state: GameState, world: World, country: CountryId): Order[] {
+export function aiOrders(state: GameState, world: World, country: CountryId, dice: Dice): Order[] {
   const isFoe = enemyRegion(state, country);
   const regions = regionsOf(state, world, country);
 
@@ -48,7 +64,9 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
     steps.set(region, 0);
     let target: RegionId | undefined;
     for (const neighbour of neighboursOf(world, region)) {
-      if (!isFoe(neighbour) || !outnumbers(state, country, region, neighbour)) continue;
+      if (!isFoe(neighbour)) continue;
+      const odds = attackOdds(state, country, region, neighbour);
+      if (dice.roll() >= between(odds, AI_ODDS_NEVER, AI_ODDS_CERTAIN)) continue;
       if (
         target === undefined ||
         assumedGarrison(state, country, neighbour) < assumedGarrison(state, country, target)
@@ -87,17 +105,22 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
  * The recruitment of `country`, planned from `state`, which `endTurn` gives once the forts of the
  * turn are paid for: first, in the order of the map, the soldiers each of its regions lacks of its
  * `guard`, as far as its treasury pays; then the rest of its treasury spent on its regions next to
- * a country at war with it, in proportion to their people, each rounded down; each region held to
- * its limit, the coins left over kept.
+ * a country at war with it, in proportion to their people, each rounded down; then, in the order of
+ * the map, the soldiers each of its regions next to another country, at war with it or not, lacks
+ * of `AI_GARRISON_SHARE` of its people, with a chance of the share of them it lacks, as far as the
+ * treasury pays and the income of the turn feeds all of its recruits; each region held to its
+ * limit, the coins left over kept.
  */
 export function aiRecruits(
   state: GameState,
   world: World,
   country: CountryId,
+  dice: Dice,
 ): Record<RegionId, number> {
   const recruits: Record<RegionId, number> = {};
+  const regions = regionsOf(state, world, country);
   let affordable = affordableRecruits(state, country);
-  for (const region of regionsOf(state, world, country)) {
+  for (const region of regions) {
     const lacking = guard(state, region) - (state.army[region] ?? 0);
     const size = Math.min(lacking, recruitLimit(state, region), affordable);
     if (size > 0) {
@@ -111,6 +134,23 @@ export function aiRecruits(
     const share = Math.floor((affordable * (state.population[region] ?? 0)) / people);
     const size = Math.min(recruitLimit(state, region) - (recruits[region] ?? 0), share);
     if (size > 0) recruits[region] = (recruits[region] ?? 0) + size;
+  }
+  const recruited = Object.values(recruits).reduce((sum, size) => sum + size, 0);
+  const fed = Math.floor(Math.max(0, budget(state, country).income) / SOLDIER_UPKEEP);
+  let left = Math.min(affordableRecruits(state, country), fed) - recruited;
+  for (const region of regions) {
+    if ([...neighboursOf(world, region)].every((other) => state.ownership[other] === country)) {
+      continue;
+    }
+    const planned = recruits[region] ?? 0;
+    const garrison = Math.floor((state.population[region] ?? 0) * AI_GARRISON_SHARE);
+    const lacking = garrison - (state.army[region] ?? 0) - planned;
+    if (lacking < 1 || dice.roll() >= between(lacking, 0, garrison)) continue;
+    const size = Math.min(lacking, recruitLimit(state, region) - planned, left);
+    if (size > 0) {
+      recruits[region] = planned + size;
+      left -= size;
+    }
   }
   return recruits;
 }
@@ -197,7 +237,10 @@ export interface Declaration {
 /** The number a country rolled to decide whether to declare war on a neighbour at peace with it. */
 export interface WarRoll extends Declaration {
   readonly roll: number;
-  /** The chance the number was rolled against, which the relations of the two gave. */
+  /**
+   * The chance the number was rolled against, which the relations of the two and the reputation of
+   * the country gave.
+   */
   readonly chance: number;
 }
 
@@ -205,8 +248,9 @@ export interface WarRoll extends Declaration {
  * The declarations of war the AI makes as `state` stands, and the rolls that decided. Each country
  * other than the player's rolls for each neighbour at peace with it on which its attacks find a
  * target, a region whose garrison what one of its own may send `outnumbers` as far as it knows, and
- * declares war when the roll falls below the chance `declarationChance` gives their relations, the
- * same against the player as against any other country; a friendly country rolls and never declares.
+ * declares war when the roll falls below the chance `declarationChance` gives their relations,
+ * `restrained` by its own reputation, the same against the player as against any other country; a
+ * friendly country rolls and never declares.
  * Pairs roll in the order of the declaring country's id, then the target's, and a war declared
  * counts at once.
  */
@@ -222,15 +266,28 @@ export function aiDeclarations(
     declarations.some((declared) => declared.country === enemy && declared.enemy === country);
   for (const country of [...world.countries.keys()].sort()) {
     if (country === state.country) continue;
+    const reputation = state.countries[country]?.reputation ?? 0;
     for (const enemy of targets(state, world, country)) {
       if (atWar(country, enemy)) continue;
       const roll = dice.roll();
-      const chance = declarationChance(relationsBetween(state, country, enemy));
+      const chance = restrained(
+        declarationChance(relationsBetween(state, country, enemy)),
+        reputation,
+      );
       rolls.push({ country, enemy, roll, chance });
       if (roll < chance) declarations.push({ country, enemy });
     }
   }
   return { declarations, rolls };
+}
+
+/**
+ * What `reputation` leaves of a country's chance to declare war: the square of what it is short of
+ * the worst, and never less than `AI_RESTRAINT_FLOOR`.
+ */
+function restrained(chance: number, reputation: number): number {
+  const left = 1 - Math.abs(reputation) / REPUTATION_LIMIT;
+  return chance * Math.max(AI_RESTRAINT_FLOOR, left * left);
 }
 
 /** The number a war between two countries rolled to decide whether to end in peace. */
@@ -339,12 +396,19 @@ function guard(state: GameState, region: RegionId): number {
 }
 
 /**
- * Whether what is `sendable` from `from`, a region of `country`, is more than the garrison the
- * country takes `to` to hold is worth, its soldiers at `defenderStrength` against the country's
- * `attackerStrength`.
+ * What is `sendable` from `from`, a region of `country`, against what the garrison the country takes
+ * `to` to hold is worth, its soldiers at `defenderStrength` against the country's
+ * `attackerStrength`: 1 at equal forces, 0 with nobody to send and no end to it against nobody.
  */
-function outnumbers(state: GameState, country: CountryId, from: RegionId, to: RegionId): boolean {
+function attackOdds(state: GameState, country: CountryId, from: RegionId, to: RegionId): number {
+  const size = sendable(state, from);
+  if (size === 0) return 0;
   const garrison = assumedGarrison(state, country, to);
   const defence = defenderStrength(state, to).total;
-  return sendable(state, from) > soldiersWorth(garrison, defence, attackerStrength(state, country));
+  return size / soldiersWorth(garrison, defence, attackerStrength(state, country));
+}
+
+/** Whether an attack from `from`, a region of `country`, on `to` has the `attackOdds` on its side. */
+function outnumbers(state: GameState, country: CountryId, from: RegionId, to: RegionId): boolean {
+  return attackOdds(state, country, from, to) > 1;
 }

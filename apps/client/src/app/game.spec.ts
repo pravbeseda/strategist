@@ -312,9 +312,16 @@ describe('GameStore', () => {
 
   it('reports a war between two other countries on a turn without anything else', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000 at their strength, and seed 7 draws a war.
+    const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
+    // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000, which Austria has no coins to raise, and
+    // seed 1 rolls a war.
     const { game } = await start(
-      toSave({ ...fresh, seed: 7, army: { ...fresh.army, tyrol: 1_000 } }),
+      toSave({
+        ...fresh,
+        seed: 1,
+        countries: { ...fresh.countries, AUT: poor },
+        army: { ...fresh.army, tyrol: 1_000 },
+      }),
     );
 
     game.endTurn();
@@ -408,11 +415,11 @@ describe('GameStore', () => {
       return game.report()?.rebellions;
     };
     // France holds Bavaria, whose Germans may rebel to join Germany in Tyrol, and Germany's
-    // reputation is the better; seed 53 makes them.
+    // reputation is the better; seed 51 makes them.
     const ours: GameState = {
       ...fresh,
       turn: 3,
-      seed: 53,
+      seed: 51,
       countries: { FRA: { ...poor, reputation: -50 }, DEU: poor, AUT: poor },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'FRA', tyrol: 'DEU' },
       nations: { ...fresh.nations, tyrol: { DEU: 4 } },

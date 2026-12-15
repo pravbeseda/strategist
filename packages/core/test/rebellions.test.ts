@@ -12,7 +12,7 @@ import {
 import type { CountryState, GameState, Turn } from '../src/index.ts';
 import { rebellions } from '../src/partisans.ts';
 import { Dice } from '../src/random.ts';
-import { france as world, funds, rhine } from './worlds.ts';
+import { against, france as world, funds, rhine } from './worlds.ts';
 
 const reputed = (reputation: number): CountryState => ({ ...funds(0), reputation });
 
@@ -195,9 +195,9 @@ describe('a region that rebels', () => {
       army: { ...start.army, brittany: 0, normandy: 1_000 },
     };
 
-    expect(aiRecruits(state, world, 'DEU')).toEqual({});
+    expect(aiRecruits(state, world, 'DEU', against())).toEqual({});
     // Normandy's 3,300 partisans are worth 2,200 soldiers at a strength of 1.5.
-    expect(aiRecruits({ ...state, taken: { normandy: 3 } }, world, 'DEU')).toEqual({
+    expect(aiRecruits({ ...state, taken: { normandy: 3 } }, world, 'DEU', against())).toEqual({
       normandy: 1_200,
     });
   });

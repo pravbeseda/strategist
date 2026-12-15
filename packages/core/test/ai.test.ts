@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { AI_GARRISON_SHARE, AI_RESTRAINT_FLOOR } from '../src/ai.ts';
 import { AI_PEACE_CHANCE, WAR_CHANCE } from '../src/game.ts';
 import {
   aiDeclarations,
@@ -12,15 +13,23 @@ import {
   giveOrder,
   newGame,
 } from '../src/index.ts';
-import type { CountryId, GameState, RegionId, Relation, War } from '../src/index.ts';
+import type { CountryId, GameState, RegionId, Relation, War, World } from '../src/index.ts';
 import { Dice } from '../src/random.ts';
-import { depth, funds, rhine, seeing } from './worlds.ts';
+import { against, depth, evenOdds, funds, loaded, rhine, seeing } from './worlds.ts';
 
 /** The roll `seed` gives, and the seed after it. */
 function draw(seed: number): { value: number; seed: number } {
   const dice = new Dice(seed);
   return { value: dice.roll(), seed: dice.seed };
 }
+
+/** The orders of `country` by dice that give it what `outnumbers` gives, or by `dice`. */
+const plan = (state: GameState, world: World, country: CountryId, dice = evenOdds()) =>
+  aiOrders(state, world, country, dice);
+
+/** The recruits of `country` by dice against a garrison that is not empty, or by `dice`. */
+const recruit = (state: GameState, world: World, country: CountryId, dice = against()) =>
+  aiRecruits(state, world, country, dice);
 
 /** What `aiDeclarations` gives for `state` with the dice of `seed`, and the seed after it. */
 function declare(state: GameState, seed = 7) {
@@ -62,32 +71,30 @@ function warring(
 
 describe('aiOrders', () => {
   it("sends half of each border garrison at a region of the player it outnumbers by the defenders' strength", () => {
-    expect(aiOrders(atWar({ saarland: 14_000, baden: 50_000 }), rhine, 'DEU')).toEqual([
+    expect(plan(atWar({ saarland: 14_000, baden: 50_000 }), rhine, 'DEU')).toEqual([
       { from: 'saarland', to: 'lorraine', size: 7_000 },
       { from: 'baden', to: 'alsace', size: 25_000 },
     ]);
   });
 
   it("picks the weakest of the regions half the garrison outnumbers by the defenders' strength", () => {
-    expect(aiOrders(atWar({ saarland: 20_000, alsace: 2_000, baden: 0 }), rhine, 'DEU')).toEqual([
+    expect(plan(atWar({ saarland: 20_000, alsace: 2_000, baden: 0 }), rhine, 'DEU')).toEqual([
       { from: 'saarland', to: 'alsace', size: 10_000 },
     ]);
   });
 
   it("stays where half the garrison outnumbers no region of the player by the defenders' strength", () => {
     // Half of Saarland's 9,000 falls short of Lorraine's 3,000 at a strength of 1.875 on own land.
-    expect(aiOrders(atWar(), rhine, 'DEU')).toEqual([]);
-    expect(aiOrders(atWar({ saarland: 9_000 }), rhine, 'DEU')).toEqual([]);
+    expect(plan(atWar(), rhine, 'DEU')).toEqual([]);
+    expect(plan(atWar({ saarland: 9_000 }), rhine, 'DEU')).toEqual([]);
   });
 
   it('counts the fort of the region it attacks', () => {
     // Half of Saarland's 12,000 outnumbers Lorraine's 3,000 at 1.875, and not at the 2.5 of a fort.
     const state = atWar({ saarland: 12_000 });
 
-    expect(aiOrders(state, rhine, 'DEU')).toEqual([
-      { from: 'saarland', to: 'lorraine', size: 6_000 },
-    ]);
-    expect(aiOrders({ ...state, forts: { lorraine: 1 } }, rhine, 'DEU')).toEqual([]);
+    expect(plan(state, rhine, 'DEU')).toEqual([{ from: 'saarland', to: 'lorraine', size: 6_000 }]);
+    expect(plan({ ...state, forts: { lorraine: 1 } }, rhine, 'DEU')).toEqual([]);
   });
 
   it("counts the defenders' own land and its own reputation", () => {
@@ -96,28 +103,26 @@ describe('aiOrders', () => {
     const swiss = warring([['CHE', 'DEU']], { saarland: 10_000 });
     const taken = { ...swiss, ownership: { ...swiss.ownership, lorraine: 'CHE' } };
 
-    expect(aiOrders(taken, rhine, 'DEU')).toEqual([
-      { from: 'saarland', to: 'lorraine', size: 5_000 },
-    ]);
+    expect(plan(taken, rhine, 'DEU')).toEqual([{ from: 'saarland', to: 'lorraine', size: 5_000 }]);
     // Once the Swiss are the most numerous there, it is Swiss land, at 1.875 again.
     const settled = { ...taken.nations, lorraine: { FRA: 4, CHE: 5 } };
-    expect(aiOrders({ ...taken, nations: settled }, rhine, 'DEU')).toEqual([]);
+    expect(plan({ ...taken, nations: settled }, rhine, 'DEU')).toEqual([]);
     // At a reputation of −40 its own soldiers fight at 0.8, and 5,000 fall short of 4,500 / 0.8.
     const reputed = {
       ...taken,
       countries: { ...taken.countries, DEU: { ...funds(0), reputation: -40 } },
     };
-    expect(aiOrders(reputed, rhine, 'DEU')).toEqual([]);
+    expect(plan(reputed, rhine, 'DEU')).toEqual([]);
   });
 
   it('rounds half up', () => {
-    expect(aiOrders(atWar({ saarland: 5, lorraine: 1, baden: 0 }), rhine, 'DEU')).toEqual([
+    expect(plan(atWar({ saarland: 5, lorraine: 1, baden: 0 }), rhine, 'DEU')).toEqual([
       { from: 'saarland', to: 'lorraine', size: 3 },
     ]);
   });
 
   it('leaves the regions of other countries alone', () => {
-    expect(aiOrders(atWar({ saarland: 0, basel: 0, baden: 50_000 }), rhine, 'DEU')).toEqual([
+    expect(plan(atWar({ saarland: 0, basel: 0, baden: 50_000 }), rhine, 'DEU')).toEqual([
       { from: 'baden', to: 'alsace', size: 25_000 },
     ]);
   });
@@ -129,7 +134,46 @@ describe('aiOrders', () => {
       size: 9_500,
     });
 
-    expect(aiOrders(ordered, rhine, 'DEU')).toEqual([]);
+    expect(plan(ordered, rhine, 'DEU')).toEqual([]);
+  });
+});
+
+describe('aiOrders by the odds', () => {
+  /** Whether Germany attacks Lorraine, whose 3,000 are worth 5,625, with half of `saarland`. */
+  const attacks = (saarland: number, roll: number): boolean =>
+    plan(atWar({ saarland, baden: 0 }), rhine, 'DEU', loaded(roll)).length > 0;
+
+  it('never attacks at odds of 0.8, and always from odds of 1.25', () => {
+    expect(attacks(9_000, 0)).toBe(false);
+    expect(attacks(9_002, 0)).toBe(true);
+    expect(attacks(14_062, 0.99995)).toBe(false);
+    expect(attacks(14_064, 0.99995)).toBe(true);
+  });
+
+  it('attacks at equal forces by a roll below four in nine', () => {
+    expect(attacks(11_250, 0.444)).toBe(true);
+    expect(attacks(11_250, 0.445)).toBe(false);
+  });
+
+  it('always attacks an empty region, and never with nobody to send', () => {
+    const empty = (saarland: number) => atWar({ saarland, lorraine: 0, baden: 0 });
+
+    expect(plan(empty(1), rhine, 'DEU', against())).toEqual([
+      { from: 'saarland', to: 'lorraine', size: 1 },
+    ]);
+    expect(plan(empty(0), rhine, 'DEU', loaded(0))).toEqual([]);
+  });
+
+  it('picks the weakest of the regions whose roll came up', () => {
+    // Half of Saarland's 12,000 attacks Lorraine's 3,000 at 59 % and Alsace's 2,900 at 67 %.
+    const state = atWar({ saarland: 12_000, alsace: 2_900, baden: 0 });
+    const target = (...rolls: number[]) =>
+      plan(state, rhine, 'DEU', loaded(...rolls)).map(({ to }) => to);
+
+    expect(target(0.5, 0.5)).toEqual(['alsace']);
+    expect(target(0.5, 0.9)).toEqual(['lorraine']);
+    expect(target(0.9, 0.5)).toEqual(['alsace']);
+    expect(target(0.9, 0.9)).toEqual([]);
   });
 });
 
@@ -154,8 +198,8 @@ describe('aiOrders in the fog', () => {
 
   it("takes a garrison it has never seen for 0.4 % of the region's people", () => {
     // Alsace's 1,900,000 people stand for 7,600 soldiers, whatever its 10,000 are: 14,250 attackers.
-    expect(aiOrders(blind({}, { baden: 28_500 }), rhine, 'DEU')).toEqual([]);
-    expect(aiOrders(blind({}, { baden: 28_502 }), rhine, 'DEU')).toEqual([
+    expect(plan(blind({}, { baden: 28_500 }), rhine, 'DEU')).toEqual([]);
+    expect(plan(blind({}, { baden: 28_502 }), rhine, 'DEU')).toEqual([
       { from: 'baden', to: 'alsace', size: 14_251 },
     ]);
   });
@@ -165,7 +209,7 @@ describe('aiOrders in the fog', () => {
     // Half of Baden's 22,000 falls short of the 7,600 Alsace's people stand for.
     const seen = { lorraine: { turn: 2, soldiers: 1_000 } };
 
-    expect(aiOrders(blind(seen, { baden: 22_000 }), rhine, 'DEU')).toEqual([
+    expect(plan(blind(seen, { baden: 22_000 }), rhine, 'DEU')).toEqual([
       { from: 'saarland', to: 'lorraine', size: 4_000 },
     ]);
   });
@@ -176,14 +220,14 @@ describe('aiOrders in the fog', () => {
       { saarland: 14_000, lorraine: 0, baden: 22_000 },
     );
 
-    expect(aiOrders(state, rhine, 'DEU')).toEqual([]);
+    expect(plan(state, rhine, 'DEU')).toEqual([]);
   });
 
   it('picks the weakest region by what it knows, not by what stands there', () => {
     // Alsace's 10,000 were 1,000 when last seen, fewer than the 4,000 seen in Lorraine's 3,000.
     const seen = { lorraine: { turn: 2, soldiers: 4_000 }, alsace: { turn: 3, soldiers: 1_000 } };
 
-    expect(aiOrders(blind(seen, { saarland: 20_000, baden: 0 }), rhine, 'DEU')).toEqual([
+    expect(plan(blind(seen, { saarland: 20_000, baden: 0 }), rhine, 'DEU')).toEqual([
       { from: 'saarland', to: 'alsace', size: 10_000 },
     ]);
   });
@@ -194,7 +238,7 @@ describe('aiOrders behind the front', () => {
   const atWar: GameState = { ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };
 
   it('brings half of each garrison behind the front a step nearer to it, after the attacks', () => {
-    expect(aiOrders({ ...atWar, army: { ...atWar.army, baden: 50_000 } }, depth, 'DEU')).toEqual([
+    expect(plan({ ...atWar, army: { ...atWar.army, baden: 50_000 } }, depth, 'DEU')).toEqual([
       { from: 'baden', to: 'alsace', size: 25_000 },
       { from: 'palatinate', to: 'baden', size: 500 },
       { from: 'swabia', to: 'baden', size: 2 },
@@ -203,14 +247,14 @@ describe('aiOrders behind the front', () => {
   });
 
   it('leaves a region with no way to the front, or nobody in it, where it stands', () => {
-    const orders = aiOrders({ ...atWar, army: { ...atWar.army, palatinate: 0 } }, depth, 'DEU');
+    const orders = plan({ ...atWar, army: { ...atWar.army, palatinate: 0 } }, depth, 'DEU');
 
     expect(orders.map(({ from }) => from)).not.toContain('heligoland');
     expect(orders.map(({ from }) => from)).not.toContain('palatinate');
   });
 
   it('keeps the front where it is when it has nobody to attack', () => {
-    const orders = aiOrders({ ...atWar, army: { ...atWar.army, baden: 10 } }, depth, 'DEU');
+    const orders = plan({ ...atWar, army: { ...atWar.army, baden: 10 } }, depth, 'DEU');
 
     expect(orders.map(({ from }) => from)).not.toContain('baden');
   });
@@ -219,12 +263,12 @@ describe('aiOrders behind the front', () => {
 describe('aiOrders against another country', () => {
   it('attacks the weakest region of an enemy other than the player and brings soldiers to that front', () => {
     // Half of Baden's 50,000 outnumbers Basel's 12,000 at their strength; Saarland is a step behind Baden.
-    expect(
-      aiOrders(warring([['CHE', 'DEU']], { baden: 50_000, basel: 12_000 }), rhine, 'DEU'),
-    ).toEqual([
-      { from: 'baden', to: 'basel', size: 25_000 },
-      { from: 'saarland', to: 'baden', size: 4_000 },
-    ]);
+    expect(plan(warring([['CHE', 'DEU']], { baden: 50_000, basel: 12_000 }), rhine, 'DEU')).toEqual(
+      [
+        { from: 'baden', to: 'basel', size: 25_000 },
+        { from: 'saarland', to: 'baden', size: 4_000 },
+      ],
+    );
   });
 
   it('fights the player at the same time, each front region at the weakest enemy region next to it', () => {
@@ -236,7 +280,7 @@ describe('aiOrders against another country', () => {
       { saarland: 14_000, baden: 50_000, basel: 5_000 },
     );
 
-    expect(aiOrders(state, rhine, 'DEU')).toEqual([
+    expect(plan(state, rhine, 'DEU')).toEqual([
       { from: 'saarland', to: 'lorraine', size: 7_000 },
       { from: 'baden', to: 'basel', size: 25_000 },
     ]);
@@ -252,27 +296,27 @@ describe('aiRecruits', () => {
 
   it('spends the treasury on recruits in the regions next to the player, in proportion to their people', () => {
     // Germany's first income, 3,420,000 coins, pays for 3,420 soldiers.
-    expect(aiRecruits(atWar(), rhine, 'DEU')).toEqual({ saarland: 900, baden: 2_520 });
+    expect(recruit(atWar(), rhine, 'DEU')).toEqual({ saarland: 900, baden: 2_520 });
   });
 
   it('rounds each region down, keeping the coins left over', () => {
-    expect(aiRecruits(funded(3_421_999), rhine, 'DEU')).toEqual({ saarland: 900, baden: 2_520 });
+    expect(recruit(funded(3_421_999), rhine, 'DEU')).toEqual({ saarland: 900, baden: 2_520 });
   });
 
   it('keeps each region to 1 % of its people', () => {
-    expect(aiRecruits(funded(1e9), rhine, 'DEU')).toEqual({ saarland: 10_000, baden: 28_000 });
+    expect(recruit(funded(1e9), rhine, 'DEU')).toEqual({ saarland: 10_000, baden: 28_000 });
   });
 
   it('recruits nothing behind the front', () => {
     const start = newGame(depth, 'FRA', 7);
 
     expect(
-      aiRecruits({ ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] }, depth, 'DEU'),
+      recruit({ ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] }, depth, 'DEU'),
     ).toEqual({ baden: 6_689 });
   });
 
   it('recruits on the front against an enemy other than the player', () => {
-    expect(aiRecruits(warring([['CHE', 'DEU']]), rhine, 'DEU')).toEqual({ baden: 3_420 });
+    expect(recruit(warring([['CHE', 'DEU']]), rhine, 'DEU')).toEqual({ baden: 3_420 });
   });
 
   it('recruits nothing without a region next to an enemy', () => {
@@ -284,8 +328,63 @@ describe('aiRecruits', () => {
     };
     const cutOff = { ...swiss, ownership: { ...swiss.ownership, alsace: 'DEU' } };
 
-    expect(aiRecruits(swiss, rhine, 'CHE')).toEqual({ basel: 2_000 });
-    expect(aiRecruits(cutOff, rhine, 'CHE')).toEqual({});
+    expect(recruit(swiss, rhine, 'CHE')).toEqual({ basel: 2_000 });
+    expect(recruit(cutOff, rhine, 'CHE')).toEqual({});
+  });
+});
+
+describe('aiRecruits for the garrisons of the borders', () => {
+  /** Germany on the Rhine with `treasury` coins, at war with no one or with the countries given. */
+  const guarding = (
+    army: Readonly<Record<RegionId, number>>,
+    treasury = 1e9,
+    ...wars: [CountryId, CountryId][]
+  ): GameState => {
+    const state = warring(wars, army);
+    return { ...state, countries: { ...state.countries, DEU: funds(treasury) } };
+  };
+
+  it('mans an empty region next to another country for certain, to AI_GARRISON_SHARE of its people', () => {
+    expect(AI_GARRISON_SHARE).toBe(0.004);
+    expect(recruit(guarding({ saarland: 0, baden: 0 }), rhine, 'DEU')).toEqual({
+      saarland: 4_000,
+      baden: 11_200,
+    });
+  });
+
+  it('tops up a garrison by a roll below the share of it that is missing', () => {
+    const state = guarding({ saarland: 1_000 });
+
+    expect(recruit(state, rhine, 'DEU', loaded(0.749))).toEqual({ saarland: 3_000 });
+    expect(recruit(state, rhine, 'DEU', loaded(0.75))).toEqual({});
+  });
+
+  it('leaves alone a full garrison, and one behind the border', () => {
+    const start = newGame(depth, 'FRA', 7);
+    const rich = { ...start, countries: { ...start.countries, DEU: funds(1e9) } };
+
+    expect(recruit(guarding({}), rhine, 'DEU', loaded(0))).toEqual({});
+    expect(recruit(rich, depth, 'DEU', loaded(0))).toEqual({});
+  });
+
+  it('recruits no more than the treasury pays for and the income feeds', () => {
+    expect(recruit(guarding({ saarland: 0, baden: 0 }, 5_500_000), rhine, 'DEU')).toEqual({
+      saarland: 4_000,
+      baden: 1_500,
+    });
+    // Taxes of 3,800,000 less the upkeep of 379,900 leave 1,000 coins, the upkeep of 100.
+    expect(recruit(guarding({ saarland: 0, baden: 379_900 }), rhine, 'DEU')).toEqual({
+      saarland: 100,
+    });
+    expect(recruit(guarding({ saarland: 0, baden: 400_000 }), rhine, 'DEU')).toEqual({});
+  });
+
+  it('comes after the front, whose recruits count', () => {
+    const atWar = (treasury: number) =>
+      guarding({ saarland: 0, baden: 0 }, treasury, ['CHE', 'DEU']);
+
+    expect(recruit(atWar(28_000_000), rhine, 'DEU')).toEqual({ baden: 28_000 });
+    expect(recruit(atWar(30_000_000), rhine, 'DEU')).toEqual({ saarland: 2_000, baden: 28_000 });
   });
 });
 
@@ -497,6 +596,23 @@ describe('aiDeclarations', () => {
         seed: drawn.seed,
       });
     }
+  });
+
+  it('rolls against a chance its own reputation restrains, steeply and never to nothing', () => {
+    const chance = (reputation: number, relations = 0): number | undefined => {
+      const state = related(open, [['DEU', 'FRA'], relations]);
+      const countries = { ...state.countries, DEU: { ...funds(0), reputation } };
+      return aiDeclarations({ ...state, countries }, rhine, loaded(1)).rolls[0]?.chance;
+    };
+
+    expect(AI_RESTRAINT_FLOOR).toBe(0.05);
+    expect(chance(0)).toBe(WAR_CHANCE);
+    expect(chance(-50)).toBe(WAR_CHANCE / 4);
+    expect(chance(-70)).toBeCloseTo(WAR_CHANCE * 0.09);
+    expect(chance(-80)).toBe(WAR_CHANCE * AI_RESTRAINT_FLOOR);
+    expect(chance(-100)).toBe(WAR_CHANCE * AI_RESTRAINT_FLOOR);
+    expect(chance(-50, -100)).toBe(declarationChance(-100) / 4);
+    expect(chance(-100, 50)).toBe(0);
   });
 
   it('declares war on another neighbour when its draw falls below WAR_CHANCE, as on the player', () => {
