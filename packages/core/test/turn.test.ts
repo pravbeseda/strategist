@@ -219,8 +219,14 @@ describe('battles in endTurn', () => {
   });
 
   it('hands the fort of a region taken empty to its taker whole', () => {
+    // With no coins, Germany mans no border.
     const start = armed(1, { bavaria: 3 });
-    const next = play(attack({ ...start, army: { ...start.army, bavaria: 0 } }, 'normandy', 1));
+    const empty = {
+      ...start,
+      army: { ...start.army, bavaria: 0 },
+      countries: { ...start.countries, DEU: funds(0) },
+    };
+    const next = play(attack(empty, 'normandy', 1));
 
     expect(next.ownership.bavaria).toBe('FRA');
     expect(next.forts).toEqual({ bavaria: 3 });

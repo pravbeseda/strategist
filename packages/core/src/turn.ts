@@ -23,7 +23,7 @@ import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, PARTISAN_TURNS, rebellions, uprising } from './partisans.ts';
 import type { Rebellion } from './partisans.ts';
-import { shuffle } from './random.ts';
+import { Dice, shuffle } from './random.ts';
 import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
@@ -73,15 +73,15 @@ export interface Turn {
   readonly risings: readonly Battle[];
   /** The regions whose largest nation the turn's culture changed, in the order of the map. */
   readonly shifts: readonly NationShift[];
-  /** The regions that rebelled as the turn ended, to rise from the next, in the order drawn. */
+  /** The regions that rebelled as the turn ended, to rise from the next, in the order rolled. */
   readonly rebellions: readonly Rebellion[];
-  /** The declarations of war at the end of the turn, in the order `aiDeclarations` draws them. */
+  /** The declarations of war at the end of the turn, in the order `aiDeclarations` rolls for them. */
   readonly declarations: readonly Declaration[];
-  /** The roll of each pair that weighed a declaration, in the order drawn. */
+  /** The roll of each pair that weighed a declaration, in the order rolled. */
   readonly warRolls: readonly WarRoll[];
   /** The wars between two countries the AI plays that ended in peace at the end of the turn. */
   readonly peace: readonly War['sides'][];
-  /** The roll of each war that weighed peace, in the order drawn. */
+  /** The roll of each war that weighed peace, in the order rolled. */
   readonly peaceRolls: readonly PeaceRoll[];
   /** The countries other than the player's that lost their last region, in the order of ids. */
   readonly destroyed: readonly CountryId[];
@@ -138,12 +138,13 @@ interface CountryOrder extends Order {
  * next turn.
  */
 export function endTurn(state: GameState, world: World): Turn {
+  const dice = new Dice(state.seed);
   const player = state.country;
   const fighters = countriesAtWar(state).filter((country) => country !== player);
   const queues = [
     state.orders.map((order) => ({ ...order, country: player })),
     ...fighters.map((country) =>
-      aiOrders(state, world, country).map((order) => ({ ...order, country })),
+      aiOrders(state, world, country, dice).map((order) => ({ ...order, country })),
     ),
   ];
   const fortified = withForts(state, [
@@ -154,7 +155,7 @@ export function endTurn(state: GameState, world: World): Turn {
   ]);
   const recruiters = [...world.countries.keys()].filter((country) => country !== player);
   const recruits = recruiters.reduce(
-    (all, country) => ({ ...all, ...aiRecruits(fortified, world, country) }),
+    (all, country) => ({ ...all, ...aiRecruits(fortified, world, country, dice) }),
     state.recruits,
   );
   const recruited = withRecruits(fortified, recruits);
@@ -212,15 +213,13 @@ export function endTurn(state: GameState, world: World): Turn {
     }
   };
 
-  let seed = state.seed;
   const slices = Math.max(0, ...queues.map((queue) => queue.length));
   for (let place = 0; place < slices; place++) {
     const slice = shuffle(
       queues.flatMap((queue) => queue.slice(place, place + 1)),
-      seed,
+      dice,
     );
-    seed = slice.seed;
-    slice.items.forEach(run);
+    slice.forEach(run);
   }
 
   const population = { ...recruited.population };
@@ -345,7 +344,6 @@ export function endTurn(state: GameState, world: World): Turn {
     wars: [...wars.values()].filter(({ sides }) =>
       sides.every((side) => side === player || holders.has(side)),
     ),
-    seed,
     countries,
     ownership,
     population: Object.fromEntries(
@@ -362,7 +360,7 @@ export function endTurn(state: GameState, world: World): Turn {
     ),
     nations,
   };
-  const declared = aiDeclarations(ended, world);
+  const declared = aiDeclarations(ended, world, dice);
   const afterDeclarations: GameState = {
     ...ended,
     wars: [
@@ -372,14 +370,12 @@ export function endTurn(state: GameState, world: World): Turn {
         calmSince: ended.turn,
       })),
     ],
-    seed: declared.seed,
   };
-  const peace = aiPeace(afterDeclarations);
+  const peace = aiPeace(afterDeclarations, dice);
   const ending = new Set(peace.peace.map((sides) => sides.join()));
   const afterPeace: GameState = {
     ...afterDeclarations,
     wars: afterDeclarations.wars.filter(({ sides }) => !ending.has(sides.join())),
-    seed: peace.seed,
   };
   const events = { battles, declarations: declared.declarations };
   const left: GameState = {
@@ -387,20 +383,20 @@ export function endTurn(state: GameState, world: World): Turn {
     relations: relationsAfter(state, events, afterPeace),
     countries: withReputations(afterPeace.countries, state, events),
   };
-  const rebelled = rebellions(left, world);
+  const rebelled = rebellions(left, world, dice);
   return {
     state: {
       ...left,
       taken: {
         ...left.taken,
-        ...Object.fromEntries(rebelled.rebellions.map(({ region }) => [region, left.turn])),
+        ...Object.fromEntries(rebelled.map(({ region }) => [region, left.turn])),
       },
-      seed: rebelled.seed,
+      seed: dice.seed,
     },
     battles,
     risings,
     shifts: nationShifts(state, ended, world),
-    rebellions: rebelled.rebellions,
+    rebellions: rebelled,
     declarations: declared.declarations,
     warRolls: declared.rolls,
     peace: peace.peace,

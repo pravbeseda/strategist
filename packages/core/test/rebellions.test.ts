@@ -11,8 +11,8 @@ import {
 } from '../src/index.ts';
 import type { CountryState, GameState, Turn } from '../src/index.ts';
 import { rebellions } from '../src/partisans.ts';
-import { draw } from '../src/random.ts';
-import { france as world, funds, rhine } from './worlds.ts';
+import { Dice } from '../src/random.ts';
+import { against, france as world, funds, rhine } from './worlds.ts';
 
 const reputed = (reputation: number): CountryState => ({ ...funds(0), reputation });
 
@@ -106,9 +106,12 @@ describe('rebellions', () => {
       nations: { ...start.nations, baden: { CHE: 4 } },
     };
     const rolls = (seed: number) => {
-      const first = draw(seed);
-      const second = draw(first.seed);
-      return { values: [first.value, second.value], after: second.seed };
+      const dice = new Dice(seed);
+      return { values: [dice.roll(), dice.roll()], after: dice.seed };
+    };
+    const rebelled = (seed: number) => {
+      const dice = new Dice(seed);
+      return { rebellions: rebellions(state, rhine, dice), after: dice.seed };
     };
     const seeds = Array.from({ length: 1_000 }, (_, seed) => seed);
     const alsaceAlone = seeds.find((seed) => {
@@ -122,20 +125,21 @@ describe('rebellions', () => {
     if (alsaceAlone === undefined || baselAlone === undefined) throw new Error('no such seeds');
 
     expect(REBELLION_CHANCE).toBe(0.1);
-    expect(rebellions({ ...state, seed: alsaceAlone }, rhine)).toEqual({
+    expect(rebelled(alsaceAlone)).toEqual({
       rebellions: [{ region: 'alsace', country: 'FRA', holder: 'DEU' }],
-      seed: rolls(alsaceAlone).after,
+      after: rolls(alsaceAlone).after,
     });
-    expect(rebellions({ ...state, seed: baselAlone }, rhine)).toEqual({
+    expect(rebelled(baselAlone)).toEqual({
       rebellions: [{ region: 'basel', country: 'CHE', holder: 'DEU' }],
-      seed: rolls(baselAlone).after,
+      after: rolls(baselAlone).after,
     });
   });
 
-  it('leaves the seed alone where no region may rebel', () => {
-    const start = newGame(world, 'DEU', 7);
+  it('rolls nothing where no region may rebel', () => {
+    const dice = new Dice(7);
 
-    expect(rebellions(start, world)).toEqual({ rebellions: [], seed: start.seed });
+    expect(rebellions(newGame(world, 'DEU', 7), world, dice)).toEqual([]);
+    expect(dice.seed).toBe(7);
   });
 });
 
@@ -191,9 +195,9 @@ describe('a region that rebels', () => {
       army: { ...start.army, brittany: 0, normandy: 1_000 },
     };
 
-    expect(aiRecruits(state, world, 'DEU')).toEqual({});
+    expect(aiRecruits(state, world, 'DEU', against())).toEqual({});
     // Normandy's 3,300 partisans are worth 2,200 soldiers at a strength of 1.5.
-    expect(aiRecruits({ ...state, taken: { normandy: 3 } }, world, 'DEU')).toEqual({
+    expect(aiRecruits({ ...state, taken: { normandy: 3 } }, world, 'DEU', against())).toEqual({
       normandy: 1_200,
     });
   });

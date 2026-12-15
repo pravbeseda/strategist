@@ -87,6 +87,7 @@ export {
   uprising,
 } from './partisans.ts';
 export type { Rebellion, Uprising } from './partisans.ts';
+export { Dice } from './random.ts';
 export type { Seed } from './random.ts';
 export { RANKED_STATS, ranking } from './ranking.ts';
 export type { RankedStat, RankingEntry } from './ranking.ts';

@@ -327,12 +327,17 @@ describe('MapHost', () => {
   });
 
   it("paints a captured region in the player's colour, and the scenario's again for a new game", async () => {
-    const { fixture, fills, ownership, focus } = await render();
+    const start = newGame(world, 'FRA', 1);
+    const germany = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
+    // Germany has no coins to man Bavaria with.
+    const { fixture, fills, ownership, focus } = await render(
+      toSave({
+        ...start,
+        countries: { ...start.countries, DEU: germany },
+        army: { ...start.army, normandy: 13_600 },
+      }),
+    );
     const game = TestBed.inject(GameStore);
-    game.start('FRA');
-    game.order({ from: 'brittany', to: 'normandy', size: 13_600 });
-    game.endTurn();
-
     game.order({ from: 'normandy', to: 'bavaria', size: 13_600 });
     game.endTurn();
     TestBed.inject(SelectionStore).toggleCountry();

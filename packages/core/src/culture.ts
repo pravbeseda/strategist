@@ -6,6 +6,8 @@ import type { CountryId, RegionId, World } from './model.ts';
 export const MAX_CULTURE_SHARE = 100;
 
 /** The share of its income, in percent, a country the AI plays spends on culture at peace. */
+// shortcut: one share for all; once the AI chooses a strategy, it weighs its culture against its
+// army and answers a neighbour's.
 export const AI_CULTURE_SHARE = 10;
 
 /** A region whose largest nation changed as a turn ended. */

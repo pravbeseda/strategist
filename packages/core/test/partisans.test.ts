@@ -14,7 +14,7 @@ import {
   uprising,
 } from '../src/index.ts';
 import type { CountryId, GameState } from '../src/index.ts';
-import { france as world, funds, rhine, seeing } from './worlds.ts';
+import { against, evenOdds, france as world, funds, rhine, seeing } from './worlds.ts';
 
 /**
  * The game of `player` on turn `turn` with no coins anywhere, so that no one raises a fort or
@@ -297,11 +297,11 @@ describe('the AI against partisans', () => {
 
   it('keeps in a region that rises the soldiers its partisans are worth', () => {
     // Brittany's 3,400 partisans are worth 2,267 soldiers at a strength of 1.5, Normandy's 3,300 2,200.
-    expect(aiOrders(deep(2), world, 'DEU')).toEqual([
+    expect(aiOrders(deep(2), world, 'DEU', evenOdds())).toEqual([
       { from: 'brittany', to: 'normandy', size: 4_000 - 2_267 },
       { from: 'normandy', to: 'bavaria', size: 3_000 - 2_200 },
     ]);
-    expect(aiOrders(deep(6), world, 'DEU')).toEqual([
+    expect(aiOrders(deep(6), world, 'DEU', evenOdds())).toEqual([
       { from: 'brittany', to: 'normandy', size: 2_000 },
       { from: 'normandy', to: 'bavaria', size: 1_500 },
     ]);
@@ -327,9 +327,9 @@ describe('the AI against partisans', () => {
   };
 
   it('recruits first the guard a region that rises lacks, at war or at peace', () => {
-    expect(aiRecruits(guarding(1e9), world, 'DEU')).toEqual({ normandy: 1_200 });
-    expect(aiRecruits(guarding(500_000), world, 'DEU')).toEqual({ normandy: 500 });
-    expect(endTurn(guarding(1e9), world).risings).toMatchObject([
+    expect(aiRecruits(guarding(1e9), world, 'DEU', against())).toEqual({ normandy: 1_200 });
+    expect(aiRecruits(guarding(500_000), world, 'DEU', against())).toEqual({ normandy: 500 });
+    expect(endTurn(guarding(1_200_000), world).risings).toMatchObject([
       { defenders: 2_200, captured: false },
     ]);
   });
@@ -341,6 +341,9 @@ describe('the AI against partisans', () => {
     };
 
     // 800 left over, by the people of Normandy and Bavaria, each next to a French region.
-    expect(aiRecruits(state, world, 'DEU')).toEqual({ normandy: 1_200 + 160, bavaria: 639 });
+    expect(aiRecruits(state, world, 'DEU', against())).toEqual({
+      normandy: 1_200 + 160,
+      bavaria: 639,
+    });
   });
 });
