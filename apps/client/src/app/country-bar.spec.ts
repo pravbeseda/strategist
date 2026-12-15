@@ -43,7 +43,7 @@ async function render({
           ? fresh.countries
           : {
               ...fresh.countries,
-              FRA: { treasury, espionage: 0, espionagePaid: 0, reputation },
+              FRA: { treasury, espionage: 0, espionagePaid: 0, reputation, culture: 0 },
             },
       army: { ...fresh.army, ...army },
     });
@@ -68,10 +68,16 @@ async function render({
     stat,
     click,
     card: () => element.querySelector<HTMLElement>('.details'),
-    slider: () => element.querySelector<HTMLInputElement>('.slider input'),
-    /** Moves the slider to `value`, and lets it go when `released`. */
-    slide: async (value: number, released: boolean) => {
-      const slider = element.querySelector<HTMLInputElement>('.slider input');
+    /** The slider of the spies, or of culture. */
+    slider: (setting: 'espionage' | 'culture' = 'espionage') =>
+      element.querySelector<HTMLInputElement>(`[data-slider="${setting}"] input`),
+    /** Moves the slider of `setting` to `value`, and lets it go when `released`. */
+    slide: async (
+      value: number,
+      released: boolean,
+      setting: 'espionage' | 'culture' = 'espionage',
+    ) => {
+      const slider = element.querySelector<HTMLInputElement>(`[data-slider="${setting}"] input`);
       if (!slider) throw new Error('no slider');
       slider.value = String(value);
       slider.dispatchEvent(new Event(released ? 'change' : 'input'));
@@ -140,7 +146,7 @@ describe('CountryBar', () => {
     expect(card()).toBeNull();
   });
 
-  it('opens the treasury card with the taxes, the army upkeep, the espionage and the income per turn', async () => {
+  it('opens the treasury card with the taxes, the army upkeep, the espionage, the culture and the income per turn', async () => {
     const { stat, click, card, lines, rows } = await render({ treasury: 1_234.6 });
 
     await click(stat('treasury'));
@@ -151,6 +157,7 @@ describe('CountryBar', () => {
       ['Taxes People: 6,700,000 × 1', '+6,700,000'],
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
       ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
+      ['Culture 0% of the income', '0'],
       ['Income per turn', '+6,432,000'],
     ]);
     expect(rows()).toEqual([]);
@@ -167,6 +174,7 @@ describe('CountryBar', () => {
       ['Sanctions Reputation -40: 40% of the taxes', '-2,680,000'],
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
       ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
+      ['Culture 0% of the income', '0'],
       ['Income per turn', '+3,752,000'],
     ]);
 
@@ -221,6 +229,7 @@ describe('CountryBar', () => {
       ['Taxes People: 6,699,000 × 1', '+6,699,000'],
       ['Army upkeep Soldiers: 27,800 × 10', '-278,000'],
       ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
+      ['Culture 0% of the income', '0'],
       ['Income per turn', '+6,421,000'],
       ['Recruitment Recruits: 1,000 × 1,000', '-1,000,000'],
     ]);
@@ -237,7 +246,7 @@ describe('CountryBar', () => {
     await fixture.whenStable();
     expect(lines()[0]?.[0]).toBe('Рекруты');
     await click(stat('treasury'));
-    expect(lines()[4]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
+    expect(lines()[5]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
   });
 
   it('shows the treasury less the forts ordered, and their levels in the treasury card', async () => {
@@ -273,8 +282,9 @@ describe('CountryBar', () => {
     expect(slider()?.getAttribute('aria-label')).toBe(en.country.espionageSum);
 
     await slide(600_000, false);
-    expect(lines().slice(2, 4)).toEqual([
+    expect(lines().slice(2, 5)).toEqual([
       ['Espionage Borders: 1 × 600,000 (9% of the budget)', '-600,000'],
+      ['Culture 0% of the income', '0'],
       ['Income per turn', '+5,832,000'],
     ]);
     expect(game.state()?.countries['FRA']?.espionage).toBe(0);
@@ -304,20 +314,56 @@ describe('CountryBar', () => {
 
     await click(stat('treasury'));
 
-    expect(lines().slice(2, 4)).toEqual([
+    expect(lines().slice(2, 5)).toEqual([
       ['Espionage Borders: 1 × 6,432,000 (100% of the budget)', '-6,432,000'],
+      ['Culture 0% of the income', '0'],
       ['Income per turn', '0'],
     ]);
     expect(slider()?.max).toBe('6432000');
   });
 
-  it('offers no slider while the army costs all the taxes', async () => {
+  it('offers no slider for the spies while the army costs all the taxes', async () => {
     const { stat, click, slider, lines } = await render({ army: { normandy: 1_000_000 } });
 
     await click(stat('treasury'));
 
     expect(slider()).toBeNull();
     expect(lines()[2]).toEqual(['Espionage Borders: 1 × 0 (0% of the budget)', '0']);
+    expect(slider('culture')).not.toBeNull();
+    expect(lines()[3]).toEqual(['Culture 0% of the income', '0']);
+  });
+
+  it('sets the share of the income for culture with a slider of whole percents, after the spies', async () => {
+    const { fixture, stat, click, slider, slide, lines } = await render();
+    const game = TestBed.inject(GameStore);
+    game.setEspionage(432_000);
+    await fixture.whenStable();
+    await click(stat('treasury'));
+
+    expect([
+      slider('culture')?.min,
+      slider('culture')?.max,
+      slider('culture')?.step,
+      slider('culture')?.value,
+    ]).toEqual(['0', '100', '1', '0']);
+    expect(slider('culture')?.getAttribute('aria-label')).toBe(en.country.cultureShare);
+
+    // The spies leave 6,000,000 coins, a quarter of which goes to culture.
+    await slide(25, false, 'culture');
+    expect(lines().slice(3, 5)).toEqual([
+      ['Culture 25% of the income', '-1,500,000'],
+      ['Income per turn', '+4,500,000'],
+    ]);
+    expect(game.state()?.countries['FRA']?.culture).toBe(0);
+
+    await slide(25, true, 'culture');
+    expect(game.state()?.countries['FRA']?.culture).toBe(25);
+    expect(slider('culture')?.value).toBe('25');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(lines()[3]).toEqual(['Культура 25 % дохода', '-1 500 000']);
   });
 
   it('shows no sign on an upkeep of 0', async () => {
@@ -374,6 +420,7 @@ describe('CountryBar', () => {
       'Налоги Жителей: 6 700 000 × 1',
       'Содержание армии Солдат: 26 800 × 10',
       'Шпионаж Границ: 1 × 0 (0 % бюджета)',
+      'Культура 0 % дохода',
       'Доход за ход',
     ]);
 

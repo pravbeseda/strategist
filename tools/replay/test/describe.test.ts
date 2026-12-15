@@ -22,9 +22,24 @@ const world = loadWorld(
   },
   {
     countries: [
-      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
-      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
-      { id: 'CHE', names: { en: 'Switzerland', ru: 'Швейцария' }, color: '#b3474b' },
+      {
+        id: 'FRA',
+        names: { en: 'France', ru: 'Франция' },
+        nation: { en: 'French', ru: 'французы' },
+        color: '#3a6ea5',
+      },
+      {
+        id: 'DEU',
+        names: { en: 'Germany', ru: 'Германия' },
+        nation: { en: 'Germans', ru: 'немцы' },
+        color: '#c9a227',
+      },
+      {
+        id: 'CHE',
+        names: { en: 'Switzerland', ru: 'Швейцария' },
+        nation: { en: 'Swiss', ru: 'швейцарцы' },
+        color: '#b3474b',
+      },
     ],
     ownership: { alsace: 'FRA', lorraine: 'FRA', saarland: 'DEU', basel: 'CHE' },
     population: { alsace: 1_900_000, lorraine: 2_300_000, saarland: 1_000_000, basel: 200_000 },
@@ -53,10 +68,13 @@ describe('describePart', () => {
 
 describe('describeTurn', () => {
   /** A country that pays no spies and has a clean reputation. */
-  const plain = { espionage: 0, espionagePaid: 0, reputation: 0 };
+  const plain = { espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
   const played: GameState = {
     ...before,
-    countries: { ...before.countries, FRA: { treasury: 4_070_000, ...plain, espionage: 50_000 } },
+    countries: {
+      ...before.countries,
+      FRA: { treasury: 4_070_000, ...plain, espionage: 50_000, culture: 25 },
+    },
     wars: [{ sides: ['CHE', 'FRA'], calmSince: 3 }],
     orders: [{ from: 'alsace', to: 'basel', size: 8_000 }],
     recruits: { lorraine: 500 },
@@ -71,8 +89,8 @@ describe('describeTurn', () => {
         { sides: ['DEU', 'FRA'], calmSince: 11 },
       ],
       countries: {
-        FRA: { treasury: 5_000.4, espionage: 50_000, espionagePaid: 50_000, reputation: 0 },
-        DEU: { treasury: 70, espionage: 70_000, espionagePaid: 70_000, reputation: 0 },
+        FRA: { treasury: 5_000.4, ...plain, espionage: 50_000, espionagePaid: 50_000 },
+        DEU: { treasury: 70, ...plain, espionage: 70_000, espionagePaid: 70_000 },
         CHE: { treasury: 300, ...plain },
       },
       army: { alsace: 2_000, lorraine: 3_500, saarland: 8_000, basel: 18_000 },
@@ -95,6 +113,7 @@ describe('describeTurn', () => {
       },
     ],
     risings: [],
+    shifts: [],
     declarations: [{ country: 'DEU', enemy: 'FRA' }],
     warRolls: [
       { country: 'CHE', enemy: 'DEU', roll: 0.5, chance: 0.05 },
@@ -114,6 +133,7 @@ describe('describeTurn', () => {
       'Recruits: Lorraine 500',
       'Fortifying: Lorraine',
       'Espionage: 50,000 a border',
+      'Culture: 25 % of income',
       'Battles, in the order fought:',
       '- Basel: FRA 8,000 ×0.95 against CHE 24,000 ×3.125 behind a fort of level 2, held; 18,000 left',
       'War rolls, declaring below the chance the relations give: CHE on DEU 0.500 of 0.050 at 0; DEU on FRA 0.130 of 0.200 at 0 declares',
@@ -156,6 +176,7 @@ describe('describeTurn', () => {
         },
       ],
       risings: [],
+      shifts: [],
       declarations: [],
       warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.5, chance: 0.2 }],
       peace: [],
@@ -199,6 +220,7 @@ describe('describeTurn', () => {
       state: { ...state, turn: 11 },
       battles: [],
       risings: [],
+      shifts: [],
       declarations: [],
       warRolls: [],
       peace: [],
@@ -245,6 +267,7 @@ describe('describeTurn', () => {
       state: { ...strained, turn: 11, relations },
       battles: [],
       risings: [],
+      shifts: [],
       declarations: [],
       warRolls: [],
       peace: [],
@@ -325,6 +348,7 @@ describe('describeTurn', () => {
       state: { ...idle, turn: 11 },
       battles: [],
       risings: [],
+      shifts: [],
       declarations: [],
       warRolls: [],
       peace: [],
@@ -443,6 +467,19 @@ describe('describeTurn', () => {
       expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 3)).toEqual([
         'Risings, in the order of the map:',
         '- Saarland: DEU partisans 1,000 against FRA 2,000 ×1.5, held; 1,334 left',
+      ]);
+    });
+
+    it('tells each region whose largest nation changed, after the risings', () => {
+      const turn = quiet({
+        shifts: [
+          { region: 'saarland', nation: 'FRA', previous: 'DEU' },
+          { region: 'basel', nation: 'DEU', previous: 'CHE' },
+        ],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 2)).toEqual([
+        'Largest nations: Saarland DEU → FRA; Basel CHE → DEU',
       ]);
     });
 

@@ -1,5 +1,15 @@
-import { aiDeclarations, aiEspionage, aiFortify, aiOrders, aiPeace, aiRecruits } from './ai.ts';
+import {
+  aiCulture,
+  aiDeclarations,
+  aiEspionage,
+  aiFortify,
+  aiOrders,
+  aiPeace,
+  aiRecruits,
+} from './ai.ts';
 import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
+import { cultureSpending, nationShifts, spreadCulture } from './culture.ts';
+import type { NationShift } from './culture.ts';
 import { espionageBudget, spiedRegions } from './espionage.ts';
 import {
   attackerStrength,
@@ -59,9 +69,11 @@ export interface Turn {
   readonly battles: readonly Battle[];
   /**
    * The risings that followed the battles, in the order of the map: each a battle of the region's
-   * partisans, at `PARTISAN_STRENGTH`, for the country that held it as the game began.
+   * partisans, at `PARTISAN_STRENGTH`, for the country of its largest nation.
    */
   readonly risings: readonly Battle[];
+  /** The regions whose largest nation the turn's culture changed, in the order of the map. */
+  readonly shifts: readonly NationShift[];
   /** The declarations of war at the end of the turn, in the order `aiDeclarations` draws them. */
   readonly declarations: readonly Declaration[];
   /** The roll of each pair that weighed a declaration, in the order drawn. */
@@ -92,8 +104,7 @@ interface CountryOrder extends Order {
  * is worth, as `soldiersWorth` gives it, captures the region with what is left over once it has
  * lost that, rounded up, and a smaller one falls, taking the defenders it is worth, rounded down. A
  * region taken from its garrison loses its fort, and one taken empty hands it to its taker whole. A
- * region taken by a country that did not hold it as the game began starts the turns `uprising`
- * counts, and one taken back by the country that did ends them. An order into another country's
+ * region taken starts the turns `uprising` counts anew. An order into another country's
  * region is skipped unless the two are at war by then, save the player's into a region still held
  * by whoever held it as the turn began, which starts a war. A war's calm begins with the next turn,
  * and begins anew whenever a side the AI plays takes a region of the other; a country that loses
@@ -111,8 +122,12 @@ interface CountryOrder extends Order {
  * march from the next turn. Once the risings are over, every country adds to its treasury the
  * income `budget` gives for the regions it holds, by the reputation the turn began with, less what
  * `espionageBudget` gives for its spies: the sum the player set aside for a border, or the one
- * `aiEspionage` plans from the state as the turn began. A treasury this leaves below 0 is cleared
- * by the soldiers it cannot pay, who desert to the people of their regions before the people grow.
+ * `aiEspionage` plans from the state as the turn began, and less what `cultureSpending` takes from
+ * what is left for culture: the share the player set, or the one `aiCulture` plans. A treasury
+ * this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people of their
+ * regions before the people grow. Then the coins spent on culture spread as `spreadCulture` gives,
+ * by the people the deserters leave, and `Turn.shifts` lists the regions whose largest nation
+ * they changed.
  * Then the spies report: each country gets a sighting of the garrison of each of its border regions
  * whose holder paid less for a border, dated by the turn that begins. Last, from the state the turn
  * ended in, the countries `aiDeclarations` picks declare war, by the relations the turn began with,
@@ -173,8 +188,7 @@ export function endTurn(state: GameState, world: World): Turn {
       ownership[to] = country;
       changedHands.add(to);
       if (garrison > 0) forts.delete(to);
-      if (world.ownership.get(to) === country) taken.delete(to);
-      else taken.set(to, state.turn);
+      taken.set(to, state.turn);
     }
     battles.push({
       region: to,
@@ -214,9 +228,10 @@ export function endTurn(state: GameState, world: World): Turn {
     turn: state.turn,
     taken: Object.fromEntries(taken),
     ownership: { ...ownership },
+    nations: state.nations,
   };
   for (const region of world.regions.keys()) {
-    const rising = uprising({ ...afterBattles, population }, world, region);
+    const rising = uprising({ ...afterBattles, population }, region);
     const holder = ownership[region];
     if (!rising || holder === undefined) continue;
     const garrison = army[region] ?? 0;
@@ -278,16 +293,22 @@ export function endTurn(state: GameState, world: World): Turn {
   };
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
+  const spent = new Map<CountryId, number>();
   for (const [country, values] of Object.entries(recruited.countries)) {
     const espionage = country === player ? values.espionage : aiEspionage(state, world, country);
+    const culture = country === player ? values.culture : aiCulture(state, country);
     const spies = espionageBudget(afterFighting, world, country, espionage);
-    // The spies are paid from an income above 0 alone, so they leave no treasury in debt.
-    const treasury = values.treasury + budget(afterFighting, country).income - spies.total;
+    // Spies and culture are paid from an income above 0 alone, so they leave no treasury in debt.
+    const income = budget(afterFighting, country).income - spies.total;
+    const coins = cultureSpending(income, culture);
+    spent.set(country, coins);
+    const treasury = values.treasury + income - coins;
     countries[country] = {
       ...values,
       treasury: Math.max(0, treasury),
       espionage,
       espionagePaid: spies.sum,
+      culture,
     };
     if (treasury < 0) unpaid.push([country, Math.ceil(-treasury / SOLDIER_UPKEEP)]);
   }
@@ -295,6 +316,7 @@ export function endTurn(state: GameState, world: World): Turn {
     const regions = [...world.regions.keys()].filter((region) => ownership[region] === country);
     desert(regions, deserters, army, population);
   }
+  const nations = spreadCulture({ ownership, population, nations: state.nations }, world, spent);
   for (const country of holders) {
     for (const region of spiedRegions({ countries, ownership }, world, country)) {
       seenBy(country).set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
@@ -335,6 +357,7 @@ export function endTurn(state: GameState, world: World): Turn {
     taken: Object.fromEntries(
       [...taken].filter(([, turn]) => turn + PARTISAN_TURNS > state.turn + 1),
     ),
+    nations,
   };
   const declared = aiDeclarations(ended, world);
   const afterDeclarations: GameState = {
@@ -364,6 +387,7 @@ export function endTurn(state: GameState, world: World): Turn {
     },
     battles,
     risings,
+    shifts: nationShifts(state, ended, world),
     declarations: declared.declarations,
     warRolls: declared.rolls,
     peace: peace.peace,

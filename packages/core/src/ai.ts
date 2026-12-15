@@ -1,3 +1,4 @@
+import { AI_CULTURE_SHARE } from './culture.ts';
 import {
   AI_ESPIONAGE_PEACE,
   AI_ESPIONAGE_START,
@@ -182,6 +183,14 @@ export function aiEspionage(state: GameState, world: World, country: CountryId):
   return Math.min(planned, share(atWar ? AI_ESPIONAGE_WAR : AI_ESPIONAGE_PEACE));
 }
 
+/**
+ * The whole percent of its income `country` spends on culture as the turn ends, planned from the
+ * state as the turn began: `AI_CULTURE_SHARE` while it is at war with no one, and nothing at war.
+ */
+export function aiCulture(state: Pick<GameState, 'wars'>, country: CountryId): number {
+  return enemies(state, country).length === 0 ? AI_CULTURE_SHARE : 0;
+}
+
 /** A declaration of war by `country` on `enemy`. */
 export interface Declaration {
   readonly country: CountryId;
@@ -335,7 +344,7 @@ function sendable(state: GameState, world: World, region: RegionId): number {
  * there this turn: what they are worth at its `defenderStrength`, rounded up; 0 where none rise.
  */
 function guard(state: GameState, world: World, region: RegionId): number {
-  const rising = uprising(state, world, region);
+  const rising = uprising(state, region);
   if (!rising) return 0;
   const defence = defenderStrength(state, world, region).total;
   return Math.ceil(soldiersWorth(rising.partisans, PARTISAN_STRENGTH, defence));

@@ -5,6 +5,7 @@ import {
   newGame,
   recordTurn,
   SAVE_VERSION,
+  setCulture,
   setEspionage,
   startRecord,
   toSave,
@@ -62,9 +63,15 @@ describe('GameStore', () => {
       relations: [{ sides: ['DEU', 'FRA'], value: -45 }],
       seed: 9,
       countries: {
-        FRA: { treasury: 12_345.6, espionage: 700, espionagePaid: 600, reputation: -12 },
-        DEU: { treasury: 78.9, espionage: 0, espionagePaid: 0, reputation: 0 },
-        AUT: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0 },
+        FRA: {
+          treasury: 12_345.6,
+          espionage: 700,
+          espionagePaid: 600,
+          reputation: -12,
+          culture: 15,
+        },
+        DEU: { treasury: 78.9, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 },
+        AUT: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 },
       },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
       population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7, tyrol: 7.6e5 },
@@ -75,6 +82,12 @@ describe('GameStore', () => {
       fortifying: [],
       intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },
       taken: {},
+      nations: {
+        brittany: { FRA: 4.3 },
+        normandy: { FRA: 4.3, DEU: 0.2 },
+        bavaria: { DEU: 4.2 },
+        tyrol: { AUT: 4 },
+      },
     };
     const { game } = await start({ version: SAVE_VERSION, ...stored });
 
@@ -175,6 +188,17 @@ describe('GameStore', () => {
     );
   });
 
+  it('saves the share of the income for culture', async () => {
+    const { game, storage } = await start();
+    game.start('FRA');
+
+    game.setCulture(30);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(game.state()?.countries['FRA']?.culture).toBe(30);
+    expect(storage.saved).toEqual(toSave(setCulture(newGame(TEST_WORLD, 'FRA', TEST_SEED), 30)));
+  });
+
   it('reports the battles of the turn just ended, until closed or a new game asks for a country', async () => {
     const { game } = await start();
     game.start('FRA');
@@ -202,6 +226,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      shifts: [],
     });
     game.closeReport();
     expect(game.report()).toBeUndefined();
@@ -214,6 +239,23 @@ describe('GameStore', () => {
     expect(game.report()).toBeUndefined();
   });
 
+  it("reports the regions of the player's or next to one whose largest nation changed", async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    // Germany's culture, at peace, tips Normandy, the player's, and Tyrol, far from them.
+    const close = { FRA: 4, DEU: 3.95 };
+    const { game } = await start(
+      toSave({
+        ...fresh,
+        nations: { ...fresh.nations, normandy: close, tyrol: { AUT: 4, DEU: 3.95 } },
+      }),
+    );
+
+    game.endTurn();
+
+    expect(game.state()?.nations['tyrol']?.['DEU']).toBeGreaterThan(4);
+    expect(game.report()?.shifts).toEqual([{ region: 'normandy', nation: 'DEU', previous: 'FRA' }]);
+  });
+
   it("reports the player's deserters, and nothing after a quiet turn", async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const { game } = await start(
@@ -221,7 +263,7 @@ describe('GameStore', () => {
         ...fresh,
         countries: {
           ...fresh.countries,
-          FRA: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0 },
+          FRA: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 },
         },
         // On the border, so that what desertion leaves there still gives Germany no target.
         army: { ...fresh.army, normandy: 1_000_000 },
@@ -237,6 +279,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 343_600,
       risings: [],
+      shifts: [],
     });
 
     game.closeReport();
@@ -259,6 +302,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      shifts: [],
     });
   });
 
@@ -277,6 +321,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      shifts: [],
     });
   });
 
@@ -302,7 +347,7 @@ describe('GameStore', () => {
 
   it('reports a region of the player its partisans take back, and not a rising of theirs that fails', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0 };
+    const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
     // Austria holds Normandy with 1,000 soldiers, worth 1,500 against France's 3,300 partisans, and
     // Brittany with 100,000.
     const { game } = await start(
@@ -343,6 +388,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      shifts: [],
     });
   });
 

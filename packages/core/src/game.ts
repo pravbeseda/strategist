@@ -25,7 +25,21 @@ export interface CountryState {
    * withholds its share of the country's taxes.
    */
   readonly reputation: number;
+  /**
+   * The whole percent of its income it spends on culture as a turn ends: the player's choice, or
+   * the share the AI spent as the last turn ended.
+   */
+  readonly culture: number;
 }
+
+/**
+ * The culture points of each nation in a region; a nation's share of the region's people is its
+ * share of them.
+ */
+export type Nations = Readonly<Record<CountryId, number>>;
+
+/** The culture points of a region's first owner's nation as the game begins, its only nation. */
+export const NATION_START_POINTS = 4;
 
 /** A war between two countries, which the AI agrees to end once it has been calm long enough. */
 export interface War {
@@ -81,17 +95,20 @@ export interface GameState {
   /** The player's regions whose fort rises a level at the end of the turn, in the order ordered. */
   readonly fortifying: readonly RegionId[];
   /**
-   * The turn each region held by a country that did not hold it as the game began was taken in,
-   * kept for the `PARTISAN_TURNS` its people may rise in, as `uprising` gives them.
+   * The turn each region was last taken in, kept for the `PARTISAN_TURNS` its people may rise in,
+   * as `uprising` gives them.
    */
   readonly taken: Readonly<Record<RegionId, number>>;
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
+  /** The nations of each region, which culture spreads. */
+  readonly nations: Readonly<Record<RegionId, Nations>>;
 }
 
 /**
  * A game at its first turn, every treasury already holding that turn's income, if any, no spy paid
- * yet and every reputation clean.
+ * yet, every reputation clean, nothing spent on culture, and each region of its first owner's
+ * nation alone.
  */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
   const regions = {
@@ -113,6 +130,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
           espionage: 0,
           espionagePaid: 0,
           reputation: 0,
+          culture: 0,
         },
       ]),
     ),
@@ -123,6 +141,9 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     fortifying: [],
     intel: {},
     taken: {},
+    nations: Object.fromEntries(
+      [...world.ownership].map(([region, owner]) => [region, { [owner]: NATION_START_POINTS }]),
+    ),
   };
 }
 

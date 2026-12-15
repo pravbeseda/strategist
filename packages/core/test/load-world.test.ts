@@ -13,8 +13,18 @@ const map: MapData = {
 
 const scenario: Scenario = {
   countries: [
-    { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
-    { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+    {
+      id: 'FRA',
+      names: { en: 'France', ru: 'Франция' },
+      nation: { en: 'French', ru: 'французы' },
+      color: '#3a6ea5',
+    },
+    {
+      id: 'DEU',
+      names: { en: 'Germany', ru: 'Германия' },
+      nation: { en: 'Germans', ru: 'немцы' },
+      color: '#c9a227',
+    },
   ],
   ownership: { brittany: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3_400_000, bavaria: 13_100_000 },
@@ -37,6 +47,7 @@ describe('loadWorld', () => {
 
     expect(world.regions.get('brittany')?.names.ru).toBe('Бретань');
     expect(world.countries.get('DEU')?.color).toBe('#c9a227');
+    expect(world.countries.get('DEU')?.nation.ru).toBe('немцы');
     expect(world.ownership.get('bavaria')).toBe('DEU');
     expect(world.population.get('bavaria')).toBe(13_100_000);
     expect(world.army.get('bavaria')).toBe(52_400);
@@ -144,6 +155,17 @@ describe('loadWorld', () => {
 
     expect(issuesOf({ ...map, regions }, scenario)).toEqual([
       `map.regions[0].names.${locale}: expected a non-empty string`,
+    ]);
+  });
+
+  it('rejects a country without a nation or with a nation unnamed in a locale', () => {
+    const [france, germany] = scenario.countries;
+    const stateless = { id: france?.id, names: france?.names, color: france?.color };
+    const countries = [stateless, { ...germany, nation: { en: 'Germans', ru: '' } }];
+
+    expect(issuesOf(map, { ...scenario, countries })).toEqual([
+      'scenario.countries[0].nation: expected an object',
+      'scenario.countries[1].nation.ru: expected a non-empty string',
     ]);
   });
 

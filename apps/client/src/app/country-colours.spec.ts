@@ -33,11 +33,11 @@ const world = loadWorld(
   },
   {
     countries: [
-      { id: 'FRA', names: names('France'), color: BLUE },
-      { id: 'DEU', names: names('Germany'), color: YELLOW },
-      { id: 'AUT', names: names('Austria'), color: BLUE },
-      { id: 'CZE', names: names('Bohemia'), color: BLUE },
-      { id: 'CHE', names: names('Switzerland'), color: BLUE },
+      { id: 'FRA', names: names('France'), nation: names('France'), color: BLUE },
+      { id: 'DEU', names: names('Germany'), nation: names('Germany'), color: YELLOW },
+      { id: 'AUT', names: names('Austria'), nation: names('Austria'), color: BLUE },
+      { id: 'CZE', names: names('Bohemia'), nation: names('Bohemia'), color: BLUE },
+      { id: 'CHE', names: names('Switzerland'), nation: names('Switzerland'), color: BLUE },
     ],
     ownership: {
       brittany: 'FRA',

@@ -6,6 +6,10 @@
         "en": "Albania",
         "ru": "Албания"
       },
+      "nation": {
+        "en": "Albanians",
+        "ru": "албанцы"
+      },
       "color": "#d18a8a"
     },
     {
@@ -13,6 +17,10 @@
       "names": {
         "en": "Armenia",
         "ru": "Армения"
+      },
+      "nation": {
+        "en": "Armenians",
+        "ru": "армяне"
       },
       "color": "#9cbf7f"
     },
@@ -22,6 +30,10 @@
         "en": "Austria",
         "ru": "Австрия"
       },
+      "nation": {
+        "en": "Austrians",
+        "ru": "австрийцы"
+      },
       "color": "#d9c96b"
     },
     {
@@ -29,6 +41,10 @@
       "names": {
         "en": "Azerbaijan",
         "ru": "Азербайджан"
+      },
+      "nation": {
+        "en": "Azerbaijanis",
+        "ru": "азербайджанцы"
       },
       "color": "#c99bc0"
     },
@@ -38,6 +54,10 @@
         "en": "Belgium",
         "ru": "Бельгия"
       },
+      "nation": {
+        "en": "Belgians",
+        "ru": "бельгийцы"
+      },
       "color": "#a891d1"
     },
     {
@@ -45,6 +65,10 @@
       "names": {
         "en": "Bulgaria",
         "ru": "Болгария"
+      },
+      "nation": {
+        "en": "Bulgarians",
+        "ru": "болгары"
       },
       "color": "#d18a8a"
     },
@@ -54,6 +78,10 @@
         "en": "Belarus",
         "ru": "Беларусь"
       },
+      "nation": {
+        "en": "Belarusians",
+        "ru": "белорусы"
+      },
       "color": "#9cbf7f"
     },
     {
@@ -61,6 +89,10 @@
       "names": {
         "en": "Switzerland",
         "ru": "Швейцария"
+      },
+      "nation": {
+        "en": "Swiss",
+        "ru": "швейцарцы"
       },
       "color": "#a891d1"
     },
@@ -70,6 +102,10 @@
         "en": "Czechoslovakia",
         "ru": "Чехословакия"
       },
+      "nation": {
+        "en": "Czechoslovaks",
+        "ru": "чехословаки"
+      },
       "color": "#d9a066"
     },
     {
@@ -77,6 +113,10 @@
       "names": {
         "en": "Cyprus",
         "ru": "Кипр"
+      },
+      "nation": {
+        "en": "Cypriots",
+        "ru": "киприоты"
       },
       "color": "#9cbf7f"
     },
@@ -86,6 +126,10 @@
         "en": "Germany",
         "ru": "Германия"
       },
+      "nation": {
+        "en": "Germans",
+        "ru": "немцы"
+      },
       "color": "#9cbf7f"
     },
     {
@@ -93,6 +137,10 @@
       "names": {
         "en": "Denmark",
         "ru": "Дания"
+      },
+      "nation": {
+        "en": "Danes",
+        "ru": "датчане"
       },
       "color": "#a891d1"
     },
@@ -102,6 +150,10 @@
         "en": "Algeria",
         "ru": "Алжир"
       },
+      "nation": {
+        "en": "Algerians",
+        "ru": "алжирцы"
+      },
       "color": "#7fa8d1"
     },
     {
@@ -109,6 +161,10 @@
       "names": {
         "en": "Egypt",
         "ru": "Египет"
+      },
+      "nation": {
+        "en": "Egyptians",
+        "ru": "египтяне"
       },
       "color": "#9cbf7f"
     },
@@ -118,6 +174,10 @@
         "en": "Spain",
         "ru": "Испания"
       },
+      "nation": {
+        "en": "Spaniards",
+        "ru": "испанцы"
+      },
       "color": "#d9c96b"
     },
     {
@@ -125,6 +185,10 @@
       "names": {
         "en": "Estonia",
         "ru": "Эстония"
+      },
+      "nation": {
+        "en": "Estonians",
+        "ru": "эстонцы"
       },
       "color": "#a891d1"
     },
@@ -134,6 +198,10 @@
         "en": "Finland",
         "ru": "Финляндия"
       },
+      "nation": {
+        "en": "Finns",
+        "ru": "финны"
+      },
       "color": "#74b8aa"
     },
     {
@@ -141,6 +209,10 @@
       "names": {
         "en": "France",
         "ru": "Франция"
+      },
+      "nation": {
+        "en": "French",
+        "ru": "французы"
       },
       "color": "#7fa8d1"
     },
@@ -150,6 +222,10 @@
         "en": "United Kingdom",
         "ru": "Великобритания"
       },
+      "nation": {
+        "en": "British",
+        "ru": "англичане"
+      },
       "color": "#d9c96b"
     },
     {
@@ -157,6 +233,10 @@
       "names": {
         "en": "Georgia",
         "ru": "Грузия"
+      },
+      "nation": {
+        "en": "Georgians",
+        "ru": "грузины"
       },
       "color": "#d9c96b"
     },
@@ -166,6 +246,10 @@
         "en": "Greece",
         "ru": "Греция"
       },
+      "nation": {
+        "en": "Greeks",
+        "ru": "греки"
+      },
       "color": "#74b8aa"
     },
     {
@@ -173,6 +257,10 @@
       "names": {
         "en": "Hungary",
         "ru": "Венгрия"
+      },
+      "nation": {
+        "en": "Hungarians",
+        "ru": "венгры"
       },
       "color": "#74b8aa"
     },
@@ -182,6 +270,10 @@
         "en": "Ireland",
         "ru": "Ирландия"
       },
+      "nation": {
+        "en": "Irish",
+        "ru": "ирландцы"
+      },
       "color": "#74b8aa"
     },
     {
@@ -189,6 +281,10 @@
       "names": {
         "en": "Iran",
         "ru": "Иран"
+      },
+      "nation": {
+        "en": "Iranians",
+        "ru": "иранцы"
       },
       "color": "#d9a066"
     },
@@ -198,6 +294,10 @@
         "en": "Iraq",
         "ru": "Ирак"
       },
+      "nation": {
+        "en": "Iraqis",
+        "ru": "иракцы"
+      },
       "color": "#d18a8a"
     },
     {
@@ -205,6 +305,10 @@
       "names": {
         "en": "Iceland",
         "ru": "Исландия"
+      },
+      "nation": {
+        "en": "Icelanders",
+        "ru": "исландцы"
       },
       "color": "#7fa8d1"
     },
@@ -214,6 +318,10 @@
         "en": "Israel",
         "ru": "Израиль"
       },
+      "nation": {
+        "en": "Israelis",
+        "ru": "израильтяне"
+      },
       "color": "#a891d1"
     },
     {
@@ -221,6 +329,10 @@
       "names": {
         "en": "Italy",
         "ru": "Италия"
+      },
+      "nation": {
+        "en": "Italians",
+        "ru": "итальянцы"
       },
       "color": "#c99bc0"
     },
@@ -230,6 +342,10 @@
         "en": "Jordan",
         "ru": "Иордания"
       },
+      "nation": {
+        "en": "Jordanians",
+        "ru": "иорданцы"
+      },
       "color": "#d9c96b"
     },
     {
@@ -237,6 +353,10 @@
       "names": {
         "en": "Kazakhstan",
         "ru": "Казахстан"
+      },
+      "nation": {
+        "en": "Kazakhs",
+        "ru": "казахи"
       },
       "color": "#c99bc0"
     },
@@ -246,6 +366,10 @@
         "en": "Lebanon",
         "ru": "Ливан"
       },
+      "nation": {
+        "en": "Lebanese",
+        "ru": "ливанцы"
+      },
       "color": "#d9c96b"
     },
     {
@@ -253,6 +377,10 @@
       "names": {
         "en": "Libya",
         "ru": "Ливия"
+      },
+      "nation": {
+        "en": "Libyans",
+        "ru": "ливийцы"
       },
       "color": "#c99bc0"
     },
@@ -262,6 +390,10 @@
         "en": "Lithuania",
         "ru": "Литва"
       },
+      "nation": {
+        "en": "Lithuanians",
+        "ru": "литовцы"
+      },
       "color": "#7fa8d1"
     },
     {
@@ -269,6 +401,10 @@
       "names": {
         "en": "Latvia",
         "ru": "Латвия"
+      },
+      "nation": {
+        "en": "Latvians",
+        "ru": "латыши"
       },
       "color": "#d18a8a"
     },
@@ -278,6 +414,10 @@
         "en": "Morocco",
         "ru": "Марокко"
       },
+      "nation": {
+        "en": "Moroccans",
+        "ru": "марокканцы"
+      },
       "color": "#d9a066"
     },
     {
@@ -285,6 +425,10 @@
       "names": {
         "en": "Moldova",
         "ru": "Молдова"
+      },
+      "nation": {
+        "en": "Moldovans",
+        "ru": "молдаване"
       },
       "color": "#74b8aa"
     },
@@ -294,6 +438,10 @@
         "en": "Mauritania",
         "ru": "Мавритания"
       },
+      "nation": {
+        "en": "Mauritanians",
+        "ru": "мавританцы"
+      },
       "color": "#c99bc0"
     },
     {
@@ -301,6 +449,10 @@
       "names": {
         "en": "Netherlands",
         "ru": "Нидерланды"
+      },
+      "nation": {
+        "en": "Dutch",
+        "ru": "голландцы"
       },
       "color": "#d9a066"
     },
@@ -310,6 +462,10 @@
         "en": "Norway",
         "ru": "Норвегия"
       },
+      "nation": {
+        "en": "Norwegians",
+        "ru": "норвежцы"
+      },
       "color": "#9cbf7f"
     },
     {
@@ -317,6 +473,10 @@
       "names": {
         "en": "Poland",
         "ru": "Польша"
+      },
+      "nation": {
+        "en": "Poles",
+        "ru": "поляки"
       },
       "color": "#74b8aa"
     },
@@ -326,6 +486,10 @@
         "en": "Portugal",
         "ru": "Португалия"
       },
+      "nation": {
+        "en": "Portuguese",
+        "ru": "португальцы"
+      },
       "color": "#d9a066"
     },
     {
@@ -333,6 +497,10 @@
       "names": {
         "en": "Palestine",
         "ru": "Палестина"
+      },
+      "nation": {
+        "en": "Palestinians",
+        "ru": "палестинцы"
       },
       "color": "#7fa8d1"
     },
@@ -342,6 +510,10 @@
         "en": "Romania",
         "ru": "Румыния"
       },
+      "nation": {
+        "en": "Romanians",
+        "ru": "румыны"
+      },
       "color": "#c99bc0"
     },
     {
@@ -349,6 +521,10 @@
       "names": {
         "en": "Russia",
         "ru": "Россия"
+      },
+      "nation": {
+        "en": "Russians",
+        "ru": "русские"
       },
       "color": "#d9a066"
     },
@@ -358,6 +534,10 @@
         "en": "Saudi Arabia",
         "ru": "Саудовская Аравия"
       },
+      "nation": {
+        "en": "Saudis",
+        "ru": "саудиты"
+      },
       "color": "#9cbf7f"
     },
     {
@@ -365,6 +545,10 @@
       "names": {
         "en": "Sweden",
         "ru": "Швеция"
+      },
+      "nation": {
+        "en": "Swedes",
+        "ru": "шведы"
       },
       "color": "#7fa8d1"
     },
@@ -374,6 +558,10 @@
         "en": "Syria",
         "ru": "Сирия"
       },
+      "nation": {
+        "en": "Syrians",
+        "ru": "сирийцы"
+      },
       "color": "#d9a066"
     },
     {
@@ -381,6 +569,10 @@
       "names": {
         "en": "Tunisia",
         "ru": "Тунис"
+      },
+      "nation": {
+        "en": "Tunisians",
+        "ru": "тунисцы"
       },
       "color": "#d18a8a"
     },
@@ -390,6 +582,10 @@
         "en": "Turkey",
         "ru": "Турция"
       },
+      "nation": {
+        "en": "Turks",
+        "ru": "турки"
+      },
       "color": "#7fa8d1"
     },
     {
@@ -398,6 +594,10 @@
         "en": "Ukraine",
         "ru": "Украина"
       },
+      "nation": {
+        "en": "Ukrainians",
+        "ru": "украинцы"
+      },
       "color": "#d18a8a"
     },
     {
@@ -405,6 +605,10 @@
       "names": {
         "en": "Yugoslavia",
         "ru": "Югославия"
+      },
+      "nation": {
+        "en": "Yugoslavs",
+        "ru": "югославы"
       },
       "color": "#a891d1"
     }

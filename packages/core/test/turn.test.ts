@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { AI_PEACE_CHANCE, sidesOf, WAR_CHANCE } from '../src/game.ts';
 import {
+  AI_CULTURE_SHARE,
+  cultureSpending,
   ANNUAL_GROWTH,
   budget,
   CAPTURE_GRIEVANCE,
@@ -277,19 +279,27 @@ describe('income in endTurn', () => {
   const start = newGame(world, 'FRA', 7);
   const broke = { FRA: funds(0), DEU: funds(0) };
 
-  it("adds every country's income to its treasury, less its spies', the countries at peace too", () => {
+  it("adds every country's income to its treasury, less its spies' and its culture, the countries at peace too", () => {
     const peace = guarded();
     const next = play(peace);
     // Germany's spies start at 1 % of its income, 62,880 coins for each of its two borders, and
     // see France, which pays none.
     const spies = 2 * 62_880;
+    const culture = (state: GameState) =>
+      cultureSpending(budget(state, 'DEU').income - spies, AI_CULTURE_SHARE);
 
     expect(next.countries.FRA?.treasury).toBe(
       (peace.countries.FRA?.treasury ?? 0) + budget(peace, 'FRA').income,
     );
-    expect(next.countries.DEU?.treasury).toBe(2 * budget(peace, 'DEU').income - spies);
+    expect(next.countries.DEU?.treasury).toBe(
+      2 * budget(peace, 'DEU').income - spies - culture(peace),
+    );
     expect(play(next).countries.DEU?.treasury).toBe(
-      2 * budget(peace, 'DEU').income + budget(next, 'DEU').income - 2 * spies,
+      2 * budget(peace, 'DEU').income +
+        budget(next, 'DEU').income -
+        2 * spies -
+        culture(peace) -
+        culture(next),
     );
   });
 
@@ -315,7 +325,8 @@ describe('desertion in endTurn', () => {
 
     expect(turn.deserters).toBe(151_000);
     expect(turn.state.countries.FRA).toEqual(funds(0));
-    expect(turn.state.countries.DEU?.treasury).toBe(12_576_000 - 2 * 62_880);
+    // Germany, at peace, spends a tenth of what its spies leave on culture.
+    expect(turn.state.countries.DEU?.treasury).toBe(12_576_000 - 2 * 62_880 - 1_245_024);
     expect(turn.state.army).toEqual({
       brittany: 13_600 - 1_965,
       normandy: 1_000_000 - 144_498,

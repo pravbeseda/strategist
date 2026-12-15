@@ -18,6 +18,8 @@ export interface Region {
 export interface Country {
   readonly id: CountryId;
   readonly names: LocalizedNames;
+  /** Its people, named in the plural: `Estonians`, `эстонцы`. */
+  readonly nation: LocalizedNames;
   /** `#rrggbb` */
   readonly color: string;
 }

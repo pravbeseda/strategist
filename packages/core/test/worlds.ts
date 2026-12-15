@@ -2,14 +2,15 @@ import { loadWorld } from '../src/index.ts';
 import type { CountryId, CountryState, GameState } from '../src/index.ts';
 
 /**
- * A country holding `treasury` coins that sets nothing aside for spies, has paid none, and has a
- * clean reputation.
+ * A country holding `treasury` coins that sets nothing aside for spies, has paid none, has a clean
+ * reputation and spends nothing on culture.
  */
 export const funds = (treasury: number): CountryState => ({
   treasury,
   espionage: 0,
   espionagePaid: 0,
   reputation: 0,
+  culture: 0,
 });
 
 /**
@@ -53,8 +54,18 @@ export const france = loadWorld(
   },
   {
     countries: [
-      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
-      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+      {
+        id: 'FRA',
+        names: { en: 'France', ru: 'Франция' },
+        nation: { en: 'French', ru: 'французы' },
+        color: '#3a6ea5',
+      },
+      {
+        id: 'DEU',
+        names: { en: 'Germany', ru: 'Германия' },
+        nation: { en: 'Germans', ru: 'немцы' },
+        color: '#c9a227',
+      },
     ],
     ownership: {
       brittany: 'FRA',
@@ -97,9 +108,24 @@ export const rhine = loadWorld(
   },
   {
     countries: [
-      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
-      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
-      { id: 'CHE', names: { en: 'Switzerland', ru: 'Швейцария' }, color: '#b3474b' },
+      {
+        id: 'FRA',
+        names: { en: 'France', ru: 'Франция' },
+        nation: { en: 'French', ru: 'французы' },
+        color: '#3a6ea5',
+      },
+      {
+        id: 'DEU',
+        names: { en: 'Germany', ru: 'Германия' },
+        nation: { en: 'Germans', ru: 'немцы' },
+        color: '#c9a227',
+      },
+      {
+        id: 'CHE',
+        names: { en: 'Switzerland', ru: 'Швейцария' },
+        nation: { en: 'Swiss', ru: 'швейцарцы' },
+        color: '#b3474b',
+      },
     ],
     ownership: { alsace: 'FRA', lorraine: 'FRA', saarland: 'DEU', baden: 'DEU', basel: 'CHE' },
     population: {
@@ -139,8 +165,18 @@ export const depth = loadWorld(
   },
   {
     countries: [
-      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
-      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+      {
+        id: 'FRA',
+        names: { en: 'France', ru: 'Франция' },
+        nation: { en: 'French', ru: 'французы' },
+        color: '#3a6ea5',
+      },
+      {
+        id: 'DEU',
+        names: { en: 'Germany', ru: 'Германия' },
+        nation: { en: 'Germans', ru: 'немцы' },
+        color: '#c9a227',
+      },
     ],
     ownership: {
       alsace: 'FRA',

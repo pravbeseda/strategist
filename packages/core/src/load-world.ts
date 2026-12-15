@@ -153,12 +153,16 @@ function parseRegion(value: unknown, path: string, issues: Issues): Draft<Region
 }
 
 function parseCountry(value: unknown, path: string, issues: Issues): Draft<Country> {
-  const record = readObject(value, path, ['id', 'names', 'color'], issues);
+  const record = readObject(value, path, ['id', 'names', 'nation', 'color'], issues);
   if (!record) return { id: undefined, item: undefined };
   const id = readPattern(record.id, `${path}.id`, COUNTRY_ID, 'an ISO 3166-1 alpha-3 code', issues);
   const names = readNames(record.names, `${path}.names`, issues);
+  const nation = readNames(record.nation, `${path}.nation`, issues);
   const color = readPattern(record.color, `${path}.color`, COLOR, 'a #rrggbb colour', issues);
-  const item = id !== undefined && names && color !== undefined ? { id, names, color } : undefined;
+  const item =
+    id !== undefined && names && nation && color !== undefined
+      ? { id, names, nation, color }
+      : undefined;
   return { id, item };
 }
 

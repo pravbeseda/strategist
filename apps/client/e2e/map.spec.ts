@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
-import { giveOrder, newGame, PARTISAN_RATE } from '@strategist/core';
+import { fromSave, giveOrder, newGame, PARTISAN_RATE, uprising } from '@strategist/core';
 
 import {
   expectCanvas,
@@ -266,6 +266,9 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   await dialog.getByRole('button', { name: 'Send' }).click();
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 
+  // Bohemia's panel, its nations mixed by the turn, reaches over Upper Austria on a phone.
+  await pick(page, 'bohemia', isMobile);
+  await expect(region).toHaveCount(0);
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
   await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
@@ -273,8 +276,13 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   // partisans strike the survivors, each of whom is worth 1.5 of them off Czechoslovak land.
   const partisans = Math.floor((world.population.get('upper-austria') ?? 0) * PARTISAN_RATE);
   expect(await army()).toBe(half - Math.ceil(1.875 * defenders) - Math.floor(partisans / 1.5));
+  // Next turn's rise from the Austrians alone, whom the neighbours' culture has thinned since.
+  const saved = await page.evaluate(() => localStorage.getItem('strategist.game'));
+  const next = saved ? fromSave(world, JSON.parse(saved)) : undefined;
+  const rising = next && uprising(next, 'upper-austria');
+  expect(rising?.partisans).toBeLessThan(partisans);
   await expect(panel.locator('.partisans')).toHaveText(
-    `Partisans: ${partisans.toLocaleString('en')} a turn · turns left: 3`,
+    `Partisans: ${(rising?.partisans ?? 0).toLocaleString('en')} a turn · turns left: 3`,
   );
 
   await page.reload();
@@ -399,7 +407,7 @@ test('pays spies more for a border than a neighbour and sees its garrison', asyn
 
   // Czechoslovakia has nine borders; Germany starts at a hundredth of its income over its fifteen.
   await bar.getByRole('button', { name: /^Treasury: / }).click();
-  await bar.getByRole('slider').fill('500000');
+  await bar.getByRole('slider', { name: 'Espionage: coins for a border' }).fill('500000');
   await expect(bar.locator('[data-line="espionage"]')).toContainText('Borders: 9 × 500,000');
   await expect(bar.locator('[data-line="espionage"] .number')).toHaveText('-4,500,000');
 
@@ -524,10 +532,10 @@ test.describe('on a narrow phone', () => {
     };
     await clear([bar.locator('.bar'), card]);
 
-    // The treasury's card holds the widest line, the spies', and their slider.
+    // The treasury's card holds the widest line, the spies', and the sliders of the spies and culture.
     await bar.getByRole('button', { name: /^Казна: / }).click();
     await expect(card).toContainText('Шпионаж');
-    await clear([card, card.getByRole('slider')]);
+    await clear([card, ...(await card.getByRole('slider').all())]);
     expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   });
 

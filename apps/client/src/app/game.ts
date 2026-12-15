@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import {
+  borderRegions,
   cancelFortify,
   cancelOrder,
   endTurn,
@@ -22,6 +23,7 @@ import {
   newGame,
   recordTurn,
   resumeRecord,
+  setCulture,
   setEspionage,
   setRecruitment,
   startRecord,
@@ -56,12 +58,13 @@ export const COMMIT = new InjectionToken<string>('commit', {
 
 /**
  * What a turn tells the player: the wars declared, the player's battles, the risings against the
- * player's garrisons and those of the player's partisans that took a region back, the countries
+ * player's garrisons and those of the player's partisans that won a region, the regions of the
+ * player's or next to one, as the turn left them, whose largest nation changed, the countries
  * destroyed, the wars ended in peace, the soldiers deserted.
  */
 export type Report = Pick<
   Turn,
-  'battles' | 'risings' | 'declarations' | 'destroyed' | 'peace' | 'deserters'
+  'battles' | 'risings' | 'shifts' | 'declarations' | 'destroyed' | 'peace' | 'deserters'
 >;
 
 /**
@@ -154,11 +157,15 @@ export class GameStore {
       ({ attacker, defender, captured }) =>
         defender === state.country || (attacker === state.country && captured),
     );
+    const near = new Set(borderRegions(turn.state, loaded.world, state.country));
+    const shifts = turn.shifts.filter(
+      ({ region }) => turn.state.ownership[region] === state.country || near.has(region),
+    );
     const told =
       deserters > 0 ||
-      [battles, risings, declarations, destroyed, peace].some((part) => part.length > 0);
+      [battles, risings, shifts, declarations, destroyed, peace].some((part) => part.length > 0);
     this.lastReport.set(
-      told ? { battles, risings, declarations, destroyed, peace, deserters } : undefined,
+      told ? { battles, risings, shifts, declarations, destroyed, peace, deserters } : undefined,
     );
   }
 
@@ -201,6 +208,12 @@ export class GameStore {
   setEspionage(sum: number): void {
     const state = this.game();
     if (state) this.play(setEspionage(state, sum));
+  }
+
+  /** Spends `share` whole percent of the income on culture as each turn ends. */
+  setCulture(share: number): void {
+    const state = this.game();
+    if (state) this.play(setCulture(state, share));
   }
 
   /** Makes peace with `country`, which `turnsToPeace` must give 0. */
