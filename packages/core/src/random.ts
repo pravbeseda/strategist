@@ -6,7 +6,8 @@ export const isSeed = (value: unknown): value is Seed =>
 
 /**
  * The one source of the chances of a turn: the numbers a seed decides, in the order they are rolled
- * (mulberry32). Every roll moves the seed, so the seed a turn ends with stands for all of them.
+ * (mulberry32). Every roll moves the seed one step, so the seed a turn ends with tells how many it
+ * took.
  */
 export class Dice {
   private current: Seed;
