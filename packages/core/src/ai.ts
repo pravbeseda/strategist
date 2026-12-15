@@ -10,17 +10,14 @@ import {
 } from './espionage.ts';
 import {
   AI_PEACE_CHANCE,
-  attackerStrength,
   budget,
   calmTurnsLeft,
-  defenderStrength,
   enemies,
   fortLevel,
   fortPrice,
   MAX_FORT_LEVEL,
   RECRUIT_PRICE,
   recruitLimit,
-  soldiersWorth,
   warBetween,
 } from './game.ts';
 import type { GameState, Order, War } from './game.ts';
@@ -29,6 +26,7 @@ import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import { draw } from './random.ts';
 import type { Seed } from './random.ts';
 import { declarationChance, relationsBetween } from './relations.ts';
+import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 
 /**
  * The orders of `country` against every country at war with it, planned from its own garrisons as

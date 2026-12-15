@@ -12,12 +12,9 @@ import { cultureSpending, nationShifts, spreadCulture } from './culture.ts';
 import type { NationShift } from './culture.ts';
 import { espionageBudget, spiedRegions } from './espionage.ts';
 import {
-  attackerStrength,
   budget,
   countriesAtWar,
-  defenderStrength,
   sidesOf,
-  soldiersWorth,
   SOLDIER_UPKEEP,
   withForts,
   withRecruits,
@@ -28,6 +25,7 @@ import { PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './partisans.ts';
 import { shuffle } from './random.ts';
 import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
+import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 
 /** A turn stands for a quarter, so that rates can be stated per year, as real statistics are. */
 export const TURNS_PER_YEAR = 4;
