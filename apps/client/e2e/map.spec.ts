@@ -263,6 +263,7 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading')).toHaveText('Attack Upper Austria');
   await expect(dialog).toContainText('Defenders: unknown');
+  await expect(dialog).toContainText('Capture: reputation −2');
   await dialog.getByRole('button', { name: 'Send' }).click();
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 

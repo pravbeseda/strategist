@@ -9,18 +9,19 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { availableSoldiers, knownGarrison } from '@strategist/core';
+import { availableSoldiers, conquestCost, knownGarrison } from '@strategist/core';
 
 import { openModal } from './dialog';
 import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
+import { signed } from './signed';
 import { WorldStore } from './world';
 
 /**
  * Sizes the detachment of a move order with a slider, up to the soldiers not yet ordered out and
  * half of them at first, and sends it; into a foreign region, as an attack, with the defenders last
- * sighted there, if any.
+ * sighted there, if any, and what its capture costs the player's reputation.
  */
 @Component({
   selector: 'app-move-dialog',
@@ -31,6 +32,9 @@ import { WorldStore } from './world';
         <h2 id="move-title">{{ details.title | transloco: { region: details.target } }}</h2>
         @if (details.defenders; as defenders) {
           <p class="defenders">{{ defenders.key | transloco: defenders.params }}</p>
+        }
+        @if (details.capture; as capture) {
+          <p class="capture">{{ capture.key | transloco: capture.params }}</p>
         }
         <label class="size">
           <input
@@ -58,7 +62,8 @@ import { WorldStore } from './world';
   `,
   styleUrl: './dialog.css',
   styles: `
-    .defenders {
+    .defenders,
+    .capture {
       margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
     }
@@ -81,12 +86,16 @@ export class MoveDialog {
     const target = to === undefined ? undefined : this.world.loaded()?.world.regions.get(to);
     if (!state || from === undefined || !target) return undefined;
     const foreign = state.ownership[target.id] !== state.country;
+    const language = this.preferences.language();
     return {
       title: foreign ? 'move.attack' : 'move.title',
-      target: target.names[this.preferences.language()],
+      target: target.names[language],
       available: availableSoldiers(state, from),
       defenders: foreign
         ? defendersLine(knownGarrison(state, target.id), (count) => this.grouped(count))
+        : undefined,
+      capture: foreign
+        ? captureLine(conquestCost(state, target.id, state.country), language)
         : undefined,
     };
   });
@@ -132,4 +141,14 @@ function defendersLine(
   return known.turn === undefined
     ? { key: 'move.defenders', params: { soldiers } }
     : { key: 'move.defendersSeen', params: { soldiers, turn: known.turn } };
+}
+
+/** The dialog's line for what a capture costs the reputation, or why it costs nothing. */
+function captureLine(
+  cost: number,
+  language: string,
+): { key: string; params: Record<string, unknown> } {
+  return cost > 0
+    ? { key: 'move.capture', params: { reputation: signed(-cost, language) } }
+    : { key: 'move.captureSupported', params: {} };
 }

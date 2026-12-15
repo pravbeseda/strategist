@@ -27,15 +27,12 @@ export {
 export type { EspionageBudget } from './espionage.ts';
 export {
   AI_PEACE_CHANCE,
-  attackerStrength,
   availableSoldiers,
   budget,
   cancelFortify,
   cancelOrder,
   countriesAtWar,
   countryTotals,
-  defence,
-  defenderStrength,
   enemies,
   FORT_PRICE,
   FORT_STRENGTH,
@@ -43,10 +40,8 @@ export {
   fortifyingCost,
   fortLevel,
   fortPrice,
-  fortStrength,
   freeTreasury,
   giveOrder,
-  HOME_STRENGTH,
   isDefeated,
   isVictorious,
   knownGarrison,
@@ -63,8 +58,6 @@ export {
   RECRUIT_PRICE,
   recruitable,
   REPUTATION_LIMIT,
-  REPUTATION_STRENGTH,
-  reputationStrength,
   setRecruitment,
   SOLDIER_UPKEEP,
   TAX_PER_PERSON,
@@ -76,7 +69,6 @@ export {
 export type {
   Budget,
   CountryState,
-  Defence,
   FortStep,
   GameState,
   Nations,
@@ -105,6 +97,7 @@ export {
 } from './relations.ts';
 export type { RelationsLevel } from './relations.ts';
 export {
+  conquestCost,
   REPUTATION_CONQUEST_COST,
   REPUTATION_HEALING,
   REPUTATION_WAR_COST,
@@ -122,6 +115,16 @@ export {
 export type { GameRecord, RecordedTurn, RecordPart, ReplayedTurn } from './record.ts';
 export { fromSave, SAVE_VERSION, toSave } from './save.ts';
 export type { SavedGame } from './save.ts';
+export {
+  attackerStrength,
+  defence,
+  defenderStrength,
+  fortStrength,
+  HOME_STRENGTH,
+  REPUTATION_STRENGTH,
+  reputationStrength,
+} from './strength.ts';
+export type { Defence } from './strength.ts';
 export { ANNUAL_GROWTH, endTurn, growthPerTurn, TURNS_PER_YEAR } from './turn.ts';
 export type { Battle, Turn } from './turn.ts';
 export { SUPPORTED_LOCALES } from './model.ts';

@@ -36,6 +36,15 @@ export function largestNation(
   return nationShares(state, region)[0]?.nation;
 }
 
+/** Whether `region` is the own land of `country`, held by it or not: its nation is the largest. */
+export function isOwnLand(
+  state: Pick<GameState, 'nations'>,
+  region: RegionId,
+  country: CountryId,
+): boolean {
+  return largestNation(state, region) === country;
+}
+
 /** The coins spent on culture at `share` percent of `income`: none from an income of 0 or below. */
 export function cultureSpending(income: number, share: number): number {
   return (Math.max(0, income) * share) / MAX_CULTURE_SHARE;

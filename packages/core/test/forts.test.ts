@@ -30,7 +30,7 @@ const fortified = (treasury: number, forts: Readonly<Record<string, number>> = {
 describe('defenderStrength', () => {
   it("takes the fort's factor from the fort level of its region, 1.5 without one", () => {
     const state = fortified(0, { brittany: 1, normandy: 2, bavaria: 3 });
-    const fort = (region: string) => defenderStrength(state, world, region).fort;
+    const fort = (region: string) => defenderStrength(state, region).fort;
 
     expect(FORT_STRENGTH).toEqual([1.5, 2, 2.5, 3]);
     expect(fort('alsace')).toBe(1.5);

@@ -10,17 +10,14 @@ import {
 } from './espionage.ts';
 import {
   AI_PEACE_CHANCE,
-  attackerStrength,
   budget,
   calmTurnsLeft,
-  defenderStrength,
   enemies,
   fortLevel,
   fortPrice,
   MAX_FORT_LEVEL,
   RECRUIT_PRICE,
   recruitLimit,
-  soldiersWorth,
   warBetween,
 } from './game.ts';
 import type { GameState, Order, War } from './game.ts';
@@ -29,6 +26,7 @@ import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import { draw } from './random.ts';
 import type { Seed } from './random.ts';
 import { declarationChance, relationsBetween } from './relations.ts';
+import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 
 /**
  * The orders of `country` against every country at war with it, planned from its own garrisons as
@@ -51,7 +49,7 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
     steps.set(region, 0);
     let target: RegionId | undefined;
     for (const neighbour of neighboursOf(world, region)) {
-      if (!isFoe(neighbour) || !outnumbers(state, world, country, region, neighbour)) continue;
+      if (!isFoe(neighbour) || !outnumbers(state, country, region, neighbour)) continue;
       if (
         target === undefined ||
         assumedGarrison(state, country, neighbour) < assumedGarrison(state, country, target)
@@ -60,7 +58,7 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
       }
     }
     if (target !== undefined) {
-      attacks.push({ from: region, to: target, size: sendable(state, world, region) });
+      attacks.push({ from: region, to: target, size: sendable(state, region) });
     }
   }
 
@@ -76,7 +74,7 @@ export function aiOrders(state: GameState, world: World, country: CountryId): Or
   const moves: Order[] = [];
   for (const region of regions) {
     const step = steps.get(region);
-    const size = sendable(state, world, region);
+    const size = sendable(state, region);
     if (!step || size < 1) continue;
     const nearer = regions.find(
       (other) => steps.get(other) === step - 1 && neighboursOf(world, region).has(other),
@@ -101,7 +99,7 @@ export function aiRecruits(
   const recruits: Record<RegionId, number> = {};
   let affordable = affordableRecruits(state, country);
   for (const region of regionsOf(state, world, country)) {
-    const lacking = guard(state, world, region) - (state.army[region] ?? 0);
+    const lacking = guard(state, region) - (state.army[region] ?? 0);
     const size = Math.min(lacking, recruitLimit(state, region), affordable);
     if (size > 0) {
       recruits[region] = size;
@@ -139,7 +137,7 @@ export function aiFortify(
     const garrison = state.army[region] ?? 0;
     const level = fortLevel(state, region);
     if (garrison === 0 || level >= MAX_FORT_LEVEL || fortPrice(level + 1) > treasury) continue;
-    const defence = defenderStrength(state, world, region).total;
+    const defence = defenderStrength(state, region).total;
     for (const neighbour of neighboursOf(world, region)) {
       const holder = state.ownership[neighbour];
       if (holder === undefined || holder === country) continue;
@@ -282,7 +280,7 @@ function targets(state: GameState, world: World, country: CountryId): CountryId[
       if (
         holder !== undefined &&
         holder !== country &&
-        outnumbers(state, world, country, region, neighbour)
+        outnumbers(state, country, region, neighbour)
       ) {
         found.add(holder);
       }
@@ -334,19 +332,19 @@ function neighboursOf(world: World, region: RegionId): ReadonlySet<RegionId> {
  * What the AI sends out of `region`: half its garrison, rounded up, held to what is above its
  * `guard`.
  */
-function sendable(state: GameState, world: World, region: RegionId): number {
+function sendable(state: GameState, region: RegionId): number {
   const garrison = state.army[region] ?? 0;
-  return Math.max(0, Math.min(Math.ceil(garrison / 2), garrison - guard(state, world, region)));
+  return Math.max(0, Math.min(Math.ceil(garrison / 2), garrison - guard(state, region)));
 }
 
 /**
  * The soldiers the garrison of `region` needs to hold against the partisans `uprising` raises
  * there this turn: what they are worth at its `defenderStrength`, rounded up; 0 where none rise.
  */
-function guard(state: GameState, world: World, region: RegionId): number {
+function guard(state: GameState, region: RegionId): number {
   const rising = uprising(state, region);
   if (!rising) return 0;
-  const defence = defenderStrength(state, world, region).total;
+  const defence = defenderStrength(state, region).total;
   return Math.ceil(soldiersWorth(rising.partisans, PARTISAN_STRENGTH, defence));
 }
 
@@ -355,17 +353,8 @@ function guard(state: GameState, world: World, region: RegionId): number {
  * country takes `to` to hold is worth, its soldiers at `defenderStrength` against the country's
  * `attackerStrength`.
  */
-function outnumbers(
-  state: GameState,
-  world: World,
-  country: CountryId,
-  from: RegionId,
-  to: RegionId,
-): boolean {
+function outnumbers(state: GameState, country: CountryId, from: RegionId, to: RegionId): boolean {
   const garrison = assumedGarrison(state, country, to);
-  const defence = defenderStrength(state, world, to).total;
-  return (
-    sendable(state, world, from) >
-    soldiersWorth(garrison, defence, attackerStrength(state, country))
-  );
+  const defence = defenderStrength(state, to).total;
+  return sendable(state, from) > soldiersWorth(garrison, defence, attackerStrength(state, country));
 }
