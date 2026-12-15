@@ -22,9 +22,24 @@ const world = loadWorld(
   },
   {
     countries: [
-      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
-      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
-      { id: 'CHE', names: { en: 'Switzerland', ru: 'Швейцария' }, color: '#b3474b' },
+      {
+        id: 'FRA',
+        names: { en: 'France', ru: 'Франция' },
+        nation: { en: 'French', ru: 'французы' },
+        color: '#3a6ea5',
+      },
+      {
+        id: 'DEU',
+        names: { en: 'Germany', ru: 'Германия' },
+        nation: { en: 'Germans', ru: 'немцы' },
+        color: '#c9a227',
+      },
+      {
+        id: 'CHE',
+        names: { en: 'Switzerland', ru: 'Швейцария' },
+        nation: { en: 'Swiss', ru: 'швейцарцы' },
+        color: '#b3474b',
+      },
     ],
     ownership: { alsace: 'FRA', lorraine: 'FRA', saarland: 'DEU', basel: 'CHE' },
     population: { alsace: 1_900_000, lorraine: 2_300_000, saarland: 1_000_000, basel: 200_000 },

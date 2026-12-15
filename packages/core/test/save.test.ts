@@ -27,8 +27,18 @@ const world = loadWorld(
   },
   {
     countries: [
-      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#3a6ea5' },
-      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+      {
+        id: 'FRA',
+        names: { en: 'France', ru: 'Франция' },
+        nation: { en: 'French', ru: 'французы' },
+        color: '#3a6ea5',
+      },
+      {
+        id: 'DEU',
+        names: { en: 'Germany', ru: 'Германия' },
+        nation: { en: 'Germans', ru: 'немцы' },
+        color: '#c9a227',
+      },
     ],
     ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
     population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000 },

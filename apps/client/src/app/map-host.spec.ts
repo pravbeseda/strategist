@@ -28,8 +28,18 @@ const world = loadWorld(
   },
   {
     countries: [
-      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' },
-      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
+      {
+        id: 'FRA',
+        names: { en: 'France', ru: 'Франция' },
+        nation: { en: 'French', ru: 'французы' },
+        color: '#7fa8d1',
+      },
+      {
+        id: 'DEU',
+        names: { en: 'Germany', ru: 'Германия' },
+        nation: { en: 'Germans', ru: 'немцы' },
+        color: '#c9a227',
+      },
     ],
     ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
     population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000 },
@@ -58,9 +68,24 @@ const twins = loadWorld(
   },
   {
     countries: [
-      { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' },
-      { id: 'DEU', names: { en: 'Germany', ru: 'Германия' }, color: '#c9a227' },
-      { id: 'AUT', names: { en: 'Austria', ru: 'Австрия' }, color: '#7fa8d1' },
+      {
+        id: 'FRA',
+        names: { en: 'France', ru: 'Франция' },
+        nation: { en: 'French', ru: 'французы' },
+        color: '#7fa8d1',
+      },
+      {
+        id: 'DEU',
+        names: { en: 'Germany', ru: 'Германия' },
+        nation: { en: 'Germans', ru: 'немцы' },
+        color: '#c9a227',
+      },
+      {
+        id: 'AUT',
+        names: { en: 'Austria', ru: 'Австрия' },
+        nation: { en: 'Austrians', ru: 'австрийцы' },
+        color: '#7fa8d1',
+      },
     ],
     ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
     population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000, tyrol: 760_000 },

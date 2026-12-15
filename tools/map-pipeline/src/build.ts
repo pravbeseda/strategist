@@ -222,9 +222,10 @@ const population = Object.fromEntries(
   REGIONS.map(({ id }) => [id, must(regionPopulation[id], `a population for ${id}`)]),
 );
 const scenario: Scenario = {
-  countries: COUNTRIES.map(({ id, names }) => ({
+  countries: COUNTRIES.map(({ id, names, nation }) => ({
     id,
     names,
+    nation,
     color: must(colours[id], `a colour for ${id}`),
   })),
   ownership,

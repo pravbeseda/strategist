@@ -49,8 +49,18 @@ describe('CountryChoice', () => {
       },
       {
         countries: [
-          { id: 'ATL', names: { en: 'Atlantis', ru: 'Атлантида' }, color: '#3a6ea5' },
-          { id: 'FRA', names: { en: 'France', ru: 'Франция' }, color: '#7fa8d1' },
+          {
+            id: 'ATL',
+            names: { en: 'Atlantis', ru: 'Атлантида' },
+            nation: { en: 'Atlanteans', ru: 'атланты' },
+            color: '#3a6ea5',
+          },
+          {
+            id: 'FRA',
+            names: { en: 'France', ru: 'Франция' },
+            nation: { en: 'French', ru: 'французы' },
+            color: '#7fa8d1',
+          },
         ],
         ownership: { brittany: 'FRA' },
         population: { brittany: 3_400_000 },
