@@ -266,6 +266,9 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   await dialog.getByRole('button', { name: 'Send' }).click();
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 
+  // Bohemia's panel, its nations mixed by the turn, reaches over Upper Austria on a phone.
+  await pick(page, 'bohemia', isMobile);
+  await expect(region).toHaveCount(0);
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
   await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
