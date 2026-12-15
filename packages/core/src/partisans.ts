@@ -1,8 +1,7 @@
 import { nationShares } from './culture.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
-import { draw } from './random.ts';
-import type { Seed } from './random.ts';
+import type { Dice } from './random.ts';
 
 /** The share of a region's largest nation that rises against its garrison each turn it rises. */
 export const PARTISAN_RATE = 0.001;
@@ -75,23 +74,16 @@ export function rebelsFor(state: GameState, world: World, region: RegionId): Cou
 }
 
 /**
- * The regions that rebel as `state` stands, and the seed after the rolls: each region `rebelsFor`
- * gives a country draws a number from the seed, in the order of the map, and rebels when it falls
- * below `REBELLION_CHANCE`.
+ * The regions that rebel as `state` stands: each region `rebelsFor` gives a country rolls, in the
+ * order of the map, and rebels when the roll falls below `REBELLION_CHANCE`.
  */
-export function rebellions(
-  state: GameState,
-  world: World,
-): { rebellions: Rebellion[]; seed: Seed } {
+export function rebellions(state: GameState, world: World, dice: Dice): Rebellion[] {
   const rebelled: Rebellion[] = [];
-  let seed = state.seed;
   for (const region of world.regions.keys()) {
     const country = rebelsFor(state, world, region);
     const holder = state.ownership[region];
     if (country === undefined || holder === undefined) continue;
-    const drawn = draw(seed);
-    seed = drawn.seed;
-    if (drawn.value < REBELLION_CHANCE) rebelled.push({ region, country, holder });
+    if (dice.roll() < REBELLION_CHANCE) rebelled.push({ region, country, holder });
   }
-  return { rebellions: rebelled, seed };
+  return rebelled;
 }

@@ -13,8 +13,26 @@ import {
   newGame,
 } from '../src/index.ts';
 import type { CountryId, GameState, RegionId, Relation, War } from '../src/index.ts';
-import { draw } from '../src/random.ts';
+import { Dice } from '../src/random.ts';
 import { depth, funds, rhine, seeing } from './worlds.ts';
+
+/** The roll `seed` gives, and the seed after it. */
+function draw(seed: number): { value: number; seed: number } {
+  const dice = new Dice(seed);
+  return { value: dice.roll(), seed: dice.seed };
+}
+
+/** What `aiDeclarations` gives for `state` with the dice of `seed`, and the seed after it. */
+function declare(state: GameState, seed = 7) {
+  const dice = new Dice(seed);
+  return { ...aiDeclarations(state, rhine, dice), seed: dice.seed };
+}
+
+/** What `aiPeace` gives for `state` with the dice of `seed`, and the seed after it. */
+function settle(state: GameState, seed = 7) {
+  const dice = new Dice(seed);
+  return { ...aiPeace(state, dice), seed: dice.seed };
+}
 
 /** France on the Rhine at war with Germany, with `army` changed and known to every country. */
 function atWar(army: Readonly<Record<RegionId, number>> = {}): GameState {
@@ -439,13 +457,13 @@ describe('aiDeclarations', () => {
   it('declares war on the player from a country whose attacks find a target there, when its draw falls below WAR_CHANCE', () => {
     for (const seed of seeds) {
       const drawn = draw(seed);
-      expect(aiDeclarations({ ...open, seed }, rhine)).toEqual({
+      expect(declare(open, seed)).toEqual({
         declarations: drawn.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'FRA' }] : [],
         rolls: [{ country: 'DEU', enemy: 'FRA', roll: drawn.value, chance: WAR_CHANCE }],
         seed: drawn.seed,
       });
     }
-    const declared = seeds.map((seed) => aiDeclarations({ ...open, seed }, rhine).declarations);
+    const declared = seeds.map((seed) => declare(open, seed).declarations);
     expect(declared).toContainEqual([{ country: 'DEU', enemy: 'FRA' }]);
     expect(declared).toContainEqual([]);
   });
@@ -456,7 +474,7 @@ describe('aiDeclarations', () => {
 
     for (const seed of seeds) {
       const drawn = draw(seed);
-      expect(aiDeclarations({ ...hostile, seed }, rhine)).toEqual({
+      expect(declare(hostile, seed)).toEqual({
         declarations: drawn.value < chance ? [{ country: 'DEU', enemy: 'FRA' }] : [],
         rolls: [{ country: 'DEU', enemy: 'FRA', roll: drawn.value, chance }],
         seed: drawn.seed,
@@ -473,7 +491,7 @@ describe('aiDeclarations', () => {
 
     for (const seed of seeds) {
       const drawn = draw(seed);
-      expect(aiDeclarations({ ...friendly, seed }, rhine)).toEqual({
+      expect(declare(friendly, seed)).toEqual({
         declarations: [],
         rolls: [{ country: 'DEU', enemy: 'FRA', roll: drawn.value, chance: 0 }],
         seed: drawn.seed,
@@ -487,13 +505,13 @@ describe('aiDeclarations', () => {
 
     for (const seed of seeds) {
       const drawn = draw(seed);
-      expect(aiDeclarations({ ...exposed, seed }, rhine)).toEqual({
+      expect(declare(exposed, seed)).toEqual({
         declarations: drawn.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : [],
         rolls: [{ country: 'DEU', enemy: 'CHE', roll: drawn.value, chance: WAR_CHANCE }],
         seed: drawn.seed,
       });
     }
-    const declared = seeds.map((seed) => aiDeclarations({ ...exposed, seed }, rhine).declarations);
+    const declared = seeds.map((seed) => declare(exposed, seed).declarations);
     expect(declared).toContainEqual([{ country: 'DEU', enemy: 'CHE' }]);
     expect(declared).toContainEqual([]);
   });
@@ -501,8 +519,8 @@ describe('aiDeclarations', () => {
   it('draws nothing for a pair without a target, or at war', () => {
     const atWar: GameState = { ...open, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };
 
-    expect(aiDeclarations(atPeace({}), rhine)).toEqual({ declarations: [], rolls: [], seed: 7 });
-    expect(aiDeclarations(atWar, rhine)).toEqual({ declarations: [], rolls: [], seed: 7 });
+    expect(declare(atPeace({}))).toEqual({ declarations: [], rolls: [], seed: 7 });
+    expect(declare(atWar)).toEqual({ declarations: [], rolls: [], seed: 7 });
   });
 
   it('draws for each pair with a target against one chance, in the order of the declaring country, then of the target', () => {
@@ -514,7 +532,7 @@ describe('aiDeclarations', () => {
       const swiss = draw(seed);
       const onSwitzerland = draw(swiss.seed);
       const onFrance = draw(onSwitzerland.seed);
-      expect(aiDeclarations({ ...exposed, seed }, rhine)).toEqual({
+      expect(declare(exposed, seed)).toEqual({
         declarations: [
           ...(swiss.value < WAR_CHANCE ? [{ country: 'CHE', enemy: 'FRA' }] : []),
           ...(onSwitzerland.value < WAR_CHANCE ? [{ country: 'DEU', enemy: 'CHE' }] : []),
@@ -539,7 +557,7 @@ describe('aiDeclarations', () => {
       [['CHE', 'DEU'], 25],
     );
 
-    expect(aiDeclarations(exposed, rhine).rolls.map(({ chance }) => chance)).toEqual([
+    expect(declare(exposed).rolls.map(({ chance }) => chance)).toEqual([
       declarationChance(-100),
       declarationChance(25),
       WAR_CHANCE,
@@ -555,7 +573,7 @@ describe('aiDeclarations', () => {
     for (const seed of seeds) {
       const swiss = draw(seed);
       const german = draw(swiss.seed);
-      expect(aiDeclarations({ ...mutual, seed }, rhine)).toEqual(
+      expect(declare(mutual, seed)).toEqual(
         swiss.value < WAR_CHANCE
           ? {
               declarations: [{ country: 'CHE', enemy: 'DEU' }],
@@ -588,7 +606,7 @@ describe('aiDeclarations in the fog', () => {
     army: { ...start.army, lorraine: 1_000, baden: 22_000, basel: 22_000 },
   };
   const pairs = (state: GameState) =>
-    aiDeclarations(state, rhine).rolls.map(({ country, enemy }) => [country, enemy]);
+    declare(state).rolls.map(({ country, enemy }) => [country, enemy]);
 
   it('draws for a neighbour it takes for weak by its people, not for a breach it has not seen', () => {
     // Unseen, Lorraine stands for 9,200 soldiers, and Basel's 22,000 for the 800 of its people.
@@ -615,13 +633,13 @@ describe('aiPeace', () => {
 
     for (const seed of seeds) {
       const drawn = draw(seed);
-      expect(aiPeace({ ...calm, seed })).toEqual({
+      expect(settle(calm, seed)).toEqual({
         peace: drawn.value < AI_PEACE_CHANCE ? [['CHE', 'DEU']] : [],
         rolls: [{ sides: ['CHE', 'DEU'], roll: drawn.value }],
         seed: drawn.seed,
       });
     }
-    const ended = seeds.map((seed) => aiPeace({ ...calm, seed }).peace);
+    const ended = seeds.map((seed) => settle(calm, seed).peace);
     expect(ended).toContainEqual([['CHE', 'DEU']]);
     expect(ended).toContainEqual([]);
   });
@@ -632,7 +650,7 @@ describe('aiPeace', () => {
       { sides: ['DEU', 'FRA'], calmSince: 1 },
     );
 
-    expect(aiPeace(state)).toEqual({ peace: [], rolls: [], seed: 7 });
+    expect(settle(state)).toEqual({ peace: [], rolls: [], seed: 7 });
   });
 
   it('draws for each calm war in the order of its pair', () => {
@@ -643,7 +661,7 @@ describe('aiPeace', () => {
       { sides: ['AUT', 'DEU'], calmSince: 3 },
     );
 
-    expect(aiPeace(state).rolls.map(({ sides }) => sides)).toEqual([
+    expect(settle(state).rolls.map(({ sides }) => sides)).toEqual([
       ['AUT', 'DEU'],
       ['AUT', 'HUN'],
       ['DEU', 'POL'],

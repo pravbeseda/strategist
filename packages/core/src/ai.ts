@@ -23,8 +23,7 @@ import {
 import type { GameState, Order, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
-import { draw } from './random.ts';
-import type { Seed } from './random.ts';
+import type { Dice } from './random.ts';
 import { declarationChance, relationsBetween } from './relations.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 
@@ -195,76 +194,67 @@ export interface Declaration {
   readonly enemy: CountryId;
 }
 
-/** The number a country drew to decide whether to declare war on a neighbour at peace with it. */
+/** The number a country rolled to decide whether to declare war on a neighbour at peace with it. */
 export interface WarRoll extends Declaration {
   readonly roll: number;
-  /** The chance the number was drawn against, which the relations of the two gave. */
+  /** The chance the number was rolled against, which the relations of the two gave. */
   readonly chance: number;
 }
 
 /**
- * The declarations of war the AI makes as `state` stands, the rolls that decided, and the seed after
- * the rolls. Each country other than the player's draws a number from the seed for each neighbour at
- * peace with it on which its attacks find a target, a region whose garrison what one of its own
- * may send `outnumbers` as far as it knows, and declares war when the number falls below the
- * chance `declarationChance` gives their relations, the same against the player as against any
- * other country; a friendly country draws and never declares.
- * Pairs draw in the order of the declaring country's id, then the target's, and a war declared
+ * The declarations of war the AI makes as `state` stands, and the rolls that decided. Each country
+ * other than the player's rolls for each neighbour at peace with it on which its attacks find a
+ * target, a region whose garrison what one of its own may send `outnumbers` as far as it knows, and
+ * declares war when the roll falls below the chance `declarationChance` gives their relations, the
+ * same against the player as against any other country; a friendly country rolls and never declares.
+ * Pairs roll in the order of the declaring country's id, then the target's, and a war declared
  * counts at once.
  */
 export function aiDeclarations(
   state: GameState,
   world: World,
-): { declarations: Declaration[]; rolls: WarRoll[]; seed: Seed } {
+  dice: Dice,
+): { declarations: Declaration[]; rolls: WarRoll[] } {
   const declarations: Declaration[] = [];
   const rolls: WarRoll[] = [];
   const atWar = (country: CountryId, enemy: CountryId) =>
     warBetween(state, country, enemy) !== undefined ||
     declarations.some((declared) => declared.country === enemy && declared.enemy === country);
-  let seed = state.seed;
   for (const country of [...world.countries.keys()].sort()) {
     if (country === state.country) continue;
     for (const enemy of targets(state, world, country)) {
       if (atWar(country, enemy)) continue;
-      const drawn = draw(seed);
-      seed = drawn.seed;
+      const roll = dice.roll();
       const chance = declarationChance(relationsBetween(state, country, enemy));
-      rolls.push({ country, enemy, roll: drawn.value, chance });
-      if (drawn.value < chance) declarations.push({ country, enemy });
+      rolls.push({ country, enemy, roll, chance });
+      if (roll < chance) declarations.push({ country, enemy });
     }
   }
-  return { declarations, rolls, seed };
+  return { declarations, rolls };
 }
 
-/** The number a war between two countries drew to decide whether to end in peace. */
+/** The number a war between two countries rolled to decide whether to end in peace. */
 export interface PeaceRoll {
   readonly sides: War['sides'];
   readonly roll: number;
 }
 
 /**
- * The wars between two countries other than the player's that end in peace as `state` stands, the
- * rolls that decided, and the seed after the rolls: each war calm for `PEACE_CALM_TURNS` draws a
- * number from the seed, in the order of its pair, and ends when it falls below `AI_PEACE_CHANCE`.
+ * The wars between two countries other than the player's that end in peace as `state` stands, and
+ * the rolls that decided: each war calm for `PEACE_CALM_TURNS` rolls, in the order of its pair, and
+ * ends when the roll falls below `AI_PEACE_CHANCE`.
  */
-export function aiPeace(state: GameState): {
-  peace: War['sides'][];
-  rolls: PeaceRoll[];
-  seed: Seed;
-} {
+export function aiPeace(
+  state: GameState,
+  dice: Dice,
+): { peace: War['sides'][]; rolls: PeaceRoll[] } {
   const calm = state.wars
     .filter((war) => !war.sides.includes(state.country) && calmTurnsLeft(war, state.turn) === 0)
     .map(({ sides }) => sides)
     .sort((one, other) => (one.join() < other.join() ? -1 : 1));
-  const rolls: PeaceRoll[] = [];
-  let seed = state.seed;
-  for (const sides of calm) {
-    const drawn = draw(seed);
-    seed = drawn.seed;
-    rolls.push({ sides, roll: drawn.value });
-  }
+  const rolls = calm.map((sides) => ({ sides, roll: dice.roll() }));
   const peace = rolls.filter(({ roll }) => roll < AI_PEACE_CHANCE).map(({ sides }) => sides);
-  return { peace, rolls, seed };
+  return { peace, rolls };
 }
 
 /**
