@@ -136,6 +136,8 @@
     "defenders": "Защитники: {{soldiers}}",
     "defendersSeen": "Защитники: {{soldiers}} (ход {{turn}})",
     "defendersUnknown": "Защитники: неизвестно",
+    "capture": "Захват: репутация {{reputation}}",
+    "captureSupported": "Захват: народ нас поддерживает, репутация не пострадает",
     "size": "{{soldiers}} из {{available}}",
     "send": "Отправить"
   },

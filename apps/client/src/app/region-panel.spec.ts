@@ -470,6 +470,36 @@ describe('RegionPanel', () => {
     expect(nations()).toBe('Нации: австрийцы 100 %');
   });
 
+  it("counts own land among a defender's factors by the region's largest nation", async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      ownership: { ...start.ownership, tyrol: 'DEU' },
+      nations: {
+        ...start.nations,
+        normandy: { FRA: 4, DEU: 5 },
+        tyrol: { AUT: 4, DEU: 5 },
+      },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const strength = async (region: string) => {
+      TestBed.inject(SelectionStore).pick(region);
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      return element.querySelector('.strength')?.textContent.replace(/\s+/g, ' ').trim();
+    };
+
+    expect(await strength('normandy')).toBe("A defender's strength: 1.5");
+    expect(await strength('tyrol')).toBe(
+      "A defender's strength: 1.88 · no fort ×1.5 · own land ×1.25",
+    );
+  });
+
   it('names the three largest nations and gathers the rest as one share', () => {
     const percent = new Intl.NumberFormat('en', { style: 'percent' });
     const shares = [

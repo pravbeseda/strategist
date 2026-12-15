@@ -1,20 +1,41 @@
 import { TestBed } from '@angular/core/testing';
+import { TranslocoService } from '@jsverse/transloco';
+import { newGame, toSave } from '@strategist/core';
+import type { GameState } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { GameStore } from './game';
 import { MoveDialog } from './move-dialog';
 import { MoveStore } from './move';
-import { playTestGame, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import {
+  loadTestWorld,
+  MemoryGameStorage,
+  playTestGame,
+  stubDialogs,
+  TEST_DEVICE,
+  TEST_SEED,
+  TEST_TRANSLOCO,
+  TEST_WORLD,
+} from './testing';
 
-/** Opens the dialog for a detachment on `route`, after `before` has shaped the garrison. */
+/**
+ * Opens the dialog for a detachment on `route`, after `before` has shaped the garrison, in a new
+ * game or in the `saved` one.
+ */
 async function render(
   before: () => void = () => undefined,
   route = { from: 'brittany', to: 'normandy' },
+  saved?: GameState,
 ) {
   stubDialogs();
   TestBed.configureTestingModule({ imports: [MoveDialog, TEST_TRANSLOCO], providers: TEST_DEVICE });
-  await playTestGame();
+  if (saved) {
+    TestBed.inject(MemoryGameStorage).saved = toSave(saved);
+    await loadTestWorld();
+  } else {
+    await playTestGame();
+  }
   before();
   const fixture = TestBed.createComponent(MoveDialog);
   const moving = TestBed.inject(MoveStore);
@@ -35,13 +56,14 @@ async function render(
     button,
     dialog: () => element.querySelector('dialog'),
     defenders: () => element.querySelector('.defenders')?.textContent.trim(),
+    capture: () => element.querySelector('.capture')?.textContent.trim(),
     slider: () => element.querySelector<HTMLInputElement>('input[type="range"]'),
   };
 }
 
 describe('MoveDialog', () => {
   it('opens on a chosen target with half the garrison, rounded up', async () => {
-    const { dialog, slider, defenders } = await render(() => {
+    const { dialog, slider, defenders, capture } = await render(() => {
       TestBed.inject(GameStore).order({ from: 'brittany', to: 'normandy', size: 1 });
     });
 
@@ -51,6 +73,7 @@ describe('MoveDialog', () => {
     expect(document.activeElement?.textContent.trim()).toBe(en.move.send);
     expect([slider()?.min, slider()?.max, slider()?.value]).toEqual(['1', '13599', '6800']);
     expect(defenders()).toBeUndefined();
+    expect(capture()).toBeUndefined();
   });
 
   it('reads Attack for a foreign target, its defenders unknown', async () => {
@@ -59,6 +82,31 @@ describe('MoveDialog', () => {
     const title = document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '');
     expect(title?.textContent).toBe('Attack Bavaria');
     expect(defenders()).toBe('Defenders: unknown');
+  });
+
+  it('tells what the capture of a foreign region costs the reputation, in either language', async () => {
+    const { fixture, capture } = await render(undefined, { from: 'normandy', to: 'bavaria' });
+
+    expect(capture()).toBe('Capture: reputation −2');
+
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(capture()).toBe('Захват: репутация −2');
+  });
+
+  it("tells that the people support the capture where the player's nation is the largest", async () => {
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const { fixture, capture } = await render(
+      undefined,
+      { from: 'normandy', to: 'bavaria' },
+      { ...start, nations: { ...start.nations, bavaria: { DEU: 4, FRA: 5 } } },
+    );
+
+    expect(capture()).toBe('Capture: the people support us, no loss of reputation');
+
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(capture()).toBe('Захват: народ нас поддерживает, репутация не пострадает');
   });
 
   it('shows the defenders a repelled attack sighted, with its turn', async () => {

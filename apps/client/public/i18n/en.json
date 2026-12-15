@@ -136,6 +136,8 @@
     "defenders": "Defenders: {{soldiers}}",
     "defendersSeen": "Defenders: {{soldiers}} (turn {{turn}})",
     "defendersUnknown": "Defenders: unknown",
+    "capture": "Capture: reputation {{reputation}}",
+    "captureSupported": "Capture: the people support us, no loss of reputation",
     "size": "{{soldiers}} of {{available}}",
     "send": "Send"
   },
