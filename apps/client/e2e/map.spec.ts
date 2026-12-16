@@ -290,6 +290,11 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
   await pick(page, 'upper-austria', isMobile);
   await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
+
+  const report = page.locator('app-turn-report');
+  await expect(report).toBeHidden();
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Turn report' }).click();
+  await expect(report).toContainText('Upper Austria captured');
 });
 
 test('answers an attack with a war, and reports the battles of each turn', async ({
@@ -320,6 +325,11 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await menu.getByRole('button', { name: 'New game' }).click({ trial: true });
   await menu.getByRole('button', { name: 'Menu' }).click();
   await report.getByRole('button', { name: 'Close the report' }).click();
+  await expect(report).toBeHidden();
+  const readAgain = page.locator('app-turn-bar').getByRole('button', { name: 'Turn report' });
+  await readAgain.click();
+  await expect(report).toContainText('Attack on Saxony repelled');
+  await readAgain.click();
   await expect(report).toBeHidden();
   await pick(page, 'saxony', isMobile);
   await expect(panel.locator('.war')).toHaveText('At war');

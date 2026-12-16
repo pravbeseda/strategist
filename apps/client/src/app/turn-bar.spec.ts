@@ -4,6 +4,7 @@ import { newGame, toSave } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
+import { GameStore } from './game';
 import {
   loadTestWorld,
   MemoryGameStorage,
@@ -41,6 +42,30 @@ describe('TurnBar', () => {
     await fixture.whenStable();
 
     expect(element.textContent).toContain('Turn 2');
+  });
+
+  it('opens and closes the report of the last turn, once there is one', async () => {
+    const fixture = await render();
+    const game = TestBed.inject(GameStore);
+    const report = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button.report',
+    );
+    expect(report?.getAttribute('aria-label')).toBe(en.report.title);
+    expect(report?.disabled).toBe(true);
+
+    game.order({ from: 'normandy', to: 'bavaria', size: 13_200 });
+    game.endTurn();
+    await fixture.whenStable();
+    expect(report?.disabled).toBe(false);
+    expect(report?.getAttribute('aria-expanded')).toBe('true');
+
+    report?.click();
+    await fixture.whenStable();
+    expect(game.report()).toBeUndefined();
+    expect(report?.getAttribute('aria-expanded')).toBe('false');
+
+    report?.click();
+    expect(game.report()?.battles).toHaveLength(1);
   });
 
   it('speaks the chosen language', async () => {

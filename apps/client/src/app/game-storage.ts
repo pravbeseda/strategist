@@ -1,6 +1,6 @@
 import { InjectionToken } from '@angular/core';
 
-/** Where a part of the game in progress is kept between runs: the game itself, or its record. */
+/** Where a part of the game in progress is kept between runs. */
 export interface GameStorage {
   /** The stored value, `undefined` when there is none; its shape is the game store's to check. */
   load(): Promise<unknown>;
@@ -16,6 +16,11 @@ export const GAME_STORAGE = new InjectionToken<GameStorage>('game storage', {
 /** The record of the game in progress, kept apart so that the save keeps its shape. */
 export const RECORD_STORAGE = new InjectionToken<GameStorage>('record storage', {
   factory: () => localStore('strategist.record'),
+});
+
+/** The game as the player ended its last turn, which played again tells the turn's report. */
+export const LAST_TURN_STORAGE = new InjectionToken<GameStorage>('last turn storage', {
+  factory: () => localStore('strategist.last-turn'),
 });
 
 function localStore(key: string): GameStorage {

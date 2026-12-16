@@ -2,6 +2,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   endTurn,
+  giveOrder,
   newGame,
   recordTurn,
   SAVE_VERSION,
@@ -18,21 +19,24 @@ import { GAME_STORAGE } from './game-storage';
 import {
   loadTestWorld,
   MemoryGameStorage,
+  MemoryLastTurnStorage,
   MemoryRecordStorage,
   TEST_DEVICE,
   TEST_SEED,
   TEST_WORLD,
 } from './testing';
 
-async function start(saved?: unknown, savedRecord?: unknown) {
+async function start(saved?: unknown, savedRecord?: unknown, savedLastTurn?: unknown) {
   TestBed.configureTestingModule({ providers: TEST_DEVICE });
   const storage = TestBed.inject(MemoryGameStorage);
   const recordStorage = TestBed.inject(MemoryRecordStorage);
+  const lastTurnStorage = TestBed.inject(MemoryLastTurnStorage);
   storage.saved = saved;
   recordStorage.saved = savedRecord;
+  lastTurnStorage.saved = savedLastTurn;
   const game = TestBed.inject(GameStore);
   await loadTestWorld();
-  return { game, storage, recordStorage };
+  return { game, storage, recordStorage, lastTurnStorage };
 }
 
 describe('GameStore', () => {
@@ -240,6 +244,108 @@ describe('GameStore', () => {
     game.newGame();
     expect(game.report()).toBeUndefined();
   });
+
+  it('opens the report of the last turn again once closed, until the next turn or a new game', async () => {
+    const { game } = await start();
+    game.start('FRA');
+    expect(game.hasReport()).toBe(false);
+    game.order({ from: 'normandy', to: 'bavaria', size: 13_200 });
+    game.endTurn();
+    const told = game.report();
+    expect(told?.battles).toHaveLength(1);
+
+    game.toggleReport();
+    expect(game.report()).toBeUndefined();
+    expect(game.hasReport()).toBe(true);
+    game.toggleReport();
+    expect(game.report()).toBe(told);
+
+    game.closeReport();
+    game.endTurn();
+    expect(game.report()?.battles.map(({ attacker }) => attacker)).toEqual(['DEU']);
+
+    game.newGame();
+    expect(game.hasReport()).toBe(false);
+  });
+
+  it('tells the report of the last turn again after a restart, closed until asked for', async () => {
+    const played = giveOrder(newGame(TEST_WORLD, 'FRA', TEST_SEED), TEST_WORLD, {
+      from: 'normandy',
+      to: 'bavaria',
+      size: 13_200,
+    });
+    const { state, battles } = endTurn(played, TEST_WORLD);
+    // What the player has ordered since does not make it another turn.
+    const since = giveOrder(setCulture(state, 30), TEST_WORLD, {
+      from: 'brittany',
+      to: 'normandy',
+      size: 100,
+    });
+
+    const { game } = await start(toSave(since), undefined, toSave(played));
+
+    expect(game.state()).toEqual(since);
+    expect(game.report()).toBeUndefined();
+    expect(game.hasReport()).toBe(true);
+    game.toggleReport();
+    expect(game.report()?.battles).toEqual(battles);
+  });
+
+  it('saves the game as the player ended its last turn', async () => {
+    const { game, lastTurnStorage } = await start();
+    game.start('FRA');
+    game.order({ from: 'normandy', to: 'bavaria', size: 13_200 });
+    const played = game.state();
+    game.endTurn();
+    game.setCulture(30);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(lastTurnStorage.saved).toEqual(played && toSave(played));
+  });
+
+  const attacking = giveOrder(newGame(TEST_WORLD, 'FRA', TEST_SEED), TEST_WORLD, {
+    from: 'normandy',
+    to: 'bavaria',
+    size: 13_200,
+  });
+  it.each([
+    ['none was kept', undefined],
+    ['the one kept does not fit', { version: 1 }],
+    ['the one kept is of another game', toSave({ ...attacking, seed: 3 })],
+    ['the one kept is of an earlier turn', toSave({ ...attacking, turn: 2 })],
+  ])('has no report of the last turn after a restart when %s', async (_, savedLastTurn) => {
+    const ended = endTurn(attacking, TEST_WORLD).state;
+
+    const { game } = await start(toSave(ended), undefined, savedLastTurn);
+
+    expect(game.state()).toEqual(ended);
+    expect(game.hasReport()).toBe(false);
+  });
+
+  it.each([
+    ['garrison', 29_999, 'AUT'],
+    ['owner', 30_000, 'DEU'],
+  ])(
+    'has no report of a turn whose rules now leave a region another %s',
+    async (_, army, owner) => {
+      const ended = endTurn(attacking, TEST_WORLD).state;
+      expect([ended.army['tyrol'], ended.ownership['tyrol']]).toEqual([30_000, 'AUT']);
+      const { game } = await start(
+        toSave({
+          ...ended,
+          army: { ...ended.army, tyrol: army },
+          ownership: { ...ended.ownership, tyrol: owner },
+          // Germany's spies, who see Tyrol, would have seen this one.
+          intel: {},
+        }),
+        undefined,
+        toSave(attacking),
+      );
+
+      expect(game.state()?.turn).toBe(2);
+      expect(game.hasReport()).toBe(false);
+    },
+  );
 
   it("reports the regions of the player's or next to one whose largest nation changed", async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
