@@ -123,13 +123,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/setup@v3
-        with:
-          cache: true
-          require-lockfile: true
+      # Maven Central answers the shared runners with 429, hence the cache. It comes before pnpm
+      # because its key is a glob over the whole workspace, which would walk node_modules.
       - if: matrix.platform == 'android'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
+      - uses: pnpm/setup@v3
+        with:
+          cache: true
+          require-lockfile: true
       - run: pnpm --filter @strategist/mobile build:${{ matrix.platform }}
