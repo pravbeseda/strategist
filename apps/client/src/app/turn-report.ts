@@ -231,11 +231,15 @@ interface Pair {
                     pair.sentence.key | transloco: pair.sentence.params
                   }}</span>
                   <span class="row" aria-hidden="true">
-                    <app-country-flag [country]="pair.one.id" />{{ pair.one.name }}
-                    <svg [class.peace]="pair.peace" viewBox="0 0 512 512">
-                      <path [attr.d]="(pair.peace ? icons.peace : icons.war).path" />
-                    </svg>
-                    <app-country-flag [country]="pair.other.id" />{{ pair.other.name }}
+                    <span class="part">
+                      <app-country-flag [country]="pair.one.id" />{{ pair.one.name }}
+                    </span>
+                    <span class="part">
+                      <svg [class.peace]="pair.peace" viewBox="0 0 512 512">
+                        <path [attr.d]="(pair.peace ? icons.peace : icons.war).path" />
+                      </svg>
+                      <app-country-flag [country]="pair.other.id" />{{ pair.other.name }}
+                    </span>
                   </span>
                 </li>
               }
@@ -257,9 +261,13 @@ interface Pair {
                     'report.shift' | transloco: { region: shift.region, nation: shift.nation.name }
                   }}</span>
                   <span class="row" aria-hidden="true">
-                    <svg viewBox="0 0 512 512"><path [attr.d]="icons.culture.path" /></svg>
-                    {{ shift.region }}
-                    <app-country-flag [country]="shift.nation.id" />{{ shift.nation.name }}
+                    <span class="part">
+                      <svg viewBox="0 0 512 512"><path [attr.d]="icons.culture.path" /></svg>
+                      {{ shift.region }}
+                    </span>
+                    <span class="part">
+                      <app-country-flag [country]="shift.nation.id" />{{ shift.nation.name }}
+                    </span>
                   </span>
                 </li>
               }
@@ -477,12 +485,18 @@ interface Pair {
       flex-wrap: wrap;
       gap: 6px;
     }
-    .chip .row {
+    .chip .row,
+    .part {
       display: flex;
+      align-items: center;
       gap: 5px;
+    }
+    /* What does not fit a narrow card beside the first country takes a line of its own. */
+    .chip .row {
+      flex-wrap: wrap;
       padding: 4px 7px;
       border: 1px solid var(--border);
-      border-radius: 999px;
+      border-radius: 15px;
     }
     .chip svg {
       width: 16px;
