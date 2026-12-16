@@ -123,16 +123,16 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      # Maven Central answers the shared runners with 429, hence the cache. It comes before pnpm
-      # because its key is a glob over the whole workspace, which would walk node_modules.
+      - uses: pnpm/setup@v3
+        with:
+          cache: true
+          require-lockfile: true
       - if: matrix.platform == 'android'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
-      - uses: pnpm/setup@v3
-        with:
-          cache: true
-          require-lockfile: true
+      # Maven Central answers the shared runners with 429, so Gradle reads Google's mirror of it.
+      - if: matrix.platform == 'android'
+        run: install -Dm644 .github/maven-central-mirror.init.gradle ~/.gradle/init.d/maven-central-mirror.init.gradle
       - run: pnpm --filter @strategist/mobile build:${{ matrix.platform }}
