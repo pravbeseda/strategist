@@ -27,10 +27,10 @@ describe('App', () => {
 
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const text = (fixture.nativeElement as HTMLElement).textContent;
+    const element = fixture.nativeElement as HTMLElement;
 
-    expect(text).toContain(en.app.mapUnavailable);
-    expect(text).not.toContain(en.panel.hint);
+    expect(element.textContent).toContain(en.app.mapUnavailable);
+    expect(element.querySelector('app-region-panel')).toBeNull();
     expect(errorHandler.handleError).toHaveBeenCalledWith(failure);
   });
 });

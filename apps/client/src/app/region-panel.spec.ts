@@ -123,23 +123,38 @@ async function renderForts(
 }
 
 describe('RegionPanel', () => {
-  it('asks to pick a region while nothing is selected', async () => {
-    const fixture = await render();
-
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(en.panel.hint);
-  });
-
-  it('hides itself once a picked region is picked again', async () => {
+  it('shows only while a region is selected', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
     const selection = TestBed.inject(SelectionStore);
+    expect(element.hidden).toBe(true);
 
     selection.pick('brittany');
+    await fixture.whenStable();
+    expect(element.hidden).toBe(false);
+
     selection.pick('brittany');
+    await fixture.whenStable();
+    expect(element.hidden).toBe(true);
+  });
+
+  it('closes with its ✕, ending a move but not the highlight of the own country', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const selection = TestBed.inject(SelectionStore);
+    const moving = TestBed.inject(MoveStore);
+    selection.pick('brittany');
+    selection.toggleCountry();
+    moving.start('brittany');
+    await fixture.whenStable();
+
+    button(element, en.panel.close)?.click();
     await fixture.whenStable();
 
     expect(element.hidden).toBe(true);
-    expect(element.textContent).not.toContain(en.panel.hint);
+    expect(selection.selected()).toBeUndefined();
+    expect(moving.from()).toBeUndefined();
+    expect(selection.countryShown()).toBe(true);
   });
 
   it('shows the selected region, its country and its population in the chosen language', async () => {

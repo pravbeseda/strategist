@@ -28,18 +28,6 @@ describe('SelectionStore', () => {
     expect(selection.selected()).toBeUndefined();
   });
 
-  it('remembers that the player has picked a region', () => {
-    const selection = store();
-    expect(selection.picked()).toBe(false);
-
-    selection.pick(undefined);
-    expect(selection.picked()).toBe(false);
-
-    selection.pick('brittany');
-    selection.pick('brittany');
-    expect(selection.picked()).toBe(true);
-  });
-
   it("highlights the player's own country until asked again or a region is picked", () => {
     const selection = store();
     selection.pick('brittany');

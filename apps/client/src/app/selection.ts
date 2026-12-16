@@ -5,12 +5,9 @@ import type { RegionId } from '@strategist/core';
 @Injectable({ providedIn: 'root' })
 export class SelectionStore {
   private readonly region = signal<RegionId | undefined>(undefined);
-  private readonly hasPicked = signal(false);
   private readonly ownCountry = signal(false);
 
   readonly selected = this.region.asReadonly();
-  /** Whether the player has picked a region yet; the hint is for the first pick only. */
-  readonly picked = this.hasPicked.asReadonly();
   /** Whether the player's own country is highlighted on the map. */
   readonly countryShown = this.ownCountry.asReadonly();
 
@@ -20,8 +17,12 @@ export class SelectionStore {
    */
   pick(region: RegionId | undefined): void {
     this.region.update((current) => (region === current ? undefined : region));
-    if (region !== undefined) this.hasPicked.set(true);
     this.ownCountry.set(false);
+  }
+
+  /** Clears the selection, keeping the highlight of the player's country. */
+  clear(): void {
+    this.region.set(undefined);
   }
 
   /** Highlights the player's own country, or ends the highlight. */
