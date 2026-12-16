@@ -8,7 +8,7 @@
     "army": "Army: {{soldiers}}",
     "armySeen": "Army: {{soldiers}} (turn {{turn}})",
     "armyUnknown": "Army: unknown",
-    "hint": "Select a region on the map",
+    "close": "Close the region panel",
     "population": "Population: {{people}}",
     "nations": "Nations:",
     "otherNations": "others",

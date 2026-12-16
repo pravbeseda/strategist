@@ -8,7 +8,7 @@
     "army": "Гарнизон: {{soldiers}}",
     "armySeen": "Гарнизон: {{soldiers}} (ход {{turn}})",
     "armyUnknown": "Гарнизон: неизвестно",
-    "hint": "Выберите регион на карте",
+    "close": "Закрыть панель региона",
     "population": "Население: {{people}}",
     "nations": "Нации:",
     "otherNations": "прочие",

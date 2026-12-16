@@ -43,14 +43,25 @@ import { WorldStore } from './world';
  * chance that its people rebel; for a region of the player's, its orders, recruitment and fort
  * ordered, the next fort level with its price and the strength a defender would have behind it, the
  * `Move` that gives another order, the `Recruit` that sets the recruitment and the `Fortify` that
- * orders the next level, disabled while the free treasury does not pay for it.
+ * orders the next level, disabled while the free treasury does not pay for it. Hidden while no
+ * region is selected.
  */
 @Component({
   selector: 'app-region-panel',
   imports: [ConfirmDialog, CountryFlag, TranslocoPipe],
   template: `
     @if (details(); as details) {
-      <p class="region">{{ details.region }}</p>
+      <div class="head">
+        <p class="region">{{ details.region }}</p>
+        <button
+          type="button"
+          class="close"
+          [attr.aria-label]="'panel.close' | transloco"
+          (click)="close()"
+        >
+          ✕
+        </button>
+      </div>
       <p class="country">
         <app-country-flag class="flag" [country]="details.owner" />{{ details.country }}
         @if (details.turnsToPeace !== undefined) {
@@ -201,14 +212,13 @@ import { WorldStore } from './world';
           (confirmed)="game.makePeace(details.owner)"
         />
       }
-    } @else if (!selection.picked()) {
-      <p class="hint">{{ 'panel.hint' | transloco }}</p>
     }
   `,
+  styleUrl: './card.css',
   styles: `
     :host {
       display: block;
-      padding: 10px 14px;
+      padding: 8px 8px 10px 14px;
       border-radius: 10px;
       background: var(--surface);
       border: 1px solid var(--border);
@@ -220,6 +230,9 @@ import { WorldStore } from './world';
     }
     p {
       margin: 0;
+    }
+    .head {
+      justify-content: space-between;
     }
     .region {
       font-weight: 600;
@@ -316,13 +329,13 @@ import { WorldStore } from './world';
   `,
   host: {
     'aria-live': 'polite',
-    '[hidden]': '!details() && selection.picked()',
+    '[hidden]': '!details()',
     '(document:keydown.escape)': 'move.cancel()',
   },
 })
 export class RegionPanel {
   private readonly world = inject(WorldStore);
-  protected readonly selection = inject(SelectionStore);
+  private readonly selection = inject(SelectionStore);
   private readonly preferences = inject(Preferences);
   protected readonly game = inject(GameStore);
   protected readonly move = inject(MoveStore);
@@ -398,6 +411,12 @@ export class RegionPanel {
       nextFort: state && nextFortLine(state, id, grouped, decimal),
     };
   });
+
+  /** Ends a move in the making too: its hint and `Cancel` go with the panel. */
+  protected close(): void {
+    this.move.cancel();
+    this.selection.clear();
+  }
 }
 
 /** The most nations the panel names; the rest share one entry. */
