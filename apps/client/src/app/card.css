@@ -1,5 +1,5 @@
 /* A card over the map with a heading and a close button: the turn report, the country details,
-   and the region panel, which styles its host as the card. */
+   the region panel. */
 .card {
   box-sizing: border-box;
   padding: 8px 8px 10px 14px;

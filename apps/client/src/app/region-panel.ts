@@ -51,179 +51,175 @@ import { WorldStore } from './world';
   imports: [ConfirmDialog, CountryFlag, TranslocoPipe],
   template: `
     @if (details(); as details) {
-      <div class="head">
-        <p class="region">{{ details.region }}</p>
-        <button
-          type="button"
-          class="close"
-          [attr.aria-label]="'panel.close' | transloco"
-          (click)="close()"
-        >
-          ✕
-        </button>
-      </div>
-      <p class="country">
-        <app-country-flag class="flag" [country]="details.owner" />{{ details.country }}
-        @if (details.turnsToPeace !== undefined) {
-          <span class="war">{{ 'panel.atWar' | transloco }}</span>
+      <div class="card">
+        <div class="head">
+          <p class="region">{{ details.region }}</p>
+          <button
+            type="button"
+            class="close"
+            [attr.aria-label]="'panel.close' | transloco"
+            (click)="close()"
+          >
+            ✕
+          </button>
+        </div>
+        <p class="country">
+          <app-country-flag class="flag" [country]="details.owner" />{{ details.country }}
+          @if (details.turnsToPeace !== undefined) {
+            <span class="war">{{ 'panel.atWar' | transloco }}</span>
+          }
+        </p>
+        @if (details.turnsToPeace; as turns) {
+          <p class="peace">{{ 'panel.turnsToPeace' | transloco: { turns } }}</p>
         }
-      </p>
-      @if (details.turnsToPeace; as turns) {
-        <p class="peace">{{ 'panel.turnsToPeace' | transloco: { turns } }}</p>
-      }
-      @if (details.relations; as relations) {
-        <p class="relations">
-          {{
-            'panel.relations'
-              | transloco: { level: relations.level | transloco, value: relations.value }
-          }}
-        </p>
-      }
-      @if (details.reputation; as reputation) {
-        <p class="reputation">{{ 'panel.reputation' | transloco: reputation }}</p>
-      }
-      @if (details.wars; as countries) {
-        <p class="wars">{{ 'panel.wars' | transloco: { countries } }}</p>
-      }
-      @if (details.population; as people) {
-        <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
-      }
-      @if (details.nations; as nations) {
-        <p class="nations">
-          {{ 'panel.nations' | transloco }}
-          @for (nation of nations; track $index) {
-            @if (!$first) {
-              ·
+        @if (details.relations; as relations) {
+          <p class="relations">
+            {{
+              'panel.relations'
+                | transloco: { level: relations.level | transloco, value: relations.value }
+            }}
+          </p>
+        }
+        @if (details.reputation; as reputation) {
+          <p class="reputation">{{ 'panel.reputation' | transloco: reputation }}</p>
+        }
+        @if (details.wars; as countries) {
+          <p class="wars">{{ 'panel.wars' | transloco: { countries } }}</p>
+        }
+        @if (details.population; as people) {
+          <p class="population">{{ 'panel.population' | transloco: { people } }}</p>
+        }
+        @if (details.nations; as nations) {
+          <p class="nations">
+            {{ 'panel.nations' | transloco }}
+            @for (nation of nations; track $index) {
+              @if (!$first) {
+                ·
+              }
+              {{ nation.name ?? ('panel.otherNations' | transloco) }} {{ nation.share }}
             }
-            {{ nation.name ?? ('panel.otherNations' | transloco) }} {{ nation.share }}
-          }
-        </p>
-      }
-      @if (details.army; as army) {
-        <p class="army">{{ army.key | transloco: army.params }}</p>
-      }
-      @if (details.fort; as fort) {
-        <p class="fort">{{ fort.key | transloco: fort.params }}</p>
-      }
-      @if (details.strength; as strength) {
-        <p class="strength">
-          {{ 'panel.strength' | transloco: { strength: strength.total } }}
-          @for (factor of strength.factors; track factor.key) {
-            · {{ factor.key | transloco: factor.params }}
-          }
-        </p>
-      }
-      @if (details.partisans; as partisans) {
-        <p class="partisans">{{ 'panel.partisans' | transloco: partisans }}</p>
-      }
-      @if (details.rebels; as rebels) {
-        <p class="rebels">{{ rebels.key | transloco: rebels.params }}</p>
-      }
-      @if (details.orderedOut; as soldiers) {
-        <p class="ordered-out">{{ 'panel.orderedOut' | transloco: { soldiers } }}</p>
-      }
-      @for (order of details.orders; track order.to) {
-        <p class="order">
-          {{
-            'panel.order'
-              | transloco
-                : { position: order.position, region: order.target, soldiers: order.soldiers }
-          }}
-          <button
-            type="button"
-            class="call-back"
-            [attr.aria-label]="'panel.cancelOrder' | transloco: { region: order.target }"
-            (click)="game.cancelOrder(details.id, order.to)"
-          >
-            ✕
-          </button>
-        </p>
-      }
-      @if (details.recruiting; as soldiers) {
-        <p class="recruiting">
-          {{ 'panel.recruiting' | transloco: { soldiers } }}
-          <button
-            type="button"
-            class="call-back"
-            [attr.aria-label]="'panel.cancelRecruitment' | transloco"
-            (click)="game.recruit(details.id, 0)"
-          >
-            ✕
-          </button>
-        </p>
-      }
-      @if (details.fortifying; as level) {
-        <p class="fortifying">
-          {{ 'panel.fortifying' | transloco: { level } }}
-          <button
-            type="button"
-            class="call-back"
-            [attr.aria-label]="'panel.cancelFortify' | transloco"
-            (click)="game.cancelFortify(details.id)"
-          >
-            ✕
-          </button>
-        </p>
-      }
-      @if (details.nextFort; as next) {
-        <p class="next-fort">{{ 'panel.nextFort' | transloco: next }}</p>
-      }
-      @if (details.moving) {
-        <p class="hint">{{ 'move.hint' | transloco }}</p>
-        <button type="button" class="action" (click)="move.cancel()">
-          {{ 'move.cancel' | transloco }}
-        </button>
-      } @else if (details.canMove || details.canRecruit || details.nextFort) {
-        <div class="actions">
-          @if (details.canMove) {
-            <button type="button" class="action move" (click)="move.start(details.id)">
-              {{ 'panel.move' | transloco }}
-            </button>
-          }
-          @if (details.canRecruit) {
-            <button type="button" class="action" (click)="recruiting.start(details.id)">
-              {{ 'panel.recruit' | transloco }}
-            </button>
-          }
-          @if (details.nextFort; as next) {
+          </p>
+        }
+        @if (details.army; as army) {
+          <p class="army">{{ army.key | transloco: army.params }}</p>
+        }
+        @if (details.fort; as fort) {
+          <p class="fort">{{ fort.key | transloco: fort.params }}</p>
+        }
+        @if (details.strength; as strength) {
+          <p class="strength">
+            {{ 'panel.strength' | transloco: { strength: strength.total } }}
+            @for (factor of strength.factors; track factor.key) {
+              · {{ factor.key | transloco: factor.params }}
+            }
+          </p>
+        }
+        @if (details.partisans; as partisans) {
+          <p class="partisans">{{ 'panel.partisans' | transloco: partisans }}</p>
+        }
+        @if (details.rebels; as rebels) {
+          <p class="rebels">{{ rebels.key | transloco: rebels.params }}</p>
+        }
+        @if (details.orderedOut; as soldiers) {
+          <p class="ordered-out">{{ 'panel.orderedOut' | transloco: { soldiers } }}</p>
+        }
+        @for (order of details.orders; track order.to) {
+          <p class="order">
+            {{
+              'panel.order'
+                | transloco
+                  : { position: order.position, region: order.target, soldiers: order.soldiers }
+            }}
             <button
               type="button"
-              class="action fortify"
-              [disabled]="!next.affordable"
-              (click)="game.fortify(details.id)"
+              class="call-back"
+              [attr.aria-label]="'panel.cancelOrder' | transloco: { region: order.target }"
+              (click)="game.cancelOrder(details.id, order.to)"
             >
-              {{ 'panel.fortify' | transloco }}
+              ✕
             </button>
-          }
-        </div>
-      }
-      @if (details.turnsToPeace === 0) {
-        <button type="button" class="action make-peace" (click)="peace.open()">
-          {{ 'panel.makePeace' | transloco }}
-        </button>
-        <app-confirm-dialog
-          #peace
-          [title]="'peace.title' | transloco: { country: details.country }"
-          [message]="
-            (details.cancelsOrders ? 'peace.textCancellingOrders' : 'peace.text') | transloco
-          "
-          [confirmLabel]="'peace.confirm' | transloco"
-          [cancelLabel]="'peace.cancel' | transloco"
-          (confirmed)="game.makePeace(details.owner)"
-        />
-      }
+          </p>
+        }
+        @if (details.recruiting; as soldiers) {
+          <p class="recruiting">
+            {{ 'panel.recruiting' | transloco: { soldiers } }}
+            <button
+              type="button"
+              class="call-back"
+              [attr.aria-label]="'panel.cancelRecruitment' | transloco"
+              (click)="game.recruit(details.id, 0)"
+            >
+              ✕
+            </button>
+          </p>
+        }
+        @if (details.fortifying; as level) {
+          <p class="fortifying">
+            {{ 'panel.fortifying' | transloco: { level } }}
+            <button
+              type="button"
+              class="call-back"
+              [attr.aria-label]="'panel.cancelFortify' | transloco"
+              (click)="game.cancelFortify(details.id)"
+            >
+              ✕
+            </button>
+          </p>
+        }
+        @if (details.nextFort; as next) {
+          <p class="next-fort">{{ 'panel.nextFort' | transloco: next }}</p>
+        }
+        @if (details.moving) {
+          <p class="hint">{{ 'move.hint' | transloco }}</p>
+          <button type="button" class="action" (click)="move.cancel()">
+            {{ 'move.cancel' | transloco }}
+          </button>
+        } @else if (details.canMove || details.canRecruit || details.nextFort) {
+          <div class="actions">
+            @if (details.canMove) {
+              <button type="button" class="action move" (click)="move.start(details.id)">
+                {{ 'panel.move' | transloco }}
+              </button>
+            }
+            @if (details.canRecruit) {
+              <button type="button" class="action" (click)="recruiting.start(details.id)">
+                {{ 'panel.recruit' | transloco }}
+              </button>
+            }
+            @if (details.nextFort; as next) {
+              <button
+                type="button"
+                class="action fortify"
+                [disabled]="!next.affordable"
+                (click)="game.fortify(details.id)"
+              >
+                {{ 'panel.fortify' | transloco }}
+              </button>
+            }
+          </div>
+        }
+        @if (details.turnsToPeace === 0) {
+          <button type="button" class="action make-peace" (click)="peace.open()">
+            {{ 'panel.makePeace' | transloco }}
+          </button>
+          <app-confirm-dialog
+            #peace
+            [title]="'peace.title' | transloco: { country: details.country }"
+            [message]="
+              (details.cancelsOrders ? 'peace.textCancellingOrders' : 'peace.text') | transloco
+            "
+            [confirmLabel]="'peace.confirm' | transloco"
+            [cancelLabel]="'peace.cancel' | transloco"
+            (confirmed)="game.makePeace(details.owner)"
+          />
+        }
+      </div>
     }
   `,
   styleUrl: './card.css',
   styles: `
     :host {
       display: block;
-      padding: 8px 8px 10px 14px;
-      border-radius: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      box-shadow: var(--shadow);
     }
     :host([hidden]) {
       display: none;
