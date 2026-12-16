@@ -169,7 +169,7 @@
     "sidesOurPartisans": "Our partisans: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
     "sidesOurPartisansFort": "Our partisans: {{ours}} · enemy: {{enemy}} · fort {{fort}} · survived: {{survived}}",
     "destroyed": "{{country}} is destroyed",
-    "rebelledForUs": "The {{nation}} have risen to join us",
+    "rebelledForUs": "The {{nation}} have risen, the region is not ours yet",
     "rebelledAgainstUs": "The {{nation}} have risen to leave us",
     "shift": "{{region}}: the {{nation}} are now the most numerous",
     "peace": "Peace: {{one}} – {{other}}",

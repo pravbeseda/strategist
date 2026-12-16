@@ -675,7 +675,7 @@ describe('TurnReport', () => {
     ]);
   });
 
-  it("shows each rebellion for the player and in the player's regions, after the wars on the player", async () => {
+  it("shows each rebellion for the player and in the player's regions under the region's holder, after the wars on the player", async () => {
     const { element, texts, flags, marks, speakRussian } = await render({
       declarations: [{ country: 'DEU', enemy: 'FRA' }],
       rebellions: [
@@ -685,19 +685,19 @@ describe('TurnReport', () => {
     });
 
     expect(texts('.rebellion')).toEqual([
-      'Bavaria The French have risen to join us',
+      'Bavaria The French have risen, the region is not ours yet',
       'Normandy The Germans have risen to leave us',
     ]);
     expect(element.querySelector('.mine > li')?.className).toBe('declared');
-    expect(flags('.rebellion')).toEqual(['FRA', 'DEU'].map(flagOf));
+    expect(flags('.rebellion')).toEqual(['DEU', 'FRA', 'FRA', 'DEU'].map(flagOf));
     expect(marks('.rebellion')).toEqual([ICONS.partisans.path, ICONS.partisans.path]);
     expect(
-      [...element.querySelectorAll('.rebellion')].map((row) => row.classList.contains('won')),
+      [...element.querySelectorAll('.rebellion')].map((row) => row.classList.contains('hoped')),
     ).toEqual([true, false]);
 
     await speakRussian();
     expect(texts('.rebellion')).toEqual([
-      'Бавария французы восстали и хотят к нам',
+      'Бавария французы восстали, регион пока не наш',
       'Нормандия немцы восстали и хотят отделиться',
     ]);
   });

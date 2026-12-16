@@ -127,13 +127,15 @@ interface Pair {
                 </li>
               }
               @for (rebellion of view.rebellions; track rebellion.id) {
-                <li class="rebellion" [class.won]="rebellion.ours">
+                <li class="rebellion" [class.hoped]="rebellion.ours">
                   <span class="row">
                     <span class="disk" aria-hidden="true">
                       <svg viewBox="0 0 512 512"><path [attr.d]="icons.partisans.path" /></svg>
                     </span>
                     <span>
-                      <b>{{ rebellion.region }}</b>
+                      <b class="land">
+                        <app-country-flag [country]="rebellion.holder" />{{ rebellion.region }}
+                      </b>
                       <span class="rebels">
                         <app-country-flag [country]="rebellion.nation.id" />{{
                           (rebellion.ours ? 'report.rebelledForUs' : 'report.rebelledAgainstUs')
@@ -347,14 +349,17 @@ interface Pair {
       background: var(--war);
       color: var(--on-war);
     }
-    .rebellion.won .disk {
-      background: var(--good);
-      color: var(--on-good);
+    /* Not the green of a region won: the garrison may yet put the rebellion down. */
+    .rebellion.hoped .disk {
+      background: color-mix(in srgb, var(--muted) 22%, transparent);
+      color: var(--text);
     }
+    .land,
     .rebels {
       display: flex;
       align-items: center;
       gap: 6px;
+      text-wrap: balance;
     }
     .disk {
       display: grid;
@@ -637,10 +642,11 @@ export class TurnReport {
         .filter(({ enemy }) => enemy === player)
         .map(({ country }) => named(country)),
       regions,
-      rebellions: report.rebellions.map(({ region, country }) => ({
+      rebellions: report.rebellions.map(({ region, country, holder }) => ({
         id: region,
         region: world?.regions.get(region)?.names[language] ?? region,
         ours: country === player,
+        holder,
         nation: nationOf(country),
       })),
       pairs: [
