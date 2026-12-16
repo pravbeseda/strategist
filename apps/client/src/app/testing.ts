@@ -123,7 +123,7 @@ export class MemoryGameStorage implements GameStorage {
 @Injectable()
 export class MemoryRecordStorage extends MemoryGameStorage {}
 
-/** Keeps in memory the game as the player ended its last turn. */
+/** Keeps the last turn of the game in memory, apart from the game. */
 @Injectable()
 export class MemoryLastTurnStorage extends MemoryGameStorage {}
 

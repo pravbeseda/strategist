@@ -18,7 +18,7 @@ export const RECORD_STORAGE = new InjectionToken<GameStorage>('record storage', 
   factory: () => localStore('strategist.record'),
 });
 
-/** The game as the player ended its last turn, which played again tells the turn's report. */
+/** The last turn, as the player ended it and as it left the game; played again it tells its report. */
 export const LAST_TURN_STORAGE = new InjectionToken<GameStorage>('last turn storage', {
   factory: () => localStore('strategist.last-turn'),
 });

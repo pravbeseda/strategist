@@ -249,9 +249,7 @@ export class GameStore {
     if (restored) {
       const record = fromRecord(world, savedRecord);
       this.play(restored, resumeRecord(record, restored, this.commit));
-      const played = fromSave(world, savedLastTurn);
-      const turn = played && endTurn(played, world);
-      if (turn && isSameTurn(turn.state, restored)) this.lastReport.set(reportOf(turn, world));
+      this.lastReport.set(retoldReport(world, savedLastTurn, restored));
       return;
     }
     this.askingForCountry.set(true);
@@ -272,7 +270,7 @@ export class GameStore {
       .then(async () => {
         await this.storage.save(save);
         if (record) await this.recordStorage.save(record);
-        if (played) await this.lastTurnStorage.save(toSave(played));
+        if (played) await this.lastTurnStorage.save({ played: toSave(played), ended: save });
       })
       .catch((error: unknown) => {
         this.errorHandler.handleError(error);
@@ -304,18 +302,21 @@ function reportOf(turn: Turn, world: World): Report | undefined {
 }
 
 /**
- * Whether `b` is the turn of the game `a` is, whatever the player has ordered in it since: the seed
- * tells another game, the regions a turn played again by rules that have changed.
+ * The report of the last turn of the game in `state`, told by playing the turn in `saved` again.
+ * There is none when that turn does not fit, is of another game or an earlier turn, or no longer
+ * ends as it did, by rules that have changed since.
  */
-function isSameTurn(a: GameState, b: GameState): boolean {
-  return (
-    a.country === b.country &&
-    a.turn === b.turn &&
-    a.seed === b.seed &&
-    Object.entries(a.ownership).every(
-      ([region, owner]) => b.ownership[region] === owner && b.army[region] === a.army[region],
-    )
-  );
+function retoldReport(world: World, saved: unknown, state: GameState): Report | undefined {
+  const { played, ended } = (saved ?? {}) as { played?: unknown; ended?: unknown };
+  const before = fromSave(world, played);
+  if (!before) return undefined;
+  const turn = endTurn(before, world);
+  const ofGame =
+    turn.state.country === state.country &&
+    turn.state.turn === state.turn &&
+    turn.state.seed === state.seed;
+  const asItEnded = JSON.stringify(toSave(turn.state)) === JSON.stringify(ended);
+  return ofGame && asItEnded ? reportOf(turn, world) : undefined;
 }
 
 function sameOwners(

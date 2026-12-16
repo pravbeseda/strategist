@@ -110,7 +110,7 @@ describe('GameOverDialog', () => {
     expect(dialog()?.open).toBe(false);
   });
 
-  it('waits until the player has closed the report of the turn that lost the country', async () => {
+  it('waits until the player has closed the report of the turn that lost the country, and opens it again', async () => {
     stubDialogs();
     TestBed.configureTestingModule({
       imports: [GameOverDialog, TEST_TRANSLOCO],
@@ -129,6 +129,7 @@ describe('GameOverDialog', () => {
     await loadTestWorld();
     const fixture = TestBed.createComponent(GameOverDialog);
     const dialog = () => (fixture.nativeElement as HTMLElement).querySelector('dialog');
+    const readAgain = () => dialog()?.querySelector<HTMLButtonElement>('button.report');
     const game = TestBed.inject(GameStore);
 
     game.endTurn();
@@ -139,5 +140,21 @@ describe('GameOverDialog', () => {
     game.closeReport();
     await fixture.whenStable();
     expect(dialog()?.open).toBe(true);
+    expect(readAgain()?.textContent.trim()).toBe(en.report.title);
+
+    readAgain()?.click();
+    await fixture.whenStable();
+    expect(game.report()?.battles).toHaveLength(1);
+    expect(dialog()?.open).toBe(false);
+
+    game.closeReport();
+    await fixture.whenStable();
+    expect(dialog()?.open).toBe(true);
+  });
+
+  it('offers no report when the last turn has none', async () => {
+    const { element } = await render('DEU');
+
+    expect(element.querySelector('button.report')).toBeNull();
   });
 });
