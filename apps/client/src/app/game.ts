@@ -40,7 +40,7 @@ import type {
   World,
 } from '@strategist/core';
 
-import { GAME_STORAGE, RECORD_STORAGE } from './game-storage';
+import { GAME_STORAGE, LAST_TURN_STORAGE, RECORD_STORAGE } from './game-storage';
 import { WorldStore } from './world';
 
 /** Draws the seed of a new game; a token so that tests can play the same game every time. */
@@ -77,13 +77,15 @@ export type Report = Pick<
 
 /**
  * The game in progress: resumed from storage when a world loads, started once the player has chosen
- * a country, and saved after every change; and its record, saved after every turn.
+ * a country, and saved after every change; its record, saved after every turn; and the report of its
+ * last turn, told again on resuming by playing that turn again.
  */
 @Injectable({ providedIn: 'root' })
 export class GameStore {
   private readonly world = inject(WorldStore);
   private readonly storage = inject(GAME_STORAGE);
   private readonly recordStorage = inject(RECORD_STORAGE);
+  private readonly lastTurnStorage = inject(LAST_TURN_STORAGE);
   private readonly commit = inject(COMMIT);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly errorHandler = inject(ErrorHandler);
@@ -91,6 +93,7 @@ export class GameStore {
   private readonly game = signal<GameState | undefined>(undefined);
   private readonly gameRecord = signal<GameRecord | undefined>(undefined);
   private readonly lastReport = signal<Report | undefined>(undefined);
+  private readonly readingReport = signal(false);
   private readonly askingForCountry = signal(false);
   private readonly dropped = signal(false);
   /** The saves in flight, one after another, so that a slow storage cannot keep an older game. */
@@ -118,8 +121,13 @@ export class GameStore {
     // Only a battle changes the map, so an order or a turn without one keeps the renderer's borders.
     { equal: sameOwners },
   );
-  /** What the turn just ended has to tell, if anything, until the player closes it; not saved. */
-  readonly report = this.lastReport.asReadonly();
+  /** Whether the last turn had anything to tell. */
+  readonly hasReport = computed(() => this.lastReport() !== undefined);
+  /**
+   * What the last turn has to tell, if anything, while the player reads it: from the turn's end, or
+   * from opening it again, until they close it.
+   */
+  readonly report = computed(() => (this.readingReport() ? this.lastReport() : undefined));
   /**
    * How the game has ended, if it has: the player's country fallen, every region lost, or
    * victorious, every region held.
@@ -156,29 +164,18 @@ export class GameStore {
     if (!state || !loaded) return;
     const record = this.gameRecord();
     const turn = endTurn(state, loaded.world);
-    this.play(turn.state, record && recordTurn(record, state, turn.state));
-    const { declarations, destroyed, peace, deserters } = turn;
-    const battles = turn.battles.filter(({ attacker, defender }) =>
-      [attacker, defender].includes(state.country),
-    );
-    const risings = turn.risings.filter(
-      ({ attacker, defender, captured }) =>
-        defender === state.country || (attacker === state.country && captured),
-    );
-    const near = new Set(borderRegions(turn.state, loaded.world, state.country));
-    const shifts = turn.shifts.filter(
-      ({ region }) => turn.state.ownership[region] === state.country || near.has(region),
-    );
-    const rebellions = turn.rebellions.filter(({ country, holder }) =>
-      [country, holder].includes(state.country),
-    );
-    const parts = { battles, risings, shifts, rebellions, declarations, destroyed, peace };
-    const told = deserters > 0 || Object.values(parts).some((part) => part.length > 0);
-    this.lastReport.set(told ? { ...parts, deserters } : undefined);
+    this.play(turn.state, record && recordTurn(record, state, turn.state), state);
+    this.lastReport.set(reportOf(turn, loaded.world));
+    this.readingReport.set(true);
+  }
+
+  /** Opens the report of the last turn, or closes it. */
+  toggleReport(): void {
+    this.readingReport.update((reading) => !reading);
   }
 
   closeReport(): void {
-    this.lastReport.set(undefined);
+    this.readingReport.set(false);
   }
 
   /** Queues a detachment; the order must follow the rules, as `orderTargets` gives them. */
@@ -243,22 +240,27 @@ export class GameStore {
   }
 
   private async resume(world: World): Promise<void> {
-    const [saved, savedRecord] = await Promise.all([
+    const [saved, savedRecord, savedLastTurn] = await Promise.all([
       this.storage.load(),
       this.recordStorage.load(),
+      this.lastTurnStorage.load(),
     ]);
     const restored = saved === undefined ? undefined : fromSave(world, saved);
     if (restored) {
       const record = fromRecord(world, savedRecord);
       this.play(restored, resumeRecord(record, restored, this.commit));
+      this.lastReport.set(retoldReport(world, savedLastTurn, restored));
       return;
     }
     this.askingForCountry.set(true);
     this.dropped.set(saved !== undefined);
   }
 
-  /** Moves the game on to `state`, and its record to `record` when the record changes. */
-  private play(state: GameState, record?: GameRecord): void {
+  /**
+   * Moves the game on to `state`, and its record to `record` when the record changes; `played` is
+   * the game as the player ended the turn, when one has ended.
+   */
+  private play(state: GameState, record?: GameRecord, played?: GameState): void {
     this.game.set(state);
     if (record) this.gameRecord.set(record);
     this.askingForCountry.set(false);
@@ -268,12 +270,53 @@ export class GameStore {
       .then(async () => {
         await this.storage.save(save);
         if (record) await this.recordStorage.save(record);
+        if (played) await this.lastTurnStorage.save({ played: toSave(played), ended: save });
       })
       .catch((error: unknown) => {
         this.errorHandler.handleError(error);
       });
     this.pendingTasks.run(() => this.saving);
   }
+}
+
+/** What `turn` tells the player, if anything. */
+function reportOf(turn: Turn, world: World): Report | undefined {
+  const { state, declarations, destroyed, peace, deserters } = turn;
+  const battles = turn.battles.filter(({ attacker, defender }) =>
+    [attacker, defender].includes(state.country),
+  );
+  const risings = turn.risings.filter(
+    ({ attacker, defender, captured }) =>
+      defender === state.country || (attacker === state.country && captured),
+  );
+  const near = new Set(borderRegions(state, world, state.country));
+  const shifts = turn.shifts.filter(
+    ({ region }) => state.ownership[region] === state.country || near.has(region),
+  );
+  const rebellions = turn.rebellions.filter(({ country, holder }) =>
+    [country, holder].includes(state.country),
+  );
+  const parts = { battles, risings, shifts, rebellions, declarations, destroyed, peace };
+  const told = deserters > 0 || Object.values(parts).some((part) => part.length > 0);
+  return told ? { ...parts, deserters } : undefined;
+}
+
+/**
+ * The report of the last turn of the game in `state`, told by playing the turn in `saved` again.
+ * There is none when that turn does not fit, is of another game or an earlier turn, or no longer
+ * ends as it did, by rules that have changed since.
+ */
+function retoldReport(world: World, saved: unknown, state: GameState): Report | undefined {
+  const { played, ended } = (saved ?? {}) as { played?: unknown; ended?: unknown };
+  const before = fromSave(world, played);
+  if (!before) return undefined;
+  const turn = endTurn(before, world);
+  const ofGame =
+    turn.state.country === state.country &&
+    turn.state.turn === state.turn &&
+    turn.state.seed === state.seed;
+  const asItEnded = JSON.stringify(toSave(turn.state)) === JSON.stringify(ended);
+  return ofGame && asItEnded ? reportOf(turn, world) : undefined;
 }
 
 function sameOwners(

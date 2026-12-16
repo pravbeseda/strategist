@@ -42,6 +42,12 @@ test('reports the last country destroyed, then the victory, shares its record an
   await expect(victory).toContainText('Every other country is destroyed in 30 turns.');
   await expect(nextTurn).toHaveCount(0);
 
+  await victory.getByRole('button', { name: 'Turn report' }).click();
+  await expect(victory).toBeHidden();
+  await expect(report).toContainText('Austria is destroyed');
+  await report.getByRole('button', { name: 'Close the report' }).click();
+  await expect(victory).toBeVisible();
+
   const { name, record } = await shareRecord(
     page,
     victory.getByRole('button', { name: 'Share game record' }),

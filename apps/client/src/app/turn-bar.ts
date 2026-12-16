@@ -2,18 +2,36 @@ import { Component, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { GameStore } from './game';
+import { ICONS } from './icons';
 
-/** The turn number and, until the game has ended, the button that ends the turn. */
+/**
+ * The button that opens the report of the last turn again, the turn number and, until the game has
+ * ended, the button that ends the turn.
+ */
 @Component({
   selector: 'app-turn-bar',
   imports: [TranslocoPipe],
   template: `
     @if (game.state(); as state) {
+      <button
+        type="button"
+        class="report"
+        [attr.aria-label]="'report.title' | transloco"
+        [attr.aria-expanded]="game.report() !== undefined"
+        [disabled]="!game.hasReport()"
+        (click)="game.toggleReport()"
+      >
+        <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
+          <path [attr.d]="reportIcon" />
+        </svg>
+      </button>
       <span class="turn" aria-live="polite">{{
         'turn.number' | transloco: { turn: state.turn }
       }}</span>
       @if (!game.outcome()) {
-        <button type="button" (click)="game.endTurn()">{{ 'turn.next' | transloco }}</button>
+        <button type="button" class="next" (click)="game.endTurn()">
+          {{ 'turn.next' | transloco }}
+        </button>
       }
     }
   `,
@@ -35,14 +53,41 @@ import { GameStore } from './game';
     }
     button {
       min-height: 40px;
-      padding: 0 14px;
       border: 0;
+      font: inherit;
+      cursor: pointer;
+    }
+    .next {
+      padding: 0 14px;
       background: var(--accent);
       color: var(--on-accent);
-      font: inherit;
       font-weight: 600;
       white-space: nowrap;
-      cursor: pointer;
+    }
+    .report {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 40px;
+      padding: 0;
+      border-right: 1px solid var(--border);
+      background: transparent;
+      color: inherit;
+    }
+    .report[aria-expanded='true'] {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+    .report:disabled {
+      cursor: default;
+    }
+    .report:disabled .icon {
+      opacity: 0.35;
+    }
+    .icon {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
     }
     button:focus-visible {
       outline: 2px solid var(--text);
@@ -52,4 +97,5 @@ import { GameStore } from './game';
 })
 export class TurnBar {
   protected readonly game = inject(GameStore);
+  protected readonly reportIcon = ICONS.report.path;
 }

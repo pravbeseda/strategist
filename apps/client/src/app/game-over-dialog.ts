@@ -8,7 +8,7 @@ import { RecordSharing } from './record-sharing';
 /**
  * Tells the player how the game has ended, once they have closed the report of the turn that ended
  * it: their country has fallen, having lost every region, or is victorious, holding them all after
- * the turns it took; and offers its record to share, and a new game.
+ * the turns it took; and offers that report again, its record to share, and a new game.
  */
 @Component({
   selector: 'app-game-over-dialog',
@@ -25,6 +25,11 @@ import { RecordSharing } from './record-sharing';
           </h2>
           <p>{{ 'gameOver.' + outcome + '.text' | transloco: { turns: turnsPlayed() } }}</p>
           <div class="actions">
+            @if (game.hasReport()) {
+              <button type="button" class="report" (click)="readReport(dialog)">
+                {{ 'report.title' | transloco }}
+              </button>
+            }
             <button type="button" (click)="shareRecord()">
               {{ 'gameOver.shareRecord' | transloco }}
             </button>
@@ -52,6 +57,12 @@ export class GameOverDialog {
       const read = this.game.report() === undefined;
       if (this.game.outcome() && read && !dialog.open) dialog.showModal();
     });
+  }
+
+  /** Makes way for the report; the dialog opens again once the player has closed it. */
+  protected readReport(dialog: HTMLDialogElement): void {
+    this.game.toggleReport();
+    dialog.close();
   }
 
   protected shareRecord(): void {
