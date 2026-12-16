@@ -134,7 +134,8 @@ interface Pair {
                     </span>
                     <span>
                       <b class="land">
-                        <app-country-flag [country]="rebellion.holder" />{{ rebellion.region }}
+                        <app-country-flag [country]="rebellion.holder.id" />{{ rebellion.region }}
+                        <span class="unseen">({{ rebellion.holder.name }})</span>
                       </b>
                       <span class="rebels">
                         <app-country-flag [country]="rebellion.nation.id" />{{
@@ -645,7 +646,7 @@ export class TurnReport {
         id: region,
         region: world?.regions.get(region)?.names[language] ?? region,
         ours: country === player,
-        holder,
+        holder: named(holder),
         nation: nationOf(country),
       })),
       pairs: [

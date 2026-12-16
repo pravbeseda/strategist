@@ -685,8 +685,8 @@ describe('TurnReport', () => {
     });
 
     expect(texts('.rebellion')).toEqual([
-      'Bavaria The French have risen to join us',
-      'Normandy The Germans have risen to leave us',
+      'Bavaria (Germany) The French have risen to join us',
+      'Normandy (France) The Germans have risen to leave us',
     ]);
     expect(element.querySelector('.mine > li')?.className).toBe('declared');
     expect(flags('.rebellion')).toEqual(['DEU', 'FRA', 'FRA', 'DEU'].map(flagOf));
@@ -697,8 +697,8 @@ describe('TurnReport', () => {
 
     await speakRussian();
     expect(texts('.rebellion')).toEqual([
-      'Бавария французы восстали и хотят к нам',
-      'Нормандия немцы восстали и хотят отделиться',
+      'Бавария (Германия) французы восстали и хотят к нам',
+      'Нормандия (Франция) немцы восстали и хотят отделиться',
     ]);
   });
 

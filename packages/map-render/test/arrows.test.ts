@@ -144,7 +144,7 @@ describe('layoutArrows', () => {
   });
 
   describe('with a plate at one end only', () => {
-    // The overview shows the selected region's plate alone: Norrland's, with Trøndelag 50 px
+    // The overview shows the selected region's plate alone: Lower Norrland's, with Trøndelag 50 px
     // to the north-west.
     const source = plate(0, 0, 60, 19);
     const length = Math.hypot(39, 32);
