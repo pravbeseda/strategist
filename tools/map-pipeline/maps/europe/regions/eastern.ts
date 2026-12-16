@@ -22,7 +22,7 @@ export const eastern = [
   region('perm', 'Perm', 'Пермь', named('RUS', "Perm'")),
   region('southern-urals', 'Southern Urals', 'Южный Урал', named('RUS', 'Bashkortostan', 'Orenburg')),
   // The clipped edge of Kazakhstan's Qostanay region is surrounded by Russia and goes with it.
-  region('urals', 'Urals', 'Урал', named('RUS', 'Sverdlovsk', 'Chelyabinsk', 'Kurgan'), unitCode('KAZ-3196')),
+  region('urals', 'Middle Urals', 'Средний Урал', named('RUS', 'Sverdlovsk', 'Chelyabinsk', 'Kurgan'), unitCode('KAZ-3196')),
   region('yugra', 'Yugra', 'Югра', named('RUS', 'Khanty-Mansiy', "Tyumen'", 'Yamal-Nenets')),
 
   // Belarus
@@ -33,7 +33,7 @@ export const eastern = [
   region('mogilev', 'Mogilev', 'Могилёвщина', named('BLR', 'Mogilev')),
 
   // Ukraine, within its 1991 borders
-  region('eastern-galicia', 'Galicia and Transcarpathia', 'Галиция и Закарпатье', named('UKR', "L'viv", "Ivano-Frankivs'k", "Ternopil'", 'Transcarpathia')),
+  region('eastern-galicia', 'Lviv', 'Львовщина', named('UKR', "L'viv", "Ivano-Frankivs'k", "Ternopil'", 'Transcarpathia')),
   region('volhynia', 'Volhynia', 'Волынь', named('UKR', 'Volyn', 'Rivne', 'Zhytomyr')),
   region('podolia', 'Podolia and Bukovina', 'Подолье и Буковина', named('UKR', "Khmel'nyts'kyy", 'Vinnytsya', 'Chernivtsi')),
   region('kyiv', 'Kyiv', 'Киевщина', named('UKR', 'Kiev', 'Kiev City', 'Cherkasy')),

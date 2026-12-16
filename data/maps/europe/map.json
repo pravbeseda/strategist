@@ -171,8 +171,8 @@
     {
       "id": "picardy",
       "names": {
-        "en": "Picardy and Flanders",
-        "ru": "Пикардия и Фландрия"
+        "en": "Picardy",
+        "ru": "Пикардия"
       }
     },
     {
@@ -437,8 +437,8 @@
     {
       "id": "south-tyrol",
       "names": {
-        "en": "Trentino-South Tyrol",
-        "ru": "Трентино — Южный Тироль"
+        "en": "Trentino",
+        "ru": "Трентино"
       }
     },
     {
@@ -549,8 +549,8 @@
     {
       "id": "central-greece",
       "names": {
-        "en": "Attica and Central Greece",
-        "ru": "Аттика и Средняя Греция"
+        "en": "Central Greece",
+        "ru": "Средняя Греция"
       }
     },
     {
@@ -605,8 +605,8 @@
     {
       "id": "croatia-proper",
       "names": {
-        "en": "Croatia Proper",
-        "ru": "Собственно Хорватия"
+        "en": "Central Croatia",
+        "ru": "Центральная Хорватия"
       }
     },
     {
@@ -731,8 +731,8 @@
     {
       "id": "moldavia",
       "names": {
-        "en": "Moldavia",
-        "ru": "Молдавия"
+        "en": "Iași",
+        "ru": "Яссы"
       }
     },
     {
@@ -773,8 +773,8 @@
     {
       "id": "mecklenburg",
       "names": {
-        "en": "Mecklenburg and Pomerania",
-        "ru": "Мекленбург и Померания"
+        "en": "Mecklenburg",
+        "ru": "Мекленбург"
       }
     },
     {
@@ -822,8 +822,8 @@
     {
       "id": "anhalt",
       "names": {
-        "en": "Saxony-Anhalt",
-        "ru": "Саксония-Анхальт"
+        "en": "Anhalt",
+        "ru": "Анхальт"
       }
     },
     {
@@ -962,8 +962,8 @@
     {
       "id": "silesia",
       "names": {
-        "en": "Silesia",
-        "ru": "Силезия"
+        "en": "Polish Silesia",
+        "ru": "Польская Силезия"
       }
     },
     {
@@ -1026,14 +1026,14 @@
       "id": "eastern-norway",
       "names": {
         "en": "Eastern Norway",
-        "ru": "Эстланн"
+        "ru": "Восточная Норвегия"
       }
     },
     {
       "id": "western-norway",
       "names": {
         "en": "Western Norway",
-        "ru": "Вестланн"
+        "ru": "Западная Норвегия"
       }
     },
     {
@@ -1074,8 +1074,8 @@
     {
       "id": "norrland",
       "names": {
-        "en": "Norrland",
-        "ru": "Норрланд"
+        "en": "Lower Norrland",
+        "ru": "Нижний Норрланд"
       }
     },
     {
@@ -1088,8 +1088,8 @@
     {
       "id": "finland-proper",
       "names": {
-        "en": "Finland Proper",
-        "ru": "Собственно Финляндия"
+        "en": "Southwest Finland",
+        "ru": "Юго-Западная Финляндия"
       }
     },
     {
@@ -1109,8 +1109,8 @@
     {
       "id": "savonia",
       "names": {
-        "en": "Savonia and Karelia",
-        "ru": "Саво и Карелия"
+        "en": "Savonia",
+        "ru": "Саво"
       }
     },
     {
@@ -1130,8 +1130,8 @@
     {
       "id": "estland",
       "names": {
-        "en": "Estland",
-        "ru": "Эстляндия"
+        "en": "North Estonia",
+        "ru": "Северная Эстония"
       }
     },
     {
@@ -1326,8 +1326,8 @@
     {
       "id": "urals",
       "names": {
-        "en": "Urals",
-        "ru": "Урал"
+        "en": "Middle Urals",
+        "ru": "Средний Урал"
       }
     },
     {
@@ -1375,8 +1375,8 @@
     {
       "id": "eastern-galicia",
       "names": {
-        "en": "Galicia and Transcarpathia",
-        "ru": "Галиция и Закарпатье"
+        "en": "Lviv",
+        "ru": "Львовщина"
       }
     },
     {
@@ -1655,8 +1655,8 @@
     {
       "id": "orontes",
       "names": {
-        "en": "Orontes and the Coast",
-        "ru": "Оронт и побережье"
+        "en": "Homs and Latakia",
+        "ru": "Хомс и Латакия"
       }
     },
     {
@@ -1788,8 +1788,8 @@
     {
       "id": "sinai",
       "names": {
-        "en": "Sinai and the Canal",
-        "ru": "Синай и канал"
+        "en": "Sinai",
+        "ru": "Синай"
       }
     },
     {
@@ -1907,8 +1907,8 @@
     {
       "id": "rif",
       "names": {
-        "en": "Rif and Oriental",
-        "ru": "Риф и Восток"
+        "en": "Rif",
+        "ru": "Риф"
       }
     },
     {

@@ -35,7 +35,7 @@ export const nearEastAfrica = [
   // Levant
   region('aleppo', 'Aleppo', 'Халеб', named('SYR', 'Aleppo', 'Idlib')),
   region('jazira', 'Jazira', 'Джазира', named('SYR', 'Hasaka (Al Haksa)', 'Dayr Az Zawr', 'Ar Raqqah')),
-  region('orontes', 'Orontes and the Coast', 'Оронт и побережье', named('SYR', 'Lattakia', 'Tartus', 'Hamah', 'Homs (Hims)')),
+  region('orontes', 'Homs and Latakia', 'Хомс и Латакия', named('SYR', 'Lattakia', 'Tartus', 'Hamah', 'Homs (Hims)')),
   region('damascus', 'Damascus', 'Дамаск', named('SYR', 'Damascus', 'Rif Dimashq', 'Dar`a', "As Suwayda'", 'Quneitra', 'UNDOF'), unitCode(GOLAN)),
   region('lebanon', 'Lebanon', 'Ливан', whole('LBN')),
   region('israel', 'Israel', 'Израиль', whole('ISR')),
@@ -58,7 +58,7 @@ export const nearEastAfrica = [
   // North Africa
   region('nile-delta', 'Nile Delta', 'Дельта Нила', named('EGY', 'Al Buhayrah', 'Kafr ash Shaykh', 'Ad Daqahliyah', 'Dumyat', 'Al Gharbiyah', 'Al Minufiyah', 'Al Qalyubiyah', 'Ash Sharqiyah', 'Al Iskandariyah')),
   region('middle-egypt', 'Cairo and Middle Egypt', 'Каир и Средний Египет', named('EGY', 'Al Qahirah', 'Al Jizah', 'Al Fayyum', 'Bani Suwayf', 'Al Minya', 'Al Wadi at Jadid')),
-  region('sinai', 'Sinai and the Canal', 'Синай и канал', named('EGY', "Shamal Sina'", "Janub Sina'", 'As Suways', 'Al Isma`iliyah', 'Bur Sa`id')),
+  region('sinai', 'Sinai', 'Синай', named('EGY', "Shamal Sina'", "Janub Sina'", 'As Suways', 'Al Isma`iliyah', 'Bur Sa`id')),
   region('western-desert', 'Western Desert', 'Западная пустыня', named('EGY', 'Matruh')),
   region('eastern-desert', 'Eastern Desert', 'Восточная пустыня', named('EGY', 'Al Bahr al Ahmar')),
   region('tripolitania', 'Tripolitania', 'Триполитания', named('LBY', "Tajura' wa an Nawahi al Arba", 'Al Jifarah', 'Az Zawiyah', 'An Nuqat al Khams', 'Al Marqab', 'Mizdah', 'Ghadamis', 'Misratah')),
@@ -75,7 +75,7 @@ export const nearEastAfrica = [
   region('high-plateaus', 'High Plateaus', 'Высокие плато', named('DZA', 'Djelfa', "M'Sila", 'Laghouat', 'El Bayadh', 'Naâma', 'Biskra')),
   region('saoura', 'Saoura', 'Саура', named('DZA', 'Béchar', 'Tindouf', 'Adrar')),
   region('grand-erg', 'Grand Erg', 'Большой Эрг', named('DZA', 'Ghardaïa', 'Ouargla', 'El Oued', 'Illizi', 'Tamanghasset')),
-  region('rif', 'Rif and Oriental', 'Риф и Восток', named('MAR', 'Tanger - Tétouan', 'Taza - Al Hoceima - Taounate', 'Oriental')),
+  region('rif', 'Rif', 'Риф', named('MAR', 'Tanger - Tétouan', 'Taza - Al Hoceima - Taounate', 'Oriental')),
   region('fes', 'Fez and Meknes', 'Фес и Мекнес', named('MAR', 'Fès - Boulemane', 'Meknès - Tafilalet', 'Gharb - Chrarda - Béni Hssen')),
   region('atlantic-morocco', 'Rabat and Casablanca', 'Рабат и Касабланка', named('MAR', 'Rabat - Salé - Zemmour - Zaer', 'Grand Casablanca', 'Chaouia - Ouardigha', 'Doukkala - Abda', 'Tadla - Azilal')),
   region('marrakesh', 'Marrakesh and Sous', 'Марракеш и Сус', named('MAR', 'Marrakech - Tensift - Al Haouz', 'Souss - Massa - Draâ', 'Guelmim - Es-Semara')),
