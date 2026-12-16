@@ -4,7 +4,7 @@ import { newGame } from '@strategist/core';
 import { openGame, pick, world } from './map-page.ts';
 
 /**
- * Czechoslovakia at the start, where half of Poland's Silesia outnumbers Czech Silesia at its
+ * Czechoslovakia at the start, where half of Polish Silesia outnumbers Czech Silesia at its
  * strength, under a seed under which Poland alone declares war in the first turn.
  */
 const threatened = newGame(world, 'CSK', 111);
@@ -43,7 +43,7 @@ test('reports a declaration of war, a turn before the region it threatens is att
   await dialog.getByRole('button', { name: 'Recruit' }).click();
   await nextTurn.click();
 
-  // Half of Silesia's 46,624, at the 0.95 Poland's declaration left it, falls short of the 5,730
+  // Half of Polish Silesia's 46,624, at the 0.95 Poland's declaration left it, falls short of the 5,730
   // and 6,000 recruits at 2 × 1.25 behind the fort, and would have taken the region from them at
   // the 1.5 × 1.25 of none.
   await expect(report).toContainText('Czech Silesia held against Poland');

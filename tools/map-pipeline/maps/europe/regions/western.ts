@@ -32,7 +32,7 @@ export const western = [
   region('ile-de-france', 'Île-de-France', 'Иль-де-Франс', named('FRA', 'Paris', 'Hauts-de-Seine', 'Seine-Saint-Denis', 'Val-de-Marne', 'Essonne', 'Yvelines', "Val-d'Oise", 'Seien-et-Marne')),
   region('normandy', 'Normandy', 'Нормандия', named('FRA', 'Calvados', 'Eure', 'Manche', 'Orne', 'Seine-Maritime')),
   region('brittany', 'Brittany', 'Бретань', named('FRA', "Côtes-d'Armor", 'Finistère', 'Ille-et-Vilaine', 'Morbihan')),
-  region('picardy', 'Picardy and Flanders', 'Пикардия и Фландрия', named('FRA', 'Aisne', 'Oise', 'Somme', 'Nord', 'Pas-de-Calais')),
+  region('picardy', 'Picardy', 'Пикардия', named('FRA', 'Aisne', 'Oise', 'Somme', 'Nord', 'Pas-de-Calais')),
   region('champagne', 'Champagne', 'Шампань', named('FRA', 'Ardennes', 'Aube', 'Marne', 'Haute-Marne')),
   region('lorraine', 'Lorraine', 'Лотарингия', named('FRA', 'Meurthe-et-Moselle', 'Meuse', 'Moselle', 'Vosges')),
   region('alsace', 'Alsace', 'Эльзас', named('FRA', 'Bas-Rhin', 'Haute-Rhin')),

@@ -25,7 +25,7 @@ export const southern = [
   // Italy
   region('piedmont', 'Piedmont and Liguria', 'Пьемонт и Лигурия', neRegion('ITA', 'Piemonte'), neRegion('ITA', "Valle d'Aosta"), neRegion('ITA', 'Liguria')),
   region('lombardy', 'Lombardy', 'Ломбардия', neRegion('ITA', 'Lombardia')),
-  region('south-tyrol', 'Trentino-South Tyrol', 'Трентино — Южный Тироль', neRegion('ITA', 'Trentino-Alto Adige')),
+  region('south-tyrol', 'Trentino', 'Трентино', neRegion('ITA', 'Trentino-Alto Adige')),
   region('venetia', 'Venetia', 'Венето', neRegion('ITA', 'Veneto'), neRegion('ITA', 'Friuli-Venezia Giulia')),
   region('emilia', 'Emilia-Romagna', 'Эмилия-Романья', neRegion('ITA', 'Emilia-Romagna'), whole('SMR')),
   region('tuscany', 'Tuscany', 'Тоскана', neRegion('ITA', 'Toscana')),
@@ -43,7 +43,7 @@ export const southern = [
   region('western-thrace', 'Western Thrace', 'Западная Фракия', named('GRC', 'Anatoliki Makedonia kai Thraki')),
   region('epirus', 'Epirus and the Ionian Islands', 'Эпир и Ионические острова', named('GRC', 'Ipeiros', 'Ionioi Nisoi')),
   region('thessaly', 'Thessaly', 'Фессалия', named('GRC', 'Thessalia')),
-  region('central-greece', 'Attica and Central Greece', 'Аттика и Средняя Греция', named('GRC', 'Stereá Elláda', 'Attiki')),
+  region('central-greece', 'Central Greece', 'Средняя Греция', named('GRC', 'Stereá Elláda', 'Attiki')),
   region('peloponnese', 'Peloponnese', 'Пелопоннес', named('GRC', 'Peloponnisos', 'Dytiki Ellada')),
   region('aegean-islands', 'Aegean Islands', 'Эгейские острова', named('GRC', 'Notio Aigaio', 'Voreio Aigaio')),
   region('crete', 'Crete', 'Крит', named('GRC', 'Kriti')),
@@ -55,7 +55,7 @@ export const southern = [
   // Yugoslavia
   region('carniola', 'Carniola', 'Крайна', ...['Osrednjeslovenska', 'Gorenjska', 'Jugovzhodna Slovenija', 'Notranjsko-kraška', 'Obalno-kraška', 'Goriška', 'Zasavska', 'Spodnjeposavska'].map((name) => neRegion('SVN', name))),
   region('lower-styria', 'Lower Styria', 'Нижняя Штирия', ...['Podravska', 'Savinjska', 'Pomurska', 'Koroška'].map((name) => neRegion('SVN', name))),
-  region('croatia-proper', 'Croatia Proper', 'Собственно Хорватия', named('HRV', 'Grad Zagreb', 'Zagrebacka', 'Krapinsko-Zagorska', 'Varaždinska', 'Medimurska', 'Koprivničko-Križevačka', 'Bjelovarsko-bilogorska', 'Sisacko-Moslavacka', 'Karlovacka')),
+  region('croatia-proper', 'Central Croatia', 'Центральная Хорватия', named('HRV', 'Grad Zagreb', 'Zagrebacka', 'Krapinsko-Zagorska', 'Varaždinska', 'Medimurska', 'Koprivničko-Križevačka', 'Bjelovarsko-bilogorska', 'Sisacko-Moslavacka', 'Karlovacka')),
   region('slavonia', 'Slavonia', 'Славония', named('HRV', 'Osjecko-Baranjska', 'Vukovarsko-Srijemska', 'Brodsko-Posavska', 'Viroviticko-Podravska')),
   region('istria', 'Istria and Kvarner', 'Истрия и Кварнер', named('HRV', 'Istarska', 'Primorsko-Goranska', 'Licko-Senjska')),
   region('dalmatia', 'Dalmatia', 'Далмация', named('HRV', 'Zadarska', 'Šibensko-Kninska', 'Splitsko-Dalmatinska', 'Dubrovacko-Neretvanska')),
@@ -77,7 +77,7 @@ export const southern = [
   // Romania and Moldova
   region('oltenia', 'Oltenia', 'Олтения', named('ROU', 'Dolj', 'Gorj', 'Mehedinti', 'Olt', 'Vâlcea')),
   region('muntenia', 'Muntenia', 'Мунтения', named('ROU', 'Arges', 'Bucharest', 'Calarasi', 'Dâmbovita', 'Giurgiu', 'Ialomita', 'Ilfov', 'Prahova', 'Teleorman', 'Buzau', 'Braila')),
-  region('moldavia', 'Moldavia', 'Молдавия', named('ROU', 'Bacau', 'Botosani', 'Galati', 'Iasi', 'Neamt', 'Suceava', 'Vaslui', 'Vrancea')),
+  region('moldavia', 'Iași', 'Яссы', named('ROU', 'Bacau', 'Botosani', 'Galati', 'Iasi', 'Neamt', 'Suceava', 'Vaslui', 'Vrancea')),
   region('northern-dobruja', 'Northern Dobruja', 'Северная Добруджа', named('ROU', 'Constanta', 'Tulcea')),
   region('transylvania', 'Transylvania', 'Трансильвания', named('ROU', 'Alba', 'Brasov', 'Cluj', 'Covasna', 'Harghita', 'Hunedoara', 'Mures', 'Sibiu', 'Bistrita-Nasaud', 'Salaj')),
   region('banat', 'Banat and Crișana', 'Банат и Кришана', named('ROU', 'Timis', 'Caras-Severin', 'Arad', 'Bihor', 'Satu Mare', 'Maramures')),

@@ -76,6 +76,33 @@ describe('the committed Europe map and modern scenario', () => {
     expect([...world.regions.keys()].filter((region) => !reached.has(region))).toEqual([]);
   });
 
+  it('name no region by the whole name of another, nor as the proper part of a land', async () => {
+    const world = loadWorld(
+      await readJson('maps', 'europe', 'map.json'),
+      await readJson('scenarios', 'europe-modern', 'scenario.json'),
+    );
+    // A Russian intercardinal point is one word: Юго-Восточная Англия does not name Восточная Англия.
+    const wordsOf = (name: string): string[] =>
+      name.toLowerCase().match(/(?:северо|юго)-\p{L}+|\p{L}+/gu) ?? [];
+
+    const odd = (['en', 'ru'] as const).flatMap((language) => {
+      const names = [...world.regions.values()].map(({ names }) => names[language]);
+      const nested = names.flatMap((name) =>
+        names
+          .filter((other) => other !== name)
+          .filter((other) => wordsOf(name).every((word) => wordsOf(other).includes(word)))
+          .map((other) => `${name} < ${other}`),
+      );
+      return [
+        ...nested,
+        ...names.filter((name, index) => names.indexOf(name) !== index),
+        ...names.filter((name) => /\bproper\b|собственно/i.test(name)),
+      ];
+    });
+    // Two states of Germany, neither a part of the other.
+    expect(odd).toEqual(['Saxony < Lower Saxony', 'Саксония < Нижняя Саксония']);
+  });
+
   it('have exactly one geometry for every region, keyed by region id', async () => {
     const world = loadWorld(
       await readJson('maps', 'europe', 'map.json'),

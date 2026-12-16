@@ -3,14 +3,14 @@ import { named, neRegion, region, whole } from '../../../src/regions.ts';
 export const centralNorthern = [
   // Germany
   region('schleswig-holstein', 'Schleswig-Holstein', 'Шлезвиг-Гольштейн', named('DEU', 'Schleswig-Holstein', 'Hamburg')),
-  region('mecklenburg', 'Mecklenburg and Pomerania', 'Мекленбург и Померания', named('DEU', 'Mecklenburg-Vorpommern')),
+  region('mecklenburg', 'Mecklenburg', 'Мекленбург', named('DEU', 'Mecklenburg-Vorpommern')),
   region('lower-saxony', 'Lower Saxony', 'Нижняя Саксония', named('DEU', 'Niedersachsen', 'Bremen')),
   region('brandenburg', 'Brandenburg', 'Бранденбург', named('DEU', 'Brandenburg', 'Berlin')),
   region('westphalia', 'Westphalia and the Lower Rhine', 'Вестфалия и Нижний Рейн', named('DEU', 'Nordrhein-Westfalen')),
   region('hesse', 'Hesse', 'Гессен', named('DEU', 'Hessen')),
   region('palatinate', 'Palatinate and Saar', 'Пфальц и Саар', named('DEU', 'Rheinland-Pfalz', 'Saarland')),
   region('saxony', 'Saxony', 'Саксония', named('DEU', 'Sachsen')),
-  region('anhalt', 'Saxony-Anhalt', 'Саксония-Анхальт', named('DEU', 'Sachsen-Anhalt')),
+  region('anhalt', 'Anhalt', 'Анхальт', named('DEU', 'Sachsen-Anhalt')),
   region('thuringia', 'Thuringia', 'Тюрингия', named('DEU', 'Thüringen')),
   region('bavaria', 'Bavaria', 'Бавария', named('DEU', 'Bayern')),
   region('swabia', 'Swabia', 'Швабия', named('DEU', 'Baden-Württemberg')),
@@ -38,7 +38,7 @@ export const centralNorthern = [
   region('pomerania', 'Pomerania', 'Померания', named('POL', 'West Pomeranian', 'Pomeranian', 'Kuyavian-Pomeranian')),
   region('warmia-masuria', 'Warmia and Masuria', 'Вармия и Мазуры', named('POL', 'Warmian-Masurian')),
   region('masovia', 'Masovia', 'Мазовия', named('POL', 'Masovian', 'Podlachian')),
-  region('silesia', 'Silesia', 'Силезия', named('POL', 'Lower Silesian', 'Opole', 'Silesian')),
+  region('silesia', 'Polish Silesia', 'Польская Силезия', named('POL', 'Lower Silesian', 'Opole', 'Silesian')),
   region('lesser-poland', 'Lesser Poland', 'Малая Польша', named('POL', 'Lesser Poland', 'Świętokrzyskie', 'Subcarpathian')),
   region('lublin', 'Lublin', 'Люблинщина', named('POL', 'Lublin')),
 
@@ -53,8 +53,8 @@ export const centralNorthern = [
   region('faroe-islands', 'Faroe Islands', 'Фарерские острова', whole('FRO')),
 
   // Norway
-  region('eastern-norway', 'Eastern Norway', 'Эстланн', named('NOR', 'Oslo', 'Akershus', 'Østfold', 'Vestfold', 'Buskerud', 'Hedmark', 'Oppland', 'Telemark')),
-  region('western-norway', 'Western Norway', 'Вестланн', named('NOR', 'Rogaland', 'Hordaland', 'Sogn og Fjordane', 'Møre og Romsdal', 'Aust-Agder', 'Vest-Agder')),
+  region('eastern-norway', 'Eastern Norway', 'Восточная Норвегия', named('NOR', 'Oslo', 'Akershus', 'Østfold', 'Vestfold', 'Buskerud', 'Hedmark', 'Oppland', 'Telemark')),
+  region('western-norway', 'Western Norway', 'Западная Норвегия', named('NOR', 'Rogaland', 'Hordaland', 'Sogn og Fjordane', 'Møre og Romsdal', 'Aust-Agder', 'Vest-Agder')),
   region('trondelag', 'Trøndelag', 'Трёнделаг', named('NOR', 'Nord-Trøndelag', 'Sør-Trøndelag')),
   region('northern-norway', 'Northern Norway', 'Северная Норвегия', named('NOR', 'Nordland', 'Troms', 'Finnmark')),
 
@@ -62,19 +62,19 @@ export const centralNorthern = [
   region('scania', 'Scania', 'Сконе', named('SWE', 'Skåne', 'Blekinge', 'Halland', 'Kronoberg')),
   region('gotaland', 'Götaland', 'Гёталанд', named('SWE', 'Västra Götaland', 'Jönköping', 'Östergötland', 'Kalmar', 'Gotland')),
   region('svealand', 'Svealand', 'Свеаланд', named('SWE', 'Stockholm', 'Uppsala', 'Södermanland', 'Västmanland', 'Orebro', 'Värmland', 'Dalarna')),
-  region('norrland', 'Norrland', 'Норрланд', named('SWE', 'Gävleborg', 'Västernorrland', 'Jämtland')),
+  region('norrland', 'Lower Norrland', 'Нижний Норрланд', named('SWE', 'Gävleborg', 'Västernorrland', 'Jämtland')),
   region('upper-norrland', 'Upper Norrland', 'Верхний Норрланд', named('SWE', 'Västerbotten', 'Norrbotten')),
 
   // Finland
-  region('finland-proper', 'Finland Proper', 'Собственно Финляндия', named('FIN', 'Finland Proper', 'Satakunta'), whole('ALD')),
+  region('finland-proper', 'Southwest Finland', 'Юго-Западная Финляндия', named('FIN', 'Finland Proper', 'Satakunta'), whole('ALD')),
   region('uusimaa', 'Uusimaa', 'Уусимаа', named('FIN', 'Uusimaa', 'Kymenlaakso')),
   region('tavastia', 'Tavastia', 'Хяме', named('FIN', 'Tavastia Proper', 'Päijät-Häme', 'Pirkanmaa', 'Central Finland')),
-  region('savonia', 'Savonia and Karelia', 'Саво и Карелия', named('FIN', 'South Karelia', 'North Karelia', 'Southern Savonia', 'Northern Savonia')),
+  region('savonia', 'Savonia', 'Саво', named('FIN', 'South Karelia', 'North Karelia', 'Southern Savonia', 'Northern Savonia')),
   region('ostrobothnia', 'Ostrobothnia', 'Остроботния', named('FIN', 'Ostrobothnia', 'Southern Ostrobothnia', 'Central Ostrobothnia', 'Northern Ostrobothnia', 'Kainuu')),
   region('lapland', 'Lapland', 'Лапландия', named('FIN', 'Lapland')),
 
   // Baltic states
-  region('estland', 'Estland', 'Эстляндия', named('EST', 'Harju', 'Hiiu', 'Lääne', 'Rapla', 'Järva', 'Lääne-Viru', 'Ida-Viru', 'Saare')),
+  region('estland', 'North Estonia', 'Северная Эстония', named('EST', 'Harju', 'Hiiu', 'Lääne', 'Rapla', 'Järva', 'Lääne-Viru', 'Ida-Viru', 'Saare')),
   region('south-estonia', 'South Estonia', 'Южная Эстония', named('EST', 'Tartu', 'Jõgeva', 'Viljandi', 'Valga', 'Võru', 'Põlva', 'Pärnu')),
   region('courland', 'Courland', 'Курляндия', neRegion('LVA', 'Kurzeme')),
   region('semigallia', 'Semigallia', 'Земгалия', neRegion('LVA', 'Zemgale')),
