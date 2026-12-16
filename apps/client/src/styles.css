@@ -46,6 +46,8 @@ body {
     Roboto,
     sans-serif;
   -webkit-tap-highlight-color: transparent;
+  /* Chrome on Android looks up the word under a tap on any text that can be selected. */
+  user-select: none;
 }
 
 /* A tint over whatever background a button has; only where a pointer can hover, so taps do not stick. */

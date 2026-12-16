@@ -83,3 +83,9 @@ test('lifts the dimming once the choice is dropped', async ({ page, isMobile }) 
   await expect(picker.locator('.country')).toBeHidden();
   await expectCanvas(page, before);
 });
+
+test('selects no text, so that a tap on it is not taken for a search', async ({ page }) => {
+  await page.locator('app-country-picker').getByText('Choose your country').dblclick();
+
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe('');
+});
