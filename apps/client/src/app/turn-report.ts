@@ -359,7 +359,6 @@ interface Pair {
       display: flex;
       align-items: center;
       gap: 6px;
-      text-wrap: balance;
     }
     .disk {
       display: grid;

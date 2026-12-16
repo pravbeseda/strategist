@@ -169,7 +169,7 @@
     "sidesOurPartisans": "Наши партизаны: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
     "sidesOurPartisansFort": "Наши партизаны: {{ours}} · противник: {{enemy}} · укрепление: {{fort}} · уцелело: {{survived}}",
     "destroyed": "Страна уничтожена: {{country}}",
-    "rebelledForUs": "{{nation}} восстали, регион пока не наш",
+    "rebelledForUs": "{{nation}} восстали и хотят к нам",
     "rebelledAgainstUs": "{{nation}} восстали и хотят отделиться",
     "shift": "{{region}}: {{nation}} теперь самые многочисленные",
     "peace": "Мир: {{one}} — {{other}}",
