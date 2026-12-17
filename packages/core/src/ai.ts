@@ -197,23 +197,16 @@ export function aiFortify(
 ): RegionId | undefined {
   const treasury = state.countries[country]?.treasury ?? 0;
   let weakest: RegionId | undefined;
-  // How many times over the neighbour outnumbers the weakest region's defence: above 1 to count.
+  // How many times over a neighbour outnumbers the weakest region's garrison: above 1 to count.
   let odds = 1;
   for (const region of regionsOf(state, world, country)) {
     const garrison = state.army[region] ?? 0;
     const level = fortLevel(state, region);
     if (garrison === 0 || level >= MAX_FORT_LEVEL || fortPrice(level + 1) > treasury) continue;
-    const defence = defenderStrength(state, region).total;
-    for (const neighbour of neighboursOf(world, region)) {
-      const holder = state.ownership[neighbour];
-      if (holder === undefined || holder === country) continue;
-      const attack = Math.ceil(assumedGarrison(state, country, neighbour) / 2);
-      const outnumbered =
-        attack / soldiersWorth(garrison, defence, attackerStrength(state, holder));
-      if (outnumbered > odds) {
-        weakest = region;
-        odds = outnumbered;
-      }
+    const outnumbered = threatTo(state, world, country, region) / garrison;
+    if (outnumbered > odds) {
+      weakest = region;
+      odds = outnumbered;
     }
   }
   return weakest;
@@ -434,8 +427,23 @@ function bordersOf(state: GameState, world: World, country: CountryId): RegionId
 }
 
 /**
- * The soldiers `region` of `country` needs to hold against half the garrison of its strongest
- * foreign neighbour, as far as the country knows, each side at its strength, and no fewer than
+ * The defenders of `region` of `country` that the strongest attack from a foreign neighbour is
+ * worth: half its garrison, as far as the country knows, each side at its strength; 0 without one.
+ */
+function threatTo(state: GameState, world: World, country: CountryId, region: RegionId): number {
+  const defence = defenderStrength(state, region).total;
+  let threat = 0;
+  for (const neighbour of neighboursOf(world, region)) {
+    const holder = state.ownership[neighbour];
+    if (holder === undefined || holder === country) continue;
+    const attack = Math.ceil(assumedGarrison(state, country, neighbour) / 2);
+    threat = Math.max(threat, soldiersWorth(attack, attackerStrength(state, holder), defence));
+  }
+  return threat;
+}
+
+/**
+ * The soldiers `region` of `country` needs to hold against the `threatTo` it, and no fewer than
  * `AI_GARRISON_SHARE` of its people.
  */
 function garrisonNeeded(
@@ -444,18 +452,8 @@ function garrisonNeeded(
   country: CountryId,
   region: RegionId,
 ): number {
-  const defence = defenderStrength(state, region).total;
-  let needed = Math.floor((state.population[region] ?? 0) * AI_GARRISON_SHARE);
-  for (const neighbour of neighboursOf(world, region)) {
-    const holder = state.ownership[neighbour];
-    if (holder === undefined || holder === country) continue;
-    const attack = Math.ceil(assumedGarrison(state, country, neighbour) / 2);
-    needed = Math.max(
-      needed,
-      Math.ceil(soldiersWorth(attack, attackerStrength(state, holder), defence)),
-    );
-  }
-  return needed;
+  const least = Math.floor((state.population[region] ?? 0) * AI_GARRISON_SHARE);
+  return Math.max(least, Math.ceil(threatTo(state, world, country, region)));
 }
 
 /**
