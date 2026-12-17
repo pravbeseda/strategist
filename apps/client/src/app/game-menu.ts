@@ -59,10 +59,10 @@ import { SettingsDialog } from './settings-dialog';
           <button
             type="button"
             aria-live="polite"
-            [disabled]="update.status() === 'checking'"
+            [disabled]="update.running()"
             (click)="update.check()"
           >
-            {{ updateLabels[update.status()] | transloco }}
+            {{ updateLabels[update.status()] | transloco: { version: update.newVersion() } }}
           </button>
         }
       </div>
@@ -153,6 +153,7 @@ export class GameMenu {
   protected readonly updateLabels: Record<UpdateStatus, string> = {
     idle: 'menu.checkUpdates',
     checking: 'menu.checkingUpdates',
+    updating: 'menu.updating',
     latest: 'menu.upToDate',
     failed: 'menu.updateCheckFailed',
   };

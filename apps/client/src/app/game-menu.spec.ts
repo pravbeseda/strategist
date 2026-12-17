@@ -226,6 +226,31 @@ describe('GameMenu', () => {
     expect(item.disabled).toBe(false);
   });
 
+  it('names the version it updates to while that downloads', async () => {
+    const answer = Promise.withResolvers<boolean>();
+    const { click } = await render({
+      worker: {
+        ...UP_TO_DATE_WORKER,
+        versionUpdates: of({
+          type: 'VERSION_DETECTED',
+          version: { hash: 'newer', appData: { version: '261217-1430' } },
+        }),
+        checkForUpdate: () => answer.promise,
+      },
+    });
+
+    await click(en.menu.open);
+    const item = await click(en.menu.checkUpdates);
+
+    expect(item.textContent.trim()).toBe('Updating to 261217-1430');
+    expect(item.disabled).toBe(true);
+
+    answer.resolve(false);
+    await vi.waitFor(() => {
+      expect(item.disabled).toBe(false);
+    });
+  });
+
   it('tells that a check for updates failed', async () => {
     const { element, click } = await render({
       worker: { ...UP_TO_DATE_WORKER, checkForUpdate: () => Promise.reject(new Error('refused')) },

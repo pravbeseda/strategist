@@ -21,7 +21,7 @@ interface Worker {
 /** A service worker that answers a check as Angular's does, and the spy on the page's reload. */
 function setUp({ server, holdsNewer = false, servesPage = true }: Worker) {
   const versionUpdates = new Subject<VersionEvent>();
-  const version = { hash: 'build' };
+  const version = { hash: 'build', appData: { version: '261217-1430' } };
   const worker: Pick<
     SwUpdate,
     'isEnabled' | 'versionUpdates' | 'checkForUpdate' | 'activateUpdate'
@@ -45,7 +45,7 @@ function setUp({ server, holdsNewer = false, servesPage = true }: Worker) {
       { provide: RELOAD_PAGE, useValue: reload },
     ],
   });
-  return { update: TestBed.inject(AppUpdate), worker, reload };
+  return { update: TestBed.inject(AppUpdate), worker, versionUpdates, reload };
 }
 
 describe('AppUpdate', () => {
@@ -120,6 +120,27 @@ describe('AppUpdate', () => {
     expect(update.status()).toBe('latest');
   });
 
+  it('names the newer build while the worker downloads it', async () => {
+    const { update } = setUp({ server: 'newer' });
+
+    const checked = update.check();
+    expect(update.status()).toBe('updating');
+    expect(update.newVersion()).toBe('261217-1430');
+    expect(update.running()).toBe(true);
+
+    await checked;
+  });
+
+  it('is still checking while the worker downloads a build that names no version', async () => {
+    const { update, versionUpdates } = setUp({ server: 'same' });
+
+    const checked = update.check();
+    versionUpdates.next({ type: 'VERSION_DETECTED', version: { hash: 'build' } });
+    expect(update.status()).toBe('checking');
+
+    await checked;
+  });
+
   it('forgets the result of a check, but not a check in flight', async () => {
     const { update } = setUp({ server: 'same' });
 
@@ -130,6 +151,17 @@ describe('AppUpdate', () => {
     await checked;
     update.forget();
     expect(update.status()).toBe('idle');
+  });
+
+  it('does not forget a download in flight', async () => {
+    const { update } = setUp({ server: 'broken' });
+
+    const checked = update.check();
+    update.forget();
+    expect(update.status()).toBe('updating');
+
+    await checked;
+    expect(update.status()).toBe('failed');
   });
 
   it('is available where a service worker serves the page', () => {
