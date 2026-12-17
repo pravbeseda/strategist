@@ -24,9 +24,10 @@ const map = JSON.parse(
 ) as { regions: unknown[] };
 
 test.beforeEach(async ({ page, isMobile }) => {
-  // One seed for every game, 96, under which no country declares war in the turns these tests play.
+  // One seed for every game, 175, under which no country declares war in the turns these tests
+  // play, and Austria leaves the garrison of Upper Austria as the scenario has it.
   await page.addInitScript(() => {
-    Math.random = () => 96 / 2 ** 32;
+    Math.random = () => 175 / 2 ** 32;
   });
   await openMap(page);
   await playCzechoslovakia(page, isMobile);

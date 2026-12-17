@@ -9,7 +9,6 @@ export {
 } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 export {
-  AI_CULTURE_SHARE,
   cultureSpending,
   largestNation,
   MAX_CULTURE_SHARE,

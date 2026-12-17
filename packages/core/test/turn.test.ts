@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { AI_PEACE_CHANCE, sidesOf, WAR_CHANCE } from '../src/game.ts';
 import {
-  AI_CULTURE_SHARE,
   cultureSpending,
   ANNUAL_GROWTH,
   budget,
@@ -291,21 +290,23 @@ describe('income in endTurn', () => {
     // Germany's spies start at 1 % of its income, 62,880 coins for each of its two borders, and
     // see France, which pays none.
     const spies = 2 * 62_880;
-    const culture = (state: GameState) =>
-      cultureSpending(budget(state, 'DEU').income - spies, AI_CULTURE_SHARE);
+    // What it spends on culture is the share its state tells after the turn.
+    const culture = (state: GameState, after: GameState) =>
+      cultureSpending(budget(state, 'DEU').income - spies, after.countries.DEU?.culture ?? 0);
+    const last = play(next);
 
     expect(next.countries.FRA?.treasury).toBe(
       (peace.countries.FRA?.treasury ?? 0) + budget(peace, 'FRA').income,
     );
     expect(next.countries.DEU?.treasury).toBe(
-      2 * budget(peace, 'DEU').income - spies - culture(peace),
+      2 * budget(peace, 'DEU').income - spies - culture(peace, next),
     );
-    expect(play(next).countries.DEU?.treasury).toBe(
+    expect(last.countries.DEU?.treasury).toBe(
       2 * budget(peace, 'DEU').income +
         budget(next, 'DEU').income -
         2 * spies -
-        culture(peace) -
-        culture(next),
+        culture(peace, next) -
+        culture(next, last),
     );
   });
 
@@ -331,8 +332,10 @@ describe('desertion in endTurn', () => {
 
     expect(turn.deserters).toBe(151_000);
     expect(turn.state.countries.FRA).toEqual(funds(0));
-    // Germany, at peace, spends a tenth of what its spies leave on culture.
-    expect(turn.state.countries.DEU?.treasury).toBe(12_576_000 - 2 * 62_880 - 1_245_024);
+    const left = 12_576_000 - 2 * 62_880;
+    expect(turn.state.countries.DEU?.treasury).toBe(
+      left - cultureSpending(left, turn.state.countries.DEU?.culture ?? 0),
+    );
     expect(turn.state.army).toEqual({
       brittany: 13_600 - 1_965,
       normandy: 1_000_000 - 144_498,
@@ -532,7 +535,10 @@ describe('war in endTurn', () => {
     expect(turn.battles).toEqual([]);
     expect([turn.state.army.saarland, turn.state.army.baden]).toEqual([8_900, 32_520]);
     // Its spies start at 1 % of the income the turn began with: 11,400 coins for each border.
-    expect(turn.state.countries.DEU?.treasury).toBe(budget(recruited, 'DEU').income - 3 * 11_400);
+    const left = budget(recruited, 'DEU').income - 3 * 11_400;
+    expect(turn.state.countries.DEU?.treasury).toBe(
+      left - cultureSpending(left, turn.state.countries.DEU?.culture ?? 0),
+    );
     expect(turn.state.recruits).toEqual({});
   });
 
@@ -665,13 +671,13 @@ describe('destroyed countries in endTurn', () => {
     // Germany falls before Switzerland: Saarland, behind the fort Germany raises as the turn
     // begins, and Baden first, then Basel.
     const ordered = [
-      ['lorraine', 'saarland', 25_000],
-      ['alsace', 'baden', 80_000],
+      ['lorraine', 'saarland', 50_000],
+      ['alsace', 'baden', 100_000],
       ['alsace', 'basel', 50_000],
     ] as const;
     const state = ordered.reduce(
       (next, [from, to, size]) => order(next, from, to, size),
-      onTheRhine({ alsace: 200_000, lorraine: 25_000 }),
+      onTheRhine({ alsace: 200_000, lorraine: 50_000 }),
     );
 
     const turn = endTurn(state, rhine);
