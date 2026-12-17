@@ -129,6 +129,22 @@ export async function pickBetween(
   await tap(page, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, isMobile);
 }
 
+/** Opens a tab of the region panel, and gives the panel. */
+export async function openTab(
+  page: Page,
+  tab: 'country' | 'people' | 'army' | 'defence',
+): Promise<Locator> {
+  const panel = page.locator('app-region-panel');
+  await panel.locator(`[data-tab="${tab}"]`).click();
+  return panel;
+}
+
+/** The selected region's garrison, which its tab shows whichever tab is open. */
+export async function garrison(page: Page): Promise<number> {
+  const number = await page.locator('app-region-panel [data-tab="army"] b').textContent();
+  return Number(number?.replace(/\D/g, ''));
+}
+
 /** Waits until the map's canvas shows exactly what it showed in `earlier`. */
 export async function expectCanvas(page: Page, earlier: Buffer): Promise<void> {
   const canvas = page.locator('app-map-host canvas');

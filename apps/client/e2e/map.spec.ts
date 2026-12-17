@@ -7,10 +7,12 @@ import { fromSave, giveOrder, newGame, PARTISAN_RATE, uprising } from '@strategi
 import {
   expectCanvas,
   flick,
+  garrison,
   onScreen,
   openGame,
   openMap,
   openSettings,
+  openTab,
   pick,
   playCzechoslovakia,
   visibleMarkers,
@@ -41,7 +43,7 @@ test('draws every region and selects the one under a click or tap', async ({ pag
 
   await expect(page.locator('app-region-panel')).toContainText('Bohemia');
   await expect(page.locator('app-region-panel')).toContainText('Czechoslovakia');
-  await expect(page.locator('app-region-panel .army')).toHaveText(/^Army: [\d,]+$/);
+  await expect(page.locator('app-region-panel [data-tab="army"] b')).toHaveText(/^[\d,]+$/);
 });
 
 test("shows no armies in the starting overview but the selected region's, where it fits", async ({
@@ -144,10 +146,7 @@ test("highlights the player's country from the menu, wherever the map is", async
 test("lists the country's soldiers by region in the army card", async ({ page, isMobile }) => {
   const card = page.locator('app-country-bar .details');
   await pick(page, 'bohemia', isMobile);
-  const garrison = (await page.locator('app-region-panel .army').textContent())?.replace(
-    'Army: ',
-    '',
-  );
+  const soldiers = (await garrison(page)).toLocaleString('en');
 
   await page
     .locator('app-country-bar')
@@ -155,7 +154,7 @@ test("lists the country's soldiers by region in the army card", async ({ page, i
     .click();
 
   await expect(card.locator('.region')).toHaveCount(5);
-  await expect(card.locator('.region', { hasText: 'Bohemia' })).toContainText(garrison ?? '-');
+  await expect(card.locator('.region', { hasText: 'Bohemia' })).toContainText(soldiers);
 
   await pick(page, 'moravia', isMobile);
   await expect(card).toBeHidden();
@@ -214,32 +213,31 @@ test('queues half of a garrison for a neighbour, which it joins at the end of th
   isMobile,
 }) => {
   const panel = page.locator('app-region-panel');
-  const army = async () => Number((await panel.locator('.army').textContent())?.replace(/\D/g, ''));
   const region = panel.locator('.region');
   await pick(page, 'moravia', isMobile);
   await expect(region).toHaveText('Moravia');
-  const moravia = await army();
+  const moravia = await garrison(page);
   await pick(page, 'bohemia', isMobile);
   await expect(region).toHaveText('Bohemia');
-  const bohemia = await army();
+  const bohemia = await garrison(page);
   const half = Math.ceil(bohemia / 2);
 
   await panel.getByRole('button', { name: 'Move' }).click();
   await pick(page, 'moravia', isMobile);
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
 
-  await expect(panel.locator('.order')).toContainText('1. → Moravia');
-  await expect(panel.locator('.ordered-out')).toHaveText(
-    `Ordered out: ${half.toLocaleString('en')}`,
-  );
-  expect(await army()).toBe(bohemia);
+  await expect(panel.locator('[data-tab="army"] .badge')).toHaveText('1');
+  await openTab(page, 'army');
+  await expect(panel.locator('.order')).toContainText('→ Moravia');
+  await expect(panel.locator('.ordered-out dd')).toHaveText(half.toLocaleString('en'));
+  expect(await garrison(page)).toBe(bohemia);
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
   await expect(panel.locator('.ordered-out')).toHaveCount(0);
-  expect(await army()).toBe(bohemia - half);
+  expect(await garrison(page)).toBe(bohemia - half);
   await pick(page, 'moravia', isMobile);
   await expect(region).toHaveText('Moravia');
-  expect(await army()).toBe(moravia + half);
+  expect(await garrison(page)).toBe(moravia + half);
 });
 
 test('captures a neighbour with more attackers than its defenders are worth, holds it against its partisans, and keeps it after a reload', async ({
@@ -247,16 +245,15 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   isMobile,
 }) => {
   const panel = page.locator('app-region-panel');
-  const army = async () => Number((await panel.locator('.army').textContent())?.replace(/\D/g, ''));
   const region = panel.locator('.region');
   // The panel hides a foreign garrison, so the scenario gives it.
   const defenders = world.army.get('upper-austria') ?? 0;
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
-  await expect(panel.locator('.country')).toHaveText('Austria');
+  await expect(panel.locator('.country dd')).toHaveText('Austria');
   await pick(page, 'bohemia', isMobile);
   await expect(region).toHaveText('Bohemia');
-  const half = Math.ceil((await army()) / 2);
+  const half = Math.ceil((await garrison(page)) / 2);
 
   await panel.getByRole('button', { name: 'Move' }).click();
   await pick(page, 'upper-austria', isMobile);
@@ -272,24 +269,26 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   await expect(region).toHaveCount(0);
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
-  await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
+  await expect(panel.locator('.country dd')).toHaveText('Czechoslovakia');
   // On Austrian land without a fort, each defender is worth 1.5 × 1.25 attackers; then the region's
   // partisans strike the survivors, each of whom is worth 1.5 of them off Czechoslovak land.
   const partisans = Math.floor((world.population.get('upper-austria') ?? 0) * PARTISAN_RATE);
-  expect(await army()).toBe(half - Math.ceil(1.875 * defenders) - Math.floor(partisans / 1.5));
+  expect(await garrison(page)).toBe(
+    half - Math.ceil(1.875 * defenders) - Math.floor(partisans / 1.5),
+  );
   // Next turn's rise from the Austrians alone, whom the neighbours' culture has thinned since.
   const saved = await page.evaluate(() => localStorage.getItem('strategist.game'));
   const next = saved ? fromSave(world, JSON.parse(saved)) : undefined;
   const rising = next && uprising(next, 'upper-austria');
   expect(rising?.partisans).toBeLessThan(partisans);
-  await expect(panel.locator('.partisans')).toHaveText(
+  await expect(panel.locator('.unrest')).toHaveText(
     `Partisans: ${(rising?.partisans ?? 0).toLocaleString('en')} a turn · turns left: 3`,
   );
 
   await page.reload();
   await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
   await pick(page, 'upper-austria', isMobile);
-  await expect(panel.locator('.country')).toHaveText('Czechoslovakia');
+  await expect(panel.locator('.country dd')).toHaveText('Czechoslovakia');
 
   const report = page.locator('app-turn-report');
   await expect(report).toBeHidden();
@@ -305,8 +304,8 @@ test('answers an attack with a war, and reports the battles of each turn', async
   const report = page.locator('app-turn-report');
   const nextTurn = page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' });
   await pick(page, 'saxony', isMobile);
-  await expect(panel.locator('.army')).toHaveText('Army: unknown');
-  await expect(panel.locator('.relations')).toHaveText('Relations: neutral (0)');
+  await expect(panel.locator('[data-tab="army"] b')).toHaveText('?');
+  await expect(panel.locator('.relations dd')).toHaveText('neutral 0');
   await pick(page, 'bohemia', isMobile);
   await expect(panel.locator('.region')).toHaveText('Bohemia');
 
@@ -333,15 +332,13 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(report).toBeHidden();
   await pick(page, 'saxony', isMobile);
   await expect(panel.locator('.war')).toHaveText('At war');
-  await expect(panel.locator('.peace')).toHaveText('Turns to peace: 2');
+  await expect(panel.locator('.peace dd')).toHaveText('2');
   // The war the attack started took 40 from the relations.
-  await expect(panel.locator('.relations')).toHaveText('Relations: strained (−40)');
+  await expect(panel.locator('.relations dd')).toHaveText('strained −40');
   // It cost Czechoslovakia's reputation 10, and Germany's nothing.
-  await expect(panel.locator('.reputation')).toHaveCount(0);
+  await expect(panel.locator('.reputation dd')).toHaveText('0');
   await pick(page, 'bohemia', isMobile);
-  await expect(panel.locator('.reputation')).toHaveText(
-    "Reputation: −10 · soldiers' strength ×0.95",
-  );
+  await expect(panel.locator('.reputation dd')).toHaveText('−10');
   // Which withholds a tenth of its taxes.
   const treasury = page.locator('app-country-bar').getByRole('button', { name: /^Treasury: / });
   await treasury.click();
@@ -351,10 +348,12 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await treasury.click();
   await pick(page, 'saxony', isMobile);
   // The 13,251 attackers took 7,067 of the 15,104 defenders with them.
-  await expect(panel.locator('.army')).toHaveText('Army: 8,037 (turn 1)');
-  await expect(panel.locator('.strength')).toHaveText(
-    "A defender's strength: 1.88 · no fort ×1.5 · own land ×1.25",
-  );
+  await openTab(page, 'army');
+  await expect(panel.locator('.garrison dd')).toHaveText('8,037');
+  await expect(panel.locator('.sighted dd')).toHaveText('turn 1');
+  await openTab(page, 'defence');
+  await expect(panel.locator('.factor dd')).toHaveText(['×1.5', '×1.25']);
+  await expect(panel.locator('.strength dd')).toHaveText('×1.88');
 
   // Germany brings its soldiers and recruits to the front in a quiet turn, then takes the 13,250
   // Bohemia has left with 35,140.
@@ -414,7 +413,8 @@ test('pays spies more for a border than a neighbour and sees its garrison', asyn
   const panel = page.locator('app-region-panel');
   const bar = page.locator('app-country-bar');
   await pick(page, 'saxony', isMobile);
-  await expect(panel.locator('.army')).toHaveText('Army: unknown');
+  await openTab(page, 'army');
+  await expect(panel.locator('.garrison dd')).toHaveText('unknown');
 
   // Czechoslovakia has nine borders; Germany starts at a hundredth of its income over its fifteen.
   await bar.getByRole('button', { name: /^Treasury: / }).click();
@@ -424,12 +424,13 @@ test('pays spies more for a border than a neighbour and sees its garrison', asyn
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
-  await expect(panel.locator('.army')).toHaveText('Army: 15,104');
+  await expect(panel.locator('.garrison dd')).toHaveText('15,104');
+  await expect(panel.locator('.sighted')).toHaveCount(0);
 });
 
 test('ends a turn and grows the population', async ({ page, isMobile }) => {
   await pick(page, 'bohemia', isMobile);
-  const population = page.locator('app-region-panel .population');
+  const population = (await openTab(page, 'people')).locator('.population dd');
   const people = async () => Number((await population.textContent())?.replace(/\D/g, ''));
   const before = await people();
   const turnBar = page.locator('app-turn-bar');
@@ -463,7 +464,7 @@ test('recruits soldiers in a region, who join its garrison at the end of the tur
   const count = (text: string | null) => Number(text?.replace(/[^\d-]/g, '') ?? NaN);
   await pick(page, 'bohemia', isMobile);
   await expect(panel.locator('.region')).toHaveText('Bohemia');
-  const garrison = count(await panel.locator('.army').textContent());
+  const before = await garrison(page);
   const coins = count(await treasury.getAttribute('aria-label'));
 
   await panel.getByRole('button', { name: 'Recruit' }).click();
@@ -471,9 +472,8 @@ test('recruits soldiers in a region, who join its garrison at the end of the tur
   await dialog.getByRole('slider').fill('5000');
   await dialog.getByRole('button', { name: 'Recruit' }).click();
 
-  await expect(panel.locator('.recruiting')).toContainText(
-    `Recruiting: ${(5_000).toLocaleString('en')}`,
-  );
+  await openTab(page, 'army');
+  await expect(panel.locator('.recruiting b')).toHaveText((5_000).toLocaleString('en'));
   await expect(treasury).toHaveAttribute(
     'aria-label',
     `Treasury: ${(coins - 5_000_000).toLocaleString('en')}`,
@@ -481,7 +481,7 @@ test('recruits soldiers in a region, who join its garrison at the end of the tur
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
   await expect(panel.locator('.recruiting')).toHaveCount(0);
-  expect(count(await panel.locator('.army').textContent())).toBe(garrison + 5_000);
+  expect(await garrison(page)).toBe(before + 5_000);
 });
 
 test.describe('on a wide screen', () => {
@@ -507,9 +507,16 @@ test.describe('on a narrow phone', () => {
     await expect(panel).toContainText('Чехословакия');
     await expect(panel.getByRole('button', { name: 'Набрать' })).toBeVisible();
 
-    expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-      true,
-    );
+    for (const tab of ['people', 'army', 'defence', 'country'] as const) {
+      await openTab(page, tab);
+      // The panel, its rows of buttons and the buttons, whose words do not wrap.
+      const cut = await panel.evaluate((element) =>
+        [element, ...element.querySelectorAll('.tabs, .actions, button')]
+          .filter(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth)
+          .map(({ textContent }) => textContent),
+      );
+      expect(cut).toEqual([]);
+    }
     const [a, b] = await Promise.all([
       panel.boundingBox(),
       page.locator('app-turn-bar').boundingBox(),
