@@ -298,7 +298,7 @@ export function endTurn(state: GameState, world: World): Turn {
   const spent = new Map<CountryId, number>();
   for (const [country, values] of Object.entries(recruited.countries)) {
     const espionage = country === player ? values.espionage : aiEspionage(state, world, country);
-    const culture = country === player ? values.culture : aiCulture(state, country);
+    const culture = country === player ? values.culture : aiCulture(state, world, country, dice);
     const spies = espionageBudget(afterFighting, world, country, espionage);
     // Spies and culture are paid from an income above 0 alone, so they leave no treasury in debt.
     const income = budget(afterFighting, country).income - spies.total;

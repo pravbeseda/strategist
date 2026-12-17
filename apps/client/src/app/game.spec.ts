@@ -337,9 +337,11 @@ describe('GameStore', () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     // Germany's culture, at peace, tips Normandy, the player's, and Tyrol, far from them.
     const close = { FRA: 4, DEU: 3.95 };
+    const cultured = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 50 };
     const { game } = await start(
       toSave({
         ...fresh,
+        countries: { ...fresh.countries, DEU: cultured },
         nations: { ...fresh.nations, normandy: close, tyrol: { AUT: 4, DEU: 3.95 } },
       }),
     );
@@ -384,9 +386,9 @@ describe('GameStore', () => {
 
   it('reports a declaration of war on a turn without battles', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    // Half of Bavaria's 52,400 outnumbers Normandy's 1,000 at their strength, and seed 7 draws a war.
+    // Half of Bavaria's 52,400 outnumbers Normandy's 1,000 at their strength, and seed 27 draws a war.
     const { game } = await start(
-      toSave({ ...fresh, seed: 7, army: { ...fresh.army, normandy: 1_000 } }),
+      toSave({ ...fresh, seed: 27, army: { ...fresh.army, normandy: 1_000 } }),
     );
 
     game.endTurn();
@@ -406,11 +408,11 @@ describe('GameStore', () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
     // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000, which Austria has no coins to raise, and
-    // seed 1 rolls a war.
+    // seed 26 rolls a war.
     const { game } = await start(
       toSave({
         ...fresh,
-        seed: 1,
+        seed: 26,
         countries: { ...fresh.countries, AUT: poor },
         army: { ...fresh.army, tyrol: 1_000 },
       }),
@@ -507,11 +509,11 @@ describe('GameStore', () => {
       return game.report()?.rebellions;
     };
     // France holds Bavaria, whose Germans may rebel to join Germany in Tyrol, and Germany's
-    // reputation is the better; seed 51 makes them.
+    // reputation is the better; seed 13 makes them.
     const ours: GameState = {
       ...fresh,
       turn: 3,
-      seed: 51,
+      seed: 13,
       countries: { FRA: { ...poor, reputation: -50 }, DEU: poor, AUT: poor },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'FRA', tyrol: 'DEU' },
       nations: { ...fresh.nations, tyrol: { DEU: 4 } },

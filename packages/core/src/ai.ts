@@ -1,4 +1,4 @@
-import { AI_CULTURE_SHARE } from './culture.ts';
+import { isOwnLand, MAX_CULTURE_SHARE, nationShares } from './culture.ts';
 import {
   AI_ESPIONAGE_PEACE,
   AI_ESPIONAGE_START,
@@ -36,8 +36,35 @@ export const AI_ODDS_NEVER = 0.8;
 /** The odds of an attack from which a country the AI plays always makes it. */
 export const AI_ODDS_CERTAIN = 1.25;
 
-/** The share of a border region's people a country the AI plays keeps there as a garrison. */
+/** The share of a border region's people a country the AI plays keeps there at least. */
 export const AI_GARRISON_SHARE = 0.004;
+
+/** The share of its income, in percent, a country the AI plays aims to spend on culture at most. */
+export const AI_CULTURE_MOST = 50;
+
+/** The part of `AI_CULTURE_MOST` it aims at with no reason for culture. */
+export const AI_CULTURE_CALM = 0.2;
+
+/** The power to which the share of its income left from culture gives a country's will to conquer. */
+export const AI_CULTURE_RESTRAINT = 1.5;
+
+/** The part of its aim for culture a war leaves. */
+export const AI_CULTURE_WAR = 0.6;
+
+/** The part of the way to its aim its share of culture goes in a turn. */
+export const AI_CULTURE_STEP = 0.2;
+
+/** The most percent its share of culture strays by chance in a turn, either way. */
+export const AI_CULTURE_STRAY = 10;
+
+/** The turns of income that count, beside its treasury, as its means to man its borders. */
+export const AI_MEANS_TURNS = 10;
+
+/** The treasury, in turns of income, from which a country has a surplus to spend. */
+export const AI_SURPLUS_FROM = 5;
+
+/** The treasury, in turns of income, from which its surplus counts in full. */
+export const AI_SURPLUS_FULL = 30;
 
 /** The least a bad reputation leaves of the chance to declare war of a country the AI plays. */
 export const AI_RESTRAINT_FLOOR = 0.05;
@@ -47,7 +74,8 @@ export const AI_RESTRAINT_FLOOR = 0.05;
  * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
  * Each of its regions next to an enemy rolls for each neighbouring region of any enemy, with a
  * chance that rises with the `attackOdds` from nothing at `AI_ODDS_NEVER` to a certainty at
- * `AI_ODDS_CERTAIN`, and sends what is `sendable`, half its garrison but never the guard its
+ * `AI_ODDS_CERTAIN`, of which an attack on land of another nation than its own keeps what is
+ * `uncultured`, and sends what is `sendable`, half its garrison but never the guard its
  * partisans call for, at the weakest of those whose roll came up, the first of its neighbours among
  * equals; with none it stays. Then each of its regions away from the enemy sends what is sendable
  * one step towards the nearest region next to one, counted over the country's own regions, the
@@ -66,7 +94,8 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
     for (const neighbour of neighboursOf(world, region)) {
       if (!isFoe(neighbour)) continue;
       const odds = attackOdds(state, country, region, neighbour);
-      if (dice.roll() >= between(odds, AI_ODDS_NEVER, AI_ODDS_CERTAIN)) continue;
+      const eager = isOwnLand(state, neighbour, country) ? 1 : uncultured(state, country);
+      if (dice.roll() >= between(odds, AI_ODDS_NEVER, AI_ODDS_CERTAIN) * eager) continue;
       if (
         target === undefined ||
         assumedGarrison(state, country, neighbour) < assumedGarrison(state, country, target)
@@ -107,9 +136,9 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
  * `guard`, as far as its treasury pays; then the rest of its treasury spent on its regions next to
  * a country at war with it, in proportion to their people, each rounded down; then, in the order of
  * the map, the soldiers each of its regions next to another country, at war with it or not, lacks
- * of `AI_GARRISON_SHARE` of its people, with a chance of the share of them it lacks, as far as the
- * treasury pays and the income of the turn feeds all of its recruits; each region held to its
- * limit, the coins left over kept.
+ * of its `garrisonNeeded`, up to twice that with its `surplus`, with a chance of the share of them
+ * it lacks, as far as the treasury pays and the income of the turn feeds all of its recruits; each
+ * region held to its limit, the coins left over kept.
  */
 export function aiRecruits(
   state: GameState,
@@ -138,12 +167,10 @@ export function aiRecruits(
   const recruited = Object.values(recruits).reduce((sum, size) => sum + size, 0);
   const fed = Math.floor(Math.max(0, budget(state, country).income) / SOLDIER_UPKEEP);
   let left = Math.min(affordableRecruits(state, country), fed) - recruited;
-  for (const region of regions) {
-    if ([...neighboursOf(world, region)].every((other) => state.ownership[other] === country)) {
-      continue;
-    }
+  const strength = 1 + surplus(state, country);
+  for (const region of bordersOf(state, world, country)) {
     const planned = recruits[region] ?? 0;
-    const garrison = Math.floor((state.population[region] ?? 0) * AI_GARRISON_SHARE);
+    const garrison = Math.floor(garrisonNeeded(state, world, country, region) * strength);
     const lacking = garrison - (state.army[region] ?? 0) - planned;
     if (lacking < 1 || dice.roll() >= between(lacking, 0, garrison)) continue;
     const size = Math.min(lacking, recruitLimit(state, region) - planned, left);
@@ -170,23 +197,16 @@ export function aiFortify(
 ): RegionId | undefined {
   const treasury = state.countries[country]?.treasury ?? 0;
   let weakest: RegionId | undefined;
-  // How many times over the neighbour outnumbers the weakest region's defence: above 1 to count.
+  // How many times over a neighbour outnumbers the weakest region's garrison: above 1 to count.
   let odds = 1;
   for (const region of regionsOf(state, world, country)) {
     const garrison = state.army[region] ?? 0;
     const level = fortLevel(state, region);
     if (garrison === 0 || level >= MAX_FORT_LEVEL || fortPrice(level + 1) > treasury) continue;
-    const defence = defenderStrength(state, region).total;
-    for (const neighbour of neighboursOf(world, region)) {
-      const holder = state.ownership[neighbour];
-      if (holder === undefined || holder === country) continue;
-      const attack = Math.ceil(assumedGarrison(state, country, neighbour) / 2);
-      const outnumbered =
-        attack / soldiersWorth(garrison, defence, attackerStrength(state, holder));
-      if (outnumbered > odds) {
-        weakest = region;
-        odds = outnumbered;
-      }
+    const outnumbered = threatTo(state, world, country, region) / garrison;
+    if (outnumbered > odds) {
+      weakest = region;
+      odds = outnumbered;
     }
   }
   return weakest;
@@ -222,10 +242,48 @@ export function aiEspionage(state: GameState, world: World, country: CountryId):
 
 /**
  * The whole percent of its income `country` spends on culture as the turn ends, planned from the
- * state as the turn began: `AI_CULTURE_SHARE` while it is at war with no one, and nothing at war.
+ * state as the turn began: its share of the last turn moved `AI_CULTURE_STEP` of the way to its
+ * `cultureAim`, and by a roll up to `AI_CULTURE_STRAY` either way; nothing, without a roll, for a
+ * country with no region.
  */
-export function aiCulture(state: Pick<GameState, 'wars'>, country: CountryId): number {
-  return enemies(state, country).length === 0 ? AI_CULTURE_SHARE : 0;
+export function aiCulture(state: GameState, world: World, country: CountryId, dice: Dice): number {
+  if (!Object.values(state.ownership).includes(country)) return 0;
+  const last = state.countries[country]?.culture ?? 0;
+  const step = AI_CULTURE_STEP * (cultureAim(state, world, country) - last);
+  const stray = (2 * dice.roll() - 1) * AI_CULTURE_STRAY;
+  return Math.max(0, Math.min(MAX_CULTURE_SHARE, Math.round(last + step + stray)));
+}
+
+/**
+ * The percent of its income the situation of `country` calls to spend on culture, the army it needs
+ * coming first. The part of `AI_CULTURE_MOST` it is drawn to rises from `AI_CULTURE_CALM` to all of
+ * it with the share of its people who are of other nations, with how bad its reputation is, and half
+ * as much with its `surplus`. Of that, `AI_CULTURE_WAR` is left at war with anyone, and what the
+ * price of the soldiers its borders lack leaves of that price and its means together: its treasury
+ * and `AI_MEANS_TURNS` of its income.
+ */
+export function cultureAim(state: GameState, world: World, country: CountryId): number {
+  let people = 0;
+  let foreign = 0;
+  for (const region of regionsOf(state, world, country)) {
+    const own = nationShares(state, region).find(({ nation }) => nation === country)?.share ?? 0;
+    people += state.population[region] ?? 0;
+    foreign += (state.population[region] ?? 0) * (1 - own);
+  }
+  const disrepute = Math.abs(state.countries[country]?.reputation ?? 0) / REPUTATION_LIMIT;
+  const reasons = (people > 0 ? foreign / people : 0) + disrepute + surplus(state, country) / 2;
+  const drawn = AI_CULTURE_CALM + (1 - AI_CULTURE_CALM) * Math.min(1, reasons);
+  const price =
+    RECRUIT_PRICE *
+    bordersOf(state, world, country).reduce((sum, region) => {
+      const lacking = garrisonNeeded(state, world, country, region) - (state.army[region] ?? 0);
+      return sum + Math.max(0, lacking);
+    }, 0);
+  const income = Math.max(0, budget(state, country).income);
+  const means = (state.countries[country]?.treasury ?? 0) + AI_MEANS_TURNS * income;
+  const spared = price > 0 ? means / (means + price) : 1;
+  const war = enemies(state, country).length > 0 ? AI_CULTURE_WAR : 1;
+  return AI_CULTURE_MOST * drawn * spared * war;
 }
 
 /** A declaration of war by `country` on `enemy`. */
@@ -238,8 +296,8 @@ export interface Declaration {
 export interface WarRoll extends Declaration {
   readonly roll: number;
   /**
-   * The chance the number was rolled against, which the relations of the two and the reputation of
-   * the country gave.
+   * The chance the number was rolled against, which the relations of the two, and the reputation and
+   * the culture of the country, gave.
    */
   readonly chance: number;
 }
@@ -249,8 +307,8 @@ export interface WarRoll extends Declaration {
  * other than the player's rolls for each neighbour at peace with it on which its attacks find a
  * target, a region whose garrison what one of its own may send `outnumbers` as far as it knows, and
  * declares war when the roll falls below the chance `declarationChance` gives their relations,
- * `restrained` by its own reputation, the same against the player as against any other country; a
- * friendly country rolls and never declares.
+ * `restrained` by its own reputation, less what is not `uncultured` of it, the same against the
+ * player as against any other country; a friendly country rolls and never declares.
  * Pairs roll in the order of the declaring country's id, then the target's, and a war declared
  * counts at once.
  */
@@ -270,10 +328,9 @@ export function aiDeclarations(
     for (const enemy of targets(state, world, country)) {
       if (atWar(country, enemy)) continue;
       const roll = dice.roll();
-      const chance = restrained(
-        declarationChance(relationsBetween(state, country, enemy)),
-        reputation,
-      );
+      const chance =
+        restrained(declarationChance(relationsBetween(state, country, enemy)), reputation) *
+        uncultured(state, country);
       rolls.push({ country, enemy, roll, chance });
       if (roll < chance) declarations.push({ country, enemy });
     }
@@ -288,6 +345,15 @@ export function aiDeclarations(
 function restrained(chance: number, reputation: number): number {
   const left = 1 - Math.abs(reputation) / REPUTATION_LIMIT;
   return chance * Math.max(AI_RESTRAINT_FLOOR, left * left);
+}
+
+/**
+ * What its share of culture leaves of a country's will to take the land of others, by
+ * `AI_CULTURE_RESTRAINT`: 1 at no culture, 0 with all of its income spent on it.
+ */
+function uncultured(state: Pick<GameState, 'countries'>, country: CountryId): number {
+  const left = 1 - (state.countries[country]?.culture ?? 0) / MAX_CULTURE_SHARE;
+  return left ** AI_CULTURE_RESTRAINT;
 }
 
 /** The number a war between two countries rolled to decide whether to end in peace. */
@@ -351,6 +417,54 @@ function frontOf(state: GameState, world: World, country: CountryId): RegionId[]
   return regionsOf(state, world, country).filter((region) =>
     [...neighboursOf(world, region)].some(isFoe),
   );
+}
+
+/** The regions of `country` next to one of any other country, in the order of the map. */
+function bordersOf(state: GameState, world: World, country: CountryId): RegionId[] {
+  return regionsOf(state, world, country).filter((region) =>
+    [...neighboursOf(world, region)].some((other) => state.ownership[other] !== country),
+  );
+}
+
+/**
+ * The defenders of `region` of `country` that the strongest attack from a foreign neighbour is
+ * worth: half its garrison, as far as the country knows, each side at its strength; 0 without one.
+ */
+function threatTo(state: GameState, world: World, country: CountryId, region: RegionId): number {
+  const defence = defenderStrength(state, region).total;
+  let threat = 0;
+  for (const neighbour of neighboursOf(world, region)) {
+    const holder = state.ownership[neighbour];
+    if (holder === undefined || holder === country) continue;
+    const attack = Math.ceil(assumedGarrison(state, country, neighbour) / 2);
+    threat = Math.max(threat, soldiersWorth(attack, attackerStrength(state, holder), defence));
+  }
+  return threat;
+}
+
+/**
+ * The soldiers `region` of `country` needs to hold against the `threatTo` it, and no fewer than
+ * `AI_GARRISON_SHARE` of its people.
+ */
+function garrisonNeeded(
+  state: GameState,
+  world: World,
+  country: CountryId,
+  region: RegionId,
+): number {
+  const least = Math.floor((state.population[region] ?? 0) * AI_GARRISON_SHARE);
+  return Math.max(least, Math.ceil(threatTo(state, world, country, region)));
+}
+
+/**
+ * How far the treasury of `country` outgrows its income: from 0 at `AI_SURPLUS_FROM` turns of it to
+ * 1 at `AI_SURPLUS_FULL`; a treasury beside no income is all surplus.
+ */
+function surplus(state: GameState, country: CountryId): number {
+  const treasury = state.countries[country]?.treasury ?? 0;
+  const { income } = budget(state, country);
+  if (income <= 0) return treasury > 0 ? 1 : 0;
+  return between(treasury / income, AI_SURPLUS_FROM, AI_SURPLUS_FULL);
 }
 
 /** The most the front of `country` recruits in a turn. */

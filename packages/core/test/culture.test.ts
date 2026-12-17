@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { isOwnLand } from '../src/culture.ts';
 import {
-  AI_CULTURE_SHARE,
-  aiCulture,
   budget,
   cultureSpending,
   endTurn,
@@ -15,10 +13,14 @@ import {
   setCulture,
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
-import { france as world } from './worlds.ts';
+import { france as world, funds } from './worlds.ts';
 
 const start = newGame(world, 'FRA', 7);
-const atWar: GameState = { ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }] };
+/** The start with Germany having spent `culture` percent of its income on culture the turn before. */
+const spending = (culture: number): GameState => ({
+  ...start,
+  countries: { ...start.countries, DEU: { ...funds(0), culture } },
+});
 
 describe('the nations of a new game', () => {
   it("hold each region's first owner's nation alone, at the start points", () => {
@@ -100,14 +102,6 @@ describe('cultureSpending', () => {
   });
 });
 
-describe('aiCulture', () => {
-  it('spends its share while the country is at war with no one, and nothing at war', () => {
-    expect(AI_CULTURE_SHARE).toBe(10);
-    expect(aiCulture(start, 'DEU')).toBe(10);
-    expect(aiCulture(atWar, 'DEU')).toBe(0);
-  });
-});
-
 describe('culture as a turn ends', () => {
   it("adds the coins spent a person to the country's regions and those next to them", () => {
     const income = budget(start, 'FRA').income;
@@ -121,34 +115,33 @@ describe('culture as a turn ends', () => {
     expect(turn.state.nations.bavaria?.FRA).toBeCloseTo(flow, 12);
   });
 
-  it('lets the AI spend at peace on its regions and the borders next to them, and no further', () => {
-    const { nations, countries } = endTurn(start, world).state;
+  it('lets the AI spend on its regions and the borders next to them, and no further', () => {
+    const { nations, countries } = endTurn(spending(60), world).state;
     const german = nations.normandy?.DEU ?? 0;
 
-    expect(countries.DEU?.culture).toBe(AI_CULTURE_SHARE);
-    expect(german).toBeGreaterThan(0.09);
-    expect(german).toBeLessThan(0.1);
+    expect(countries.DEU?.culture).toBeGreaterThanOrEqual(40);
+    expect(german).toBeGreaterThan(0.3);
     expect(nations.alsace).toEqual({ FRA: 4, DEU: german });
     expect(nations.bavaria).toEqual({ DEU: 4 + german });
     expect(nations.brittany).toEqual({ FRA: 4 });
     expect(nations.corsica).toEqual({ FRA: 4 });
   });
 
-  it('adds nothing from a share of 0, an AI at war, or an income of 0 or below', () => {
+  it('adds nothing from a share of 0, or an income of 0 or below', () => {
     const broke = {
-      ...setCulture(atWar, 50),
-      army: { ...atWar.army, normandy: 1_000_000 },
+      ...setCulture(start, 50),
+      army: { ...start.army, corsica: 1_000_000 },
     };
-    const { nations, countries } = endTurn(broke, world).state;
+    const french = (state: GameState) =>
+      Object.values(endTurn(state, world).state.nations).map((nations) => nations.FRA ?? 0);
 
-    expect(nations).toEqual(start.nations);
-    expect(countries.DEU?.culture).toBe(0);
-    expect(endTurn(atWar, world).state.nations).toEqual(start.nations);
+    expect(french(broke)).toEqual(Object.values(start.nations).map(({ FRA }) => FRA ?? 0));
+    expect(french(start)).toEqual(french(broke));
   });
 
   it("lists each region whose largest nation the turn's culture changed", () => {
     const close = { ...start, nations: { ...start.nations, normandy: { FRA: 4, DEU: 3.95 } } };
-    const turn = endTurn(close, world);
+    const turn = endTurn({ ...close, countries: spending(60).countries }, world);
 
     expect(largestNation(turn.state, 'normandy')).toBe('DEU');
     expect(turn.shifts).toEqual([{ region: 'normandy', nation: 'DEU', previous: 'FRA' }]);

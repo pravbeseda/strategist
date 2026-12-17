@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { AI_GARRISON_SHARE, AI_RESTRAINT_FLOOR } from '../src/ai.ts';
+import { AI_GARRISON_SHARE, AI_RESTRAINT_FLOOR, cultureAim } from '../src/ai.ts';
 import { AI_PEACE_CHANCE, WAR_CHANCE } from '../src/game.ts';
 import {
+  aiCulture,
   aiDeclarations,
   aiEspionage,
   aiFortify,
@@ -13,7 +14,15 @@ import {
   giveOrder,
   newGame,
 } from '../src/index.ts';
-import type { CountryId, GameState, RegionId, Relation, War, World } from '../src/index.ts';
+import type {
+  CountryId,
+  CountryState,
+  GameState,
+  RegionId,
+  Relation,
+  War,
+  World,
+} from '../src/index.ts';
 import { Dice } from '../src/random.ts';
 import { against, depth, evenOdds, funds, loaded, rhine, seeing } from './worlds.ts';
 
@@ -177,6 +186,31 @@ describe('aiOrders by the odds', () => {
   });
 });
 
+describe('aiOrders of a country given to culture', () => {
+  /** Germany at 50 % for culture, with Saarland alone to attack, certain of Lorraine. */
+  const given = (nations: GameState['nations'] = {}): GameState => {
+    const state = atWar({ saarland: 20_000, baden: 0 });
+    return {
+      ...state,
+      nations: { ...state.nations, ...nations },
+      countries: { ...state.countries, DEU: { ...funds(0), culture: 50 } },
+    };
+  };
+  const attack = [{ from: 'saarland', to: 'lorraine', size: 10_000 }];
+
+  it('attacks land of another nation with what the share leaves of the chance', () => {
+    // Half of its income left to the power of 1.5 is 0.354.
+    expect(plan(given(), rhine, 'DEU', loaded(0.35))).toEqual(attack);
+    expect(plan(given(), rhine, 'DEU', loaded(0.36))).toEqual([]);
+  });
+
+  it('attacks land of its own nation as ever', () => {
+    const german = { lorraine: { DEU: 5, FRA: 4 } };
+
+    expect(plan(given(german), rhine, 'DEU', loaded(0.99))).toEqual(attack);
+  });
+});
+
 describe('aiOrders in the fog', () => {
   /**
    * France on the Rhine at turn 5 of a war with Germany, which has seen only `seen` of the French
@@ -337,7 +371,7 @@ describe('aiRecruits for the garrisons of the borders', () => {
   /** Germany on the Rhine with `treasury` coins, at war with no one or with the countries given. */
   const guarding = (
     army: Readonly<Record<RegionId, number>>,
-    treasury = 1e9,
+    treasury = 15_200_000,
     ...wars: [CountryId, CountryId][]
   ): GameState => {
     const state = warring(wars, army);
@@ -350,6 +384,27 @@ describe('aiRecruits for the garrisons of the borders', () => {
       saarland: 4_000,
       baden: 11_200,
     });
+  });
+
+  it('mans a region against half the garrison of its strongest neighbour, each side at its strength', () => {
+    // 15,000 of Alsace's 30,000 are worth 8,000 defenders of Saarland at 1.5 × 1.25, and 6,000 of
+    // them behind a fort; Baden's share of its people stands above both.
+    const state = guarding({ alsace: 30_000, saarland: 0, baden: 11_200 });
+
+    expect(recruit(state, rhine, 'DEU')).toEqual({ saarland: 8_000 });
+    expect(recruit({ ...state, forts: { saarland: 1 } }, rhine, 'DEU')).toEqual({
+      saarland: 6_000,
+    });
+  });
+
+  it('mans them up to twice as strongly from a treasury of 5 to 30 turns of income', () => {
+    // An income of 3,800,000 with nobody under arms.
+    const empty = (turns: number) => guarding({ saarland: 0, baden: 0 }, turns * 3_800_000);
+
+    expect(recruit(empty(5), rhine, 'DEU')).toEqual({ saarland: 4_000, baden: 11_200 });
+    expect(recruit(empty(17.5), rhine, 'DEU')).toEqual({ saarland: 6_000, baden: 16_800 });
+    expect(recruit(empty(30), rhine, 'DEU')).toEqual({ saarland: 8_000, baden: 22_400 });
+    expect(recruit(empty(300), rhine, 'DEU')).toEqual({ saarland: 8_000, baden: 22_400 });
   });
 
   it('tops up a garrison by a roll below the share of it that is missing', () => {
@@ -541,6 +596,94 @@ describe('aiEspionage', () => {
   });
 });
 
+describe('cultureAim', () => {
+  /** Germany on the Rhine with both its regions manned, changed by `values` and `state`. */
+  const germany = (
+    values: Partial<CountryState> = {},
+    state: Partial<GameState> = {},
+    army: Readonly<Record<RegionId, number>> = {},
+  ): number => {
+    const start = warring([], army);
+    return cultureAim(
+      {
+        ...start,
+        ...state,
+        countries: { ...start.countries, DEU: { ...funds(0), ...values } },
+      },
+      rhine,
+      'DEU',
+    );
+  };
+  const start = newGame(rhine, 'FRA', 7);
+
+  it('is a fifth of the most for a country of one nation, a clean name and no riches', () => {
+    expect(germany()).toBe(10);
+  });
+
+  it('rises with the people of other nations and with a bad reputation, up to 50 %', () => {
+    const mixed = {
+      nations: { ...start.nations, saarland: { DEU: 1, FRA: 1 }, baden: { DEU: 1, FRA: 1 } },
+    };
+
+    expect(germany({}, mixed)).toBeCloseTo(50 * (0.2 + 0.8 * 0.5));
+    expect(germany({ reputation: -40 })).toBeCloseTo(50 * (0.2 + 0.8 * 0.4));
+    expect(germany({ reputation: -40 }, mixed)).toBeCloseTo(50 * (0.2 + 0.8 * 0.9));
+    expect(germany({ reputation: -80 }, mixed)).toBe(50);
+  });
+
+  it('rises with a treasury of 5 to 30 turns of income, half as much', () => {
+    // 3,800,000 of taxes less the upkeep of 38,000 soldiers.
+    const income = 3_420_000;
+
+    expect(germany({ treasury: 5 * income })).toBe(10);
+    expect(germany({ treasury: 17.5 * income })).toBeCloseTo(50 * (0.2 + 0.8 * 0.25));
+    expect(germany({ treasury: 300 * income })).toBeCloseTo(50 * (0.2 + 0.8 * 0.5));
+  });
+
+  it('is six tenths of itself at war', () => {
+    expect(germany({}, { wars: [{ sides: ['CHE', 'DEU'], calmSince: 1 }] })).toBeCloseTo(6);
+  });
+
+  it('gives way to the soldiers the borders lack, by their price against the means', () => {
+    // 15,200,000 coins of recruits against ten turns of 3,800,000.
+    const share = 1 - 15.2 / (15.2 + 38);
+
+    expect(germany({}, {}, { saarland: 0, baden: 0 })).toBeCloseTo(10 * share);
+    // With an income of nothing, and nothing in the treasury, no coin is left for culture.
+    expect(germany({}, {}, { saarland: 0, baden: 380_000 })).toBe(0);
+  });
+});
+
+describe('aiCulture', () => {
+  /** What Germany, whose aim is 10 %, spends after `culture` percent, by a roll of `value`. */
+  const spends = (culture: number, value: number): number => {
+    const state = warring([]);
+    const countries = { ...state.countries, DEU: { ...funds(0), culture } };
+    return aiCulture({ ...state, countries }, rhine, 'DEU', loaded(value));
+  };
+
+  it('goes a fifth of the way to its aim in whole percents', () => {
+    expect(spends(0, 0.5)).toBe(2);
+    expect(spends(10, 0.5)).toBe(10);
+    expect(spends(40, 0.5)).toBe(34);
+  });
+
+  it('strays by up to 10 either way, and never below nothing', () => {
+    expect(spends(40, 0)).toBe(24);
+    expect(spends(40, 1 - 2 ** -32)).toBe(44);
+    expect(spends(0, 0)).toBe(0);
+  });
+
+  it('is nothing for a country without land, which rolls nothing', () => {
+    const state = warring([]);
+    const dice = new Dice(7);
+    const fallen = { ...state, ownership: { ...state.ownership, basel: 'DEU' } };
+
+    expect(aiCulture(fallen, rhine, 'CHE', dice)).toBe(0);
+    expect(dice.seed).toBe(7);
+  });
+});
+
 describe('aiDeclarations', () => {
   /** France on the Rhine at peace, with `army` changed and known to every country. */
   const atPeace = (army: Readonly<Record<RegionId, number>>): GameState => warring([], army);
@@ -613,6 +756,17 @@ describe('aiDeclarations', () => {
     expect(chance(-100)).toBe(WAR_CHANCE * AI_RESTRAINT_FLOOR);
     expect(chance(-50, -100)).toBe(declarationChance(-100) / 4);
     expect(chance(-100, 50)).toBe(0);
+  });
+
+  it('rolls against what its share of culture leaves of the chance', () => {
+    const chance = (values: Partial<CountryState>): number | undefined => {
+      const countries = { ...open.countries, DEU: { ...funds(0), ...values } };
+      return aiDeclarations({ ...open, countries }, rhine, loaded(1)).rolls[0]?.chance;
+    };
+
+    expect(chance({ culture: 40 })).toBeCloseTo(WAR_CHANCE * 0.6 ** 1.5);
+    expect(chance({ culture: 40, reputation: -50 })).toBeCloseTo((WAR_CHANCE / 4) * 0.6 ** 1.5);
+    expect(chance({ culture: 100 })).toBe(0);
   });
 
   it('declares war on another neighbour when its draw falls below WAR_CHANCE, as on the player', () => {
