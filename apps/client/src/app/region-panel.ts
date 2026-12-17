@@ -562,14 +562,14 @@ interface Tab {
       color: var(--accent);
     }
     .actions {
-      display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: 1fr;
+      display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       margin-top: 8px;
     }
-    /* Three actions fit a 320 px phone at 13.5 px. */
+    /* Three actions fit a 320 px phone at 13.5 px; in a wider font the last takes a row of its own. */
     .actions button {
+      flex: 1 1 0;
       min-height: 44px;
       padding: 3px 4px;
       font-size: min(15px, 4.2vw);
