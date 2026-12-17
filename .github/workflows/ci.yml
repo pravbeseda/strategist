@@ -132,4 +132,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # Maven Central answers the shared runners with 429, so Gradle reads Google's mirror of it.
+      - if: matrix.platform == 'android'
+        run: install -Dm644 .github/maven-central-mirror.init.gradle ~/.gradle/init.d/maven-central-mirror.init.gradle
       - run: pnpm --filter @strategist/mobile build:${{ matrix.platform }}
