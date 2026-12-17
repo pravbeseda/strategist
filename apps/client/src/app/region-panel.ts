@@ -45,8 +45,8 @@ interface Tab {
   readonly name: string;
   /** None for a garrison nobody has seen. */
   readonly value: string | undefined;
-  /** The value in full, for a screen reader, where the tab shortens it. */
-  readonly whole?: string;
+  /** What stands under the number in place of its name: the fort's levels or a sighting's turn. */
+  readonly mark?: 'fort' | 'sighted' | undefined;
   /** How many of the player's orders the tab holds, each with its ✕. */
   readonly ordered?: number;
 }
@@ -246,14 +246,6 @@ interface Tab {
             <button
               type="button"
               [attr.data-tab]="item.id"
-              [attr.aria-label]="
-                'country.stat'
-                  | transloco
-                    : {
-                        name: (item.name | transloco),
-                        value: item.whole ?? item.value ?? ('panel.unknown' | transloco),
-                      }
-              "
               [attr.aria-pressed]="tab() === item.id"
               aria-controls="region-details"
               (click)="tab.set(item.id)"
@@ -263,22 +255,30 @@ interface Tab {
               } @else {
                 <app-country-flag [country]="details.owner" />
               }
-              <b>{{ item.value ?? '?' }}</b>
-              @if (item.id === 'defence' && details.fort > 0) {
-                <span class="levels">
+              @if (item.value) {
+                <b>{{ item.value }}</b>
+              } @else {
+                <b aria-hidden="true">?</b>
+                <span class="unseen">{{ 'panel.unknown' | transloco }}</span>
+              }
+              <!-- A mark takes the place of the name, which a screen reader is told all the same. -->
+              <span [class]="item.mark ? 'unseen' : 'caption'">{{ item.name | transloco }}</span>
+              @if (item.mark === 'fort') {
+                <span class="levels" aria-hidden="true">
                   @for (level of fortLevels; track level) {
                     <span [class.built]="level <= details.fort"></span>
                   }
                 </span>
-              } @else if (item.id === 'army' && details.garrison?.turn) {
+              } @else if (item.mark === 'sighted') {
                 <span class="caption">{{
                   'panel.turn' | transloco: { turn: details.garrison?.turn }
                 }}</span>
-              } @else {
-                <span class="caption">{{ item.name | transloco }}</span>
               }
               @if (item.ordered) {
-                <span class="badge">{{ item.ordered }}</span>
+                <span class="badge">
+                  <span class="unseen">{{ 'panel.ordered' | transloco }}</span>
+                  {{ item.ordered }}
+                </span>
               }
             </button>
           }
@@ -334,7 +334,7 @@ interface Tab {
       </div>
     }
   `,
-  styleUrl: './card.css',
+  styleUrls: ['./card.css', './unseen.css'],
   styles: `
     :host {
       display: block;
@@ -671,13 +671,13 @@ export class RegionPanel {
         icon: ICONS.population.path,
         name: 'panel.population',
         value: compact.format(people),
-        whole: grouped(people),
       },
       {
         id: 'army',
         icon: ICONS.army.path,
         name: 'panel.garrison',
         value: soldiers,
+        mark: garrison?.turn === undefined ? undefined : 'sighted',
         ordered: orders.length + (recruits ? 1 : 0),
       },
       {
@@ -685,6 +685,7 @@ export class RegionPanel {
         icon: ICONS.fort.path,
         name: 'panel.defence',
         value: `×${strength.total}`,
+        mark: fort > 0 ? 'fort' : undefined,
         ordered: fortifying ? 1 : 0,
       },
     ];

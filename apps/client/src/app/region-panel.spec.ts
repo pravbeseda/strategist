@@ -195,32 +195,32 @@ describe('RegionPanel', () => {
     expect(rows(element, 'dl > div')).toEqual(['Страна: Франция', 'Репутация: 0']);
   });
 
-  it('names each tab by its number, in full for a screen reader', async () => {
+  it('names each tab by its number, for a screen reader too', async () => {
     const { element, fixture } = await renderWars([], [{ sides: ['DEU', 'FRA'], value: -45 }], {
       FRA: -12,
     });
-    const tabs = () => [...element.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+    const tabs = () =>
+      [...element.querySelectorAll('[data-tab]')].map((tab) =>
+        [...tab.querySelectorAll('b, .caption, .unseen, .badge')]
+          .filter((part) => part.ariaHidden !== 'true')
+          .map(textOf),
+      );
 
-    expect(tabs().map(({ ariaLabel }) => ariaLabel)).toEqual([
-      'Relations: −45',
-      `Population: ${grouped('en', 13_100_000)}`,
-      'Army: unknown',
-      'Defence: ×1.88',
-    ]);
-    expect(tabs().map((tab) => textOf(tab.querySelector('b')))).toEqual([
-      '−45',
-      '13M',
-      '?',
-      '×1.88',
+    expect(tabs()).toEqual([
+      ['−45', 'Relations'],
+      ['13M', 'Population'],
+      ['unknown', 'Army'],
+      ['×1.88', 'Defence'],
     ]);
 
+    TestBed.inject(GameStore).order({ from: 'brittany', to: 'normandy', size: 100 });
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
-    expect(tabs().map(({ ariaLabel }) => ariaLabel)).toEqual([
-      'Reputation: −12',
-      `Population: ${grouped('en', 3_400_000)}`,
-      `Army: ${grouped('en', 13_600)}`,
-      'Defence: ×1.76',
+    expect(tabs()).toEqual([
+      ['−12', 'Reputation'],
+      ['3.4M', 'Population'],
+      [grouped('en', 13_600), 'Army', 'orders given: 1', 'orders given:'],
+      ['×1.76', 'Defence'],
     ]);
   });
 
@@ -320,7 +320,7 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
     // The tab dates the number too, whichever is open.
     expect(textOf(element.querySelector('[data-tab="army"]'))).toBe(
-      `${grouped('en', 6_300)}turn 1`,
+      `${grouped('en', 6_300)}Armyturn 1`,
     );
     await open(fixture, 'army');
     expect(rows(element, 'dl > div')).toEqual([`Army: ${grouped('en', 6_300)}`, 'Sighted: turn 1']);
@@ -418,7 +418,7 @@ describe('RegionPanel', () => {
     game.order({ from: 'brittany', to: 'normandy', size: 6_800 });
     await fixture.whenStable();
     const badge = () => textOf(element.querySelector('[data-tab="army"] .badge'));
-    expect(badge()).toBe('1');
+    expect(badge()).toBe('orders given: 1');
     await open(fixture, 'army');
     expect(rows(element, 'dl > div')).toEqual([
       `Army: ${grouped('en', 13_600)}`,
@@ -479,7 +479,7 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     game.recruit('brittany', 1_000);
     await fixture.whenStable();
-    expect(textOf(element.querySelector('[data-tab="army"] .badge'))).toBe('1');
+    expect(textOf(element.querySelector('[data-tab="army"] .badge'))).toBe('orders given: 1');
     await open(fixture, 'army');
     expect(textOf(element.querySelector('.recruiting'))).toContain(
       `Recruiting${grouped('en', 1_000)}`,
@@ -761,7 +761,7 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
     expect(game.state()?.fortifying).toEqual(['brittany']);
     expect(element.querySelector('.fortifying')?.textContent).toContain('Fortifying to level 1');
-    expect(textOf(element.querySelector('[data-tab="defence"] .badge'))).toBe('1');
+    expect(textOf(element.querySelector('[data-tab="defence"] .badge'))).toBe('orders given: 1');
     expect(fortify()).toBeNull();
 
     button(element, en.panel.cancelFortify)?.click();

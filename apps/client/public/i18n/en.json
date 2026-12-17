@@ -19,6 +19,7 @@
     "sighted": "Sighted",
     "turn": "turn {{turn}}",
     "orderedOut": "Ordered out",
+    "ordered": "orders given:",
     "cancelOrder": "Call back the detachment to {{region}}",
     "recruiting": "Recruiting",
     "cancelRecruitment": "Cancel the recruitment",

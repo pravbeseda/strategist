@@ -19,6 +19,7 @@
     "sighted": "Сведения",
     "turn": "ход {{turn}}",
     "orderedOut": "В приказах",
+    "ordered": "отдано приказов:",
     "cancelOrder": "Вернуть отряд, идущий в регион {{region}}",
     "recruiting": "Набор",
     "cancelRecruitment": "Отменить набор",

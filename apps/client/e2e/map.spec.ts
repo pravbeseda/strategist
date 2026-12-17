@@ -226,7 +226,7 @@ test('queues half of a garrison for a neighbour, which it joins at the end of th
   await pick(page, 'moravia', isMobile);
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
 
-  await expect(panel.locator('[data-tab="army"] .badge')).toHaveText('1');
+  await expect(panel.locator('[data-tab="army"] .badge')).toHaveText('orders given: 1');
   await openTab(page, 'army');
   await expect(panel.locator('.order')).toContainText('→ Moravia');
   await expect(panel.locator('.ordered-out dd')).toHaveText(half.toLocaleString('en'));
