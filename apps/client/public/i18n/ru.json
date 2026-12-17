@@ -108,6 +108,7 @@
     "settings": "Настройки",
     "checkUpdates": "Проверить обновления",
     "checkingUpdates": "Проверяю обновления…",
+    "updating": "Обновляется до {{version}}",
     "upToDate": "Установлена последняя версия",
     "updateCheckFailed": "Не удалось проверить обновления"
   },

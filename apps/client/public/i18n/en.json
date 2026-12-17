@@ -108,6 +108,7 @@
     "settings": "Settings",
     "checkUpdates": "Check for updates",
     "checkingUpdates": "Checking for updates…",
+    "updating": "Updating to {{version}}",
     "upToDate": "The latest version is installed",
     "updateCheckFailed": "Could not check for updates"
   },

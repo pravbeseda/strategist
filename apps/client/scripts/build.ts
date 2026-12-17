@@ -1,7 +1,9 @@
 // Builds the client with the commit it is built from, which a game record names so that the game
 // replays by the same rules, and with its version, the UTC time of the build as `yymmdd-HHMM`, which
-// the settings show. Arguments are handed on to `ng build`.
+// the settings show and the service worker's manifest names to the pages of older builds. Arguments
+// are handed on to `ng build`.
 import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -22,3 +24,7 @@ execFileSync(
   ],
   { stdio: 'inherit' },
 );
+
+const manifest = new URL('../dist/client/browser/ngsw.json', import.meta.url);
+const content = JSON.parse(readFileSync(manifest, 'utf8')) as object;
+writeFileSync(manifest, JSON.stringify({ ...content, appData: { version } }, null, 2));
