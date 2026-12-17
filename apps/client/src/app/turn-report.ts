@@ -158,7 +158,7 @@ interface Pair {
                   }}</span>
                   @if (region.won) {
                     <span class="unseen">{{
-                      'panel.army' | transloco: { soldiers: region.garrison }
+                      'report.garrison' | transloco: { soldiers: region.garrison }
                     }}</span>
                   }
                   <span class="where" aria-hidden="true">

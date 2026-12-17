@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave } from '@strategist/core';
 import type { Order, Relation, War } from '@strategist/core';
@@ -9,7 +10,7 @@ import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
-import { nationsLine, RegionPanel } from './region-panel';
+import { nationsOf, RegionPanel } from './region-panel';
 import { SelectionStore } from './selection';
 import {
   loadTestWorld,
@@ -93,8 +94,9 @@ async function renderWars(
   return { fixture, element: fixture.nativeElement as HTMLElement };
 }
 
+/** A number as `language` writes it, its spaces plain as `textOf` gives them. */
 const grouped = (language: string, people: number) =>
-  new Intl.NumberFormat(language).format(people);
+  new Intl.NumberFormat(language).format(people).replace(/\s/g, ' ');
 
 /**
  * The panel in a stored game of France at its start with `forts` and the regions of `ownership`
@@ -121,6 +123,25 @@ async function renderForts(
   await fixture.whenStable();
   return { fixture, element: fixture.nativeElement as HTMLElement };
 }
+
+/** Opens a tab of the panel by its number. */
+async function open(
+  fixture: ComponentFixture<RegionPanel>,
+  tab: 'country' | 'people' | 'army' | 'defence',
+): Promise<void> {
+  (fixture.nativeElement as HTMLElement)
+    .querySelector<HTMLButtonElement>(`[data-tab="${tab}"]`)
+    ?.click();
+  await fixture.whenStable();
+}
+
+const textOf = (element: Element | null) => element?.textContent.replace(/\s+/g, ' ').trim();
+
+/** The rows of the open tab that match, each as its label and its value. */
+const rows = (element: HTMLElement, selector: string) =>
+  [...element.querySelectorAll(selector)].map(
+    (row) => `${textOf(row.querySelector('dt')) ?? ''}: ${textOf(row.querySelector('dd')) ?? ''}`,
+  );
 
 describe('RegionPanel', () => {
   it('shows only while a region is selected', async () => {
@@ -157,21 +178,75 @@ describe('RegionPanel', () => {
     expect(selection.countryShown()).toBe(true);
   });
 
-  it('shows the selected region, its country and its population in the chosen language', async () => {
+  it('opens on the country, and shows the region and its country in the chosen language', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
 
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
-    expect(element.textContent).toContain('Brittany');
-    expect(element.textContent).toContain('France');
-    expect(element.textContent).toContain(grouped('en', 3_400_000));
+    expect(textOf(element.querySelector('.region'))).toBe('Brittany');
+    expect(rows(element, 'dl > div')).toEqual(['Country: France', 'Reputation: 0']);
 
+    // Without the app shell, the language and the translations switch separately.
     TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(element.textContent).toContain('Бретань');
-    expect(element.textContent).toContain('Франция');
-    expect(element.textContent).toContain(grouped('ru', 3_400_000));
+    expect(textOf(element.querySelector('.region'))).toBe('Бретань');
+    expect(rows(element, 'dl > div')).toEqual(['Страна: Франция', 'Репутация: 0']);
+  });
+
+  it('names each tab by its number, for a screen reader too', async () => {
+    const { element, fixture } = await renderWars([], [{ sides: ['DEU', 'FRA'], value: -45 }], {
+      FRA: -12,
+    });
+    const tabs = () =>
+      [...element.querySelectorAll('[data-tab]')].map((tab) =>
+        [...tab.querySelectorAll('b, .caption, .unseen, .badge')]
+          .filter((part) => part.ariaHidden !== 'true')
+          .map(textOf),
+      );
+
+    expect(tabs()).toEqual([
+      ['−45', 'Relations'],
+      ['13M', 'Population'],
+      ['unknown', 'Army'],
+      ['×1.88', 'Defence'],
+    ]);
+
+    TestBed.inject(GameStore).order({ from: 'brittany', to: 'normandy', size: 100 });
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    expect(tabs()).toEqual([
+      ['−12', 'Reputation'],
+      ['3.4M', 'Population'],
+      [grouped('en', 13_600), 'Army', 'orders given: 1', 'orders given:'],
+      ['×1.76', 'Defence'],
+    ]);
+  });
+
+  it('keeps one tab open, the same from region to region', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const selection = TestBed.inject(SelectionStore);
+    const pressed = () =>
+      [...element.querySelectorAll<HTMLElement>('[aria-pressed="true"]')].map(
+        ({ dataset }) => dataset['tab'],
+      );
+    selection.pick('brittany');
+    await fixture.whenStable();
+    expect(pressed()).toEqual(['country']);
+
+    await open(fixture, 'people');
+    expect(pressed()).toEqual(['people']);
+    expect(rows(element, '.country')).toEqual([]);
+
+    await open(fixture, 'people');
+    expect(pressed()).toEqual(['people']);
+
+    selection.pick('bavaria');
+    await fixture.whenStable();
+    expect(pressed()).toEqual(['people']);
+    expect(rows(element, '.population')).toEqual([`Population: ${grouped('en', 13_100_000)}`]);
   });
 
   it("shows the selected region's army in the chosen language", async () => {
@@ -180,13 +255,13 @@ describe('RegionPanel', () => {
 
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
-    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 13_600)}`);
+    await open(fixture, 'army');
+    expect(rows(element, '.garrison')).toEqual([`Army: ${grouped('en', 13_600)}`]);
 
-    // Without the app shell, the language and the translations switch separately.
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(element.querySelector('.army')?.textContent).toBe(`Гарнизон: ${grouped('ru', 13_600)}`);
+    expect(rows(element, '.garrison')).toEqual([`Гарнизон: ${grouped('ru', 13_600)}`]);
   });
 
   it("shows a foreign region's army as unknown until the player has sighted it", async () => {
@@ -195,12 +270,13 @@ describe('RegionPanel', () => {
 
     TestBed.inject(SelectionStore).pick('bavaria');
     await fixture.whenStable();
-    expect(element.querySelector('.army')?.textContent).toBe('Army: unknown');
+    await open(fixture, 'army');
+    expect(rows(element, 'dl > div')).toEqual(['Army: unknown']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(element.querySelector('.army')?.textContent).toBe('Гарнизон: неизвестно');
+    expect(rows(element, 'dl > div')).toEqual(['Гарнизон: неизвестно']);
   });
 
   it("shows the army of a foreign region the player's spies see this turn as it stands", async () => {
@@ -213,15 +289,17 @@ describe('RegionPanel', () => {
 
     TestBed.inject(SelectionStore).pick('bavaria');
     await fixture.whenStable();
-    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 52_400)}`);
+    await open(fixture, 'army');
+    expect(rows(element, 'dl > div')).toEqual([`Army: ${grouped('en', 52_400)}`]);
 
     // Outbid from the next turn, France keeps what its spies saw, dated.
     game.setEspionage(0);
     game.endTurn();
     await fixture.whenStable();
-    expect(element.querySelector('.army')?.textContent).toBe(
-      `Army: ${grouped('en', 52_400)} (turn 2)`,
-    );
+    expect(rows(element, 'dl > div')).toEqual([
+      `Army: ${grouped('en', 52_400)}`,
+      'Sighted: turn 2',
+    ]);
   });
 
   it('shows the sighting of a foreign region with the turn it dates from', async () => {
@@ -240,16 +318,20 @@ describe('RegionPanel', () => {
 
     TestBed.inject(SelectionStore).pick('bavaria');
     await fixture.whenStable();
-    expect(element.querySelector('.army')?.textContent).toBe(
-      `Army: ${grouped('en', 6_300)} (turn 1)`,
+    // The tab dates the number too, whichever is open.
+    expect(textOf(element.querySelector('[data-tab="army"]'))).toBe(
+      `${grouped('en', 6_300)}Armyturn 1`,
     );
+    await open(fixture, 'army');
+    expect(rows(element, 'dl > div')).toEqual([`Army: ${grouped('en', 6_300)}`, 'Sighted: turn 1']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(element.querySelector('.army')?.textContent).toBe(
-      `Гарнизон: ${grouped('ru', 6_300)} (ход 1)`,
-    );
+    expect(rows(element, 'dl > div')).toEqual([
+      `Гарнизон: ${grouped('ru', 6_300)}`,
+      'Сведения: ход 1',
+    ]);
   });
 
   it('updates the population after a turn', async () => {
@@ -257,13 +339,15 @@ describe('RegionPanel', () => {
     const element = fixture.nativeElement as HTMLElement;
     TestBed.inject(SelectionStore).pick('brittany');
     const game = TestBed.inject(GameStore);
+    await fixture.whenStable();
+    await open(fixture, 'people');
 
     game.endTurn();
     await fixture.whenStable();
 
     const people = Math.round(game.state()?.population['brittany'] ?? 0);
     expect(people).toBeGreaterThan(3_400_000);
-    expect(element.textContent).toContain(grouped('en', people));
+    expect(rows(element, '.population')).toEqual([`Population: ${grouped('en', people)}`]);
   });
 
   const button = (element: HTMLElement, text: string) =>
@@ -302,8 +386,8 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('bavaria');
     await fixture.whenStable();
 
-    expect(element.querySelector('.country')?.textContent.trim()).toBe('France');
-    expect(element.querySelector('.country img')?.getAttribute('src')).toBe(
+    expect(rows(element, '.country')).toEqual(['Country: France']);
+    expect(element.querySelector('[data-tab="country"] img')?.getAttribute('src')).toBe(
       'data/scenarios/europe-modern/flags/FRA.svg',
     );
     expect(button(element, en.panel.move)).toBeDefined();
@@ -333,12 +417,15 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     game.order({ from: 'brittany', to: 'normandy', size: 6_800 });
     await fixture.whenStable();
-    expect(element.querySelector('.army')?.textContent).toBe(`Army: ${grouped('en', 13_600)}`);
-    expect(element.querySelector('.ordered-out')?.textContent).toBe(
+    const badge = () => textOf(element.querySelector('[data-tab="army"] .badge'));
+    expect(badge()).toBe('orders given: 1');
+    await open(fixture, 'army');
+    expect(rows(element, 'dl > div')).toEqual([
+      `Army: ${grouped('en', 13_600)}`,
       `Ordered out: ${grouped('en', 6_800)}`,
-    );
-    expect(element.querySelector('.order')?.textContent).toContain(
-      `1. → Normandy: ${grouped('en', 6_800)}`,
+    ]);
+    expect(textOf(element.querySelector('.order'))).toContain(
+      `1.→ Normandy${grouped('en', 6_800)}`,
     );
 
     button(element, 'Call back the detachment to Normandy')?.click();
@@ -346,6 +433,7 @@ describe('RegionPanel', () => {
 
     expect(game.state()?.orders).toEqual([]);
     expect(element.querySelector('.ordered-out')).toBeNull();
+    expect(badge()).toBeUndefined();
   });
 
   it('numbers the orders by their place in the queue', async () => {
@@ -357,10 +445,9 @@ describe('RegionPanel', () => {
 
     TestBed.inject(SelectionStore).pick('normandy');
     await fixture.whenStable();
+    await open(fixture, 'army');
 
-    expect(element.querySelector('.order')?.textContent).toContain(
-      `2. → Brittany: ${grouped('en', 200)}`,
-    );
+    expect(textOf(element.querySelector('.order'))).toContain(`2.→ Brittany${grouped('en', 200)}`);
   });
 
   it("offers to recruit in a region of the player's while the treasury pays for a soldier", async () => {
@@ -392,8 +479,10 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     game.recruit('brittany', 1_000);
     await fixture.whenStable();
-    expect(element.querySelector('.recruiting')?.textContent).toContain(
-      `Recruiting: ${grouped('en', 1_000)}`,
+    expect(textOf(element.querySelector('[data-tab="army"] .badge'))).toBe('orders given: 1');
+    await open(fixture, 'army');
+    expect(textOf(element.querySelector('.recruiting'))).toContain(
+      `Recruiting${grouped('en', 1_000)}`,
     );
 
     button(element, en.panel.cancelRecruitment)?.click();
@@ -405,23 +494,35 @@ describe('RegionPanel', () => {
 
   it("shows the fort of any region and a defender's strength with its factors, in either language", async () => {
     const { fixture, element } = await renderForts({ normandy: 2 }, 'bavaria');
-    const fort = () => element.querySelector('.fort')?.textContent.trim();
-    const strength = () =>
-      element.querySelector('.strength')?.textContent.replace(/\s+/g, ' ').trim();
+    const built = () => element.querySelectorAll('[data-tab="defence"] .built').length;
+    await open(fixture, 'defence');
 
-    expect(fort()).toBe('No fort');
-    expect(strength()).toBe("A defender's strength: 1.88 · no fort ×1.5 · own land ×1.25");
+    expect(built()).toBe(0);
+    expect(rows(element, 'dl > div')).toEqual([
+      'No fort: ×1.5',
+      'Own land: ×1.25',
+      "A defender's strength: ×1.88",
+    ]);
 
     TestBed.inject(SelectionStore).pick('normandy');
     await fixture.whenStable();
-    expect(fort()).toBe('Fort: level 2');
-    expect(strength()).toBe("A defender's strength: 3.13 · fort ×2.5 · own land ×1.25");
+    expect(built()).toBe(2);
+    expect(rows(element, 'dl > div')).toEqual([
+      'Fort level: 2 of 3',
+      'Fort: ×2.5',
+      'Own land: ×1.25',
+      "A defender's strength: ×3.13",
+    ]);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(fort()).toBe('Укрепление: 2-й уровень');
-    expect(strength()).toBe('Сила защитника: 3,13 · укрепление ×2,5 · своя земля ×1,25');
+    expect(rows(element, 'dl > div')).toEqual([
+      'Уровень укрепления: 2 из 3',
+      'Укрепление: ×2,5',
+      'Своя земля: ×1,25',
+      'Сила защитника: ×3,13',
+    ]);
   });
 
   it('shows the partisans of a region taken while they rise, in either language', async () => {
@@ -439,7 +540,7 @@ describe('RegionPanel', () => {
     await loadTestWorld();
     const fixture = TestBed.createComponent(RegionPanel);
     const element = fixture.nativeElement as HTMLElement;
-    const partisans = () => element.querySelector('.partisans')?.textContent.trim();
+    const partisans = () => textOf(element.querySelector('.unrest'));
     TestBed.inject(SelectionStore).pick('normandy');
     await fixture.whenStable();
 
@@ -448,7 +549,7 @@ describe('RegionPanel', () => {
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(partisans()).toBe(`Партизаны: ${grouped('ru', 3_300)} за ход · ходов осталось: 3`);
+    expect(partisans()).toBe(`Партизаны: ${grouped('ru', 3_300)} за ход · ходов: 3`);
 
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
@@ -476,17 +577,15 @@ describe('RegionPanel', () => {
     await loadTestWorld();
     const fixture = TestBed.createComponent(RegionPanel);
     const element = fixture.nativeElement as HTMLElement;
-    const text = (selector: string) =>
-      element.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim();
     const line = async (region: string) => {
       TestBed.inject(SelectionStore).pick(region);
       await fixture.whenStable();
-      return text('.rebels');
+      return textOf(element.querySelector('.unrest'));
     };
 
     expect(await line('normandy')).toBe('May rebel to join us: 10% a turn');
-    expect(await line('brittany')).toBeUndefined();
-    expect(text('.partisans')).toBe('Partisans: 3,400 a turn · turns left: 4');
+    expect(element.querySelector('.threat')).toBeNull();
+    expect(await line('brittany')).toBe('Partisans: 3,400 a turn · turns left: 4');
     // Austria's reputation is no better than France's.
     expect(await line('bavaria')).toBeUndefined();
     expect(await line('tyrol')).toBeUndefined();
@@ -513,7 +612,7 @@ describe('RegionPanel', () => {
     await loadTestWorld();
     const fixture = TestBed.createComponent(RegionPanel);
     const element = fixture.nativeElement as HTMLElement;
-    const line = () => element.querySelector('.rebels')?.textContent.replace(/\s+/g, ' ').trim();
+    const line = () => textOf(element.querySelector('.threat'));
     TestBed.inject(SelectionStore).pick('normandy');
     await fixture.whenStable();
 
@@ -538,21 +637,23 @@ describe('RegionPanel', () => {
     await loadTestWorld();
     const fixture = TestBed.createComponent(RegionPanel);
     const element = fixture.nativeElement as HTMLElement;
-    const nations = () =>
-      element.querySelector('.nations')?.textContent.replace(/\s+/g, ' ').trim();
     TestBed.inject(SelectionStore).pick('normandy');
     await fixture.whenStable();
+    await open(fixture, 'people');
 
-    expect(nations()).toBe('Nations: French 62% · Germans 38%');
+    expect(rows(element, '.nation')).toEqual(['French: 62%', 'Germans: 38%']);
+    expect(
+      [...element.querySelectorAll<HTMLElement>('.bar span')].map(({ style }) => style.width),
+    ).toEqual(['62%', '38%']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(nations()).toBe('Нации: французы 62 % · немцы 38 %');
+    expect(rows(element, '.nation')).toEqual(['французы: 62 %', 'немцы: 38 %']);
 
     TestBed.inject(SelectionStore).pick('tyrol');
     await fixture.whenStable();
-    expect(nations()).toBe('Нации: австрийцы 100 %');
+    expect(rows(element, '.nation')).toEqual(['австрийцы: 100 %']);
   });
 
   it("counts own land among a defender's factors by the region's largest nation", async () => {
@@ -575,33 +676,29 @@ describe('RegionPanel', () => {
     const strength = async (region: string) => {
       TestBed.inject(SelectionStore).pick(region);
       await fixture.whenStable();
-      const element = fixture.nativeElement as HTMLElement;
-      return element.querySelector('.strength')?.textContent.replace(/\s+/g, ' ').trim();
+      await open(fixture, 'defence');
+      return rows(fixture.nativeElement as HTMLElement, 'dl > div');
     };
 
-    expect(await strength('normandy')).toBe("A defender's strength: 1.5");
-    expect(await strength('tyrol')).toBe(
-      "A defender's strength: 1.88 · no fort ×1.5 · own land ×1.25",
-    );
+    expect(await strength('normandy')).toEqual(['No fort: ×1.5', "A defender's strength: ×1.5"]);
+    expect(await strength('tyrol')).toEqual([
+      'No fort: ×1.5',
+      'Own land: ×1.25',
+      "A defender's strength: ×1.88",
+    ]);
   });
 
   it('names the three largest nations and gathers the rest as one share', () => {
-    const percent = new Intl.NumberFormat('en', { style: 'percent' });
     const shares = [
       { nation: 'FRA', share: 0.5 },
-      { nation: 'DEU', share: 0.3 },
-      { nation: 'AUT', share: 0.12 },
-      { nation: 'CHE', share: 0.05 },
-      { nation: 'ITA', share: 0.03 },
+      { nation: 'DEU', share: 0.25 },
+      { nation: 'AUT', share: 0.125 },
+      { nation: 'CHE', share: 0.0625 },
+      { nation: 'ITA', share: 0.0625 },
     ];
 
-    expect(nationsLine(shares, (id) => id.toLowerCase(), percent)).toEqual([
-      { name: 'fra', share: '50%' },
-      { name: 'deu', share: '30%' },
-      { name: 'aut', share: '12%' },
-      { share: '8%' },
-    ]);
-    expect(nationsLine(shares.slice(0, 3), (id) => id, percent)).toHaveLength(3);
+    expect(nationsOf(shares)).toEqual([...shares.slice(0, 3), { share: 0.125 }]);
+    expect(nationsOf(shares.slice(0, 3))).toEqual(shares.slice(0, 3));
   });
 
   it("counts the people the player's recruits take from a region before its partisans rise", async () => {
@@ -623,45 +720,56 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
 
     // 0.1 % of Bavaria's 13,100,000 less the 5,000 recruits.
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.partisans')?.textContent.trim(),
-    ).toBe('Partisans: 13,095 a turn · turns left: 3');
+    expect(textOf((fixture.nativeElement as HTMLElement).querySelector('.threat'))).toBe(
+      'Partisans: 13,095 a turn · turns left: 3',
+    );
   });
 
-  it("shows a defender's strength alone where motivation adds no factor", async () => {
-    const { element } = await renderForts({ bavaria: 1 }, 'bavaria', { bavaria: 'FRA' });
+  it('lists the fort alone among the factors where motivation adds none', async () => {
+    const { element, fixture } = await renderForts({ bavaria: 1 }, 'bavaria', { bavaria: 'FRA' });
+    await open(fixture, 'defence');
 
-    expect(element.querySelector('.strength')?.textContent.trim()).toBe("A defender's strength: 2");
+    expect(rows(element, '.factor')).toEqual(['Fort: ×2']);
+    expect(rows(element, '.strength')).toEqual(["A defender's strength: ×2"]);
   });
 
   it("counts the reputation of the region's holder in a defender's strength", async () => {
-    const { element } = await renderWars([], [], { DEU: -40 });
+    const { element, fixture } = await renderWars([], [], { DEU: -40 });
+    await open(fixture, 'defence');
 
-    expect(element.querySelector('.strength')?.textContent.replace(/\s+/g, ' ').trim()).toBe(
-      "A defender's strength: 1.5 · no fort ×1.5 · own land ×1.25 · reputation ×0.8",
-    );
+    expect(rows(element, 'dl > div')).toEqual([
+      'No fort: ×1.5',
+      'Own land: ×1.25',
+      'Reputation: ×0.8',
+      "A defender's strength: ×1.5",
+    ]);
   });
 
   it("offers the next fort level of a region of the player's, orders it, and cancels it with its ✕", async () => {
     const { fixture, element } = await renderForts({}, 'brittany');
     const game = TestBed.inject(GameStore);
-    const next = () => element.querySelector('.next-fort')?.textContent.trim();
+    const fortify = () => element.querySelector<HTMLButtonElement>('.fortify');
+    await open(fixture, 'defence');
 
-    expect(next()).toBe(`Level 1 for ${grouped('en', 1_000_000)} · a defender's strength: 2.5`);
-    expect(button(element, en.panel.fortify)?.disabled).toBe(false);
+    expect(textOf(fortify())).toBe('Fortify 1M → ×2.5');
+    expect(fortify()?.ariaLabel).toBe(
+      `Fortify to level 1 for ${grouped('en', 1_000_000)}, a defender's strength ×2.5`,
+    );
+    expect(fortify()?.disabled).toBe(false);
 
-    button(element, en.panel.fortify)?.click();
+    fortify()?.click();
     await fixture.whenStable();
     expect(game.state()?.fortifying).toEqual(['brittany']);
     expect(element.querySelector('.fortifying')?.textContent).toContain('Fortifying to level 1');
-    expect(next()).toBeUndefined();
-    expect(button(element, en.panel.fortify)).toBeUndefined();
+    expect(textOf(element.querySelector('[data-tab="defence"] .badge'))).toBe('orders given: 1');
+    expect(fortify()).toBeNull();
 
     button(element, en.panel.cancelFortify)?.click();
     await fixture.whenStable();
     expect(game.state()?.fortifying).toEqual([]);
     expect(element.querySelector('.fortifying')).toBeNull();
-    expect(next()).toBeDefined();
+    expect(element.querySelector('.badge')).toBeNull();
+    expect(fortify()).not.toBeNull();
   });
 
   it('disables Fortify while the free treasury does not pay for the next level', async () => {
@@ -671,24 +779,23 @@ describe('RegionPanel', () => {
     TestBed.inject(GameStore).recruit('brittany', 6_432);
     await fixture.whenStable();
 
-    expect(button(element, en.panel.fortify)?.disabled).toBe(true);
+    expect(element.querySelector<HTMLButtonElement>('.fortify')?.disabled).toBe(true);
   });
 
   it('offers no fort beyond the third level, nor in a foreign region', async () => {
     const { fixture, element } = await renderForts({ normandy: 3 }, 'normandy');
 
-    expect(element.querySelector('.next-fort')).toBeNull();
-    expect(button(element, en.panel.fortify)).toBeUndefined();
+    expect(element.querySelector('.fortify')).toBeNull();
 
     TestBed.inject(SelectionStore).pick('bavaria');
     await fixture.whenStable();
-    expect(button(element, en.panel.fortify)).toBeUndefined();
+    expect(element.querySelector('.fortify')).toBeNull();
   });
 
   it('marks a country at war with the player, with the turns to peace', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
-    const text = (selector: string) => element.querySelector(selector)?.textContent.trim();
+    const war = () => textOf(element.querySelector('.war'));
     const game = TestBed.inject(GameStore);
     const selection = TestBed.inject(SelectionStore);
     selection.pick('bavaria');
@@ -700,14 +807,14 @@ describe('RegionPanel', () => {
     game.endTurn();
     await fixture.whenStable();
 
-    expect(text('.war')).toBe(en.panel.atWar);
-    expect(text('.peace')).toBe('Turns to peace: 2');
+    expect(war()).toBe(en.panel.atWar);
+    expect(rows(element, '.peace')).toEqual(['Turns to peace: 2']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(text('.war')).toBe('Война');
-    expect(text('.peace')).toBe('Ходов до мира: 2');
+    expect(war()).toBe('Война');
+    expect(rows(element, '.peace')).toEqual(['Ходов до мира: 2']);
   });
 
   it('lists the wars of a foreign country with other countries, in the chosen language', async () => {
@@ -715,15 +822,14 @@ describe('RegionPanel', () => {
       { sides: ['AUT', 'DEU'], calmSince: 2 },
       { sides: ['DEU', 'FRA'], calmSince: 2 },
     ]);
-    const text = (selector: string) => element.querySelector(selector)?.textContent.trim();
 
-    expect(text('.war')).toBe(en.panel.atWar);
-    expect(text('.wars')).toBe('Wars: Austria');
+    expect(textOf(element.querySelector('.war'))).toBe(en.panel.atWar);
+    expect(rows(element, '.wars')).toEqual(['Wars: Austria']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(text('.wars')).toBe('Войны: Австрия');
+    expect(rows(element, '.wars')).toEqual(['Войны: Австрия']);
   });
 
   it('lists no wars for a country at peace', async () => {
@@ -743,47 +849,44 @@ describe('RegionPanel', () => {
   });
 
   it.each([
-    [-100, 'hostile (−100)', 'враждебные (−100)'],
-    [-50, 'hostile (−50)', 'враждебные (−50)'],
-    [-49, 'strained (−49)', 'натянутые (−49)'],
-    [-10, 'strained (−10)', 'натянутые (−10)'],
-    [-9, 'neutral (−9)', 'нейтральные (−9)'],
-    [9, 'neutral (+9)', 'нейтральные (+9)'],
-    [10, 'warm (+10)', 'тёплые (+10)'],
-    [49, 'warm (+49)', 'тёплые (+49)'],
-    [50, 'friendly (+50)', 'дружественные (+50)'],
-    [100, 'friendly (+100)', 'дружественные (+100)'],
+    [-100, 'hostile −100', 'враждебные −100'],
+    [-50, 'hostile −50', 'враждебные −50'],
+    [-49, 'strained −49', 'натянутые −49'],
+    [-10, 'strained −10', 'натянутые −10'],
+    [-9, 'neutral −9', 'нейтральные −9'],
+    [9, 'neutral +9', 'нейтральные +9'],
+    [10, 'warm +10', 'тёплые +10'],
+    [49, 'warm +49', 'тёплые +49'],
+    [50, 'friendly +50', 'дружественные +50'],
+    [100, 'friendly +100', 'дружественные +100'],
   ])(
     "tells a foreign country's relations of %i with the player in a word and the number, in the chosen language",
     async (value, english, russian) => {
       const { element, fixture } = await renderWars([], [{ sides: ['DEU', 'FRA'], value }]);
-      const relations = () => element.querySelector('.relations')?.textContent.trim();
 
-      expect(relations()).toBe(`Relations: ${english}`);
+      expect(rows(element, '.relations')).toEqual([`Relations: ${english}`]);
 
       TestBed.inject(Preferences).setLanguage('ru');
       TestBed.inject(TranslocoService).setActiveLang('ru');
       await fixture.whenStable();
-      expect(relations()).toBe(`Отношения: ${russian}`);
+      expect(rows(element, '.relations')).toEqual([`Отношения: ${russian}`]);
     },
   );
 
   it('tells neutral relations of 0 for a country nothing has moved them with', async () => {
     const { element } = await renderWars([], [{ sides: ['AUT', 'DEU'], value: -45 }]);
 
-    expect(element.querySelector('.relations')?.textContent.trim()).toBe('Relations: neutral (0)');
+    expect(rows(element, '.relations')).toEqual(['Relations: neutral 0']);
   });
 
-  it('tells the relations of a country at war with the player, under the turns to peace', async () => {
+  it('tells the relations of a country at war with the player', async () => {
     const { element } = await renderWars(
       [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
       [{ sides: ['DEU', 'FRA'], value: -45 }],
     );
 
     expect(element.querySelector('.war')?.textContent.trim()).toBe(en.panel.atWar);
-    expect(element.querySelector('.peace + .relations')?.textContent.trim()).toBe(
-      'Relations: strained (−45)',
-    );
+    expect(rows(element, '.relations')).toEqual(['Relations: strained −45']);
   });
 
   it("tells no relations for a region of the player's", async () => {
@@ -798,14 +901,13 @@ describe('RegionPanel', () => {
 
   it("tells a foreign country's reputation under its relations, in the chosen language", async () => {
     const { element, fixture } = await renderWars([], [], { DEU: -40, FRA: -12 });
-    const reputation = () => element.querySelector('.relations + .reputation')?.textContent.trim();
 
-    expect(reputation()).toBe("Reputation: −40 · soldiers' strength ×0.8");
+    expect(rows(element, '.relations + .reputation')).toEqual(['Reputation: −40']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(reputation()).toBe('Репутация: −40 · сила солдат ×0,8');
+    expect(rows(element, '.relations + .reputation')).toEqual(['Репутация: −40']);
   });
 
   it("tells the player's own reputation on a region of theirs", async () => {
@@ -814,20 +916,7 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
 
-    expect(element.querySelector('.reputation')?.textContent.trim()).toBe(
-      "Reputation: −12 · soldiers' strength ×0.94",
-    );
-  });
-
-  it('tells no reputation while it is clean', async () => {
-    const { element, fixture } = await renderWars([], [], { FRA: -12 });
-    expect(element.querySelector('.region')?.textContent).toBe('Bavaria');
-    expect(element.querySelector('.reputation')).toBeNull();
-
-    TestBed.inject(SelectionStore).pick('tyrol');
-    await fixture.whenStable();
-    expect(element.querySelector('.region')?.textContent).toBe('Tyrol');
-    expect(element.querySelector('.reputation')).toBeNull();
+    expect(rows(element, '.reputation')).toEqual(['Reputation: −12']);
   });
 
   it('offers peace in place of the turns to peace once the country agrees', async () => {

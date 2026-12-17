@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { newGame } from '@strategist/core';
 
-import { openGame, pick, world } from './map-page.ts';
+import { openGame, openTab, pick, world } from './map-page.ts';
 
 /**
  * Czechoslovakia at the start, where half of Polish Silesia outnumbers Czech Silesia at its
@@ -28,14 +28,12 @@ test('reports a declaration of war, a turn before the region it threatens is att
 
   await pick(page, 'czech-silesia', isMobile);
   await expect(panel.locator('.region')).toHaveText('Czech Silesia');
-  await expect(panel.locator('.fort')).toHaveText('No fort');
-  await expect(panel.locator('.strength')).toHaveText(
-    "A defender's strength: 1.88 · no fort ×1.5 · own land ×1.25",
-  );
-  await expect(panel.locator('.next-fort')).toHaveText(
-    "Level 1 for 1,000,000 · a defender's strength: 2.5",
-  );
-  await panel.getByRole('button', { name: 'Fortify' }).click();
+  await openTab(page, 'defence');
+  await expect(panel.locator('.fort')).toHaveCount(0);
+  await expect(panel.locator('.strength dd')).toHaveText('×1.88');
+  const fortify = panel.getByRole('button', { name: 'Fortify' });
+  await expect(fortify).toContainText('1M → ×2.5');
+  await fortify.click();
   await expect(panel.locator('.fortifying')).toContainText('Fortifying to level 1');
   await panel.getByRole('button', { name: 'Recruit' }).click();
   const dialog = page.getByRole('dialog');
@@ -51,10 +49,9 @@ test('reports a declaration of war, a turn before the region it threatens is att
     'Ours: 11,730 ×2.5 · enemy: 23,312 ×0.95 · fort 1 · survived: 2,872',
   );
   await report.getByRole('button', { name: 'Close the report' }).click();
-  await expect(panel.locator('.fort')).toHaveText('Fort: level 1');
-  await expect(panel.locator('.strength')).toHaveText(
-    "A defender's strength: 2.5 · fort ×2 · own land ×1.25",
-  );
+  await expect(panel.locator('.fort dd')).toHaveText('1 of 3');
+  await expect(panel.locator('.factor dd')).toHaveText(['×2', '×1.25']);
+  await expect(panel.locator('.strength dd')).toHaveText('×2.5');
 });
 
 test('reports a war between two other countries, which the panel of either lists', async ({
@@ -72,5 +69,5 @@ test('reports a war between two other countries, which the panel of either lists
 
   await pick(page, 'upper-austria', isMobile);
   await expect(panel.locator('.region')).toHaveText('Upper Austria');
-  await expect(panel.locator('.wars')).toHaveText('Wars: Yugoslavia');
+  await expect(panel.locator('.wars dd')).toHaveText('Yugoslavia');
 });
