@@ -28,6 +28,7 @@ import { between } from './random.ts';
 import type { Dice } from './random.ts';
 import { declarationChance, relationsBetween } from './relations.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
+import { tradePartners } from './trade.ts';
 
 /** The odds of an attack up to which a country the AI plays never makes it. */
 export const AI_ODDS_NEVER = 0.8;
@@ -73,6 +74,16 @@ export const AI_TRADE_CAUTION = 3;
 
 /** The least its trade with a country leaves of that chance. */
 export const AI_TRADE_FLOOR = 0.05;
+
+/** The chance a turn gives a country the AI plays, without a mission, to send one. */
+export const AI_MISSION_SEND = 1 / 120;
+
+/**
+ * The chance a turn gives a country the AI plays to recall its mission: it keeps one for 40 turns
+ * on average, and, by the chance above, a quarter of the time, or less where wars cut missions
+ * short.
+ */
+export const AI_MISSION_RECALL = 1 / 40;
 
 /**
  * The orders of `country` against every country at war with it, planned from its own garrisons as
@@ -372,6 +383,33 @@ function uncultured(state: Pick<GameState, 'countries'>, country: CountryId): nu
  */
 function unbound(share: number): number {
   return Math.max(AI_TRADE_FLOOR, 1 - AI_TRADE_CAUTION * share);
+}
+
+/**
+ * The missions of the turn that begins, from `state` as the last one ended: the player's as it is,
+ * and those of every other country that holds a region, which rolls in the order of the map's
+ * countries: one with a mission recalls it below `AI_MISSION_RECALL`, and one without sends it
+ * below `AI_MISSION_SEND` to a neighbour it draws, the likelier the more their trade brings, so
+ * never to a hostile one.
+ */
+export function aiMissions(state: GameState, world: World, dice: Dice): GameState['missions'] {
+  const holders = new Set(Object.values(state.ownership));
+  const missionOf = (country: CountryId): CountryId | undefined => {
+    const kept = state.missions[country];
+    if (country === state.country || !holders.has(country)) return kept;
+    const roll = dice.roll();
+    if (kept !== undefined) return roll < AI_MISSION_RECALL ? undefined : kept;
+    if (roll >= AI_MISSION_SEND) return undefined;
+    const partners = tradePartners(state, world, country);
+    let left = dice.roll() * partners.reduce((sum, { coins }) => sum + coins, 0);
+    return partners.find(({ coins }) => (left -= coins) < 0)?.country;
+  };
+  return Object.fromEntries(
+    [...world.countries.keys()].flatMap((country) => {
+      const to = missionOf(country);
+      return to === undefined ? [] : [[country, to]];
+    }),
+  );
 }
 
 /** The number a war between two countries rolled to decide whether to end in peace. */

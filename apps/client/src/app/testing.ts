@@ -128,7 +128,7 @@ export class MemoryRecordStorage extends MemoryGameStorage {}
 export class MemoryLastTurnStorage extends MemoryGameStorage {}
 
 /** The seed every test game starts with, so that its turns come out the same. */
-export const TEST_SEED = 1;
+export const TEST_SEED = 2;
 
 /** A device in British English with a light theme, nothing saved and no service worker. */
 export const TEST_DEVICE: Provider[] = [

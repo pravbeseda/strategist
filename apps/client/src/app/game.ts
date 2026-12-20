@@ -25,6 +25,7 @@ import {
   resumeRecord,
   setCulture,
   setEspionage,
+  setMission,
   setRecruitment,
   startRecord,
   toSave,
@@ -219,6 +220,15 @@ export class GameStore {
   setCulture(share: number): void {
     const state = this.game();
     if (state) this.play(setCulture(state, share));
+  }
+
+  /**
+   * Sends the player's mission to `country`, which `mayVisit` must allow, or recalls it with none.
+   */
+  setMission(country: CountryId | undefined): void {
+    const state = this.game();
+    const loaded = this.world.loaded();
+    if (state && loaded) this.play(setMission(state, loaded.world, country));
   }
 
   /** Makes peace with `country`, which `turnsToPeace` must give 0. */

@@ -40,7 +40,13 @@
     "recruit": "Recruit",
     "fortify": "Fortify",
     "fortifyTo": "Fortify to level {{level}} for {{price}}, a defender's strength ×{{strength}}",
-    "makePeace": "Make peace"
+    "makePeace": "Make peace",
+    "sendMission": "Send a mission",
+    "recallMission": "Recall the mission",
+    "moveMission": "Move the mission here",
+    "missionCost": "−{{coins}} a turn",
+    "missionSaves": "saves {{coins}} a turn",
+    "missionNow": "now in {{country}}"
   },
   "relations": {
     "hostile": "hostile",
@@ -51,6 +57,8 @@
     "peace": "Years of peace",
     "sharedEnemy": "Shared enemy",
     "sharedEnemyNamed": "Shared enemy: {{enemies}}",
+    "ownMission": "Your mission",
+    "theirMission": "Their mission",
     "grievance": "War grievances"
   },
   "settings": {
@@ -88,6 +96,8 @@
     "hostileTrade": "hostile",
     "sanctions": "Sanctions",
     "sanctionsBase": "Reputation {{reputation}}: {{share}} of the taxes and trade",
+    "mission": "Mission",
+    "missionBase": "{{country}}: {{share}} of what is collected",
     "armyUpkeep": "Army upkeep",
     "upkeepBase": "Soldiers: {{soldiers}} × {{rate}}",
     "espionage": "Espionage",

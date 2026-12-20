@@ -84,6 +84,8 @@ export function describeTurn(
   if (espionage > 0) lines.push(`Espionage: ${count(espionage)} a border`);
   const culture = played.countries[played.country]?.culture ?? 0;
   if (culture > 0) lines.push(`Culture: ${String(culture)} % of income`);
+  const mission = played.missions[played.country];
+  if (mission !== undefined) lines.push(`Mission: ${mission}`);
   const fought = (battle: Battle, attacking: string, note: string): string => {
     const { defender, attackers, defenders, captured, fort } = battle;
     const sides =
@@ -177,6 +179,7 @@ export function describeTurn(
     const { army } = countryTotals(state, country);
     const { treasury = 0, espionagePaid = 0 } = state.countries[country] ?? {};
     const { trade } = budget(state, world, country);
+    const visited = state.missions[country];
     const foes = enemies(state, country);
     lines.push(
       `- ${country}: ${String(regions)} ${regions === 1 ? 'region' : 'regions'}, ` +
@@ -186,6 +189,7 @@ export function describeTurn(
         (reputation(state, country) < 0
           ? `, reputation ${signed(reputation(state, country))}`
           : '') +
+        (visited === undefined ? '' : `, mission to ${visited}`) +
         (foes.length > 0 ? `, at war with ${foes.join(', ')}` : ''),
     );
   }

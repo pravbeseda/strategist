@@ -30,6 +30,7 @@ const pair = (
   peaceSince: 1,
   grievance: 0,
   sharedEnemy: 0,
+  missions: [0, 0],
   ...values,
 });
 const war = (one: CountryId, other: CountryId): War => ({
@@ -49,6 +50,7 @@ const held = {
   turn: TURN,
   country: 'FRA',
   ownership: { alsace: 'FRA', baden: 'DEU', basel: 'CHE', tyrol: 'AUT', savoy: 'ITA' },
+  missions: {},
 };
 const quiet = { battles: [], declarations: [] };
 
@@ -89,6 +91,19 @@ describe('relationsReasons', () => {
 
   it('gives no peace to a pair at war', () => {
     expect(relationsReasons(standing({}, 81, [war('DEU', 'FRA')]), 'FRA', 'DEU')).toEqual([]);
+  });
+
+  it('tells the mission of the country named first from that of the other', () => {
+    const state = standing({ missions: [3, 8] });
+
+    expect(relationsReasons(state, 'DEU', 'FRA')).toEqual([
+      { kind: 'ownMission', value: 3 },
+      { kind: 'theirMission', value: 8 },
+    ]);
+    expect(relationsReasons(state, 'FRA', 'DEU')).toEqual([
+      { kind: 'ownMission', value: 8 },
+      { kind: 'theirMission', value: 3 },
+    ]);
   });
 
   it('lists the peace, the shared enemy and the grievance, whichever country is named first', () => {
@@ -304,6 +319,23 @@ describe('relationsAfter', () => {
     expect([9, 10, 11, 12, 13].map(left)).toEqual([8, 9, 9, 9, 8]);
   });
 
+  it('adds to a pair what each of its missions gives, lets the rest fade, and ends both at war', () => {
+    const before = [
+      pair('CHE', 'ITA', { missions: [5, 1] }),
+      pair('DEU', 'FRA', { missions: [5, 9] }),
+    ];
+    const wars = [war('DEU', 'FRA')];
+    const missions = { FRA: 'ITA', ITA: 'CHE' };
+
+    expect(relationsAfter({ relations: before, wars }, quiet, { ...held, wars, missions })).toEqual(
+      [
+        pair('CHE', 'ITA', { missions: [4, 2] }),
+        pair('DEU', 'FRA', { peaceSince: TURN }),
+        pair('FRA', 'ITA', { missions: [1, 0] }),
+      ],
+    );
+  });
+
   it("drops the pairs of a country that holds no region, and keeps the player's", () => {
     // France holds no region; each war has its own two countries, so none shares an enemy.
     const relations = [
@@ -315,6 +347,7 @@ describe('relationsAfter', () => {
       turn: TURN,
       country,
       ownership: { alsace: 'DEU', baden: 'DEU', basel: 'CHE', savoy: 'ITA' },
+      missions: {},
       wars,
     });
 

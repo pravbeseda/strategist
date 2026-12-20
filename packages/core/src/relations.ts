@@ -30,6 +30,16 @@ export const SHARED_ENEMY_GAIN = 3;
 /** The most the enemies two countries share add to their relations. */
 export const SHARED_ENEMY_LIMIT = 50;
 
+/**
+ * What a turn of a mission adds to the relations of the two countries, and a turn without takes.
+ */
+export const MISSION_GAIN = 1;
+
+/**
+ * The most a mission adds to the relations of the two countries; each may keep one with the other.
+ */
+export const MISSION_LIMIT = 20;
+
 /** The relations from which two countries are friendly, and no longer declare war on each other. */
 export const FRIENDLY_RELATIONS = 40;
 
@@ -41,11 +51,12 @@ export type RelationsLevel = 'hostile' | 'neutral' | 'friendly';
 
 /** One of the reasons two countries stand as they do, and the points it adds or, below 0, takes. */
 export interface RelationsReason {
-  readonly kind: 'peace' | 'sharedEnemy' | 'grievance';
+  /** `ownMission` is that of the country named first, `theirMission` that of the other. */
+  readonly kind: 'peace' | 'sharedEnemy' | 'ownMission' | 'theirMission' | 'grievance';
   readonly value: number;
 }
 
-/** What stands between `one` and `other`; nothing for a pair that never fought or shared an enemy. */
+/** What stands between `one` and `other`; nothing for a pair as one that never met. */
 function relationOf(
   state: Pick<GameState, 'relations'>,
   one: CountryId,
@@ -68,7 +79,8 @@ export function peaceTurns(
 /**
  * The reasons for the relations of `one` and `other`, those of no points left out: a point for each
  * whole year since their last war, or since the game began, up to `PEACE_RELATIONS_LIMIT` and none
- * at war; what the enemies they shared gave; and what their wars took.
+ * at war; what the enemies they shared gave; what the mission of `one` gave and that of `other`;
+ * and what their wars took.
  */
 export function relationsReasons(
   state: Pick<GameState, 'turn' | 'wars' | 'relations'>,
@@ -77,21 +89,29 @@ export function relationsReasons(
 ): RelationsReason[] {
   const found = relationOf(state, one, other);
   const years = Math.floor(peaceTurns(state, one, other) / TURNS_PER_YEAR);
+  const [first = 0, second = 0] = found?.missions ?? [];
+  const [own, their] = found?.sides[0] === one ? [first, second] : [second, first];
   const reasons: RelationsReason[] = [
     { kind: 'peace', value: Math.min(PEACE_RELATIONS_LIMIT, years) },
     { kind: 'sharedEnemy', value: found?.sharedEnemy ?? 0 },
+    { kind: 'ownMission', value: own },
+    { kind: 'theirMission', value: their },
     { kind: 'grievance', value: -(found?.grievance ?? 0) },
   ];
   return reasons.filter(({ value }) => value !== 0);
 }
 
-/** The relations of `one` and `other`: the sum of their reasons. */
+/**
+ * The relations of `one` and `other`: the sum of their reasons, held to the best there are. A
+ * grievance is held to the worst by itself.
+ */
 export function relationsBetween(
   state: Pick<GameState, 'turn' | 'wars' | 'relations'>,
   one: CountryId,
   other: CountryId,
 ): number {
-  return relationsReasons(state, one, other).reduce((sum, { value }) => sum + value, 0);
+  const sum = relationsReasons(state, one, other).reduce((total, { value }) => total + value, 0);
+  return Math.min(RELATIONS_LIMIT, sum);
 }
 
 /** The grade of the relations of `one` and `other`, hostile for as long as they are at war. */
@@ -155,13 +175,14 @@ export function warsStarted(
  * began or as it ends counts from the turn that begins. Then, by the wars the turn ends with, a
  * pair at peace loses `GRIEVANCE_HEALING` of its grievance and gains `SHARED_ENEMY_GAIN` while both
  * are at war with one same country, once however many they share, or else a point less of that as
- * each year of the calendar ends. A pair as one that never met is left out, and so is a pair of a
- * country that holds no region, save the player's.
+ * each year of the calendar ends; the mission of each with the other adds `MISSION_GAIN`, and what
+ * one gave fades by as much without it, all of it at war. A pair as one that never met is left out,
+ * and so is a pair of a country that holds no region, save the player's.
  */
 export function relationsAfter(
   before: Pick<GameState, 'relations' | 'wars'>,
   turn: TurnEvents,
-  after: Pick<GameState, 'turn' | 'country' | 'wars' | 'ownership'>,
+  after: Pick<GameState, 'turn' | 'country' | 'wars' | 'ownership' | 'missions'>,
 ): Relation[] {
   const pairs = new Map<string, Relation>(
     before.relations.map((relation) => [relation.sides.join(), relation]),
@@ -175,6 +196,7 @@ export function relationsAfter(
       peaceSince: 1,
       grievance: 0,
       sharedEnemy: 0,
+      missions: [0, 0],
     };
     pairs.set(sides.join(), { ...relation, ...to(relation) });
   };
@@ -192,6 +214,14 @@ export function relationsAfter(
       sharedEnemy: 0,
     }));
   }
+
+  for (const { sides } of after.wars) change(sides, () => ({ missions: [0, 0] }));
+  // Every pair with a mission has what stands between it told below.
+  for (const [from, to] of Object.entries(after.missions)) change(sidesOf(from, to), () => ({}));
+  const visited = (from: CountryId, to: CountryId, points: number): number =>
+    after.missions[from] === to
+      ? Math.min(MISSION_LIMIT, points + MISSION_GAIN)
+      : Math.max(0, points - MISSION_GAIN);
 
   const atWar = new Set(after.wars.map(({ sides }) => sides.join()));
   for (const { sides } of [...before.wars, ...after.wars]) {
@@ -211,9 +241,11 @@ export function relationsAfter(
   const forgotten = (after.turn - 1) % TURNS_PER_YEAR === 0 ? 1 : 0;
   for (const [key, { sides }] of pairs) {
     if (atWar.has(key)) continue;
-    change(sides, ({ grievance, sharedEnemy }) => ({
+    const [one, other] = sides;
+    change(sides, ({ grievance, sharedEnemy, missions: [ofOne, ofOther] }) => ({
       grievance: Math.max(0, grievance - GRIEVANCE_HEALING),
       sharedEnemy: sharing.has(key) ? sharedEnemy : Math.max(0, sharedEnemy - forgotten),
+      missions: [visited(one, other, ofOne), visited(other, one, ofOther)],
     }));
   }
   for (const sides of sharing.values()) {
@@ -223,8 +255,8 @@ export function relationsAfter(
   }
 
   const inGame = new Set([after.country, ...Object.values(after.ownership)]);
-  const met = ({ peaceSince, grievance, sharedEnemy }: Relation) =>
-    peaceSince > 1 || grievance > 0 || sharedEnemy > 0;
+  const met = ({ peaceSince, grievance, sharedEnemy, missions }: Relation) =>
+    peaceSince > 1 || grievance > 0 || sharedEnemy > 0 || missions.some((points) => points > 0);
   return [...pairs]
     .filter(([, relation]) => met(relation) && relation.sides.every((side) => inGame.has(side)))
     .sort(([one], [other]) => (one < other ? -1 : 1))

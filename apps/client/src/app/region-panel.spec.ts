@@ -67,6 +67,7 @@ const standing = (one: string, other: string, value: number): Relation => ({
   peaceSince: 1,
   grievance: Math.max(0, -value),
   sharedEnemy: Math.max(0, value),
+  missions: [0, 0],
 });
 
 /**
@@ -887,7 +888,7 @@ describe('RegionPanel', () => {
   it('calls the relations of a country at war with the player hostile', async () => {
     const { element } = await renderWars(
       [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
-      [standing('DEU', 'FRA', -45)],
+      [{ ...standing('DEU', 'FRA', -45), peaceSince: 2 }],
     );
 
     expect(element.querySelector('.war')?.textContent.trim()).toBe(en.panel.atWar);
@@ -897,15 +898,17 @@ describe('RegionPanel', () => {
   it('lists the reasons for the relations, those against them apart, in the chosen language', async () => {
     const { element, fixture } = await renderWars(
       [],
-      [{ sides: ['DEU', 'FRA'], peaceSince: 1, grievance: 37, sharedEnemy: 9 }],
+      [{ sides: ['DEU', 'FRA'], peaceSince: 1, grievance: 37, sharedEnemy: 9, missions: [4, 7] }],
       {},
       1 + 12 * TURNS_PER_YEAR,
     );
 
-    expect(rows(element, '.relations')).toEqual(['Relations: neutral −16']);
+    expect(rows(element, '.relations')).toEqual(['Relations: neutral −5']);
     expect(rows(element, '.reason')).toEqual([
       'Years of peace: +12',
       'Shared enemy: +9',
+      'Your mission: +7',
+      'Their mission: +4',
       'War grievances: −37',
     ]);
     expect(rows(element, '.reason.against')).toEqual(['War grievances: −37']);
@@ -916,6 +919,8 @@ describe('RegionPanel', () => {
     expect(rows(element, '.reason')).toEqual([
       'Годы мира: +12',
       'Общий враг: +9',
+      'Ваша миссия: +7',
+      'Их миссия: +4',
       'Обиды за войны: −37',
     ]);
   });
@@ -950,6 +955,56 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
     expect(element.querySelector('.trade')).toBeNull();
+  });
+
+  it('sends a mission to a neighbour at peace, recalls it, and tells its cost, in the chosen language', async () => {
+    const { element, fixture } = await renderWars([]);
+    const mission = () => element.querySelector<HTMLButtonElement>('.mission');
+    const text = () => mission()?.textContent.replace(/\s+/g, ' ').trim();
+    const game = TestBed.inject(GameStore);
+
+    expect(text()).toBe('Send a mission −136,839 a turn');
+    mission()?.click();
+    await fixture.whenStable();
+    expect(game.state()?.missions).toEqual({ FRA: 'DEU' });
+    expect(text()).toBe('Recall the mission saves 136,839 a turn');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(text()).toBe('Отозвать миссию сбережёт 136 839 за ход');
+    mission()?.click();
+    await fixture.whenStable();
+    expect(game.state()?.missions).toEqual({});
+    expect(text()).toBe('Отправить миссию −136 839 за ход');
+  });
+
+  it('offers no mission to an enemy, across no common border or to the player', async () => {
+    const enemy = await renderWars([{ sides: ['DEU', 'FRA'], calmSince: 2 }]);
+    expect(enemy.element.querySelector('.mission')).toBeNull();
+
+    for (const region of ['tyrol', 'brittany']) {
+      TestBed.inject(SelectionStore).pick(region);
+      await enemy.fixture.whenStable();
+      expect(enemy.element.querySelector('.mission')).toBeNull();
+    }
+  });
+
+  it('moves the mission from another neighbour, telling where it is now', async () => {
+    // Normandy, all that is left of France, lies between Austria's Brittany and Bavaria.
+    const { element, fixture } = await renderForts({}, 'bavaria', { brittany: 'AUT' });
+    const game = TestBed.inject(GameStore);
+    const mission = () => element.querySelector<HTMLButtonElement>('.mission');
+    mission()?.click();
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+
+    expect(mission()?.textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'Move the mission here now in Germany',
+    );
+    mission()?.click();
+    await fixture.whenStable();
+    expect(game.state()?.missions).toEqual({ FRA: 'AUT' });
   });
 
   it('tells a trade of 0 with a neighbour at war with the player', async () => {

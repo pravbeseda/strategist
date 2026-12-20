@@ -429,6 +429,27 @@ test('pays spies more for a border than a neighbour and sees its garrison', asyn
   await expect(panel.locator('.sighted')).toHaveCount(0);
 });
 
+test('sends a mission to a neighbour, which the next turn counts in the relations and the treasury card', async ({
+  page,
+  isMobile,
+}) => {
+  const panel = page.locator('app-region-panel');
+  await pick(page, 'saxony', isMobile);
+  await panel.getByRole('button', { name: 'Send a mission' }).click();
+  await expect(panel.getByRole('button', { name: 'Recall the mission' })).toBeVisible();
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
+
+  await expect(panel.locator('.reason')).toHaveText(/Your mission\s*\+1/);
+  await page
+    .locator('app-country-bar')
+    .getByRole('button', { name: /^Treasury: / })
+    .click();
+  await expect(page.locator('app-country-bar [data-line="mission"]')).toContainText(
+    'Germany: 2% of what is collected',
+  );
+});
+
 test('ends a turn and grows the population', async ({ page, isMobile }) => {
   await pick(page, 'bohemia', isMobile);
   const population = (await openTab(page, 'people')).locator('.population dd');

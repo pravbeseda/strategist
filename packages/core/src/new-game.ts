@@ -6,8 +6,8 @@ import type { Seed } from './random.ts';
 
 /**
  * A game at its first turn, every treasury already holding that turn's income, if any, no spy paid
- * yet, every reputation clean, nothing spent on culture, and each region of its first owner's
- * nation alone.
+ * yet, no mission sent, every reputation clean, nothing spent on culture, and each region of its
+ * first owner's nation alone.
  */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
   const regions = {
@@ -15,7 +15,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     population: Object.fromEntries(world.population),
     army: Object.fromEntries(world.army),
   };
-  const peace = { turn: 1, wars: [], relations: [] };
+  const peace = { turn: 1, wars: [], relations: [], missions: {} };
   return {
     ...peace,
     country,

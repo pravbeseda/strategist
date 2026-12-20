@@ -62,6 +62,8 @@ export interface Relation {
   readonly grievance: number;
   /** What the enemies they shared gave, up to `SHARED_ENEMY_LIMIT`. */
   readonly sharedEnemy: number;
+  /** What the mission of each of the two with the other gave, up to `MISSION_LIMIT`. */
+  readonly missions: readonly [number, number];
 }
 
 /**
@@ -81,8 +83,10 @@ export interface GameState {
   readonly country: CountryId;
   /** Every war, the player's among them; every country at war acts. */
   readonly wars: readonly War[];
-  /** What stands between every pair that fought or shared an enemy; the rest never did. */
+  /** What stands between every pair that ever fought, shared an enemy or had a mission. */
   readonly relations: readonly Relation[];
+  /** The neighbour each country keeps a mission with, at most one; none for the rest. */
+  readonly missions: Readonly<Record<CountryId, CountryId>>;
   /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */
