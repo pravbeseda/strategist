@@ -7,6 +7,7 @@ import {
   enemies,
   outspies,
   relationsBetween,
+  relationsReasons,
 } from '@strategist/core';
 import type {
   Battle,
@@ -44,14 +45,15 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * the strength of each side other than 1, the fort that stood and the garrison another country
  * planned its attack against where it met another, the risings of partisans that followed, the
  * regions whose largest nation the turn's culture changed, the war rolls of every pair, each with
- * the chance it was rolled against, the relations of the pair and a reputation below 0 of the
- * country that rolled as the turn began, and the share of its income that country spent on culture,
- * if any, the declarations, the peace rolls of every war between two other countries, the wars they
- * ended, the countries destroyed, the deserters, the player's relations that moved, each country
- * with its new value, and the reputations that fell, then where the player and every country at war
- * stand after it, with what reputation and at war with whom, and the neighbours whose border
- * garrisons the player's spies see through the turn that begins, and those whose spies see the
- * player's. `before` is the state the turn began in. A part the turn did not have is left out.
+ * the chance it was rolled against, the relations of the pair as it was rolled, a reputation below
+ * 0 of the country that rolled as the turn began, and the share of its income that country spent on
+ * culture, if any, the declarations, the peace rolls of every war between two other countries, the
+ * wars they ended, the countries destroyed, the deserters, the player's relations that more than
+ * the years of peace moved, each country with its new value, and the reputations that fell, then
+ * where the player and every country at war stand after it, with what reputation and at war with
+ * whom, and the neighbours whose border garrisons the player's spies see through the turn that
+ * begins, and those whose spies see the player's. `before` is the state the turn began in. A part
+ * the turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -114,12 +116,14 @@ export function describeTurn(
       ({ region: id, country, holder }) => `${region(id)} for ${country} against ${holder}`,
     ),
   );
+  // The AI rolls once the turn is over, so the peace counts to the turn that begins.
+  const rolled = { ...played, turn: turn.state.turn };
   const declared = new Set(turn.declarations.map(declaration));
   add(
     'War rolls, declaring below the chance the relations, the reputation and the culture give',
     turn.warRolls.map((roll) => {
       const named = declaration(roll);
-      const relations = relationsBetween(played, roll.country, roll.enemy);
+      const relations = relationsBetween(rolled, roll.country, roll.enemy);
       const reputation = played.countries[roll.country]?.reputation ?? 0;
       const culture = turn.state.countries[roll.country]?.culture ?? 0;
       return (
@@ -143,14 +147,18 @@ export function describeTurn(
   add('Destroyed', turn.destroyed);
   if (turn.deserters > 0) lines.push(`Deserters: ${count(turn.deserters)}`);
   const { state } = turn;
-  const withPlayer = (of: GameState, country: string): number =>
-    relationsBetween(of, state.country, country);
+  /** The points between the player and `country` that their years of peace did not give. */
+  const earned = (of: GameState, country: string): string =>
+    relationsReasons(of, state.country, country)
+      .filter(({ kind }) => kind !== 'peace')
+      .map(({ kind, value }) => `${kind} ${String(value)}`)
+      .join();
   add(
     'Relations',
     [...new Set(Object.values(state.ownership))]
-      .filter((country) => withPlayer(state, country) !== withPlayer(played, country))
+      .filter((country) => earned(state, country) !== earned(played, country))
       .sort()
-      .map((country) => `${country} ${signed(withPlayer(state, country))}`),
+      .map((country) => `${country} ${signed(relationsBetween(state, state.country, country))}`),
   );
   const reputation = (of: GameState, country: string): number =>
     of.countries[country]?.reputation ?? 0;

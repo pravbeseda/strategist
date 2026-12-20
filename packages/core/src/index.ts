@@ -60,6 +60,7 @@ export {
   setRecruitment,
   SOLDIER_UPKEEP,
   TAX_PER_PERSON,
+  TURNS_PER_YEAR,
   turnsToPeace,
   WAR_CHANCE,
   withForts,
@@ -94,15 +95,19 @@ export {
   CAPTURE_GRIEVANCE,
   declarationChance,
   FRIENDLY_RELATIONS,
-  RELATIONS_HEALING,
+  GRIEVANCE_HEALING,
+  HOSTILE_RELATIONS,
+  PEACE_RELATIONS_LIMIT,
   RELATIONS_LIMIT,
   relationsAfter,
   relationsBetween,
   relationsLevel,
+  relationsReasons,
   SHARED_ENEMY_GAIN,
+  SHARED_ENEMY_LIMIT,
   WAR_GRIEVANCE,
 } from './relations.ts';
-export type { RelationsLevel } from './relations.ts';
+export type { RelationsLevel, RelationsReason } from './relations.ts';
 export {
   conquestCost,
   REPUTATION_CONQUEST_COST,
@@ -132,7 +137,7 @@ export {
   reputationStrength,
 } from './strength.ts';
 export type { Defence } from './strength.ts';
-export { ANNUAL_GROWTH, endTurn, growthPerTurn, TURNS_PER_YEAR } from './turn.ts';
+export { ANNUAL_GROWTH, endTurn, growthPerTurn } from './turn.ts';
 export type { Battle, Turn } from './turn.ts';
 export { SUPPORTED_LOCALES } from './model.ts';
 export type {

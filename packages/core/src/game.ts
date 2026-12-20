@@ -12,6 +12,9 @@ export interface Order {
   readonly size: number;
 }
 
+/** A turn stands for a quarter, so that rates can be stated per year, as real statistics are. */
+export const TURNS_PER_YEAR = 4;
+
 /** The values of a country that change during the game. */
 export interface CountryState {
   /** Coins, unrounded; never below 0, since the soldiers a country cannot pay desert. */
@@ -49,12 +52,16 @@ export interface War {
   readonly calmSince: number;
 }
 
-/** The relations of two countries, which their wars spoil and an enemy they share mends. */
+/** What the past left between two countries, in whole points; `relationsReasons` reads it. */
 export interface Relation {
   /** The two countries, in the order of their ids. */
   readonly sides: readonly [CountryId, CountryId];
-  /** A whole number from the worst to the best `RELATIONS_LIMIT` allows, and never 0. */
-  readonly value: number;
+  /** The turn their peace counts from: 1 if they never fought, the turn under way at war. */
+  readonly peaceSince: number;
+  /** What their wars took, up to `RELATIONS_LIMIT`. */
+  readonly grievance: number;
+  /** What the enemies they shared gave, up to `SHARED_ENEMY_LIMIT`. */
+  readonly sharedEnemy: number;
 }
 
 /**
@@ -74,7 +81,7 @@ export interface GameState {
   readonly country: CountryId;
   /** Every war, the player's among them; every country at war acts. */
   readonly wars: readonly War[];
-  /** The relations of every pair that has some; the rest are at 0. */
+  /** What stands between every pair that fought or shared an enemy; the rest never did. */
   readonly relations: readonly Relation[];
   /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
