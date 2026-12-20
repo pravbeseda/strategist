@@ -469,7 +469,7 @@ describe('RegionPanel', () => {
     expect(button(element, en.panel.recruit)).toBeUndefined();
 
     // Brittany's recruitment takes the whole treasury, so Normandy has none left to recruit with.
-    TestBed.inject(GameStore).recruit('brittany', 6_432);
+    TestBed.inject(GameStore).recruit('brittany', 6_572);
     selection.pick('normandy');
     await fixture.whenStable();
     expect(button(element, en.panel.recruit)).toBeUndefined();
@@ -785,7 +785,7 @@ describe('RegionPanel', () => {
     const { fixture, element } = await renderForts({}, 'normandy');
 
     // Brittany's recruitment takes the whole treasury.
-    TestBed.inject(GameStore).recruit('brittany', 6_432);
+    TestBed.inject(GameStore).recruit('brittany', 6_572);
     await fixture.whenStable();
 
     expect(element.querySelector<HTMLButtonElement>('.fortify')?.disabled).toBe(true);
@@ -930,6 +930,32 @@ describe('RegionPanel', () => {
     );
 
     expect(rows(element, '.reason')).toEqual(['Shared enemy: Austria: +9']);
+  });
+
+  it('tells the trade with a neighbour under the reasons, in the chosen language, and none with a country that shares no border', async () => {
+    const { element, fixture } = await renderWars([], [standing('DEU', 'FRA', 9)]);
+
+    expect(rows(element, '.reason + .trade')).toEqual(['Trade: +141,934']);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(rows(element, '.trade')).toEqual(['Торговля: +141 934']);
+
+    TestBed.inject(SelectionStore).pick('tyrol');
+    await fixture.whenStable();
+    expect(element.querySelector('.region')?.textContent).toBe('Тироль');
+    expect(element.querySelector('.trade')).toBeNull();
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    expect(element.querySelector('.trade')).toBeNull();
+  });
+
+  it('tells a trade of 0 with a neighbour at war with the player', async () => {
+    const { element } = await renderWars([{ sides: ['DEU', 'FRA'], calmSince: 2 }]);
+
+    expect(rows(element, '.trade')).toEqual(['Trade: 0']);
   });
 
   it("tells no relations for a region of the player's", async () => {

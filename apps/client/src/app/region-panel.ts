@@ -18,6 +18,7 @@ import {
   relationsBetween,
   relationsLevel,
   relationsReasons,
+  tradePartners,
   turnsToPeace,
   uprising,
   withRecruits,
@@ -64,12 +65,12 @@ interface Tab {
  * with the player, the partisans that rise there or the chance that its people rebel, and four
  * tabs, each a number with its facts above them while it is open. One tab is always open, the
  * country at first, and stays open from region to region. The country's tab has its reputation, its
- * relations with the player and each reason for them, the turns to peace and its other wars; the
- * people's the nations; the army's the garrison with the orders and the recruitment; the defence's
- * the fort and the factors of a defender's strength. Under the tabs come the player's actions:
- * `Move`, `Recruit` and `Fortify` with the next level's price and strength, disabled while the free
- * treasury does not pay for it, or `Make peace` once the country agrees to it. Hidden while no
- * region is selected.
+ * relations with the player and each reason for them, the trade of a neighbour, the turns to peace
+ * and its other wars; the people's the nations; the army's the garrison with the orders and the
+ * recruitment; the defence's the fort and the factors of a defender's strength. Under the tabs come
+ * the player's actions: `Move`, `Recruit` and `Fortify` with the next level's price and strength,
+ * disabled while the free treasury does not pay for it, or `Make peace` once the country agrees to
+ * it. Hidden while no region is selected.
  */
 @Component({
   selector: 'app-region-panel',
@@ -114,6 +115,12 @@ interface Tab {
                       <dd>{{ reason.value }}</dd>
                     </div>
                   }
+                }
+                @if (details.trade; as trade) {
+                  <div class="trade">
+                    <dt>{{ 'panel.trade' | transloco }}</dt>
+                    <dd>{{ trade }}</dd>
+                  </div>
                 }
                 @if (details.turnsToPeace; as turns) {
                   <div class="peace">
@@ -669,6 +676,10 @@ export class RegionPanel {
     const name = (of: CountryId) => world.countries.get(of)?.names[language] ?? of;
     const own = country.id === state.country;
     const relations = own ? undefined : relationsBetween(state, state.country, country.id);
+    // By the people the recruitment ordered leaves, as the treasury card counts it.
+    const partner = tradePartners(withRecruits(state, state.recruits), world, state.country).find(
+      (other) => other.country === country.id,
+    );
     const reputation = signed(state.countries[country.id]?.reputation ?? 0, language);
     const people = state.population[id] ?? 0;
     const garrison = knownGarrison(state, id);
@@ -734,6 +745,7 @@ export class RegionPanel {
               value: signed(relations, language),
               reasons: reasonsOf(state, country.id, name, language),
             },
+      trade: partner && signed(partner.coins, language),
       reputation,
       wars: own
         ? []

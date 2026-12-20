@@ -8,6 +8,8 @@ export {
   aiRecruits,
 } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
+export { budget, SOLDIER_UPKEEP, TAX_PER_PERSON, tradeShares } from './budget.ts';
+export type { Budget } from './budget.ts';
 export {
   cultureSpending,
   largestNation,
@@ -27,7 +29,6 @@ export type { EspionageBudget } from './espionage.ts';
 export {
   AI_PEACE_CHANCE,
   availableSoldiers,
-  budget,
   cancelFortify,
   cancelOrder,
   countriesAtWar,
@@ -48,7 +49,6 @@ export {
   MAX_FORT_LEVEL,
   MOBILISATION_RATE,
   NATION_START_POINTS,
-  newGame,
   nextFort,
   orderedOut,
   orderTargets,
@@ -58,8 +58,6 @@ export {
   recruitable,
   REPUTATION_LIMIT,
   setRecruitment,
-  SOLDIER_UPKEEP,
-  TAX_PER_PERSON,
   TURNS_PER_YEAR,
   turnsToPeace,
   WAR_CHANCE,
@@ -67,7 +65,6 @@ export {
   withRecruits,
 } from './game.ts';
 export type {
-  Budget,
   CountryState,
   FortStep,
   GameState,
@@ -78,6 +75,7 @@ export type {
   War,
 } from './game.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
+export { newGame } from './new-game.ts';
 export {
   PARTISAN_RATE,
   PARTISAN_STRENGTH,
@@ -137,6 +135,15 @@ export {
   reputationStrength,
 } from './strength.ts';
 export type { Defence } from './strength.ts';
+export {
+  TRADE_BY_LEVEL,
+  TRADE_PEACE_GROWTH,
+  TRADE_PEACE_LIMIT,
+  TRADE_RATE,
+  tradeBetween,
+  tradePartners,
+} from './trade.ts';
+export type { TradePartner } from './trade.ts';
 export { ANNUAL_GROWTH, endTurn, growthPerTurn } from './turn.ts';
 export type { Battle, Turn } from './turn.ts';
 export { SUPPORTED_LOCALES } from './model.ts';

@@ -19,11 +19,16 @@ import {
   growthPerTurn,
   MAX_CULTURE_SHARE,
   RECRUIT_PRICE,
+  relationsLevel,
   SOLDIER_UPKEEP,
   TAX_PER_PERSON,
+  TRADE_BY_LEVEL,
+  tradePartners,
   withRecruits,
 } from '@strategist/core';
+import type { CountryId, RelationsLevel } from '@strategist/core';
 
+import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import { GameMenu } from './game-menu';
 import { ICONS } from './icons';
@@ -38,12 +43,25 @@ const STATS: readonly Stat[] = ['treasury', 'population', 'army'];
 /** What a slider of the treasury card sets: the coins for a border's spies, or culture's share. */
 type Setting = 'espionage' | 'culture';
 
+/** A translation key and its values. */
+interface Note {
+  readonly key: string;
+  readonly params: Readonly<Record<string, string>>;
+}
+
 /** A line of a card above its regions: what it counts, how, and how much. */
 interface Line {
   readonly key: string;
   readonly label: string;
-  readonly note?: { readonly key: string; readonly params: Readonly<Record<string, string>> };
+  readonly note?: Note;
   readonly value: string;
+  /** What each neighbour brings of the value, and why unless it is neutral, in rows under it. */
+  readonly partners?: readonly {
+    readonly id: CountryId;
+    readonly name: string;
+    readonly note: Note | undefined;
+    readonly value: string;
+  }[];
   /** The slider that sets the line's value, in the row under it, and the key of its name. */
   readonly slider?: {
     readonly setting: Setting;
@@ -63,15 +81,15 @@ function sliderStep(max: number): number {
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
  * country's numbers in compact notation, each opening a card of its details, and the statistics.
  * The treasury is what is left once the recruitment and the forts ordered are paid, and the budget
- * counts the recruits, the levels of the forts and, under the taxes, what the country's reputation
- * withholds from them. The treasury's
+ * counts the recruits, the levels of the forts, the trade with each neighbour and, under it, what
+ * the country's reputation withholds. The treasury's
  * card sets the coins for the spies on each border and the share of the income for culture with a
  * slider each: its numbers follow a slider as it moves, and the game takes the value when it is let
  * go.
  */
 @Component({
   selector: 'app-country-bar',
-  imports: [GameMenu, StatisticsDialog, TranslocoPipe],
+  imports: [CountryFlag, GameMenu, StatisticsDialog, TranslocoPipe],
   template: `
     <div class="bar">
       <app-game-menu />
@@ -138,6 +156,18 @@ function sliderStep(max: number): number {
                 </td>
                 <td class="number">{{ line.value }}</td>
               </tr>
+              @for (partner of line.partners; track partner.id) {
+                <tr class="partner">
+                  <td>
+                    <app-country-flag [country]="partner.id" />
+                    {{ partner.name }}
+                    @if (partner.note; as note) {
+                      <span class="why">({{ note.key | transloco: note.params }})</span>
+                    }
+                  </td>
+                  <td class="number">{{ partner.value }}</td>
+                </tr>
+              }
               @if (line.slider; as slider) {
                 <tr class="slider" [attr.data-slider]="slider.setting">
                   <td colspan="2">
@@ -270,6 +300,24 @@ function sliderStep(max: number): number {
       color: var(--muted);
       font-size: 13px;
     }
+    .partner td {
+      padding: 1px 0;
+      font-size: 14px;
+    }
+    .partner td:first-child {
+      padding-left: 14px;
+      color: var(--muted);
+    }
+    .partner app-country-flag {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      vertical-align: -2px;
+    }
+    /* Goes to a line of its own whole on a narrow phone. */
+    .why {
+      white-space: nowrap;
+    }
     .slider input {
       box-sizing: border-box;
       width: 100%;
@@ -343,7 +391,22 @@ export class CountryBar {
     const recruited = withRecruits(state, state.recruits);
     const next = countryTotals(recruited, state.country);
     const percent = new Intl.NumberFormat(language, { style: 'percent' });
-    const { taxes, sanctions, upkeep, income } = budget(recruited, state.country);
+    const { world } = loaded;
+    const { taxes, trade, sanctions, upkeep, income } = budget(recruited, world, state.country);
+    const notes: Record<RelationsLevel, Note | undefined> = {
+      hostile: { key: 'country.hostileTrade', params: {} },
+      neutral: undefined,
+      friendly: {
+        key: 'country.friendlyTrade',
+        params: { times: whole.format(TRADE_BY_LEVEL.friendly) },
+      },
+    };
+    const partners = tradePartners(recruited, world, state.country).map(({ country, coins }) => ({
+      id: country,
+      name: world.countries.get(country)?.names[language] ?? country,
+      note: notes[relationsLevel(recruited, state.country, country)],
+      value: amount(coins),
+    }));
     const own = state.countries[state.country];
     const reputation = own?.reputation ?? 0;
     const drafts = this.drafts();
@@ -371,6 +434,9 @@ export class CountryBar {
           },
           value: amount(taxes),
         },
+        ...(partners.length > 0
+          ? [{ key: 'trade', label: 'country.trade', value: amount(trade), partners }]
+          : []),
         ...(reputation < 0
           ? [
               {
@@ -380,7 +446,7 @@ export class CountryBar {
                   key: 'country.sanctionsBase',
                   params: {
                     reputation: signed.format(reputation),
-                    share: percent.format(taxes > 0 ? sanctions / taxes : 0),
+                    share: percent.format(taxes + trade > 0 ? sanctions / (taxes + trade) : 0),
                   },
                 },
                 value: amount(-sanctions),

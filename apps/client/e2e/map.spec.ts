@@ -340,11 +340,11 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(panel.locator('.reputation dd')).toHaveText('0');
   await pick(page, 'bohemia', isMobile);
   await expect(panel.locator('.reputation dd')).toHaveText('−10');
-  // Which withholds a tenth of its taxes.
+  // Which withholds a tenth of its taxes and trade.
   const treasury = page.locator('app-country-bar').getByRole('button', { name: /^Treasury: / });
   await treasury.click();
   await expect(page.locator('app-country-bar [data-line="sanctions"]')).toContainText(
-    'Reputation -10: 10% of the taxes',
+    'Reputation -10: 10% of the taxes and trade',
   );
   await treasury.click();
   await pick(page, 'saxony', isMobile);

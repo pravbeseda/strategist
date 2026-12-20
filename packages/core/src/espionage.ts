@@ -1,6 +1,8 @@
-import { budget, knownGarrison } from './game.ts';
+import { budget } from './budget.ts';
+import { knownGarrison } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
+import type { TradeState } from './trade.ts';
 
 /** The share of its income a country the AI plays spends on its spies to begin with. */
 export const AI_ESPIONAGE_START = 0.01;
@@ -54,17 +56,18 @@ export interface EspionageBudget {
 
 /**
  * What `country` pays its spies in a turn with `sum` coins set aside for each border: that sum for
- * every border it has, or the same whole coins less for each when its income, the taxes less the
- * sanctions and the army's upkeep, does not cover them; nothing from an income of 0 or below.
+ * every border it has, or the same whole coins less for each when its income, the taxes and the
+ * trade less the sanctions and the army's upkeep, does not cover them; nothing from an income of 0
+ * or below.
  */
 export function espionageBudget(
-  state: Pick<GameState, 'countries' | 'ownership' | 'population' | 'army'>,
+  state: TradeState & Pick<GameState, 'countries' | 'army'>,
   world: World,
   country: CountryId,
   sum: number,
 ): EspionageBudget {
   const borders = borderRegions(state, world, country).length;
-  const income = Math.max(0, budget(state, country).income);
+  const income = Math.max(0, budget(state, world, country).income);
   const limit = borders > 0 ? Math.floor(income / borders) : 0;
   const paid = Math.min(sum, limit);
   return { borders, limit, sum: paid, total: paid * borders };

@@ -45,6 +45,26 @@ export interface RelationsReason {
   readonly value: number;
 }
 
+/** What stands between `one` and `other`; nothing for a pair that never fought or shared an enemy. */
+function relationOf(
+  state: Pick<GameState, 'relations'>,
+  one: CountryId,
+  other: CountryId,
+): Relation | undefined {
+  const [first, second] = sidesOf(one, other);
+  return state.relations.find(({ sides }) => sides[0] === first && sides[1] === second);
+}
+
+/** The turns `one` and `other` have been at peace, since the game began or their last war; 0 at war. */
+export function peaceTurns(
+  state: Pick<GameState, 'turn' | 'wars' | 'relations'>,
+  one: CountryId,
+  other: CountryId,
+): number {
+  if (warBetween(state, one, other)) return 0;
+  return state.turn - (relationOf(state, one, other)?.peaceSince ?? 1);
+}
+
 /**
  * The reasons for the relations of `one` and `other`, those of no points left out: a point for each
  * whole year since their last war, or since the game began, up to `PEACE_RELATIONS_LIMIT` and none
@@ -55,14 +75,10 @@ export function relationsReasons(
   one: CountryId,
   other: CountryId,
 ): RelationsReason[] {
-  const [first, second] = sidesOf(one, other);
-  const found = state.relations.find(({ sides }) => sides[0] === first && sides[1] === second);
-  const years = Math.floor((state.turn - (found?.peaceSince ?? 1)) / TURNS_PER_YEAR);
+  const found = relationOf(state, one, other);
+  const years = Math.floor(peaceTurns(state, one, other) / TURNS_PER_YEAR);
   const reasons: RelationsReason[] = [
-    {
-      kind: 'peace',
-      value: warBetween(state, one, other) ? 0 : Math.min(PEACE_RELATIONS_LIMIT, years),
-    },
+    { kind: 'peace', value: Math.min(PEACE_RELATIONS_LIMIT, years) },
     { kind: 'sharedEnemy', value: found?.sharedEnemy ?? 0 },
     { kind: 'grievance', value: -(found?.grievance ?? 0) },
   ];

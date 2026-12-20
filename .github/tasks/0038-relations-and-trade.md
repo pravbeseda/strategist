@@ -21,10 +21,10 @@ Until now only a shared enemy could raise relations above 0, peace merely brough
   - **A mission (step 38.3):** up to `MISSION_LIMIT = 20` from each of the two. With it the sum can pass 100, and is held there from that step on.
 - **Peace alone makes no friends.** Its limit stays below `FRIENDLY_RELATIONS = 40`, from which no country declares war. Simulated with peace reaching that line, no war is declared after turn 200 and the map freezes.
 - **Three grades, for the rules and for the screen:** hostile to `HOSTILE_RELATIONS = -50` and for any pair at war, friendly from 40, neutral between. They supersede the five words of plan 0024, and 40 supersedes its 50 as the line from which no war is declared.
-- **Trade belongs to a pair of neighbours (Q1).** Each turn both earn the same sum: `1.5 % × √(population × population)`, 1 % more of it for each turn of peace up to twice the sum, twice as much between friends and nothing between hostile countries. A bad reputation withholds its share of the trade as it does of the taxes.
+- **Trade belongs to a pair of neighbours (Q1).** Each turn both earn the same whole coins: `1.5 % × √(population × population)`, 1 % more of it for each turn of peace up to twice the sum, twice as much between friends and nothing between hostile countries. A bad reputation withholds its share of the trade as it does of the taxes.
 - **A mission is the player's way to a friend (Q2).** A country keeps at most one, with a neighbour it is at peace with, for 2 % of its taxes and trade. It adds a point a turn up to 20, and what it gave fades by a point a turn once it is called back.
 - **The AI sends missions by chance,** so that it keeps one about a quarter of the time, with a neighbour drawn by the trade with it. With every country always keeping one, the world grows too calm.
-- **The AI minds its trade (Q3).** Its chance to declare war falls by three times the share of its income that the trade with the country brings: by 30 % where that is a tenth of it, and never to less than a twentieth.
+- **The AI minds its trade (Q3).** Its chance to declare war falls by three times the share of its taxes and trade that the trade with the country brings: by 30 % where that is a tenth of it, and never to less than a twentieth.
 - **The screen (Q4).** The country's tab of the region panel tells the reputation right under the country, then the relations with their reasons, the trade and the mission. The treasury card lists the trade by partner. This supersedes the order of plan 0036.
 
 ## Open questions
@@ -55,16 +55,16 @@ The reasons in the panel; the reasons behind a tap; a screen of diplomacy.
 
 ## Simulation
 
-Seeds from 1000 and 5000 in steps of 7919: 16 worlds of 400 turns with an idle Iceland. Step 38.1 is the built core, all three steps a copy of the core with the rules (the scripts are not in the repository).
+Seeds from 1000 and 5000 in steps of 7919: 16 worlds of 400 turns with an idle Iceland. Steps 38.1 and 38.2 are the built core, all three steps a copy of the core with the rules (the scripts are not in the repository).
 
-|                                             | Before | Step 38.1 | All three steps |
-| ------------------------------------------- | ------ | --------- | --------------- |
-| Countries left at turn 400                  | 12.2   | 23.8      | 28.8            |
-| Wars declared, turns 1 to 200               | 134    | 86        | 68              |
-| Wars declared, turns 201 to 400             | 53     | 28        | 18              |
-| Regions of 277 under 100 soldiers, turn 400 | 126    | 72        | 67              |
-| Soldiers at turn 400, millions              | 13.5   | 34.3      | 39.5            |
-| Friendly pairs of neighbours, turn 400      | 1 %    | 3 %       | 16 %            |
+|                                             | Before | Step 38.1 | Step 38.2 | All three steps |
+| ------------------------------------------- | ------ | --------- | --------- | --------------- |
+| Countries left at turn 400                  | 12.2   | 23.8      | 27.2      | 28.8            |
+| Wars declared, turns 1 to 200               | 134    | 86        | 79        | 68              |
+| Wars declared, turns 201 to 400             | 53     | 28        | 23        | 18              |
+| Regions of 277 under 100 soldiers, turn 400 | 126    | 72        | 62        | 67              |
+| Soldiers at turn 400, millions              | 13.5   | 34.3      | 42.3      | 39.5            |
+| Friendly pairs of neighbours, turn 400      | 1 %    | 3 %       | 1 %       | 16 %            |
 
 ## Implementation steps
 
@@ -78,9 +78,9 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 
 ### Step 38.2 — Trade
 
-- Core: `trade.ts`; `Budget.trade`, and the sanctions taken from it too; `budget` by the neighbours of the world; the AI minding its trade.
+- Core: `trade.ts`; `Budget.trade`, and the sanctions taken from it too; `budget` by the neighbours of the world, in `budget.ts`, with `newGame` in `new-game.ts`, since a budget now follows the relations, which follow `game.ts`; the AI minding its trade. The save keeps its shape.
 - Client: the trade in the panel, and by partner in the treasury card.
-- Replay tool: the player's trade.
+- Replay tool: the trade of each country in the standing.
 
 ### Step 38.3 — Missions
 

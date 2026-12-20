@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   assumedGarrison,
@@ -12,6 +12,13 @@ import {
 } from '../src/index.ts';
 import type { CountryId, GameState } from '../src/index.ts';
 import { france, funds, rhine as world } from './worlds.ts';
+
+// Trade has tests of its own in `trade.test.ts`; without it the coins here stay round.
+vi.mock('../src/trade.ts', async (original) => ({
+  ...(await original<object>()),
+  tradeBetween: () => 0,
+  tradePartners: () => [],
+}));
 
 const start = newGame(world, 'FRA', 7);
 
