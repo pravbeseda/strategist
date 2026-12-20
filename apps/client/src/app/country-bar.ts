@@ -394,7 +394,7 @@ export class CountryBar {
     const { world } = loaded;
     const { taxes, trade, sanctions, upkeep, income } = budget(recruited, world, state.country);
     const notes: Record<RelationsLevel, Note | undefined> = {
-      hostile: { key: 'relations.hostile', params: {} },
+      hostile: { key: 'country.hostileTrade', params: {} },
       neutral: undefined,
       friendly: {
         key: 'country.friendlyTrade',

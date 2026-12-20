@@ -1,7 +1,7 @@
 import { countryTotals, REPUTATION_LIMIT } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
-import { tradeBetween, tradePartners } from './trade.ts';
+import { tradePartners } from './trade.ts';
 import type { TradeState } from './trade.ts';
 
 // shortcut: one tax and one upkeep for every country; per-country rates and a tax policy replace
@@ -50,13 +50,17 @@ export function budget(
   return { taxes, trade, sanctions, upkeep, income: earned - sanctions - upkeep };
 }
 
-/** The part of the taxes and the trade of `country` that its trade with `partner` brings. */
-export function tradeShare(
+/** The part of the taxes and the trade of `country` that its trade with each neighbour brings. */
+export function tradeShares(
   state: TradeState & Pick<GameState, 'countries' | 'army'>,
   world: World,
   country: CountryId,
-  partner: CountryId,
-): number {
+): ReadonlyMap<CountryId, number> {
   const { taxes, trade } = budget(state, world, country);
-  return taxes + trade > 0 ? tradeBetween(state, country, partner) / (taxes + trade) : 0;
+  return new Map(
+    tradePartners(state, world, country).map((partner) => [
+      partner.country,
+      partner.coins > 0 ? partner.coins / (taxes + trade) : 0,
+    ]),
+  );
 }

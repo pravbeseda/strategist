@@ -1,4 +1,4 @@
-import { budget, SOLDIER_UPKEEP, tradeShare } from './budget.ts';
+import { budget, SOLDIER_UPKEEP, tradeShares } from './budget.ts';
 import { isOwnLand, MAX_CULTURE_SHARE, nationShares } from './culture.ts';
 import {
   AI_ESPIONAGE_PEACE,
@@ -332,13 +332,14 @@ export function aiDeclarations(
   for (const country of [...world.countries.keys()].sort()) {
     if (country === state.country) continue;
     const reputation = state.countries[country]?.reputation ?? 0;
+    const shares = tradeShares(state, world, country);
     for (const enemy of targets(state, world, country)) {
       if (atWar(country, enemy)) continue;
       const roll = dice.roll();
       const chance =
         restrained(declarationChance(relationsBetween(state, country, enemy)), reputation) *
         uncultured(state, country) *
-        unbound(state, world, country, enemy);
+        unbound(shares.get(enemy) ?? 0);
       rolls.push({ country, enemy, roll, chance });
       if (roll < chance) declarations.push({ country, enemy });
     }
@@ -365,13 +366,12 @@ function uncultured(state: Pick<GameState, 'countries'>, country: CountryId): nu
 }
 
 /**
- * What its trade with `partner` leaves of the chance of `country` to declare war on it: less by
- * `AI_TRADE_CAUTION` times the share of its taxes and trade it would lose, and never less than
+ * What its trade with a neighbour leaves of a country's chance to declare war on it: less by
+ * `AI_TRADE_CAUTION` times the `share` of its taxes and trade it would lose, and never less than
  * `AI_TRADE_FLOOR`.
  */
-function unbound(state: GameState, world: World, country: CountryId, partner: CountryId): number {
-  const lost = tradeShare(state, world, country, partner);
-  return Math.max(AI_TRADE_FLOOR, 1 - AI_TRADE_CAUTION * lost);
+function unbound(share: number): number {
+  return Math.max(AI_TRADE_FLOOR, 1 - AI_TRADE_CAUTION * share);
 }
 
 /** The number a war between two countries rolled to decide whether to end in peace. */

@@ -85,6 +85,7 @@
     "taxBase": "Жителей: {{people}} × {{rate}}",
     "trade": "Торговля",
     "friendlyTrade": "дружба ×{{times}}",
+    "hostileTrade": "вражда",
     "sanctions": "Санкции",
     "sanctionsBase": "Репутация {{reputation}}: {{share}} налогов и торговли",
     "armyUpkeep": "Содержание армии",

@@ -8,7 +8,7 @@ export {
   aiRecruits,
 } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
-export { budget, SOLDIER_UPKEEP, TAX_PER_PERSON, tradeShare } from './budget.ts';
+export { budget, SOLDIER_UPKEEP, TAX_PER_PERSON, tradeShares } from './budget.ts';
 export type { Budget } from './budget.ts';
 export {
   cultureSpending,

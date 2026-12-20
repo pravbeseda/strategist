@@ -24,7 +24,7 @@ Until now only a shared enemy could raise relations above 0, peace merely brough
 - **Trade belongs to a pair of neighbours (Q1).** Each turn both earn the same whole coins: `1.5 % × √(population × population)`, 1 % more of it for each turn of peace up to twice the sum, twice as much between friends and nothing between hostile countries. A bad reputation withholds its share of the trade as it does of the taxes.
 - **A mission is the player's way to a friend (Q2).** A country keeps at most one, with a neighbour it is at peace with, for 2 % of its taxes and trade. It adds a point a turn up to 20, and what it gave fades by a point a turn once it is called back.
 - **The AI sends missions by chance,** so that it keeps one about a quarter of the time, with a neighbour drawn by the trade with it. With every country always keeping one, the world grows too calm.
-- **The AI minds its trade (Q3).** Its chance to declare war falls by three times the share of its income that the trade with the country brings: by 30 % where that is a tenth of it, and never to less than a twentieth.
+- **The AI minds its trade (Q3).** Its chance to declare war falls by three times the share of its taxes and trade that the trade with the country brings: by 30 % where that is a tenth of it, and never to less than a twentieth.
 - **The screen (Q4).** The country's tab of the region panel tells the reputation right under the country, then the relations with their reasons, the trade and the mission. The treasury card lists the trade by partner. This supersedes the order of plan 0036.
 
 ## Open questions

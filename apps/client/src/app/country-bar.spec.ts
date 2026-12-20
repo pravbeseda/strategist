@@ -220,6 +220,11 @@ describe('CountryBar', () => {
 
     expect(enemies.lines()[1]).toEqual(['Trade', '0']);
     expect(partners(enemies.element)).toEqual([['Germany (hostile)', '0']]);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await enemies.fixture.whenStable();
+    expect(partners(enemies.element)).toEqual([['Германия (вражда)', '0']]);
   });
 
   it('opens the population card with the total, the growth per turn and the regions', async () => {

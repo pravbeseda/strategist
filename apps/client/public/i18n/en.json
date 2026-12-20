@@ -85,6 +85,7 @@
     "taxBase": "People: {{people}} × {{rate}}",
     "trade": "Trade",
     "friendlyTrade": "friendly ×{{times}}",
+    "hostileTrade": "hostile",
     "sanctions": "Sanctions",
     "sanctionsBase": "Reputation {{reputation}}: {{share}} of the taxes and trade",
     "armyUpkeep": "Army upkeep",

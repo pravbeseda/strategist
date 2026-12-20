@@ -11,7 +11,7 @@ import {
   TRADE_RATE,
   tradeBetween,
   tradePartners,
-  tradeShare,
+  tradeShares,
   WAR_CHANCE,
 } from '../src/index.ts';
 import type { GameState, Relation } from '../src/index.ts';
@@ -31,7 +31,6 @@ const related = (values: Partial<Relation>, turn = 1): GameState => ({
 describe('tradeBetween', () => {
   it('gives both countries the same whole coins, a part of the root of the product of their peoples', () => {
     expect(tradeBetween(start, 'FRA', 'DEU')).toBe(162_329);
-    expect(whole(1)).toBe(162_329);
     expect(tradeBetween(start, 'DEU', 'FRA')).toBe(tradeBetween(start, 'FRA', 'DEU'));
   });
 
@@ -90,15 +89,26 @@ describe('tradePartners', () => {
   });
 });
 
-describe('tradeShare', () => {
-  it('gives the part of the taxes and the trade of a country that a partner brings', () => {
+describe('tradeShares', () => {
+  it('gives the part of the taxes and the trade of a country that each neighbour brings', () => {
     const { taxes, trade } = budget(start, france, 'FRA');
 
-    expect(tradeShare(start, france, 'FRA', 'DEU')).toBe(162_329 / (taxes + trade));
+    expect([...tradeShares(start, france, 'FRA')]).toEqual([['DEU', 162_329 / (taxes + trade)]]);
   });
 
-  it('gives nothing for a country that earns nothing', () => {
-    expect(tradeShare(start, france, 'ITA', 'DEU')).toBe(0);
+  it('leaves out a country with no common border, and gives none to one without a region', () => {
+    // Alsace was France's one border with Switzerland.
+    const open = newGame(rhine, 'FRA', 7);
+    const cut = { ...open, ownership: { ...open.ownership, alsace: 'DEU' } };
+
+    expect([...tradeShares(cut, rhine, 'FRA').keys()]).toEqual(['DEU']);
+    expect(tradeShares(start, france, 'ITA').size).toBe(0);
+  });
+
+  it('gives a share of 0 where no people are left to trade', () => {
+    const empty = { ...start, population: {} };
+
+    expect([...tradeShares(empty, france, 'FRA')]).toEqual([['DEU', 0]]);
   });
 });
 
@@ -133,7 +143,7 @@ describe('aiDeclarations beside trade', () => {
   };
 
   it('lowers the chance by AI_TRADE_CAUTION times the share of its earnings the war would cost', () => {
-    const share = tradeShare(newGame(rhine, 'FRA', 7), rhine, 'DEU', 'FRA');
+    const share = tradeShares(newGame(rhine, 'FRA', 7), rhine, 'DEU').get('FRA') ?? 0;
 
     expect(share).toBeGreaterThan(0.01);
     expect(chance()).toBeCloseTo(WAR_CHANCE * (1 - AI_TRADE_CAUTION * share), 12);
