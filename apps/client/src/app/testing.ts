@@ -98,9 +98,7 @@ export function squaresInARow(regions: readonly string[]): Topology {
   };
 }
 
-/**
- * The app's translations, starting in English and re-rendered on a language switch, as in the app.
- */
+/** The app's translations, starting in English and re-rendered on a language switch, as in the app. */
 export const TEST_TRANSLOCO = TranslocoTestingModule.forRoot({
   langs: { en, ru },
   translocoConfig: { availableLangs: ['en', 'ru'], defaultLang: 'en', reRenderOnLangChange: true },

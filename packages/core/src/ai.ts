@@ -45,9 +45,7 @@ export const AI_CULTURE_MOST = 50;
 /** The part of `AI_CULTURE_MOST` it aims at with no reason for culture. */
 export const AI_CULTURE_CALM = 0.2;
 
-/**
- * The power to which the share of its income left from culture gives a country's will to conquer.
- */
+/** The power to which the share of its income left from culture gives a country's will to conquer. */
 export const AI_CULTURE_RESTRAINT = 1.5;
 
 /** The part of its aim for culture a war leaves. */
@@ -71,9 +69,7 @@ export const AI_SURPLUS_FULL = 30;
 /** The least a bad reputation leaves of the chance to declare war of a country the AI plays. */
 export const AI_RESTRAINT_FLOOR = 0.05;
 
-/**
- * What the share of its earnings a partner brings takes off that chance against it, in times it.
- */
+/** What the share of its earnings a partner brings takes off that chance against it, in times it. */
 export const AI_TRADE_CAUTION = 3;
 
 /** The least its trade with a country leaves of that chance. */
@@ -276,10 +272,10 @@ export function aiCulture(state: GameState, world: World, country: CountryId, di
 /**
  * The percent of its income the situation of `country` calls to spend on culture, the army it needs
  * coming first. The part of `AI_CULTURE_MOST` it is drawn to rises from `AI_CULTURE_CALM` to all of
- * it with the share of its people who are of other nations, with how bad its reputation is, and
- * half as much with its `surplus`. Of that, `AI_CULTURE_WAR` is left at war with anyone, and what
- * the price of the soldiers its borders lack leaves of that price and its means together: its
- * treasury and `AI_MEANS_TURNS` of its income.
+ * it with the share of its people who are of other nations, with how bad its reputation is, and half
+ * as much with its `surplus`. Of that, `AI_CULTURE_WAR` is left at war with anyone, and what the
+ * price of the soldiers its borders lack leaves of that price and its means together: its treasury
+ * and `AI_MEANS_TURNS` of its income.
  */
 export function cultureAim(state: GameState, world: World, country: CountryId): number {
   let people = 0;
@@ -569,8 +565,8 @@ function guard(state: GameState, region: RegionId): number {
 }
 
 /**
- * What is `sendable` from `from`, a region of `country`, against what the garrison the country
- * takes `to` to hold is worth, its soldiers at `defenderStrength` against the country's
+ * What is `sendable` from `from`, a region of `country`, against what the garrison the country takes
+ * `to` to hold is worth, its soldiers at `defenderStrength` against the country's
  * `attackerStrength`: 1 at equal forces, 0 with nobody to send and no end to it against nobody.
  */
 function attackOdds(state: GameState, country: CountryId, from: RegionId, to: RegionId): number {
@@ -581,9 +577,7 @@ function attackOdds(state: GameState, country: CountryId, from: RegionId, to: Re
   return size / soldiersWorth(garrison, defence, attackerStrength(state, country));
 }
 
-/**
- * Whether an attack from `from`, a region of `country`, on `to` has the `attackOdds` on its side.
- */
+/** Whether an attack from `from`, a region of `country`, on `to` has the `attackOdds` on its side. */
 function outnumbers(state: GameState, country: CountryId, from: RegionId, to: RegionId): boolean {
   return attackOdds(state, country, from, to) > 1;
 }

@@ -66,9 +66,7 @@ function relationOf(
   return state.relations.find(({ sides }) => sides[0] === first && sides[1] === second);
 }
 
-/**
- * The turns `one` and `other` have been at peace, since the game began or their last war; 0 at war.
- */
+/** The turns `one` and `other` have been at peace, since the game began or their last war; 0 at war. */
 export function peaceTurns(
   state: Pick<GameState, 'turn' | 'wars' | 'relations'>,
   one: CountryId,

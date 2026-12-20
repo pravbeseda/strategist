@@ -99,9 +99,7 @@ export interface GameState {
   readonly army: Readonly<Record<RegionId, number>>;
   /** The player's queue, run in this order; at most one order from a region to each target. */
   readonly orders: readonly Order[];
-  /**
-   * The soldiers each region of the player's recruits at the end of the turn; recruiting ones only.
-   */
+  /** The soldiers each region of the player's recruits at the end of the turn; recruiting ones only. */
   readonly recruits: Readonly<Record<RegionId, number>>;
   /** The fort level of each region that has a fort, from 1 to `MAX_FORT_LEVEL`. */
   readonly forts: Readonly<Record<RegionId, number>>;
@@ -358,9 +356,7 @@ export function fortify(state: GameState, region: RegionId): GameState {
   return { ...state, fortifying: [...state.fortifying, region] };
 }
 
-/**
- * Drops the order to raise the fort of `region`; a region without one leaves the state as it is.
- */
+/** Drops the order to raise the fort of `region`; a region without one leaves the state as it is. */
 export function cancelFortify(state: GameState, region: RegionId): GameState {
   if (!state.fortifying.includes(region)) return state;
   return { ...state, fortifying: state.fortifying.filter((other) => other !== region) };

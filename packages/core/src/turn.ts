@@ -68,9 +68,7 @@ export interface Turn {
   readonly shifts: readonly NationShift[];
   /** The regions that rebelled as the turn ended, to rise from the next, in the order rolled. */
   readonly rebellions: readonly Rebellion[];
-  /**
-   * The declarations of war at the end of the turn, in the order `aiDeclarations` rolls for them.
-   */
+  /** The declarations of war at the end of the turn, in the order `aiDeclarations` rolls for them. */
   readonly declarations: readonly Declaration[];
   /** The roll of each pair that weighed a declaration, in the order rolled. */
   readonly warRolls: readonly WarRoll[];

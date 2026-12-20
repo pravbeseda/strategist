@@ -24,10 +24,7 @@ import {
 import type { GameRecord, GameState, RecordPart, Turn } from '../src/index.ts';
 import { rhine } from './worlds.ts';
 
-/**
- * France on the Rhine at turn 10, at war with Germany long enough to make peace, Lorraine's 1,000
- * ordered into Alsace.
- */
+/** France on the Rhine at turn 10, at war with Germany long enough to make peace, Lorraine's 1,000 ordered into Alsace. */
 const start: GameState = giveOrder(
   { ...newGame(rhine, 'FRA', 7), turn: 10, wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }] },
   rhine,
