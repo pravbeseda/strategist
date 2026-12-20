@@ -6,6 +6,7 @@ import {
   fromSave,
   giveOrder,
   loadWorld,
+  MISSION_LIMIT,
   newGame,
   RELATIONS_LIMIT,
   SAVE_VERSION,
@@ -53,7 +54,10 @@ const save = {
   turn: 3,
   country: 'FRA',
   wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
-  relations: [{ sides: ['DEU', 'FRA'], peaceSince: 3, grievance: 45, sharedEnemy: 6 }],
+  relations: [
+    { sides: ['DEU', 'FRA'], peaceSince: 3, grievance: 45, sharedEnemy: 6, missions: [0, 4] },
+  ],
+  missions: {},
   seed: 42,
   countries: {
     FRA: { treasury: 1_234.5, espionage: 500, espionagePaid: 400, reputation: -40, culture: 35 },
@@ -241,13 +245,23 @@ describe('toSave and fromSave', () => {
   });
 
   it('load the relations of a pair, each of their points from none to its limit', () => {
-    const none = between({ peaceSince: 1, grievance: 0, sharedEnemy: 0 });
-    const most = between({ grievance: RELATIONS_LIMIT, sharedEnemy: SHARED_ENEMY_LIMIT });
+    const none = between({ peaceSince: 1, grievance: 0, sharedEnemy: 0, missions: [0, 0] });
+    const most = between({
+      grievance: RELATIONS_LIMIT,
+      sharedEnemy: SHARED_ENEMY_LIMIT,
+      missions: [MISSION_LIMIT, MISSION_LIMIT],
+    });
 
     expect(fromSave(world, save)?.relations).toEqual(save.relations);
     expect(fromSave(world, none)?.relations).toEqual(none.relations);
     expect(fromSave(world, most)?.relations).toEqual(most.relations);
     expect(fromSave(world, related())?.relations).toEqual([]);
+  });
+
+  it('load the missions of neighbours at peace', () => {
+    const visited = { ...save, wars: [], missions: { FRA: 'DEU', DEU: 'FRA' } };
+
+    expect(fromSave(world, visited)?.missions).toEqual(visited.missions);
   });
 
   it('load an order from a region the save gives the player', () => {
@@ -388,6 +402,21 @@ describe('toSave and fromSave', () => {
     ['less than nothing from a shared enemy', between({ sharedEnemy: -1 })],
     ['more than shared enemies give', between({ sharedEnemy: SHARED_ENEMY_LIMIT + 1 })],
     ['a fraction from a shared enemy', between({ sharedEnemy: 1.5 })],
+    ['nothing told of missions', between({ missions: undefined })],
+    ['what one mission gave alone', between({ missions: [4] })],
+    ['more than a mission gives', between({ missions: [0, MISSION_LIMIT + 1] })],
+    ['less than nothing from a mission', between({ missions: [-1, 0] })],
+    ['a fraction from a mission', between({ missions: [0.5, 0] })],
+    ['no list of missions', { ...save, missions: undefined }],
+    ['missions that are not an object', { ...save, missions: [] }],
+    ['a mission with an enemy', { ...save, missions: { FRA: 'DEU' } }],
+    ['a mission with no country', { ...save, wars: [], missions: { FRA: null } }],
+    ['a mission with the country itself', { ...save, wars: [], missions: { FRA: 'FRA' } }],
+    [
+      'a mission with a country not in the scenario',
+      { ...save, wars: [], missions: { FRA: 'ATL' } },
+    ],
+    ['a mission of a country not in the scenario', { ...save, wars: [], missions: { ATL: 'FRA' } }],
     ['relations before any turn has ended', { ...unpaidFirstTurn, relations: save.relations }],
     ['no sightings', { ...save, intel: undefined }],
     ['sightings that are not an object', { ...save, intel: [] }],

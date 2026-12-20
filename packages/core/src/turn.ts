@@ -3,6 +3,7 @@ import {
   aiDeclarations,
   aiEspionage,
   aiFortify,
+  aiMissions,
   aiOrders,
   aiPeace,
   aiRecruits,
@@ -15,6 +16,7 @@ import { espionageBudget, spiedRegions } from './espionage.ts';
 import { countriesAtWar, sidesOf, TURNS_PER_YEAR, withForts, withRecruits } from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
+import { standingMissions } from './missions.ts';
 import { PARTISAN_STRENGTH, PARTISAN_TURNS, rebellions, uprising } from './partisans.ts';
 import type { Rebellion } from './partisans.ts';
 import { Dice, shuffle } from './random.ts';
@@ -66,7 +68,9 @@ export interface Turn {
   readonly shifts: readonly NationShift[];
   /** The regions that rebelled as the turn ended, to rise from the next, in the order rolled. */
   readonly rebellions: readonly Rebellion[];
-  /** The declarations of war at the end of the turn, in the order `aiDeclarations` rolls for them. */
+  /**
+   * The declarations of war at the end of the turn, in the order `aiDeclarations` rolls for them.
+   */
   readonly declarations: readonly Declaration[];
   /** The roll of each pair that weighed a declaration, in the order rolled. */
   readonly warRolls: readonly WarRoll[];
@@ -127,7 +131,9 @@ interface CountryOrder extends Order {
  * and the peace up to its end, calm from the next turn, and then the wars `aiPeace` picks end;
  * `relationsAfter` gives the relations all of this leaves, and `withReputations` every country's
  * reputation. From the state this gives, `rebellions` picks the regions that rebel, whose people
- * `uprising` raises from the next turn.
+ * `uprising` raises from the next turn. A mission is paid for from the income and adds to the
+ * relations unless a war or the loss of a border has ended it, and the very last rolls are those by
+ * which `aiMissions` sends and recalls missions for the turn that begins.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const dice = new Dice(state.seed);
@@ -279,10 +285,12 @@ export function endTurn(state: GameState, world: World): Turn {
     .sort();
 
   // The budgets of the turn, by the reputations it began with.
+  const warsFought = [...wars.values()];
   const afterFighting = {
     turn: state.turn,
-    wars: [...wars.values()],
+    wars: warsFought,
     relations: state.relations,
+    missions: standingMissions({ missions: state.missions, wars: warsFought, ownership }, world),
     countries: recruited.countries,
     ownership,
     population,
@@ -336,9 +344,10 @@ export function endTurn(state: GameState, world: World): Turn {
     turn: state.turn + 1,
     // Not only the countries destroyed this turn: an older save may hold a war with an earlier one.
     // The player's wars outlast their fall, so that the last turn still shows who took them.
-    wars: [...wars.values()].filter(({ sides }) =>
+    wars: warsFought.filter(({ sides }) =>
       sides.every((side) => side === player || holders.has(side)),
     ),
+    missions: afterFighting.missions,
     countries,
     ownership,
     population: Object.fromEntries(
@@ -373,15 +382,18 @@ export function endTurn(state: GameState, world: World): Turn {
     wars: afterDeclarations.wars.filter(({ sides }) => !ending.has(sides.join())),
   };
   const events = { battles, declarations: declared.declarations };
+  const settled: GameState = { ...afterPeace, missions: standingMissions(afterPeace, world) };
   const left: GameState = {
-    ...afterPeace,
-    relations: relationsAfter(state, events, afterPeace),
+    ...settled,
+    relations: relationsAfter(state, events, settled),
     countries: withReputations(afterPeace.countries, state, events),
   };
   const rebelled = rebellions(left, world, dice);
+  const missions = aiMissions(left, world, dice);
   return {
     state: {
       ...left,
+      missions,
       taken: {
         ...left.taken,
         ...Object.fromEntries(rebelled.map(({ region }) => [region, left.turn])),

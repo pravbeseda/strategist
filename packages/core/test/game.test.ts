@@ -23,12 +23,13 @@ import type { GameState, Order, RegionId } from '../src/index.ts';
 import { france as world, funds, rhine } from './worlds.ts';
 
 describe('newGame', () => {
-  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no relations moved, no sightings, every treasury holding a turn's income, no spy paid, nothing spent on culture, every region of its first owner's nation", () => {
+  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no relations moved, no mission, no sightings, every treasury holding a turn's income, no spy paid, nothing spent on culture, every region of its first owner's nation", () => {
     expect(newGame(world, 'DEU', 7)).toEqual({
       turn: 1,
       country: 'DEU',
       wars: [],
       relations: [],
+      missions: {},
       seed: 7,
       // Each with the 162,329 coins their trade brings both.
       countries: { FRA: funds(8_490_000 + 162_329), DEU: funds(12_576_000 + 162_329) },

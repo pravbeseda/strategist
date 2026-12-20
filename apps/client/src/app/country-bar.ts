@@ -18,6 +18,7 @@ import {
   freeTreasury,
   growthPerTurn,
   MAX_CULTURE_SHARE,
+  MISSION_COST,
   RECRUIT_PRICE,
   relationsLevel,
   SOLDIER_UPKEEP,
@@ -82,7 +83,7 @@ function sliderStep(max: number): number {
  * country's numbers in compact notation, each opening a card of its details, and the statistics.
  * The treasury is what is left once the recruitment and the forts ordered are paid, and the budget
  * counts the recruits, the levels of the forts, the trade with each neighbour and, under it, what
- * the country's reputation withholds. The treasury's
+ * the country's reputation withholds and its mission costs. The treasury's
  * card sets the coins for the spies on each border and the share of the income for culture with a
  * slider each: its numbers follow a slider as it moves, and the game takes the value when it is let
  * go.
@@ -392,7 +393,13 @@ export class CountryBar {
     const next = countryTotals(recruited, state.country);
     const percent = new Intl.NumberFormat(language, { style: 'percent' });
     const { world } = loaded;
-    const { taxes, trade, sanctions, upkeep, income } = budget(recruited, world, state.country);
+    const { taxes, trade, sanctions, mission, upkeep, income } = budget(
+      recruited,
+      world,
+      state.country,
+    );
+    const visited = state.missions[state.country];
+    const name = (country: CountryId) => world.countries.get(country)?.names[language] ?? country;
     const notes: Record<RelationsLevel, Note | undefined> = {
       hostile: { key: 'country.hostileTrade', params: {} },
       neutral: undefined,
@@ -403,7 +410,7 @@ export class CountryBar {
     };
     const partners = tradePartners(recruited, world, state.country).map(({ country, coins }) => ({
       id: country,
-      name: world.countries.get(country)?.names[language] ?? country,
+      name: name(country),
       note: notes[relationsLevel(recruited, state.country, country)],
       value: amount(coins),
     }));
@@ -450,6 +457,19 @@ export class CountryBar {
                   },
                 },
                 value: amount(-sanctions),
+              },
+            ]
+          : []),
+        ...(visited !== undefined
+          ? [
+              {
+                key: 'mission',
+                label: 'country.mission',
+                note: {
+                  key: 'country.missionBase',
+                  params: { country: name(visited), share: percent.format(MISSION_COST) },
+                },
+                value: amount(-mission),
               },
             ]
           : []),

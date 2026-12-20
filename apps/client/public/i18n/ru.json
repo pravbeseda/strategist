@@ -40,7 +40,13 @@
     "recruit": "Набрать",
     "fortify": "Укрепить",
     "fortifyTo": "Укрепить до {{level}}-го уровня за {{price}}, сила защитника ×{{strength}}",
-    "makePeace": "Заключить мир"
+    "makePeace": "Заключить мир",
+    "sendMission": "Отправить миссию",
+    "recallMission": "Отозвать миссию",
+    "moveMission": "Перенести миссию сюда",
+    "missionCost": "−{{coins}} за ход",
+    "missionSaves": "сбережёт {{coins}} за ход",
+    "missionNow": "сейчас: {{country}}"
   },
   "relations": {
     "hostile": "враждебные",
@@ -51,6 +57,8 @@
     "peace": "Годы мира",
     "sharedEnemy": "Общий враг",
     "sharedEnemyNamed": "Общий враг: {{enemies}}",
+    "ownMission": "Ваша миссия",
+    "theirMission": "Их миссия",
     "grievance": "Обиды за войны"
   },
   "settings": {
@@ -88,6 +96,8 @@
     "hostileTrade": "вражда",
     "sanctions": "Санкции",
     "sanctionsBase": "Репутация {{reputation}}: {{share}} налогов и торговли",
+    "mission": "Миссия",
+    "missionBase": "{{country}}: {{share}} собранного",
     "armyUpkeep": "Содержание армии",
     "upkeepBase": "Солдат: {{soldiers}} × {{rate}}",
     "espionage": "Шпионаж",

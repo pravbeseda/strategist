@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { budget, endTurn, newGame, tradeBetween } from '../src/index.ts';
+import {
+  budget,
+  endTurn,
+  MISSION_COST,
+  missionCost,
+  newGame,
+  setMission,
+  tradeBetween,
+} from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
 import { france as world, funds } from './worlds.ts';
 
@@ -14,6 +22,7 @@ describe('budget', () => {
       taxes: 8_940_000,
       trade: TRADE,
       sanctions: 0,
+      mission: 0,
       upkeep: 450_000,
       income: 8_490_000 + TRADE,
     });
@@ -26,6 +35,7 @@ describe('budget', () => {
       taxes: 15_000_000,
       trade: 154_143,
       sanctions: 0,
+      mission: 0,
       upkeep: 824_000,
       income: 14_176_000 + 154_143,
     });
@@ -44,11 +54,25 @@ describe('budget', () => {
     expect(budget(armed, world, 'FRA').income).toBe(8_940_000 + TRADE - 10_450_000);
   });
 
+  it('takes the cost of a mission from what is collected, in whole coins', () => {
+    const sent = setMission(start, world, 'DEU');
+    const cost = Math.round((8_940_000 + TRADE) * MISSION_COST);
+
+    expect(budget(start, world, 'FRA').mission).toBe(0);
+    expect(missionCost(budget(start, world, 'FRA'))).toBe(cost);
+    expect(budget(sent, world, 'FRA')).toMatchObject({
+      mission: cost,
+      income: 8_490_000 + TRADE - cost,
+    });
+    expect(budget(sent, world, 'DEU').mission).toBe(0);
+  });
+
   it('counts nothing for a country without regions', () => {
     expect(budget(start, world, 'ITA')).toEqual({
       taxes: 0,
       trade: 0,
       sanctions: 0,
+      mission: 0,
       upkeep: 0,
       income: 0,
     });
@@ -67,6 +91,7 @@ describe('budget', () => {
         taxes: 8_940_000,
         trade: TRADE,
         sanctions,
+        mission: 0,
         upkeep: 450_000,
         income: 8_940_000 + TRADE - sanctions - 450_000,
       });
@@ -77,9 +102,18 @@ describe('budget', () => {
         taxes: 8_940_000,
         trade: TRADE,
         sanctions: 8_940_000 + TRADE,
+        mission: 0,
         upkeep: 450_000,
         income: -450_000,
       });
+    });
+
+    it('charges a mission for what the sanctions leave, and nothing at the worst reputation', () => {
+      const visited = (reputation: number) =>
+        budget(setMission(reputed(reputation), world, 'DEU'), world, 'FRA').mission;
+
+      expect(visited(-40)).toBe(Math.round((8_940_000 + TRADE) * 0.6 * MISSION_COST));
+      expect(visited(-100)).toBe(0);
     });
 
     it('withholds no more than it earns at the worst reputation, whatever the people', () => {
@@ -95,6 +129,7 @@ describe('budget', () => {
         taxes: people,
         trade: tradeBetween(unarmed, 'FRA', 'DEU'),
         sanctions: people + tradeBetween(unarmed, 'FRA', 'DEU'),
+        mission: 0,
         upkeep: 0,
         income: 0,
       });

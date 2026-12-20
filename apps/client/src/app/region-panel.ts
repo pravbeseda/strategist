@@ -1,12 +1,15 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  budget,
   defenderStrength,
   enemies,
   fortLevel,
   freeTreasury,
   knownGarrison,
   MAX_FORT_LEVEL,
+  mayVisit,
+  missionCost,
   nationShares,
   nextFort,
   orderedOut,
@@ -70,7 +73,8 @@ interface Tab {
  * recruitment; the defence's the fort and the factors of a defender's strength. Under the tabs come
  * the player's actions: `Move`, `Recruit` and `Fortify` with the next level's price and strength,
  * disabled while the free treasury does not pay for it, or `Make peace` once the country agrees to
- * it. Hidden while no region is selected.
+ * it, or what the player's one mission may do there with its cost. Hidden while no region is
+ * selected.
  */
 @Component({
   selector: 'app-region-panel',
@@ -334,6 +338,14 @@ interface Tab {
                 <small>{{ next.shortPrice }} → ×{{ next.strength }}</small>
               </button>
             }
+          </div>
+        }
+        @if (details.mission; as mission) {
+          <div class="actions">
+            <button type="button" class="mission" (click)="game.setMission(mission.to)">
+              {{ mission.key | transloco }}
+              <small>{{ mission.note.key | transloco: mission.note.params }}</small>
+            </button>
           </div>
         }
         @if (details.turnsToPeace === 0) {
@@ -677,7 +689,8 @@ export class RegionPanel {
     const own = country.id === state.country;
     const relations = own ? undefined : relationsBetween(state, state.country, country.id);
     // By the people the recruitment ordered leaves, as the treasury card counts it.
-    const partner = tradePartners(withRecruits(state, state.recruits), world, state.country).find(
+    const recruited = withRecruits(state, state.recruits);
+    const partner = tradePartners(recruited, world, state.country).find(
       (other) => other.country === country.id,
     );
     const reputation = signed(state.countries[country.id]?.reputation ?? 0, language);
@@ -746,6 +759,9 @@ export class RegionPanel {
               reasons: reasonsOf(state, country.id, name, language),
             },
       trade: partner && signed(partner.coins, language),
+      mission: mayVisit(state, world, state.country, country.id)
+        ? missionAction(recruited, world, country.id, name, grouped)
+        : undefined,
       reputation,
       wars: own
         ? []
@@ -873,6 +889,36 @@ function reasonsOf(
     value: signed(value, language),
     against: value < 0,
   }));
+}
+
+/**
+ * What the player may do with their one mission at `country`: send it there, move it there from
+ * another, or recall it, with the country to send it to, none to recall it, and what it costs.
+ */
+function missionAction(
+  state: GameState,
+  world: World,
+  country: CountryId,
+  name: (country: CountryId) => string,
+  grouped: (count: number) => string,
+): { key: string; note: Line; to: CountryId | undefined } {
+  const visited = state.missions[state.country];
+  const coins = grouped(missionCost(budget(state, world, state.country)));
+  if (visited === country) {
+    const note = { key: 'panel.missionSaves', params: { coins } };
+    return { key: 'panel.recallMission', note, to: undefined };
+  }
+  return visited === undefined
+    ? {
+        key: 'panel.sendMission',
+        note: { key: 'panel.missionCost', params: { coins } },
+        to: country,
+      }
+    : {
+        key: 'panel.moveMission',
+        note: { key: 'panel.missionNow', params: { country: name(visited) } },
+        to: country,
+      };
 }
 
 /**

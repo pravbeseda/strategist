@@ -263,6 +263,7 @@ describe('describeTurn', () => {
       peaceSince: 10,
       grievance: Math.max(0, -value),
       sharedEnemy: Math.max(0, value),
+      missions: [0, 0],
     });
     const strained: GameState = {
       ...before,
@@ -354,6 +355,19 @@ describe('describeTurn', () => {
       expect(describeTurn(world, strained, { played: strained, turn: cultured })[1]).toContain(
         'CHE on DEU 0.040 of 0.038 at +12, culture 35%; DEU on FRA 0.250 of 0.188 at +3',
       );
+    });
+
+    it("tells the player's mission and that of each country in the standing", () => {
+      const visited = { ...strained, missions: { FRA: 'CHE' } };
+      const turn = {
+        ...ending(strained.relations),
+        state: { ...strained, turn: 11, missions: { FRA: 'CHE' } },
+      };
+      const told = describeTurn(world, visited, { played: visited, turn });
+
+      expect(told[1]).toBe('Mission: CHE');
+      expect(told.find((line) => line.startsWith('- FRA'))).toMatch(/, mission to CHE$/);
+      expect(describeTurn(world, strained, { played: strained, turn })[1]).toBe('Standing:');
     });
 
     it('tells nothing when none moved, or of a country that holds no region', () => {

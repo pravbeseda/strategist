@@ -3,13 +3,21 @@ export {
   aiDeclarations,
   aiEspionage,
   aiFortify,
+  aiMissions,
   aiOrders,
   aiPeace,
   aiRecruits,
 } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
-export { budget, SOLDIER_UPKEEP, TAX_PER_PERSON, tradeShares } from './budget.ts';
-export type { Budget } from './budget.ts';
+export {
+  budget,
+  MISSION_COST,
+  missionCost,
+  SOLDIER_UPKEEP,
+  TAX_PER_PERSON,
+  tradeShares,
+} from './budget.ts';
+export type { Budget, BudgetState } from './budget.ts';
 export {
   cultureSpending,
   largestNation,
@@ -75,6 +83,7 @@ export type {
   War,
 } from './game.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
+export { mayVisit, setMission, standingMissions } from './missions.ts';
 export { newGame } from './new-game.ts';
 export {
   PARTISAN_RATE,
@@ -95,6 +104,8 @@ export {
   FRIENDLY_RELATIONS,
   GRIEVANCE_HEALING,
   HOSTILE_RELATIONS,
+  MISSION_GAIN,
+  MISSION_LIMIT,
   PEACE_RELATIONS_LIMIT,
   RELATIONS_LIMIT,
   relationsAfter,

@@ -25,6 +25,7 @@ import {
   resumeRecord,
   setCulture,
   setEspionage,
+  setMission,
   setRecruitment,
   startRecord,
   toSave,
@@ -77,8 +78,8 @@ export type Report = Pick<
 
 /**
  * The game in progress: resumed from storage when a world loads, started once the player has chosen
- * a country, and saved after every change; its record, saved after every turn; and the report of its
- * last turn, told again on resuming by playing that turn again.
+ * a country, and saved after every change; its record, saved after every turn; and the report of
+ * its last turn, told again on resuming by playing that turn again.
  */
 @Injectable({ providedIn: 'root' })
 export class GameStore {
@@ -101,8 +102,8 @@ export class GameStore {
 
   readonly state = this.game.asReadonly();
   /**
-   * The record of the game in progress, from its first turn, or from the turn it was resumed on when
-   * no record of it was kept; a new part begins each time the game resumes on another build.
+   * The record of the game in progress, from its first turn, or from the turn it was resumed on
+   * when no record of it was kept; a new part begins each time the game resumes on another build.
    */
   readonly record = this.gameRecord.asReadonly();
   /** The country the player governs, while a game is on. */
@@ -197,7 +198,9 @@ export class GameStore {
     if (state) this.play(setRecruitment(state, region, size));
   }
 
-  /** Orders the fort of the player's `region` to rise a level, as `nextFort` and the treasury allow. */
+  /**
+   * Orders the fort of the player's `region` to rise a level, as `nextFort` and the treasury allow.
+   */
   fortify(region: RegionId): void {
     const state = this.game();
     if (state) this.play(fortify(state, region));
@@ -219,6 +222,15 @@ export class GameStore {
   setCulture(share: number): void {
     const state = this.game();
     if (state) this.play(setCulture(state, share));
+  }
+
+  /**
+   * Sends the player's mission to `country`, which `mayVisit` must allow, or recalls it with none.
+   */
+  setMission(country: CountryId | undefined): void {
+    const state = this.game();
+    const loaded = this.world.loaded();
+    if (state && loaded) this.play(setMission(state, loaded.world, country));
   }
 
   /** Makes peace with `country`, which `turnsToPeace` must give 0. */

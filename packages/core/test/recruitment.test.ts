@@ -120,6 +120,7 @@ describe('withRecruits', () => {
       taxes: 8_939_000,
       trade: 0,
       sanctions: 0,
+      mission: 0,
       upkeep: 460_000,
       income: 8_479_000,
     });

@@ -16,6 +16,7 @@ import {
   SAVE_VERSION,
   setCulture,
   setEspionage,
+  setMission,
   setRecruitment,
   startRecord,
   toSave,
@@ -23,7 +24,10 @@ import {
 import type { GameRecord, GameState, RecordPart, Turn } from '../src/index.ts';
 import { rhine } from './worlds.ts';
 
-/** France on the Rhine at turn 10, at war with Germany long enough to make peace, Lorraine's 1,000 ordered into Alsace. */
+/**
+ * France on the Rhine at turn 10, at war with Germany long enough to make peace, Lorraine's 1,000
+ * ordered into Alsace.
+ */
 const start: GameState = giveOrder(
   { ...newGame(rhine, 'FRA', 7), turn: 10, wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }] },
   rhine,
@@ -37,8 +41,13 @@ const moves: readonly ((state: GameState) => GameState)[] = [
     const ordered = giveOrder(peaceful, rhine, { from: 'alsace', to: 'lorraine', size: 2_000 });
     return setEspionage(fortify(setRecruitment(ordered, 'alsace', 500), 'lorraine'), 50_000);
   },
-  (state) => setCulture(giveOrder(state, rhine, { from: 'alsace', to: 'basel', size: 8_000 }), 30),
-  (state) => setEspionage(state, 0),
+  (state) =>
+    setMission(
+      setCulture(giveOrder(state, rhine, { from: 'alsace', to: 'basel', size: 8_000 }), 30),
+      rhine,
+      'DEU',
+    ),
+  (state) => setMission(setEspionage(state, 0), rhine, undefined),
 ];
 
 /** The game played from `start` on one commit, recorded as the client records it. */
@@ -66,7 +75,7 @@ describe('the game record', () => {
     });
   });
 
-  it('adds the wars, the orders, the recruits, the forts ordered, the sum for the spies and the share for culture as the player ends each turn, and the seed it ends with', () => {
+  it('adds the wars, the orders, the recruits, the forts ordered, the sum for the spies, the share for culture and the mission as the player ends each turn, and the seed it ends with', () => {
     const { part, turns } = play();
 
     expect(part.turns[0]).toEqual({
@@ -80,6 +89,7 @@ describe('the game record', () => {
     });
     expect(part.turns.map(({ espionage }) => espionage)).toEqual([50_000, 50_000, 0]);
     expect(part.turns.map(({ culture }) => culture)).toEqual([0, 30, 30]);
+    expect(part.turns.map(({ mission }) => mission)).toEqual([undefined, 'DEU', undefined]);
   });
 
   it('adds a turn to the last part only', () => {

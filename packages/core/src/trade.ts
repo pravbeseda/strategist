@@ -30,6 +30,23 @@ export type TradeState = Pick<
   'turn' | 'wars' | 'relations' | 'ownership' | 'population'
 >;
 
+/** The countries that share a border with `country`, over land or a sea crossing. */
+export function neighbourCountries(
+  state: Pick<GameState, 'ownership'>,
+  world: World,
+  country: CountryId,
+): ReadonlySet<CountryId> {
+  const neighbours = new Set<CountryId>();
+  for (const [region, owner] of Object.entries(state.ownership)) {
+    if (owner !== country) continue;
+    for (const neighbour of world.neighbours.get(region) ?? []) {
+      const holder = state.ownership[neighbour];
+      if (holder !== undefined && holder !== country) neighbours.add(holder);
+    }
+  }
+  return neighbours;
+}
+
 /** The people of every country that holds a region. */
 function peoples(state: TradeState): ReadonlyMap<CountryId, number> {
   const people = new Map<CountryId, number>();
@@ -62,20 +79,12 @@ export interface TradePartner {
 }
 
 /**
- * The countries that share a border with `country`, over land or a sea crossing, from the one whose
- * trade brings the most, equals in the order of their ids; a hostile one brings nothing.
+ * The `neighbourCountries` of `country` with the coins each brings, from the one whose trade brings
+ * the most, equals in the order of their ids; a hostile one brings nothing.
  */
 export function tradePartners(state: TradeState, world: World, country: CountryId): TradePartner[] {
-  const neighbours = new Set<CountryId>();
-  for (const [region, owner] of Object.entries(state.ownership)) {
-    if (owner !== country) continue;
-    for (const neighbour of world.neighbours.get(region) ?? []) {
-      const holder = state.ownership[neighbour];
-      if (holder !== undefined && holder !== country) neighbours.add(holder);
-    }
-  }
   const people = peoples(state);
-  return [...neighbours]
+  return [...neighbourCountries(state, world, country)]
     .map((other) => ({ country: other, coins: tradeBetween(state, country, other, people) }))
     .sort((a, b) => b.coins - a.coins || (a.country < b.country ? -1 : 1));
 }

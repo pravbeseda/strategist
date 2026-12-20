@@ -62,6 +62,8 @@ export interface Relation {
   readonly grievance: number;
   /** What the enemies they shared gave, up to `SHARED_ENEMY_LIMIT`. */
   readonly sharedEnemy: number;
+  /** What the mission of each of the two with the other gave, up to `MISSION_LIMIT`. */
+  readonly missions: readonly [number, number];
 }
 
 /**
@@ -81,8 +83,10 @@ export interface GameState {
   readonly country: CountryId;
   /** Every war, the player's among them; every country at war acts. */
   readonly wars: readonly War[];
-  /** What stands between every pair that fought or shared an enemy; the rest never did. */
+  /** What stands between every pair that ever fought, shared an enemy or had a mission. */
   readonly relations: readonly Relation[];
+  /** The neighbour each country keeps a mission with, at most one; none for the rest. */
+  readonly missions: Readonly<Record<CountryId, CountryId>>;
   /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */
@@ -95,7 +99,9 @@ export interface GameState {
   readonly army: Readonly<Record<RegionId, number>>;
   /** The player's queue, run in this order; at most one order from a region to each target. */
   readonly orders: readonly Order[];
-  /** The soldiers each region of the player's recruits at the end of the turn; recruiting ones only. */
+  /**
+   * The soldiers each region of the player's recruits at the end of the turn; recruiting ones only.
+   */
   readonly recruits: Readonly<Record<RegionId, number>>;
   /** The fort level of each region that has a fort, from 1 to `MAX_FORT_LEVEL`. */
   readonly forts: Readonly<Record<RegionId, number>>;
@@ -352,7 +358,9 @@ export function fortify(state: GameState, region: RegionId): GameState {
   return { ...state, fortifying: [...state.fortifying, region] };
 }
 
-/** Drops the order to raise the fort of `region`; a region without one leaves the state as it is. */
+/**
+ * Drops the order to raise the fort of `region`; a region without one leaves the state as it is.
+ */
 export function cancelFortify(state: GameState, region: RegionId): GameState {
   if (!state.fortifying.includes(region)) return state;
   return { ...state, fortifying: state.fortifying.filter((other) => other !== region) };

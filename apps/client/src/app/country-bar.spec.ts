@@ -201,7 +201,7 @@ describe('CountryBar', () => {
       );
     const friends = await render({
       treasury: 0,
-      relations: [{ sides, peaceSince: 2, grievance: 0, sharedEnemy: 40 }],
+      relations: [{ sides, peaceSince: 2, grievance: 0, sharedEnemy: 40, missions: [0, 0] }],
     });
     await friends.click(friends.stat('treasury'));
 
@@ -225,6 +225,21 @@ describe('CountryBar', () => {
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await enemies.fixture.whenStable();
     expect(partners(enemies.element)).toEqual([['Германия (вражда)', '0']]);
+  });
+
+  it('counts the mission between the sanctions and the upkeep, naming its country, in the chosen language', async () => {
+    const { fixture, stat, click, lines } = await render({ treasury: 0 });
+    TestBed.inject(GameStore).setMission('DEU');
+    await fixture.whenStable();
+    await click(stat('treasury'));
+
+    expect(lines()[2]).toEqual(['Mission Germany: 2% of what is collected', '-136,811']);
+    expect(lines().at(-1)).toEqual(['Income per turn', '+6,435,717']);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(lines()[2]).toEqual(['Миссия Германия: 2 % собранного', '-136 811']);
   });
 
   it('opens the population card with the total, the growth per turn and the regions', async () => {

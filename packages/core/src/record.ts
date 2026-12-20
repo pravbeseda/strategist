@@ -2,6 +2,7 @@ import { MAX_CULTURE_SHARE, setCulture } from './culture.ts';
 import { setEspionage } from './espionage.ts';
 import { enemies, fortify, giveOrder, makePeace, setRecruitment, warBetween } from './game.ts';
 import type { GameState, Order } from './game.ts';
+import { setMission } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
@@ -11,7 +12,7 @@ import { endTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 
 /** Raised whenever the shape of a game record changes; older records are then refused. */
-export const RECORD_VERSION = 4;
+export const RECORD_VERSION = 5;
 
 /** The player's part of a turn as they ended it, and the seed the turn ended with. */
 export interface RecordedTurn {
@@ -30,6 +31,8 @@ export interface RecordedTurn {
   readonly espionage: number;
   /** The whole percent of income spent on culture. */
   readonly culture: number;
+  /** The neighbour the player's mission is with; left out without one. */
+  readonly mission?: CountryId;
 }
 
 /** The turns of a game played on one commit, from the save of the turn they began on. */
@@ -68,6 +71,7 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
   const last = record.parts.at(-1);
   if (!last) throw new RangeError('A game record has no part');
   const { orders, recruits, fortifying } = played;
+  const mission = played.missions[played.country];
   const turn = {
     seed: ended.seed,
     wars: enemies(played, played.country),
@@ -76,6 +80,7 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     fortifying,
     espionage: played.countries[played.country]?.espionage ?? 0,
     culture: played.countries[played.country]?.culture ?? 0,
+    ...(mission !== undefined && { mission }),
   };
   return {
     ...record,
@@ -145,7 +150,7 @@ function isStart(world: World, value: unknown): value is RecordPart['start'] {
 
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
-  const { seed, wars, orders, recruits, fortifying, espionage, culture } = value;
+  const { seed, wars, orders, recruits, fortifying, espionage, culture, mission } = value;
   return (
     isSeed(seed) &&
     typeof espionage === 'number' &&
@@ -155,6 +160,7 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     Number.isSafeInteger(culture) &&
     culture >= 0 &&
     culture <= MAX_CULTURE_SHARE &&
+    (mission === undefined || (typeof mission === 'string' && world.countries.has(mission))) &&
     Array.isArray(wars) &&
     wars.every((country) => typeof country === 'string' && world.countries.has(country)) &&
     Array.isArray(orders) &&
@@ -199,10 +205,10 @@ export class ReplayError extends Error {
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
  * peace with every country no longer at war, gives the orders in their order, orders the forts in
- * theirs and sets the recruits, the sum for the spies and the share for culture, through the rules
- * the client plays by, then ends the turn. Throws `ReplayError` at the first turn whose seed
- * differs from the recorded one, which means the rules differ from those it was played by, or
- * whose input the rules forbid.
+ * theirs and sets the mission, the recruits, the sum for the spies and the share for culture,
+ * through the rules the client plays by, then ends the turn. Throws `ReplayError` at the first turn
+ * whose seed differs from the recorded one, which means the rules differ from those it was played
+ * by, or whose input the rules forbid.
  */
 export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn, void, void> {
   let state = fromSave(world, part.start);
@@ -227,6 +233,7 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
     let played = enemies(state, state.country)
       .filter((country) => !entry.wars.includes(country))
       .reduce((now, country) => makePeace(now, country), state);
+    played = setMission(played, world, entry.mission);
     played = entry.orders.reduce((now, order) => giveOrder(now, world, order), played);
     played = entry.fortifying.reduce((now, region) => fortify(now, region), played);
     played = Object.entries(entry.recruits).reduce(

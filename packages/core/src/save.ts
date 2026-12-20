@@ -12,13 +12,14 @@ import {
 } from './game.ts';
 import type { CountryState, GameState, Nations, Order, Relation, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
+import { mayVisit } from './missions.ts';
 import { PARTISAN_TURNS } from './partisans.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
-import { RELATIONS_LIMIT, SHARED_ENEMY_LIMIT } from './relations.ts';
+import { MISSION_LIMIT, RELATIONS_LIMIT, SHARED_ENEMY_LIMIT } from './relations.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -27,6 +28,7 @@ export interface SavedGame {
   readonly country: CountryId;
   readonly wars: readonly War[];
   readonly relations: readonly Relation[];
+  readonly missions: Readonly<Record<CountryId, CountryId>>;
   readonly seed: Seed;
   readonly countries: Readonly<Record<CountryId, CountryState>>;
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
@@ -48,6 +50,7 @@ export function toSave(state: GameState): SavedGame {
     country: state.country,
     wars: state.wars,
     relations: state.relations,
+    missions: state.missions,
     seed: state.seed,
     countries: state.countries,
     ownership: state.ownership,
@@ -67,13 +70,13 @@ export function toSave(state: GameState): SavedGame {
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
  * a set of countries or regions other than the world's, wars not of two different countries of the
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
- * or moved before a turn has ended, forts of no level there is, orders, forts ordered or
- * recruitment its ownership, forts, people or treasury forbid, a turn taken not yet begun or whose
- * people rise no more, spies paid or a reputation lost before a turn has ended, a reputation out of
- * its bounds, a share of income for culture that is not a whole percent up to all of it, a
- * country's sightings of its own regions, of a turn not yet played or of this turn where its spies
- * see nothing, a region without a nation of points above 0, or values no game can have or keep.
- * Saves come from outside the code.
+ * or moved before a turn has ended, a mission to a country its sender may not visit, forts of no
+ * level there is, orders, forts ordered or recruitment its ownership, forts, people or treasury
+ * forbid, a turn taken not yet begun or whose people rise no more, spies paid or a reputation lost
+ * before a turn has ended, a reputation out of its bounds, a share of income for culture that is
+ * not a whole percent up to all of it, a country's sightings of its own regions, of a turn not yet
+ * played or of this turn where its spies see nothing, a region without a nation of points above 0,
+ * or values no game can have or keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -101,6 +104,8 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     (soldiers) => typeof soldiers === 'number' && Number.isSafeInteger(soldiers) && soldiers >= 0,
   );
   if (!countries || !ownership || !population || !army) return undefined;
+  const missions = readMissions(world, { wars, ownership }, saved['missions']);
+  if (!missions) return undefined;
   const orders = readOrders(world, { country, ownership, army }, saved['orders']);
   const forts = readForts(world, saved['forts']);
   if (!orders || !forts) return undefined;
@@ -126,6 +131,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     country,
     wars,
     relations,
+    missions,
     seed,
     countries,
     ownership,
@@ -177,7 +183,7 @@ function readRelations(world: World, turn: number, value: unknown): Relation[] |
   for (const entry of value as readonly unknown[]) {
     if (!isRecord(entry)) return undefined;
     const sides = readSides(world, entry['sides']);
-    const { peaceSince, grievance, sharedEnemy } = entry;
+    const { peaceSince, grievance, sharedEnemy, missions } = entry;
     const fits =
       sides !== undefined &&
       !pairs.has(sides.join()) &&
@@ -187,12 +193,36 @@ function readRelations(world: World, turn: number, value: unknown): Relation[] |
       isCount(grievance) &&
       grievance <= RELATIONS_LIMIT &&
       isCount(sharedEnemy) &&
-      sharedEnemy <= SHARED_ENEMY_LIMIT;
+      sharedEnemy <= SHARED_ENEMY_LIMIT &&
+      isMissionPoints(missions);
     if (!fits) return undefined;
     pairs.add(sides.join());
-    relations.push({ sides, peaceSince, grievance, sharedEnemy });
+    relations.push({ sides, peaceSince, grievance, sharedEnemy, missions });
   }
   return relations;
+}
+
+/** What the missions of the two countries of a pair gave, each a whole number up to its limit. */
+const isMissionPoints = (value: unknown): value is Relation['missions'] =>
+  Array.isArray(value) &&
+  value.length === 2 &&
+  value.every((points) => isCount(points) && points <= MISSION_LIMIT);
+
+/** Missions of countries of the world, each with a neighbour it is at peace with. */
+function readMissions(
+  world: World,
+  state: Pick<GameState, 'wars' | 'ownership'>,
+  value: unknown,
+): Record<CountryId, CountryId> | undefined {
+  if (!isRecord(value)) return undefined;
+  const missions: Record<CountryId, CountryId> = {};
+  for (const [from, to] of Object.entries(value)) {
+    const fits =
+      world.countries.has(from) && typeof to === 'string' && mayVisit(state, world, from, to);
+    if (!fits) return undefined;
+    missions[from] = to;
+  }
+  return missions;
 }
 
 /** Two different countries of the world, in the order of their ids. */
