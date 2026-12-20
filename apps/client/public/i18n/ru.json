@@ -43,10 +43,14 @@
   },
   "relations": {
     "hostile": "враждебные",
-    "strained": "натянутые",
     "neutral": "нейтральные",
-    "warm": "тёплые",
     "friendly": "дружественные"
+  },
+  "reasons": {
+    "peace": "Годы мира",
+    "sharedEnemy": "Общий враг",
+    "sharedEnemyNamed": "Общий враг: {{enemies}}",
+    "grievance": "Обиды за войны"
   },
   "settings": {
     "title": "Настройки",

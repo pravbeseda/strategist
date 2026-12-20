@@ -1,5 +1,5 @@
 import { loadWorld, newGame, startRecord } from '@strategist/core';
-import type { GameState, Turn } from '@strategist/core';
+import type { GameState, Relation, Turn } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { commitWarning, describePart, describeTurn } from '../src/describe.ts';
@@ -137,7 +137,7 @@ describe('describeTurn', () => {
       'Culture: 25 % of income',
       'Battles, in the order fought:',
       '- Basel: FRA 8,000 ×0.95 against CHE 24,000 ×3.125 behind a fort of level 2, held; 18,000 left',
-      'War rolls, declaring below the chance the relations, the reputation and the culture give: CHE on DEU 0.500 of 0.050 at 0; DEU on FRA 0.130 of 0.200 at 0 declares',
+      'War rolls, declaring below the chance the relations, the reputation and the culture give: CHE on DEU 0.500 of 0.050 at +2; DEU on FRA 0.130 of 0.200 at +2 declares',
       'Declarations: DEU on FRA',
       'Deserters: 1,200',
       'Standing:',
@@ -198,7 +198,7 @@ describe('describeTurn', () => {
       '## Turn 10',
       'Battles, in the order fought:',
       '- Basel: FRA 100,000 against CHE 24,000 ×1.781, captured; 28,000 left',
-      'War rolls, declaring below the chance the relations, the reputation and the culture give: DEU on FRA 0.500 of 0.200 at 0',
+      'War rolls, declaring below the chance the relations, the reputation and the culture give: DEU on FRA 0.500 of 0.200 at +2',
       'Destroyed: CHE',
       'Standing:',
       '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, at war with DEU',
@@ -257,14 +257,17 @@ describe('describeTurn', () => {
   });
 
   describe("of the player's relations", () => {
+    /** Two countries at `value`, at peace since the turn played. */
+    const standing = (one: string, other: string, value: number): Relation => ({
+      sides: [one, other],
+      peaceSince: 10,
+      grievance: Math.max(0, -value),
+      sharedEnemy: Math.max(0, value),
+    });
     const strained: GameState = {
       ...before,
       wars: [],
-      relations: [
-        { sides: ['CHE', 'DEU'], value: 12 },
-        { sides: ['CHE', 'FRA'], value: 1 },
-        { sides: ['DEU', 'FRA'], value: 3 },
-      ],
+      relations: [standing('CHE', 'DEU', 12), standing('CHE', 'FRA', 1), standing('DEU', 'FRA', 3)],
     };
     const ending = (relations: GameState['relations']): Turn => ({
       state: { ...strained, turn: 11, relations },
@@ -284,8 +287,9 @@ describe('describeTurn', () => {
       // With Switzerland they heal to 0 and with Germany they fall with a war; those of the two
       // with each other are not the player's.
       const turn = ending([
-        { sides: ['CHE', 'DEU'], value: 11 },
-        { sides: ['DEU', 'FRA'], value: -37 },
+        standing('CHE', 'DEU', 11),
+        standing('CHE', 'FRA', 0),
+        standing('DEU', 'FRA', -37),
       ]);
 
       expect(describeTurn(world, strained, { played: strained, turn }).slice(1, 3)).toEqual([
@@ -296,13 +300,23 @@ describe('describeTurn', () => {
 
     it('marks relations above 0 with a plus, and leaves out those that stayed', () => {
       const turn = ending([
-        { sides: ['CHE', 'DEU'], value: 12 },
-        { sides: ['CHE', 'FRA'], value: 4 },
-        { sides: ['DEU', 'FRA'], value: 3 },
+        standing('CHE', 'DEU', 12),
+        standing('CHE', 'FRA', 4),
+        standing('DEU', 'FRA', 3),
       ]);
 
       expect(describeTurn(world, strained, { played: strained, turn })[1]).toBe(
         'Relations: CHE +4',
+      );
+    });
+
+    it('leaves out those that a year of peace alone moved', () => {
+      const since = (relation: Relation) => ({ ...relation, peaceSince: 7 });
+      const relations = strained.relations.map(since);
+      const turn = ending(relations);
+
+      expect(describeTurn(world, strained, { played: { ...strained, relations }, turn })[1]).toBe(
+        'Standing:',
       );
     });
 
@@ -316,10 +330,7 @@ describe('describeTurn', () => {
       };
       const hostile: GameState = {
         ...strained,
-        relations: [
-          { sides: ['CHE', 'DEU'], value: 12 },
-          { sides: ['DEU', 'FRA'], value: -60 },
-        ],
+        relations: [standing('CHE', 'DEU', 12), standing('DEU', 'FRA', -60)],
         countries: {
           ...strained.countries,
           DEU: { treasury: 0, ...plain, reputation: -30 },
@@ -347,7 +358,7 @@ describe('describeTurn', () => {
 
     it('tells nothing when none moved, or of a country that holds no region', () => {
       const still = ending(strained.relations);
-      const fallen = ending([{ sides: ['CHE', 'DEU'], value: 12 }]);
+      const fallen = ending([standing('CHE', 'DEU', 12)]);
       const taken: Turn = {
         ...fallen,
         state: {
@@ -387,7 +398,7 @@ describe('describeTurn', () => {
 
       expect(describeTurn(world, idle, { played: idle, turn })).toEqual([
         '## Turn 10',
-        'War rolls, declaring below the chance the relations, the reputation and the culture give: DEU on CHE 0.012 of 0.050 at 0 declares',
+        'War rolls, declaring below the chance the relations, the reputation and the culture give: DEU on CHE 0.012 of 0.050 at +2 declares',
         'Declarations: DEU on CHE',
         'Standing:',
         '- FRA: 2 regions, 13,000 soldiers, 4,070,000 coins',

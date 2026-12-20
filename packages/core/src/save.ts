@@ -15,10 +15,10 @@ import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_TURNS } from './partisans.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
-import { RELATIONS_LIMIT } from './relations.ts';
+import { RELATIONS_LIMIT, SHARED_ENEMY_LIMIT } from './relations.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -166,9 +166,9 @@ function readWars(world: World, turn: number, value: unknown): War[] | undefined
 }
 
 /**
- * Relations of two different countries of the world, in the order of their ids, each pair once, a
- * whole number within `RELATIONS_LIMIT` other than 0, and none at turn 1, since a turn's end first
- * moves them.
+ * Relations of two different countries of the world, in the order of their ids, each pair once, at
+ * peace since a turn up to the game's, each of their points a whole number from 0 to its limit, and
+ * none at turn 1, since a turn's end first moves them.
  */
 function readRelations(world: World, turn: number, value: unknown): Relation[] | undefined {
   if (!Array.isArray(value) || (turn === 1 && value.length > 0)) return undefined;
@@ -177,17 +177,20 @@ function readRelations(world: World, turn: number, value: unknown): Relation[] |
   for (const entry of value as readonly unknown[]) {
     if (!isRecord(entry)) return undefined;
     const sides = readSides(world, entry['sides']);
-    const relation = entry['value'];
+    const { peaceSince, grievance, sharedEnemy } = entry;
     const fits =
       sides !== undefined &&
       !pairs.has(sides.join()) &&
-      typeof relation === 'number' &&
-      Number.isSafeInteger(relation) &&
-      relation !== 0 &&
-      Math.abs(relation) <= RELATIONS_LIMIT;
+      isCount(peaceSince) &&
+      peaceSince >= 1 &&
+      peaceSince <= turn &&
+      isCount(grievance) &&
+      grievance <= RELATIONS_LIMIT &&
+      isCount(sharedEnemy) &&
+      sharedEnemy <= SHARED_ENEMY_LIMIT;
     if (!fits) return undefined;
     pairs.add(sides.join());
-    relations.push({ sides, value: relation });
+    relations.push({ sides, peaceSince, grievance, sharedEnemy });
   }
   return relations;
 }

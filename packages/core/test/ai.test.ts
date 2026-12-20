@@ -24,7 +24,7 @@ import type {
   World,
 } from '../src/index.ts';
 import { Dice } from '../src/random.ts';
-import { against, depth, evenOdds, funds, loaded, rhine, seeing } from './worlds.ts';
+import { against, depth, evenOdds, funds, loaded, rhine, seeing, standing } from './worlds.ts';
 
 /** The roll `seed` gives, and the seed after it. */
 function draw(seed: number): { value: number; seed: number } {
@@ -691,7 +691,10 @@ describe('aiDeclarations', () => {
   const related = (
     state: GameState,
     ...relations: [sides: Relation['sides'], value: number][]
-  ): GameState => ({ ...state, relations: relations.map(([sides, value]) => ({ sides, value })) });
+  ): GameState => ({
+    ...state,
+    relations: relations.map(([sides, value]) => standing(...sides, value)),
+  });
   /** Half of Saarland's 8,000 outnumbers Lorraine's 1,000 at their strength. */
   const open = atPeace({ lorraine: 1_000 });
   const seeds = Array.from({ length: 256 }, (_, seed) => seed);
@@ -819,7 +822,7 @@ describe('aiDeclarations', () => {
   });
 
   it('gives each pair the chance of its own relations', () => {
-    // The same three pairs: Switzerland hostile to France and warm to Germany, which has no
+    // The same three pairs: Switzerland hostile to France and closer to Germany, which has no
     // relations with France.
     const exposed = related(
       atPeace({ alsace: 5_000, baden: 100_000 }),

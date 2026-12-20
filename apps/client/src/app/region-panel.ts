@@ -17,11 +17,19 @@ import {
   recruitable,
   relationsBetween,
   relationsLevel,
+  relationsReasons,
   turnsToPeace,
   uprising,
   withRecruits,
 } from '@strategist/core';
-import type { CountryId, Defence, GameState, RegionId, World } from '@strategist/core';
+import type {
+  CountryId,
+  Defence,
+  GameState,
+  RegionId,
+  RelationsReason,
+  World,
+} from '@strategist/core';
 
 import { ConfirmDialog } from './confirm-dialog';
 import { CountryFlag } from './country-flag';
@@ -55,12 +63,13 @@ interface Tab {
  * The selected region in a game, in the player's language: its name, `At war` for a country at war
  * with the player, the partisans that rise there or the chance that its people rebel, and four
  * tabs, each a number with its facts above them while it is open. One tab is always open, the
- * country at first, and stays open from region to region. The country's tab has its relations with
- * the player, its reputation, the turns to peace and its other wars; the people's the nations; the
- * army's the garrison with the orders and the recruitment; the defence's the fort and the factors
- * of a defender's strength. Under the tabs come the player's actions: `Move`, `Recruit` and
- * `Fortify` with the next level's price and strength, disabled while the free treasury does not pay
- * for it, or `Make peace` once the country agrees to it. Hidden while no region is selected.
+ * country at first, and stays open from region to region. The country's tab has its reputation, its
+ * relations with the player and each reason for them, the turns to peace and its other wars; the
+ * people's the nations; the army's the garrison with the orders and the recruitment; the defence's
+ * the fort and the factors of a defender's strength. Under the tabs come the player's actions:
+ * `Move`, `Recruit` and `Fortify` with the next level's price and strength, disabled while the free
+ * treasury does not pay for it, or `Make peace` once the country agrees to it. Hidden while no
+ * region is selected.
  */
 @Component({
   selector: 'app-region-panel',
@@ -90,16 +99,22 @@ interface Tab {
                   <dt>{{ 'panel.country' | transloco }}</dt>
                   <dd>{{ details.country }}</dd>
                 </div>
+                <div class="reputation">
+                  <dt>{{ 'panel.reputation' | transloco }}</dt>
+                  <dd>{{ details.reputation }}</dd>
+                </div>
                 @if (details.relations; as relations) {
                   <div class="relations">
                     <dt>{{ 'panel.relations' | transloco }}</dt>
                     <dd>{{ relations.level | transloco }} {{ relations.value }}</dd>
                   </div>
+                  @for (reason of relations.reasons; track reason.kind) {
+                    <div class="reason" [class.against]="reason.against">
+                      <dt>{{ reason.key | transloco: reason.params }}</dt>
+                      <dd>{{ reason.value }}</dd>
+                    </div>
+                  }
                 }
-                <div class="reputation">
-                  <dt>{{ 'panel.reputation' | transloco }}</dt>
-                  <dd>{{ details.reputation }}</dd>
-                </div>
                 @if (details.turnsToPeace; as turns) {
                   <div class="peace">
                     <dt>{{ 'panel.turnsToPeace' | transloco }}</dt>
@@ -401,6 +416,19 @@ interface Tab {
     b {
       font-weight: 600;
     }
+    .reason {
+      font-size: min(14px, 3.9vw);
+    }
+    .reason dt {
+      padding-left: 14px;
+    }
+    .reason dd {
+      flex: none;
+      color: var(--good);
+    }
+    .reason.against dd {
+      color: var(--war);
+    }
     .wars dd {
       display: flex;
       flex-wrap: wrap;
@@ -638,6 +666,7 @@ export class RegionPanel {
     const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
     const percent = new Intl.NumberFormat(language, { style: 'percent' });
     const nation = (of: CountryId) => world.countries.get(of)?.nation[language] ?? of;
+    const name = (of: CountryId) => world.countries.get(of)?.names[language] ?? of;
     const own = country.id === state.country;
     const relations = own ? undefined : relationsBetween(state, state.country, country.id);
     const reputation = signed(state.countries[country.id]?.reputation ?? 0, language);
@@ -701,8 +730,9 @@ export class RegionPanel {
         relations === undefined
           ? undefined
           : {
-              level: `relations.${relationsLevel(relations)}`,
+              level: `relations.${relationsLevel(state, state.country, country.id)}`,
               value: signed(relations, language),
+              reasons: reasonsOf(state, country.id, name, language),
             },
       reputation,
       wars: own
@@ -711,7 +741,7 @@ export class RegionPanel {
             .filter((enemy) => enemy !== state.country)
             .map((enemy) => ({
               id: enemy,
-              name: world.countries.get(enemy)?.names[language] ?? enemy,
+              name: name(enemy),
             })),
       cancelsOrders: ordersAgainst(state, country.id).length > 0,
       population: grouped(people),
@@ -806,6 +836,31 @@ function nextFortOf(
 interface Line {
   readonly key: string;
   readonly params: Readonly<Record<string, string | number>>;
+}
+
+/**
+ * The reasons for the player's relations with `country`, each with its points, against them when
+ * below 0, and an enemy the two share by name for as long as they fight it.
+ */
+function reasonsOf(
+  state: GameState,
+  country: CountryId,
+  name: (country: CountryId) => string,
+  language: string,
+): (Line & Pick<RelationsReason, 'kind'> & { value: string; against: boolean })[] {
+  const foes = enemies(state, country);
+  const shared = enemies(state, state.country)
+    .filter((enemy) => foes.includes(enemy))
+    .map(name)
+    .join(', ');
+  return relationsReasons(state, state.country, country).map(({ kind, value }) => ({
+    kind,
+    ...(kind === 'sharedEnemy' && shared !== ''
+      ? { key: 'reasons.sharedEnemyNamed', params: { enemies: shared } }
+      : { key: `reasons.${kind}`, params: {} }),
+    value: signed(value, language),
+    against: value < 0,
+  }));
 }
 
 /**

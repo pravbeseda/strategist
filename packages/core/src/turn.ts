@@ -16,6 +16,7 @@ import {
   countriesAtWar,
   sidesOf,
   SOLDIER_UPKEEP,
+  TURNS_PER_YEAR,
   withForts,
   withRecruits,
 } from './game.ts';
@@ -27,9 +28,6 @@ import { Dice, shuffle } from './random.ts';
 import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
-
-/** A turn stands for a quarter, so that rates can be stated per year, as real statistics are. */
-export const TURNS_PER_YEAR = 4;
 
 // shortcut: one rate for all; once the growth formula exists, rates are computed per country from
 // the first turn.
@@ -131,11 +129,11 @@ interface CountryOrder extends Order {
  * they changed; own land this turn goes by the nations it began with.
  * Then the spies report: each country gets a sighting of the garrison of each of its border regions
  * whose holder paid less for a border, dated by the turn that begins. Last, from the state the turn
- * ended in, the countries `aiDeclarations` picks declare war, by the relations the turn began with,
- * calm from the next turn, and then the wars `aiPeace` picks end; `relationsAfter` gives the
- * relations all of this leaves, and `withReputations` every country's reputation. From the state
- * this gives, `rebellions` picks the regions that rebel, whose people `uprising` raises from the
- * next turn.
+ * ended in, the countries `aiDeclarations` picks declare war, by the relations the turn began with
+ * and the peace up to its end, calm from the next turn, and then the wars `aiPeace` picks end;
+ * `relationsAfter` gives the relations all of this leaves, and `withReputations` every country's
+ * reputation. From the state this gives, `rebellions` picks the regions that rebel, whose people
+ * `uprising` raises from the next turn.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const dice = new Dice(state.seed);

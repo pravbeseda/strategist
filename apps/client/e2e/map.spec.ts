@@ -335,7 +335,7 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(panel.locator('.war')).toHaveText('At war');
   await expect(panel.locator('.peace dd')).toHaveText('2');
   // The war the attack started took 40 from the relations.
-  await expect(panel.locator('.relations dd')).toHaveText('strained −40');
+  await expect(panel.locator('.relations dd')).toHaveText('hostile −40');
   // It cost Czechoslovakia's reputation 10, and Germany's nothing.
   await expect(panel.locator('.reputation dd')).toHaveText('0');
   await pick(page, 'bohemia', isMobile);

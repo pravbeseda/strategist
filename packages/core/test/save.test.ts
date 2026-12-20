@@ -7,8 +7,10 @@ import {
   giveOrder,
   loadWorld,
   newGame,
+  RELATIONS_LIMIT,
   SAVE_VERSION,
   setRecruitment,
+  SHARED_ENEMY_LIMIT,
   toSave,
 } from '../src/index.ts';
 
@@ -51,7 +53,7 @@ const save = {
   turn: 3,
   country: 'FRA',
   wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
-  relations: [{ sides: ['DEU', 'FRA'], value: -45 }],
+  relations: [{ sides: ['DEU', 'FRA'], peaceSince: 3, grievance: 45, sharedEnemy: 6 }],
   seed: 42,
   countries: {
     FRA: { treasury: 1_234.5, espionage: 500, espionagePaid: 400, reputation: -40, culture: 35 },
@@ -79,10 +81,15 @@ const order = save.orders[0];
 /** The save with the nations of Normandy alone changed to `points`. */
 const mixed = (points: unknown) => ({ ...save, nations: { ...save.nations, normandy: points } });
 const war = (sides: unknown, calmSince: unknown) => ({ sides, calmSince });
-/** The save with `relations` alone. */
-const related = (...relations: [sides: unknown, value: unknown][]) => ({
+/** The save with the relations of each of `sides` alone. */
+const related = (...sides: unknown[]) => ({
   ...save,
-  relations: relations.map(([sides, value]) => ({ sides, value })),
+  relations: sides.map((pair) => ({ ...save.relations[0], sides: pair })),
+});
+/** The save with the relations of Germany and France changed by `values`. */
+const between = (values: Record<string, unknown>) => ({
+  ...save,
+  relations: [{ ...save.relations[0], ...values }],
 });
 /** The save with one sighting, France's unless another `country` is given. */
 const sighting = (region: string, turn: unknown, soldiers: unknown, country = 'FRA') => ({
@@ -233,10 +240,13 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, germany({ reputation: -100 }))?.countries.DEU?.reputation).toBe(-100);
   });
 
-  it('load the relations of a pair, down to the worst and up to the best', () => {
+  it('load the relations of a pair, each of their points from none to its limit', () => {
+    const none = between({ peaceSince: 1, grievance: 0, sharedEnemy: 0 });
+    const most = between({ grievance: RELATIONS_LIMIT, sharedEnemy: SHARED_ENEMY_LIMIT });
+
     expect(fromSave(world, save)?.relations).toEqual(save.relations);
-    expect(fromSave(world, related([['DEU', 'FRA'], -100]))?.relations[0]?.value).toBe(-100);
-    expect(fromSave(world, related([['DEU', 'FRA'], 100]))?.relations[0]?.value).toBe(100);
+    expect(fromSave(world, none)?.relations).toEqual(none.relations);
+    expect(fromSave(world, most)?.relations).toEqual(most.relations);
     expect(fromSave(world, related())?.relations).toEqual([]);
   });
 
@@ -358,19 +368,26 @@ describe('toSave and fromSave', () => {
     ['no relations', { ...save, relations: undefined }],
     ['relations that are not a list', { ...save, relations: {} }],
     ['relations of a pair that are not a record', { ...save, relations: [-45] }],
-    ['relations with no sides', { ...save, relations: [{ value: -45 }] }],
-    ['relations of one side', related([['DEU'], -45])],
-    ['relations of three sides', related([['DEU', 'FRA', 'ITA'], -45])],
-    ['relations with a country not in the scenario', related([['ATL', 'FRA'], -45])],
-    ['relations of a country with itself', related([['FRA', 'FRA'], -45])],
-    ['relations with their sides out of order', related([['FRA', 'DEU'], -45])],
-    ['relations of a pair listed twice', related([['DEU', 'FRA'], -45], [['DEU', 'FRA'], 3])],
-    ['relations with no value', related([['DEU', 'FRA'], undefined])],
-    ['relations that are not a number', related([['DEU', 'FRA'], '-45'])],
-    ['relations at 0', related([['DEU', 'FRA'], 0])],
-    ['relations below the worst', related([['DEU', 'FRA'], -101])],
-    ['relations above the best', related([['DEU', 'FRA'], 101])],
-    ['relations of a fraction', related([['DEU', 'FRA'], -4.5])],
+    ['relations with no sides', related(undefined)],
+    ['relations of one side', related(['DEU'])],
+    ['relations of three sides', related(['DEU', 'FRA', 'ITA'])],
+    ['relations with a country not in the scenario', related(['ATL', 'FRA'])],
+    ['relations of a country with itself', related(['FRA', 'FRA'])],
+    ['relations with their sides out of order', related(['FRA', 'DEU'])],
+    ['relations of a pair listed twice', related(['DEU', 'FRA'], ['DEU', 'FRA'])],
+    ['a peace of no turn', between({ peaceSince: undefined })],
+    ['a peace from before the game', between({ peaceSince: 0 })],
+    ['a peace from after the turn', between({ peaceSince: 4 })],
+    ['a peace from within a turn', between({ peaceSince: 2.5 })],
+    ['no grievance, not even none', between({ grievance: undefined })],
+    ['a grievance that is not a number', between({ grievance: '45' })],
+    ['a grievance below none', between({ grievance: -1 })],
+    ['a grievance above the worst', between({ grievance: RELATIONS_LIMIT + 1 })],
+    ['a grievance of a fraction', between({ grievance: 4.5 })],
+    ['nothing told of shared enemies', between({ sharedEnemy: undefined })],
+    ['less than nothing from a shared enemy', between({ sharedEnemy: -1 })],
+    ['more than shared enemies give', between({ sharedEnemy: SHARED_ENEMY_LIMIT + 1 })],
+    ['a fraction from a shared enemy', between({ sharedEnemy: 1.5 })],
     ['relations before any turn has ended', { ...unpaidFirstTurn, relations: save.relations }],
     ['no sightings', { ...save, intel: undefined }],
     ['sightings that are not an object', { ...save, intel: [] }],

@@ -43,10 +43,14 @@
   },
   "relations": {
     "hostile": "hostile",
-    "strained": "strained",
     "neutral": "neutral",
-    "warm": "warm",
     "friendly": "friendly"
+  },
+  "reasons": {
+    "peace": "Years of peace",
+    "sharedEnemy": "Shared enemy",
+    "sharedEnemyNamed": "Shared enemy: {{enemies}}",
+    "grievance": "War grievances"
   },
   "settings": {
     "title": "Settings",

@@ -71,7 +71,7 @@ describe('GameStore', () => {
       turn: 5,
       country: 'FRA',
       wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
-      relations: [{ sides: ['DEU', 'FRA'], value: -45 }],
+      relations: [{ sides: ['DEU', 'FRA'], peaceSince: 5, grievance: 45, sharedEnemy: 0 }],
       seed: 9,
       countries: {
         FRA: {

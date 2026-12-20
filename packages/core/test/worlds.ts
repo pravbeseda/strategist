@@ -1,6 +1,7 @@
 import { AI_ODDS_CERTAIN, AI_ODDS_NEVER } from '../src/ai.ts';
+import { sidesOf } from '../src/game.ts';
 import { loadWorld } from '../src/index.ts';
-import type { CountryId, CountryState, GameState } from '../src/index.ts';
+import type { CountryId, CountryState, GameState, Relation } from '../src/index.ts';
 import { between, Dice } from '../src/random.ts';
 
 /**
@@ -13,6 +14,17 @@ export const funds = (treasury: number): CountryState => ({
   espionagePaid: 0,
   reputation: 0,
   culture: 0,
+});
+
+/**
+ * Two countries at relations of `value` until years of peace add to it: for an enemy they shared,
+ * or, below 0, for a grievance.
+ */
+export const standing = (one: CountryId, other: CountryId, value: number): Relation => ({
+  sides: sidesOf(one, other),
+  peaceSince: 1,
+  grievance: Math.max(0, -value),
+  sharedEnemy: Math.max(0, value),
 });
 
 /**
