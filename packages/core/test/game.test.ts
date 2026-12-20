@@ -30,7 +30,8 @@ describe('newGame', () => {
       wars: [],
       relations: [],
       seed: 7,
-      countries: { FRA: funds(8_490_000), DEU: funds(12_576_000) },
+      // Each with the 162,329 coins their trade brings both.
+      countries: { FRA: funds(8_490_000 + 162_329), DEU: funds(12_576_000 + 162_329) },
       ownership: {
         brittany: 'FRA',
         normandy: 'FRA',

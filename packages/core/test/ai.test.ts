@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AI_GARRISON_SHARE, AI_RESTRAINT_FLOOR, cultureAim } from '../src/ai.ts';
 import { AI_PEACE_CHANCE, WAR_CHANCE } from '../src/game.ts';
@@ -25,6 +25,13 @@ import type {
 } from '../src/index.ts';
 import { Dice } from '../src/random.ts';
 import { against, depth, evenOdds, funds, loaded, rhine, seeing, standing } from './worlds.ts';
+
+// Trade has tests of its own in `trade.test.ts`; without it the coins here stay round.
+vi.mock('../src/trade.ts', async (original) => ({
+  ...(await original<object>()),
+  tradeBetween: () => 0,
+  tradePartners: () => [],
+}));
 
 /** The roll `seed` gives, and the seed after it. */
 function draw(seed: number): { value: number; seed: number } {

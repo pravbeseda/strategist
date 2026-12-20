@@ -8,18 +8,11 @@ import {
   aiRecruits,
 } from './ai.ts';
 import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
+import { budget, SOLDIER_UPKEEP } from './budget.ts';
 import { cultureSpending, nationShifts, spreadCulture } from './culture.ts';
 import type { NationShift } from './culture.ts';
 import { espionageBudget, spiedRegions } from './espionage.ts';
-import {
-  budget,
-  countriesAtWar,
-  sidesOf,
-  SOLDIER_UPKEEP,
-  TURNS_PER_YEAR,
-  withForts,
-  withRecruits,
-} from './game.ts';
+import { countriesAtWar, sidesOf, TURNS_PER_YEAR, withForts, withRecruits } from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, PARTISAN_TURNS, rebellions, uprising } from './partisans.ts';
@@ -119,7 +112,8 @@ interface CountryOrder extends Order {
  * began rise a level, paid for; then the recruits of the player and of every other country, which
  * `aiRecruits` plans from the state those forts leave, join their garrisons, so they defend but
  * march from the next turn. Once the risings are over, every country adds to its treasury the
- * income `budget` gives for the regions it holds, by the reputation the turn began with, less what
+ * income `budget` gives for the regions it holds, by the wars as the battles left them and by the
+ * relations and the reputation the turn began with, less what
  * `espionageBudget` gives for its spies: the sum the player set aside for a border, or the one
  * `aiEspionage` plans from the state as the turn began, and less what `cultureSpending` takes from
  * what is left for culture: the share the player set, or the one `aiCulture` plans. A treasury
@@ -286,6 +280,9 @@ export function endTurn(state: GameState, world: World): Turn {
 
   // The budgets of the turn, by the reputations it began with.
   const afterFighting = {
+    turn: state.turn,
+    wars: [...wars.values()],
+    relations: state.relations,
     countries: recruited.countries,
     ownership,
     population,
@@ -299,7 +296,7 @@ export function endTurn(state: GameState, world: World): Turn {
     const culture = country === player ? values.culture : aiCulture(state, world, country, dice);
     const spies = espionageBudget(afterFighting, world, country, espionage);
     // Spies and culture are paid from an income above 0 alone, so they leave no treasury in debt.
-    const income = budget(afterFighting, country).income - spies.total;
+    const income = budget(afterFighting, world, country).income - spies.total;
     const coins = cultureSpending(income, culture);
     spent.set(country, coins);
     const treasury = values.treasury + income - coins;

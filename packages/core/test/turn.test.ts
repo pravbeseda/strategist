@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AI_PEACE_CHANCE, sidesOf, WAR_CHANCE } from '../src/game.ts';
 import {
@@ -30,6 +30,13 @@ import {
 } from '../src/index.ts';
 import type { Battle, CountryId, GameState, RegionId, Relation, Turn, War } from '../src/index.ts';
 import { france as world, funds, rhine, seeing, standing } from './worlds.ts';
+
+// Trade has tests of its own in `trade.test.ts`; without it the coins here stay round.
+vi.mock('../src/trade.ts', async (original) => ({
+  ...(await original<object>()),
+  tradeBetween: () => 0,
+  tradePartners: () => [],
+}));
 
 /** The state a turn of the France world ends in. */
 const play = (state: GameState): GameState => endTurn(state, world).state;
@@ -292,18 +299,21 @@ describe('income in endTurn', () => {
     const spies = 2 * 62_880;
     // What it spends on culture is the share its state tells after the turn.
     const culture = (state: GameState, after: GameState) =>
-      cultureSpending(budget(state, 'DEU').income - spies, after.countries.DEU?.culture ?? 0);
+      cultureSpending(
+        budget(state, world, 'DEU').income - spies,
+        after.countries.DEU?.culture ?? 0,
+      );
     const last = play(next);
 
     expect(next.countries.FRA?.treasury).toBe(
-      (peace.countries.FRA?.treasury ?? 0) + budget(peace, 'FRA').income,
+      (peace.countries.FRA?.treasury ?? 0) + budget(peace, world, 'FRA').income,
     );
     expect(next.countries.DEU?.treasury).toBe(
-      2 * budget(peace, 'DEU').income - spies - culture(peace, next),
+      2 * budget(peace, world, 'DEU').income - spies - culture(peace, next),
     );
     expect(last.countries.DEU?.treasury).toBe(
-      2 * budget(peace, 'DEU').income +
-        budget(next, 'DEU').income -
+      2 * budget(peace, world, 'DEU').income +
+        budget(next, world, 'DEU').income -
         2 * spies -
         culture(peace, next) -
         culture(next, last),
@@ -391,7 +401,7 @@ describe('recruitment in endTurn', () => {
 
     expect(next.army.brittany).toBe(43_600);
     expect(next.population.brittany).toBeCloseTo(3_370_000 + growthPerTurn(3_370_000), 6);
-    expect(next.countries.FRA?.treasury).toBe(10_000_000 + budget(recruited, 'FRA').income);
+    expect(next.countries.FRA?.treasury).toBe(10_000_000 + budget(recruited, world, 'FRA').income);
     expect(next.recruits).toEqual({});
   });
 
@@ -535,7 +545,7 @@ describe('war in endTurn', () => {
     expect(turn.battles).toEqual([]);
     expect([turn.state.army.saarland, turn.state.army.baden]).toEqual([8_900, 32_520]);
     // Its spies start at 1 % of the income the turn began with: 11,400 coins for each border.
-    const left = budget(recruited, 'DEU').income - 3 * 11_400;
+    const left = budget(recruited, rhine, 'DEU').income - 3 * 11_400;
     expect(turn.state.countries.DEU?.treasury).toBe(
       left - cultureSpending(left, turn.state.countries.DEU?.culture ?? 0),
     );

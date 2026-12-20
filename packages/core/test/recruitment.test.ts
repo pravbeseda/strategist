@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   budget,
@@ -12,6 +12,13 @@ import {
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
 import { france as world, funds } from './worlds.ts';
+
+// Trade has tests of its own in `trade.test.ts`; without it the coins here stay round.
+vi.mock('../src/trade.ts', async (original) => ({
+  ...(await original<object>()),
+  tradeBetween: () => 0,
+  tradePartners: () => [],
+}));
 
 const start = newGame(world, 'FRA', 7);
 
@@ -109,8 +116,9 @@ describe('withRecruits', () => {
   });
 
   it('gives the budget of the next turn: the people the recruits leave, the soldiers they become', () => {
-    expect(budget(withRecruits(start, { brittany: 1_000 }), 'FRA')).toEqual({
+    expect(budget(withRecruits(start, { brittany: 1_000 }), world, 'FRA')).toEqual({
       taxes: 8_939_000,
+      trade: 0,
       sanctions: 0,
       upkeep: 460_000,
       income: 8_479_000,

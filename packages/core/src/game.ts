@@ -25,7 +25,7 @@ export interface CountryState {
   readonly espionagePaid: number;
   /**
    * What everyone thinks of it: a whole number from the worst `REPUTATION_LIMIT` allows to 0. It
-   * withholds its share of the country's taxes.
+   * withholds its share of the country's taxes and trade.
    */
   readonly reputation: number;
   /**
@@ -110,48 +110,6 @@ export interface GameState {
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
   /** The nations of each region, which culture spreads. */
   readonly nations: Readonly<Record<RegionId, Nations>>;
-}
-
-/**
- * A game at its first turn, every treasury already holding that turn's income, if any, no spy paid
- * yet, every reputation clean, nothing spent on culture, and each region of its first owner's
- * nation alone.
- */
-export function newGame(world: World, country: CountryId, seed: Seed): GameState {
-  const regions = {
-    ownership: Object.fromEntries(world.ownership),
-    population: Object.fromEntries(world.population),
-    army: Object.fromEntries(world.army),
-  };
-  return {
-    turn: 1,
-    country,
-    wars: [],
-    relations: [],
-    seed,
-    countries: Object.fromEntries(
-      [...world.countries.keys()].map((id) => [
-        id,
-        {
-          treasury: Math.max(0, budget({ ...regions, countries: {} }, id).income),
-          espionage: 0,
-          espionagePaid: 0,
-          reputation: 0,
-          culture: 0,
-        },
-      ]),
-    ),
-    ...regions,
-    orders: [],
-    recruits: {},
-    forts: {},
-    fortifying: [],
-    intel: {},
-    taken: {},
-    nations: Object.fromEntries(
-      [...world.ownership].map(([region, owner]) => [region, { [owner]: NATION_START_POINTS }]),
-    ),
-  };
 }
 
 /**
@@ -249,43 +207,8 @@ export function countryTotals(
   return { population, army };
 }
 
-// shortcut: one tax and one upkeep for every country; per-country rates and a tax policy replace
-// them with the economy.
-/** Coins a person pays each turn. */
-export const TAX_PER_PERSON = 1;
-/** Coins a soldier costs each turn. */
-export const SOLDIER_UPKEEP = 10;
-
 /** The worst reputation a country can have, below 0; the best is 0. */
 export const REPUTATION_LIMIT = 100;
-
-/** What a country's people pay, its reputation loses it and its soldiers cost in a turn. */
-export interface Budget {
-  /** What its people pay before the sanctions. */
-  readonly taxes: number;
-  /** The taxes its reputation withholds: the share of them the reputation is of the worst. */
-  readonly sanctions: number;
-  readonly upkeep: number;
-  /** The taxes less the sanctions and the upkeep, below 0 when the army costs more than is left. */
-  readonly income: number;
-}
-
-/**
- * The budget of `country` over the regions it holds, by its reputation as `state` has it; a
- * country `state` has no reputation for is taken for clean.
- */
-export function budget(
-  state: Pick<GameState, 'countries' | 'ownership' | 'population' | 'army'>,
-  country: CountryId,
-): Budget {
-  const { population, army } = countryTotals(state, country);
-  const taxes = population * TAX_PER_PERSON;
-  // The share first, so that the worst reputation's share of 1 withholds the taxes exactly.
-  const sanctions =
-    taxes * (Math.abs(state.countries[country]?.reputation ?? 0) / REPUTATION_LIMIT);
-  const upkeep = army * SOLDIER_UPKEEP;
-  return { taxes, sanctions, upkeep, income: taxes - sanctions - upkeep };
-}
 
 /** Coins a recruit costs. */
 export const RECRUIT_PRICE = 1_000;

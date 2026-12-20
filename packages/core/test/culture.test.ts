@@ -104,7 +104,7 @@ describe('cultureSpending', () => {
 
 describe('culture as a turn ends', () => {
   it("adds the coins spent a person to the country's regions and those next to them", () => {
-    const income = budget(start, 'FRA').income;
+    const income = budget(start, world, 'FRA').income;
     const turn = endTurn(setCulture(start, 50), world);
     const flow = cultureSpending(income, 50) / 8_940_000;
 

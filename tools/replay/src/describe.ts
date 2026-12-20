@@ -2,6 +2,7 @@ import {
   AI_PEACE_CHANCE,
   assumedGarrison,
   borderRegions,
+  budget,
   countriesAtWar,
   countryTotals,
   enemies,
@@ -50,10 +51,10 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * culture, if any, the declarations, the peace rolls of every war between two other countries, the
  * wars they ended, the countries destroyed, the deserters, the player's relations that more than
  * the years of peace moved, each country with its new value, and the reputations that fell, then
- * where the player and every country at war stand after it, with what reputation and at war with
- * whom, and the neighbours whose border garrisons the player's spies see through the turn that
- * begins, and those whose spies see the player's. `before` is the state the turn began in. A part
- * the turn did not have is left out.
+ * where the player and every country at war stand after it, with what trade and reputation and at
+ * war with whom, and the neighbours whose border garrisons the player's spies see through the turn
+ * that begins, and those whose spies see the player's. `before` is the state the turn began in. A
+ * part the turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -120,7 +121,7 @@ export function describeTurn(
   const rolled = { ...played, turn: turn.state.turn };
   const declared = new Set(turn.declarations.map(declaration));
   add(
-    'War rolls, declaring below the chance the relations, the reputation and the culture give',
+    'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give',
     turn.warRolls.map((roll) => {
       const named = declaration(roll);
       const relations = relationsBetween(rolled, roll.country, roll.enemy);
@@ -175,10 +176,12 @@ export function describeTurn(
     const regions = Object.values(state.ownership).filter((owner) => owner === country).length;
     const { army } = countryTotals(state, country);
     const { treasury = 0, espionagePaid = 0 } = state.countries[country] ?? {};
+    const { trade } = budget(state, world, country);
     const foes = enemies(state, country);
     lines.push(
       `- ${country}: ${String(regions)} ${regions === 1 ? 'region' : 'regions'}, ` +
         `${count(army)} soldiers, ${count(treasury)} coins` +
+        (trade > 0 ? `, ${count(trade)} a turn from trade` : '') +
         (espionagePaid > 0 ? `, spies ${count(espionagePaid)} a border` : '') +
         (reputation(state, country) < 0
           ? `, reputation ${signed(reputation(state, country))}`
