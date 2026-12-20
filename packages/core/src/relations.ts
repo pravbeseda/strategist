@@ -69,14 +69,13 @@ export function relationsReasons(
   return reasons.filter(({ value }) => value !== 0);
 }
 
-/** The relations of `one` and `other`: the sum of their reasons, within `RELATIONS_LIMIT`. */
+/** The relations of `one` and `other`: the sum of their reasons. */
 export function relationsBetween(
   state: Pick<GameState, 'turn' | 'wars' | 'relations'>,
   one: CountryId,
   other: CountryId,
 ): number {
-  const sum = relationsReasons(state, one, other).reduce((total, { value }) => total + value, 0);
-  return Math.max(-RELATIONS_LIMIT, Math.min(RELATIONS_LIMIT, sum));
+  return relationsReasons(state, one, other).reduce((sum, { value }) => sum + value, 0);
 }
 
 /** The grade of the relations of `one` and `other`, hostile for as long as they are at war. */
@@ -136,12 +135,12 @@ export function warsStarted(
  * began in, `turn` what it did and `after` the state it ends in, its turn the one that begins. Each
  * region one of a pair took from the other adds `CAPTURE_GRIEVANCE` to their grievance, and a war
  * started, by a declaration or by a battle between two countries at peace as the turn began, adds
- * `WAR_GRIEVANCE`, once, and takes all a shared enemy gave. Then, by the wars the turn ends with,
- * the peace of a pair at war counts from the turn that begins, and a pair at peace loses
- * `GRIEVANCE_HEALING` of its grievance and gains `SHARED_ENEMY_GAIN` while both are at war with one
- * same country, once however many they share, or else a point less of that as each year ends. A
- * pair as one that never met is left out, and so is a pair of a country that holds no region, save
- * the player's.
+ * `WAR_GRIEVANCE`, once, and takes all a shared enemy gave. The peace of a pair at war as the turn
+ * began or as it ends counts from the turn that begins. Then, by the wars the turn ends with, a
+ * pair at peace loses `GRIEVANCE_HEALING` of its grievance and gains `SHARED_ENEMY_GAIN` while both
+ * are at war with one same country, once however many they share, or else a point less of that as
+ * each year of the calendar ends. A pair as one that never met is left out, and so is a pair of a
+ * country that holds no region, save the player's.
  */
 export function relationsAfter(
   before: Pick<GameState, 'relations' | 'wars'>,
@@ -179,7 +178,9 @@ export function relationsAfter(
   }
 
   const atWar = new Set(after.wars.map(({ sides }) => sides.join()));
-  for (const { sides } of after.wars) change(sides, () => ({ peaceSince: after.turn }));
+  for (const { sides } of [...before.wars, ...after.wars]) {
+    change(sides, () => ({ peaceSince: after.turn }));
+  }
 
   const sharing = new Map<string, Relation['sides']>();
   for (const country of countriesAtWar(after)) {

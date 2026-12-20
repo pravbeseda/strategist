@@ -14,11 +14,11 @@ Until now only a shared enemy could raise relations above 0, peace merely brough
 
 ## Design decisions
 
-- **Relations are a sum of reasons (the owner's, after Civilization IV).** `relationsReasons` lists them, each with its points, and `relationsBetween` gives their sum within −100 and 100. A new mechanic adds a reason and changes nothing else. `Relation` keeps what they are counted from: the turn the pair has been at peace since, its grievance and what its shared enemies gave. A pair that never fought and shared no enemy is not stored.
+- **Relations are a sum of reasons (the owner's, after Civilization IV).** `relationsReasons` lists them, each with its points, and `relationsBetween` gives their sum. A new mechanic adds a reason and changes nothing else. `Relation` keeps what they are counted from: the turn the pair has been at peace since, its grievance and what its shared enemies gave. A pair that never fought and shared no enemy is not stored.
   - **Peace:** a point for each year, four turns, up to `PEACE_RELATIONS_LIMIT = 30`; nothing during a war, and from the start again after it.
-  - **A shared enemy:** `SHARED_ENEMY_GAIN = 3` a turn while the two fight one same country, up to `SHARED_ENEMY_LIMIT = 50`; a point is lost as each year without one ends, and all of it when the two go to war.
+  - **A shared enemy:** `SHARED_ENEMY_GAIN = 3` a turn while the two fight one same country, up to `SHARED_ENEMY_LIMIT = 50`; a point is lost at the end of each year of the calendar, every fourth turn, that finds the two without one, and all of it when they go to war. Rejected: a year of each pair's own, counted from its last shared war (one more field of every pair in the state and the save, for a point up to three turns later).
   - **Grievances:** `WAR_GRIEVANCE = 40` for a war started and `CAPTURE_GRIEVANCE = 5` for each region taken, as before, up to 100; a turn at peace takes one back.
-  - **A mission (step 38.3):** up to `MISSION_LIMIT = 20` from each of the two.
+  - **A mission (step 38.3):** up to `MISSION_LIMIT = 20` from each of the two. With it the sum can pass 100, and is held there from that step on.
 - **Peace alone makes no friends.** Its limit stays below `FRIENDLY_RELATIONS = 40`, from which no country declares war. Simulated with peace reaching that line, no war is declared after turn 200 and the map freezes.
 - **Three grades, for the rules and for the screen:** hostile to `HOSTILE_RELATIONS = -50` and for any pair at war, friendly from 40, neutral between. They supersede the five words of plan 0024, and 40 supersedes its 50 as the line from which no war is declared.
 - **Trade belongs to a pair of neighbours (Q1).** Each turn both earn the same sum: `1.5 % × √(population × population)`, 1 % more of it for each turn of peace up to twice the sum, twice as much between friends and nothing between hostile countries. A bad reputation withholds its share of the trade as it does of the taxes.
@@ -91,11 +91,11 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 
 ## Testing plan
 
-- **[38.1] Core (unit):** each reason and its limit; their sum within ±100; the grades at their bounds and at war; a war that starts, a region taken, a shared enemy, peace after a war; the pairs kept and dropped; the save and what it refuses.
+- **[38.1] Core (unit):** each reason and its limit; their sum; the grades at their bounds and at war; a war that starts, a region taken, a shared enemy, peace after a war; the pairs kept and dropped; the save and what it refuses.
 - **[38.1] Client (component):** the rows in their order, each reason with its sign, the shared enemy by name, both languages.
 - **[38.1] Smoke, web (Playwright):** the relations before the attack on Saxony and after it.
 - **[38.2] Core (unit):** the trade of a pair, the same for both; each grade; the growth with peace; a war; the sanctions; the chance to declare war.
-- **[38.3] Core (unit):** a mission sent, kept, called back and lost to a war; its price; the AI's draw.
+- **[38.3] Core (unit):** a mission sent, kept, called back and lost to a war; its price; the AI's draw; the sum of the reasons held to 100.
 
 ## Risks
 

@@ -246,7 +246,7 @@ describe('relationsAfter', () => {
     ]);
   });
 
-  it('heals a pair by GRIEVANCE_HEALING from the turn its war ends, and counts its peace from there', () => {
+  it('heals a pair by GRIEVANCE_HEALING as its war ends, and counts its peace from the turn that begins', () => {
     const relations = relationsAfter(
       {
         relations: [pair('CHE', 'DEU', { peaceSince: TURN - 1, grievance: 50 })],
@@ -255,10 +255,14 @@ describe('relationsAfter', () => {
       quiet,
       { ...held, wars: [] },
     );
+    const peace = (turn: number) =>
+      relationsReasons({ turn, wars: [], relations }, 'CHE', 'DEU')[0];
 
     expect(relations).toEqual([
-      pair('CHE', 'DEU', { peaceSince: TURN - 1, grievance: 50 - GRIEVANCE_HEALING }),
+      pair('CHE', 'DEU', { peaceSince: TURN, grievance: 50 - GRIEVANCE_HEALING }),
     ]);
+    expect(peace(TURN + TURNS_PER_YEAR - 1)?.kind).toBe('grievance');
+    expect(peace(TURN + TURNS_PER_YEAR)).toEqual({ kind: 'peace', value: 1 });
   });
 
   it('keeps a pair healed whole for the turn its peace began, and drops one left with no reason', () => {
