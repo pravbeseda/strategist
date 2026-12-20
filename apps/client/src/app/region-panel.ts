@@ -903,20 +903,20 @@ function missionAction(
   grouped: (count: number) => string,
 ): { key: string; note: Line; to: CountryId | undefined } {
   const visited = state.missions[state.country];
-  const coins = grouped(missionCost(budget(state, world, state.country)));
-  if (visited === country) {
-    const note = { key: 'panel.missionSaves', params: { coins } };
-    return { key: 'panel.recallMission', note, to: undefined };
+  if (visited !== undefined && visited !== country) {
+    const note = { key: 'panel.missionNow', params: { country: name(visited) } };
+    return { key: 'panel.moveMission', note, to: country };
   }
-  return visited === undefined
+  const coins = grouped(missionCost(budget(state, world, state.country)));
+  return visited === country
     ? {
-        key: 'panel.sendMission',
-        note: { key: 'panel.missionCost', params: { coins } },
-        to: country,
+        key: 'panel.recallMission',
+        note: { key: 'panel.missionSaves', params: { coins } },
+        to: undefined,
       }
     : {
-        key: 'panel.moveMission',
-        note: { key: 'panel.missionNow', params: { country: name(visited) } },
+        key: 'panel.sendMission',
+        note: { key: 'panel.missionCost', params: { coins } },
         to: country,
       };
 }

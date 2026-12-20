@@ -15,6 +15,7 @@ import {
   standingMissions,
 } from '../src/index.ts';
 import type { GameState, War } from '../src/index.ts';
+import { Dice } from '../src/random.ts';
 import { france, loaded, rhine, standing } from './worlds.ts';
 
 const start = newGame(france, 'FRA', 7);
@@ -172,9 +173,18 @@ describe('aiMissions', () => {
     expect(aiMissions(hostile, france, loaded(0))).toEqual({});
   });
 
-  it('keeps a mission about a quarter of the time', () => {
-    const kept = AI_MISSION_SEND / (AI_MISSION_SEND + AI_MISSION_RECALL);
+  it('keeps a mission a quarter of the time where nothing cuts it short', () => {
+    const dice = new Dice(7);
+    const turns = 20_000;
+    let state = onTheRhine;
+    let kept = 0;
+    for (let turn = 0; turn < turns; turn++) {
+      state = { ...state, missions: aiMissions(state, rhine, dice) };
+      kept += Object.keys(state.missions).length;
+    }
 
-    expect(kept).toBeCloseTo(0.25, 12);
+    // Of two countries, Germany and Switzerland.
+    expect(kept / (2 * turns)).toBeGreaterThan(0.22);
+    expect(kept / (2 * turns)).toBeLessThan(0.28);
   });
 });

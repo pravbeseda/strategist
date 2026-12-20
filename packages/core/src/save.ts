@@ -84,8 +84,9 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (typeof turn !== 'number' || !Number.isSafeInteger(turn) || turn < 1) return undefined;
   if (typeof country !== 'string' || !world.countries.has(country)) return undefined;
   const wars = readWars(world, turn, saved['wars']);
-  const relations = readRelations(world, turn, saved['relations']);
-  if (!isSeed(seed) || !wars || !relations) return undefined;
+  if (!isSeed(seed) || !wars) return undefined;
+  const relations = readRelations(world, turn, wars, saved['relations']);
+  if (!relations) return undefined;
   const countries = readCountries(world, turn, saved['countries']);
   const ownership = readRegions<CountryId>(
     world,
@@ -174,9 +175,16 @@ function readWars(world: World, turn: number, value: unknown): War[] | undefined
 /**
  * Relations of two different countries of the world, in the order of their ids, each pair once, at
  * peace since a turn up to the game's, each of their points a whole number from 0 to its limit, and
- * none at turn 1, since a turn's end first moves them.
+ * none at turn 1, since a turn's end first moves them. A pair at war keeps its grievance alone: its
+ * peace counts from the game's turn, and neither an enemy they shared nor a mission gives it
+ * anything.
  */
-function readRelations(world: World, turn: number, value: unknown): Relation[] | undefined {
+function readRelations(
+  world: World,
+  turn: number,
+  wars: readonly War[],
+  value: unknown,
+): Relation[] | undefined {
   if (!Array.isArray(value) || (turn === 1 && value.length > 0)) return undefined;
   const relations: Relation[] = [];
   const pairs = new Set<string>();
@@ -194,7 +202,9 @@ function readRelations(world: World, turn: number, value: unknown): Relation[] |
       grievance <= RELATIONS_LIMIT &&
       isCount(sharedEnemy) &&
       sharedEnemy <= SHARED_ENEMY_LIMIT &&
-      isMissionPoints(missions);
+      isMissionPoints(missions) &&
+      (!warBetween({ wars }, ...sides) ||
+        (peaceSince === turn && sharedEnemy === 0 && missions.every((points) => points === 0)));
     if (!fits) return undefined;
     pairs.add(sides.join());
     relations.push({ sides, peaceSince, grievance, sharedEnemy, missions });

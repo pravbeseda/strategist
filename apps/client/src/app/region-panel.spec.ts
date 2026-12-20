@@ -888,7 +888,7 @@ describe('RegionPanel', () => {
   it('calls the relations of a country at war with the player hostile', async () => {
     const { element } = await renderWars(
       [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
-      [standing('DEU', 'FRA', -45)],
+      [{ ...standing('DEU', 'FRA', -45), peaceSince: 2 }],
     );
 
     expect(element.querySelector('.war')?.textContent.trim()).toBe(en.panel.atWar);

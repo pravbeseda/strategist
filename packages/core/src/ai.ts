@@ -80,7 +80,8 @@ export const AI_MISSION_SEND = 1 / 120;
 
 /**
  * The chance a turn gives a country the AI plays to recall its mission: it keeps one for 40 turns
- * on average, and, by the chance above, a quarter of the time.
+ * on average, and, by the chance above, a quarter of the time, or less where wars cut missions
+ * short.
  */
 export const AI_MISSION_RECALL = 1 / 40;
 

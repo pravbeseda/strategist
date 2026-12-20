@@ -55,7 +55,7 @@ const save = {
   country: 'FRA',
   wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
   relations: [
-    { sides: ['DEU', 'FRA'], peaceSince: 3, grievance: 45, sharedEnemy: 6, missions: [0, 4] },
+    { sides: ['DEU', 'FRA'], peaceSince: 3, grievance: 45, sharedEnemy: 0, missions: [0, 0] },
   ],
   missions: {},
   seed: 42,
@@ -90,11 +90,14 @@ const related = (...sides: unknown[]) => ({
   ...save,
   relations: sides.map((pair) => ({ ...save.relations[0], sides: pair })),
 });
-/** The save with the relations of Germany and France changed by `values`. */
+/** The save at peace, with the relations of Germany and France changed by `values`. */
 const between = (values: Record<string, unknown>) => ({
   ...save,
+  wars: [],
   relations: [{ ...save.relations[0], ...values }],
 });
+/** The same with the two at war, as the save has them. */
+const atWar = (values: Record<string, unknown>) => ({ ...between(values), wars: save.wars });
 /** The save with one sighting, France's unless another `country` is given. */
 const sighting = (region: string, turn: unknown, soldiers: unknown, country = 'FRA') => ({
   ...save,
@@ -407,6 +410,9 @@ describe('toSave and fromSave', () => {
     ['more than a mission gives', between({ missions: [0, MISSION_LIMIT + 1] })],
     ['less than nothing from a mission', between({ missions: [-1, 0] })],
     ['a fraction from a mission', between({ missions: [0.5, 0] })],
+    ['a peace of a pair at war', atWar({ peaceSince: 2 })],
+    ['something from a shared enemy to a pair at war', atWar({ sharedEnemy: 6 })],
+    ['something from a mission to a pair at war', atWar({ missions: [0, 4] })],
     ['no list of missions', { ...save, missions: undefined }],
     ['missions that are not an object', { ...save, missions: [] }],
     ['a mission with an enemy', { ...save, missions: { FRA: 'DEU' } }],
