@@ -23,11 +23,11 @@ Decided by the owner, 2026-12-21: the peaceful stages first. Rejected: war first
 
 ### Stage 3 — Alliances and a peaceful victory
 
-6. **The AI weighs strength** before it declares a war, the allies of its target included. An alliance deters nobody without it.
+6. **The AI weighs the strength of whole countries** before it declares a war, the allies of its target included. Today it looks for one weak garrison across its border. An alliance deters nobody without it.
 7. **Defensive alliances,** and **a guarantee of independence** a strong country gives a small one (after Europa Universalis IV).
 8. **Economic unions,** a deeper form of open borders.
 9. **Coalitions** of the countries that fear an aggressor (after Europa Universalis IV).
-10. **A peaceful victory** (after Civilization). Today a game is won only when every other country is destroyed, so a peaceful player cannot win. The military victory then asks for every country outside the alliance, as plan 0013 foresaw.
+10. **A peaceful victory** (after Civilization). Today a game is won only by holding every region. Regions may join without a war, but to win every last one of them that way is no goal a peaceful player can set. The military victory then asks for every country outside the alliance, as plan 0013 foresaw.
 
 ### Stage 4 — War
 
@@ -57,15 +57,15 @@ Decided by the owner, 2026-12-21: the peaceful stages first. Rejected: war first
 
 By scripts on the core of 4ed9cd8, not in the repository.
 
-**Rebellions.** Romania played by a peaceful script, 25 % of its income on culture and 20 % of its budget on welfare, 32 games of 100 turns a row. At the start of a rebellion the median garrison is worth 67 waves of its partisans, and a rebellion has four. When plan 0033 was built, 12 % of the world's rebellions were won; now 3 % are.
+**Rebellions.** Romania played by a peaceful script, 25 % of its income on culture and 20 % of its budget on welfare, 32 games of 100 turns a row. At the start of a rebellion the median garrison is worth 67 waves of its partisans, and a rebellion has four. The risings won count those after a capture too, so they can pass the rebellions. When plan 0033 was built, 12 % of the world's rebellions were won; now 3 % at most are.
 
-| Rule                                                                | Rebellions for Romania a game | Regions that joined it | Countries left of 51 at turn 100 |
-| ------------------------------------------------------------------- | ----------------------------- | ---------------------- | -------------------------------- |
-| Now                                                                 | 21.1                          | 0.3                    | 35.3                             |
-| 15 times the partisans                                              | 17.6                          | 2.4                    | 31.3                             |
-| A quarter of the nation's share of the garrison goes over each turn | 17.7                          | 2.2                    | 35.3                             |
-| The region leaves without a fight, 1 % a turn                       | 2.3                           | 2.4                    | 34.0                             |
-| The region leaves without a fight, 3 % a turn                       | 4.1                           | 4.2                    | 32.6                             |
+| Rule                                                                | Rebellions for Romania a game | Risings won for it | Countries left of 51 at turn 100 |
+| ------------------------------------------------------------------- | ----------------------------- | ------------------ | -------------------------------- |
+| Now                                                                 | 21.1                          | 0.3                | 35.3                             |
+| 15 times the partisans                                              | 17.6                          | 2.4                | 31.3                             |
+| A quarter of the nation's share of the garrison goes over each turn | 17.7                          | 2.2                | 35.3                             |
+| The region leaves without a fight, 1 % a turn                       | 2.3                           | 2.4                | 34.0                             |
+| The region leaves without a fight, 3 % a turn                       | 4.1                           | 4.2                | 32.6                             |
 
 **Investments.** What a coin put into a country's welfare adds to its taxes each turn, as the game begins and while that welfare lasts: 0.38 in Syria, 0.06 in Romania, 0.01 in Switzerland. Syria pays it back in 3 turns, so investments need a limit beside the risk.
 
@@ -81,7 +81,7 @@ By scripts on the core of 4ed9cd8, not in the repository.
 
 ## Questions left to the plans of the steps
 
-- **Step 1:** how influence grows and fades with distance; whether a holder's culture still changes the nations of its own regions; whether partisans, own land and the reputation a conquest costs go by the nation or by the influence.
+- **Step 1:** how influence grows and fades with distance; whether a holder's culture still changes the nations of its own regions; whether partisans, own land and the reputation a conquest costs go by the nation or by the influence; what the rebellions go by until step 2 replaces them, so that culture abroad is never without effect.
 - **Step 2:** whether a region leaves at once or its holder may answer. Plan 0033 rejected leaving at once for want of an answer; the table above speaks for it.
 - **Step 3:** whether trade reaches the neighbours of a partner or every country the treaties link; whether closed borders also sour relations.
 - **Step 4:** what an investor risks: a war, a change of the holder, a fall of welfare.
