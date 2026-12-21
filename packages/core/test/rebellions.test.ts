@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   aiRecruits,
+  AVERAGE_WELFARE,
   endTurn,
   newGame,
   PARTISAN_TURNS,
@@ -14,7 +15,11 @@ import { rebellions } from '../src/partisans.ts';
 import { Dice } from '../src/random.ts';
 import { against, france as world, funds, rhine } from './worlds.ts';
 
-const reputed = (reputation: number): CountryState => ({ ...funds(0), reputation });
+const reputed = (reputation: number, welfare = AVERAGE_WELFARE): CountryState => ({
+  ...funds(0),
+  reputation,
+  welfare,
+});
 
 /**
  * Germany's game on turn 3 with no coins anywhere, holding Normandy, whose people are French and
@@ -41,7 +46,7 @@ const rebelling = (state: GameState): Turn => {
 };
 
 describe('rebelsFor', () => {
-  it('gives the country of the largest nation, next to the region and of a better reputation', () => {
+  it('gives the country of the largest nation, next to the region and with a better life', () => {
     expect(rebelsFor(held(), world, 'normandy')).toBe('FRA');
   });
 
@@ -71,18 +76,22 @@ describe('rebelsFor', () => {
     expect(rebelsFor(destroyed, world, 'normandy')).toBeUndefined();
   });
 
-  it("gives none where the country's reputation is no better than the holder's", () => {
+  it("gives none where the country's welfare and reputation add up to no more than the holder's", () => {
     const state = held();
-    const between = (fra: number, deu: number) =>
-      rebelsFor(
-        { ...state, countries: { FRA: reputed(fra), DEU: reputed(deu) } },
-        world,
-        'normandy',
-      );
+    const between = (fra: CountryState, deu: CountryState) =>
+      rebelsFor({ ...state, countries: { FRA: fra, DEU: deu } }, world, 'normandy');
 
-    expect(between(-10, -10)).toBeUndefined();
-    expect(between(-11, -10)).toBeUndefined();
-    expect(between(-9, -10)).toBe('FRA');
+    // At one welfare the reputation decides, and at one reputation the welfare.
+    expect(between(reputed(-10), reputed(-10))).toBeUndefined();
+    expect(between(reputed(-11), reputed(-10))).toBeUndefined();
+    expect(between(reputed(-9), reputed(-10))).toBe('FRA');
+    expect(between(reputed(0, 60.5), reputed(0, 60.5))).toBeUndefined();
+    expect(between(reputed(0, 60), reputed(0, 60.5))).toBeUndefined();
+    expect(between(reputed(0, 60.5), reputed(0, 60))).toBe('FRA');
+    // Each outweighs the other.
+    expect(between(reputed(0, 60), reputed(-10, 80))).toBeUndefined();
+    expect(between(reputed(-10, 80), reputed(0, 60))).toBe('FRA');
+    expect(between(reputed(0, 60), reputed(-30, 80))).toBe('FRA');
   });
 
   it('gives none while the people of the region rise already, or where none would', () => {

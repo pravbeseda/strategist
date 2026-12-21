@@ -2,6 +2,7 @@ import { nationShares } from './culture.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import type { Dice } from './random.ts';
+import { welfareOf } from './welfare.ts';
 
 /** The share of a region's largest nation that rises against its garrison each turn it rises. */
 export const PARTISAN_RATE = 0.001;
@@ -56,9 +57,9 @@ export interface Rebellion {
 
 /**
  * The country `region` may rebel to join as `state` stands: that of its largest nation, while it is
- * not the holder, holds a region next to it and has a better reputation than the holder;
- * `undefined` for any other region, and for one whose people rise already or would raise no
- * partisan.
+ * not the holder, holds a region next to it and promises a better life, its welfare and reputation
+ * adding up to more than the holder's; `undefined` for any other region, and for one whose people
+ * rise already or would raise no partisan.
  */
 export function rebelsFor(state: GameState, world: World, region: RegionId): CountryId | undefined {
   if (uprising(state, region)) return undefined;
@@ -66,9 +67,9 @@ export function rebelsFor(state: GameState, world: World, region: RegionId): Cou
   const holder = state.ownership[region];
   if (country === undefined || holder === undefined) return undefined;
   const neighbours = [...(world.neighbours.get(region) ?? [])];
-  const reputation = (id: CountryId) => state.countries[id]?.reputation ?? 0;
+  const appeal = (id: CountryId) => welfareOf(state, id) + (state.countries[id]?.reputation ?? 0);
   return neighbours.some((neighbour) => state.ownership[neighbour] === country) &&
-    reputation(country) > reputation(holder)
+    appeal(country) > appeal(holder)
     ? country
     : undefined;
 }
