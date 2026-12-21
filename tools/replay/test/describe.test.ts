@@ -158,7 +158,7 @@ describe('describeTurn', () => {
       'Fortifying: Lorraine',
       'Espionage: 50,000 a border',
       'Culture: 25 % of income',
-      'Welfare: 12 % of taxes and trade',
+      'Welfare: 12 % of what is collected',
       'Battles, in the order fought:',
       '- Basel: FRA 8,000 ×0.95 against CHE 24,000 ×3.125 behind a fort of level 2, held; 18,000 left',
       'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give: CHE on DEU 0.500 of 0.050 at +2; DEU on FRA 0.130 of 0.200 at +2 declares',

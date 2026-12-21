@@ -85,7 +85,7 @@ export function describeTurn(
   const culture = played.countries[played.country]?.culture ?? 0;
   if (culture > 0) lines.push(`Culture: ${String(culture)} % of income`);
   const welfare = played.countries[played.country]?.welfareShare ?? 0;
-  if (welfare > 0) lines.push(`Welfare: ${String(welfare)} % of taxes and trade`);
+  if (welfare > 0) lines.push(`Welfare: ${String(welfare)} % of what is collected`);
   const mission = played.missions[played.country];
   if (mission !== undefined) lines.push(`Mission: ${mission}`);
   const fought = (battle: Battle, attacking: string, note: string): string => {

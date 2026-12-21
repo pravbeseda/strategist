@@ -17,9 +17,9 @@ import {
   tradeBetween,
   TRADE_RATE,
   welfareAfter,
-  welfareChange,
 } from '../src/index.ts';
 import type { CountryId, CountryState, GameState } from '../src/index.ts';
+import { welfareChange } from '../src/welfare.ts';
 import { france as world, funds } from './worlds.ts';
 
 const start = newGame(world, 'FRA', 7);
