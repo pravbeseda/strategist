@@ -7,6 +7,7 @@ import {
   aiOrders,
   aiPeace,
   aiRecruits,
+  aiWelfare,
 } from './ai.ts';
 import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 import { budget, SOLDIER_UPKEEP } from './budget.ts';
@@ -23,6 +24,7 @@ import { Dice, shuffle } from './random.ts';
 import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
+import { withWelfare } from './welfare.ts';
 
 // shortcut: one rate for all; once the growth formula exists, rates are computed per country from
 // the first turn.
@@ -98,13 +100,13 @@ interface CountryOrder extends Order {
  * is worth, as `soldiersWorth` gives it, captures the region with what is left over once it has
  * lost that, rounded up, and a smaller one falls, taking the defenders it is worth, rounded down. A
  * region taken from its garrison loses its fort, and one taken empty hands it to its taker whole. A
- * region taken starts the turns `uprising` counts anew. An order into another country's
- * region is skipped unless the two are at war by then, save the player's into a region still held
- * by whoever held it as the turn began, which starts a war. A war's calm begins with the next turn,
- * and begins anew whenever a side the AI plays takes a region of the other; a country that loses
- * its last region is destroyed, and a war with a country holding none ends. Once the queues have
- * run, the partisans `uprising` raises in each region from the map as the battles left it leave its
- * people and fight its garrison by the same rule, at `PARTISAN_STRENGTH`, taking the region for the
+ * region taken starts the turns `uprising` counts anew. An order into another country's region is
+ * skipped unless the two are at war by then, save the player's into a region still held by whoever
+ * held it as the turn began, which starts a war. A war's calm begins with the next turn, and begins
+ * anew whenever a side the AI plays takes a region of the other; a country that loses its last
+ * region is destroyed, and a war with a country holding none ends. Once the queues have run, the
+ * partisans `uprising` raises in each region from the map as the battles left it leave its people
+ * and fight its garrison by the same rule, at `PARTISAN_STRENGTH`, taking the region for the
  * country they fight for; a rising starts no war, moves no relations, costs no reputation and
  * leaves every war's calm as it was. Each battle and each rising gives both its sides a sighting of
  * its region's garrison as the battle left it, the last battle for a region deciding; a region
@@ -115,23 +117,25 @@ interface CountryOrder extends Order {
  * `aiRecruits` plans from the state those forts leave, join their garrisons, so they defend but
  * march from the next turn. Once the risings are over, every country adds to its treasury the
  * income `budget` gives for the regions it holds, by the wars as the battles left them and by the
- * relations and the reputation the turn began with, less what
- * `espionageBudget` gives for its spies: the sum the player set aside for a border, or the one
- * `aiEspionage` plans from the state as the turn began, and less what `cultureSpending` takes from
- * what is left for culture: the share the player set, or the one `aiCulture` plans. A treasury
- * this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people of their
- * regions before the people grow. Then the coins spent on culture spread as `spreadCulture` gives,
- * by the people the deserters leave, and `Turn.shifts` lists the regions whose largest nation
- * they changed; own land this turn goes by the nations it began with.
- * Then the spies report: each country gets a sighting of the garrison of each of its border regions
- * whose holder paid less for a border, dated by the turn that begins. Last, from the state the turn
- * ended in, the countries `aiDeclarations` picks declare war, by the relations the turn began with
- * and the peace up to its end, calm from the next turn, and then the wars `aiPeace` picks end;
- * `relationsAfter` gives the relations all of this leaves, and `withReputations` every country's
- * reputation. From the state this gives, `rebellions` picks the regions that rebel, whose people
- * `uprising` raises from the next turn. A mission is paid for from the income and adds to the
- * relations unless a war or the loss of a border has ended it, and the very last rolls are those by
- * which `aiMissions` sends and recalls missions for the turn that begins.
+ * relations, the reputation and the welfare the turn began with, less what `espionageBudget` gives
+ * for its spies: the sum the player set aside for a border, or the one `aiEspionage` plans from the
+ * state as the turn began, and less what `cultureSpending` takes from what is left for culture: the
+ * share the player set, or the one `aiCulture` plans. A treasury this leaves below 0 is cleared by
+ * the soldiers it cannot pay, who desert to the people of their regions before the people grow.
+ * Then the coins spent on culture spread as `spreadCulture` gives, by the people the deserters
+ * leave, and `Turn.shifts` lists the regions whose largest nation they changed; own land this turn
+ * goes by the nations it began with. `withWelfare` gives the welfare the regions taken, what was
+ * spent on it and the wars fought leave each country. Then the spies report: each country gets a
+ * sighting of the garrison of each of its border regions whose holder paid less for a border, dated
+ * by the turn that begins. Last, from the state the turn ended in, the countries `aiDeclarations`
+ * picks declare war, by the relations the turn began with and the peace up to its end, calm from
+ * the next turn, and then the wars `aiPeace` picks end; `relationsAfter` gives the relations all of
+ * this leaves, and `withReputations` every country's reputation. From the state this gives,
+ * `rebellions` picks the regions that rebel, whose people `uprising` raises from the next turn. A
+ * mission is paid for from the income and adds to the relations unless a war or the loss of a
+ * border has ended it, and the very last rolls are those by which `aiMissions` sends and recalls
+ * missions for the turn that begins, and then those by which `aiWelfare` sets the share every other
+ * country spends on welfare in it, in the order of the map.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const dice = new Dice(state.seed);
@@ -346,7 +350,7 @@ export function endTurn(state: GameState, world: World): Turn {
       sides.every((side) => side === player || holders.has(side)),
     ),
     missions: afterFighting.missions,
-    countries,
+    countries: withWelfare(countries, state, { ownership, population, wars: warsFought }),
     ownership,
     population: Object.fromEntries(
       Object.entries(population).map(([region, people]) => [region, people * TURN_GROWTH]),
@@ -388,9 +392,18 @@ export function endTurn(state: GameState, world: World): Turn {
   };
   const rebelled = rebellions(left, world, dice);
   const missions = aiMissions(left, world, dice);
+  const planned = Object.fromEntries(
+    Object.entries(left.countries).map(([country, values]) => [
+      country,
+      country === player
+        ? values
+        : { ...values, welfareShare: aiWelfare({ ...left, missions }, world, country, dice) },
+    ]),
+  );
   return {
     state: {
       ...left,
+      countries: planned,
       missions,
       taken: {
         ...left.taken,

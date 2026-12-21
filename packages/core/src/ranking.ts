@@ -4,7 +4,17 @@ import type { GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
 
 /** What the countries are ranked by. */
-export const RANKED_STATS = ['treasury', 'population', 'army', 'espionage', 'reputation'] as const;
+export const RANKED_STATS = [
+  'treasury',
+  'population',
+  'army',
+  'welfare',
+  'espionage',
+  'reputation',
+] as const;
+
+/** The rankings that come with their values: what is for everyone to see. */
+const PUBLIC_STATS: ReadonlySet<RankedStat> = new Set(['population', 'welfare', 'reputation']);
 
 export type RankedStat = (typeof RANKED_STATS)[number];
 
@@ -16,7 +26,7 @@ export interface RankingEntry {
 
 /**
  * The countries that hold a region, from the most of `stat`, equal values in the order of the ids.
- * The population and the reputation, which is for everyone to see, come with their values. An army
+ * The population, the welfare and the reputation, for everyone to see, come with values. An army
  * gives away the garrison of a country of one region, a treasury gives away the army, which its
  * income and the recruits it pays for follow, and so does the espionage of a country that spends a
  * set share of its income: those three rankings give the order alone. A treasury is the one the
@@ -34,6 +44,7 @@ export function ranking(
     const values = state.countries[country];
     if (stat === 'treasury') return values?.treasury ?? 0;
     if (stat === 'reputation') return values?.reputation ?? 0;
+    if (stat === 'welfare') return values?.welfare ?? 0;
     if (stat === 'espionage') {
       // No region changes hands during a turn, so the borders are those the spies were paid for.
       return (values?.espionagePaid ?? 0) * borderRegions(state, world, country).length;
@@ -43,7 +54,5 @@ export function ranking(
   return [...new Set(Object.values(state.ownership))]
     .map((country) => ({ country, value: value(country) }))
     .sort((a, b) => b.value - a.value || (a.country < b.country ? -1 : 1))
-    .map((entry) =>
-      stat === 'population' || stat === 'reputation' ? entry : { country: entry.country },
-    );
+    .map((entry) => (PUBLIC_STATS.has(stat) ? entry : { country: entry.country }));
 }

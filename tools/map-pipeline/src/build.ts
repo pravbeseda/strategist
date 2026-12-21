@@ -13,6 +13,7 @@ import { FRAME, NON_PLAYABLE, PROJECTION } from '../maps/europe/extent.ts';
 import { OWNERSHIP } from '../maps/europe/ownership.ts';
 import { PATCHES } from '../maps/europe/patches.ts';
 import { REGIONS } from '../maps/europe/regions/index.ts';
+import { GDP_PER_PERSON, startWelfare } from '../maps/europe/welfare.ts';
 import { colourCountries, countryNeighbours, regionNeighbours } from './colours.ts';
 import type { TopoRegion } from './colours.ts';
 import { addCrossings } from './crossings.ts';
@@ -232,6 +233,9 @@ const scenario: Scenario = {
   population,
   army: Object.fromEntries(
     Object.entries(population).map(([id, people]) => [id, Math.round(people * ARMY_SHARE)]),
+  ),
+  welfare: Object.fromEntries(
+    COUNTRIES.map(({ id }) => [id, startWelfare(must(GDP_PER_PERSON[id], `a GDP for ${id}`))]),
   ),
 };
 loadWorld(map, scenario);

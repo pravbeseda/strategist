@@ -65,6 +65,7 @@ describe('CountryChoice', () => {
         ownership: { brittany: 'FRA' },
         population: { brittany: 3_400_000 },
         army: { brittany: 13_600 },
+        welfare: { ATL: 63, FRA: 63 },
       },
     );
     TestBed.inject(WorldStore).loaded.set({ world: landless, topology: {} as Topology });

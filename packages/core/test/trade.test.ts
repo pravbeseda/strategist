@@ -6,7 +6,6 @@ import {
   budget,
   endTurn,
   giveOrder,
-  newGame,
   TRADE_PEACE_GROWTH,
   TRADE_RATE,
   tradeBetween,
@@ -15,10 +14,10 @@ import {
   WAR_CHANCE,
 } from '../src/index.ts';
 import type { GameState, Relation } from '../src/index.ts';
-import { france, funds, loaded, rhine, seeing, standing } from './worlds.ts';
+import { france, frugalGame, funds, loaded, rhine, seeing, standing } from './worlds.ts';
 
 /** France's 8,940,000 people beside Germany's 13,100,000, as the game begins. */
-const start = newGame(france, 'FRA', 7);
+const start = frugalGame(france, 'FRA', 7);
 const neutral = TRADE_RATE * Math.sqrt(8_940_000 * 13_100_000);
 const whole = (times: number) => Math.round(neutral * times);
 /** The same with `values` between the two countries, at `turn`. */
@@ -61,7 +60,7 @@ describe('tradeBetween', () => {
 });
 
 describe('tradePartners', () => {
-  const onTheRhine = newGame(rhine, 'FRA', 7);
+  const onTheRhine = frugalGame(rhine, 'FRA', 7);
 
   it('lists every neighbour once, from the one that brings the most', () => {
     expect(tradePartners(onTheRhine, rhine, 'FRA')).toEqual([
@@ -98,7 +97,7 @@ describe('tradeShares', () => {
 
   it('leaves out a country with no common border, and gives none to one without a region', () => {
     // Alsace was France's one border with Switzerland.
-    const open = newGame(rhine, 'FRA', 7);
+    const open = frugalGame(rhine, 'FRA', 7);
     const cut = { ...open, ownership: { ...open.ownership, alsace: 'DEU' } };
 
     expect([...tradeShares(cut, rhine, 'FRA').keys()]).toEqual(['DEU']);
@@ -132,7 +131,7 @@ describe('trade in endTurn', () => {
 describe('aiDeclarations beside trade', () => {
   /** Germany finds a target in Lorraine; each country has the people given. */
   const chance = (people: Readonly<Record<string, number>> = {}): number | undefined => {
-    const open = newGame(rhine, 'FRA', 7);
+    const open = frugalGame(rhine, 'FRA', 7);
     const state = {
       ...open,
       army: { ...open.army, lorraine: 1_000 },
@@ -143,7 +142,7 @@ describe('aiDeclarations beside trade', () => {
   };
 
   it('lowers the chance by AI_TRADE_CAUTION times the share of its earnings the war would cost', () => {
-    const share = tradeShares(newGame(rhine, 'FRA', 7), rhine, 'DEU').get('FRA') ?? 0;
+    const share = tradeShares(frugalGame(rhine, 'FRA', 7), rhine, 'DEU').get('FRA') ?? 0;
 
     expect(share).toBeGreaterThan(0.01);
     expect(chance()).toBeCloseTo(WAR_CHANCE * (1 - AI_TRADE_CAUTION * share), 12);

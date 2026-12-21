@@ -175,10 +175,10 @@ test('fills the treasury by the income its card showed at the end of the turn', 
 
   // The game starts with the first turn's income already collected.
   expect(before).toBe(income);
-  await expect(treasury).toHaveAttribute(
-    'aria-label',
-    `Treasury: ${(before + income).toLocaleString('en')}`,
-  );
+  await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
+  // Each number is rounded by itself, so their sum may be a coin off.
+  const after = coins(await treasury.getAttribute('aria-label'));
+  expect(Math.abs(after - before - income)).toBeLessThanOrEqual(1);
 });
 
 test('draws the map again once the browser restores its lost graphics', async ({ page }) => {
@@ -429,6 +429,27 @@ test('pays spies more for a border than a neighbour and sees its garrison', asyn
   await expect(panel.locator('.sighted')).toHaveCount(0);
 });
 
+test('raises the welfare of the country by the share of the budget the slider sets', async ({
+  page,
+  isMobile,
+}) => {
+  const welfare = page.locator('app-region-panel .welfare dd');
+  const bar = page.locator('app-country-bar');
+  await pick(page, 'bohemia', isMobile);
+  // Czechoslovakia starts with the 6 % that hold its welfare.
+  await expect(welfare).toHaveText('68');
+
+  await bar.getByRole('button', { name: /^Treasury: / }).click();
+  await bar.getByRole('slider', { name: 'Welfare: share of the taxes and trade' }).fill('50');
+  await expect(bar.locator('[data-line="welfare"]')).toContainText('50% of the taxes and trade');
+  await expect(bar.locator('[data-line="welfare"]')).toContainText('holds 96');
+  await expect(welfare).toHaveText('68 (+1.4 a turn)');
+
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
+  await expect(welfare).toHaveText('69 (+1.3 a turn)');
+});
+
 test('sends a mission to a neighbour, which the next turn counts in the relations and the treasury card', async ({
   page,
   isMobile,
@@ -572,7 +593,7 @@ test.describe('on a narrow phone', () => {
     };
     await clear([bar.locator('.bar'), card]);
 
-    // The treasury's card holds the widest line, the spies', and the sliders of the spies and culture.
+    // The treasury's card holds the widest line, the spies', and the sliders.
     await bar.getByRole('button', { name: /^Казна: / }).click();
     await expect(card).toContainText('Шпионаж');
     await clear([card, ...(await card.getByRole('slider').all())]);

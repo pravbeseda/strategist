@@ -58,6 +58,7 @@ export const VERSION = new InjectionToken<string>('version', {
       </div>
       <p class="credit">{{ 'settings.iconCredit' | transloco: { authors: iconAuthors } }}</p>
       <p class="credit">{{ 'settings.flagCredit' | transloco }}</p>
+      <p class="credit">{{ 'settings.dataCredit' | transloco }}</p>
       <p class="version">{{ 'settings.version' | transloco: { version } }}</p>
       <div class="actions">
         <button type="button" autofocus (click)="dialog.close()">

@@ -8,6 +8,7 @@ import type {
   RegionId,
   World,
 } from './model.ts';
+import { WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
 
 const REGION_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const COUNTRY_ID = /^[A-Z]{3}$/;
@@ -43,7 +44,7 @@ export function loadWorld(map: unknown, scenario: unknown): World {
   const scenarioRecord = readObject(
     scenario,
     'scenario',
-    ['countries', 'ownership', 'population', 'army'],
+    ['countries', 'ownership', 'population', 'army', 'welfare'],
     issues,
   );
   const countries =
@@ -56,6 +57,8 @@ export function loadWorld(map: unknown, scenario: unknown): World {
     readObject(scenarioRecord.population, 'scenario.population', undefined, issues);
   const armyRecord =
     scenarioRecord && readObject(scenarioRecord.army, 'scenario.army', undefined, issues);
+  const welfareRecord =
+    scenarioRecord && readObject(scenarioRecord.welfare, 'scenario.welfare', undefined, issues);
 
   // Cross-checks only make sense once both inputs have a readable structure.
   const ownership =
@@ -91,6 +94,18 @@ export function loadWorld(map: unknown, scenario: unknown): World {
           issues,
         )
       : new Map<RegionId, number>();
+  const welfare =
+    countries && welfareRecord
+      ? parseRecord(
+          welfareRecord,
+          'scenario.welfare',
+          'country',
+          countries.ids,
+          'welfare',
+          (value, path) => readWelfare(value, path, issues),
+          issues,
+        )
+      : new Map<CountryId, number>();
 
   if (issues.length > 0 || !regions || !countries) throw new WorldValidationError(issues);
   return {
@@ -99,6 +114,7 @@ export function loadWorld(map: unknown, scenario: unknown): World {
     ownership,
     population,
     army,
+    welfare,
     neighbours,
   };
 }
@@ -166,7 +182,7 @@ function parseCountry(value: unknown, path: string, issues: Issues): Draft<Count
   return { id, item };
 }
 
-/** Reads a scenario record that must hold a value for every region on the map and for no other key. */
+/** Reads a record that must hold a value for every region on the map and for no other key. */
 function parseRegionRecord<T>(
   record: Readonly<Record<string, unknown>>,
   path: string,
@@ -175,19 +191,33 @@ function parseRegionRecord<T>(
   readValue: (value: unknown, path: string) => T | undefined,
   issues: Issues,
 ): Map<RegionId, T> {
-  const values = new Map<RegionId, T>();
-  for (const [regionId, value] of Object.entries(record)) {
-    const valuePath = `${path}.${regionId}`;
-    if (!regionIds.has(regionId)) {
-      issues.push(`${valuePath}: region is not on the map`);
+  return parseRecord(record, path, 'region', regionIds, noun, readValue, issues);
+}
+
+/** Reads a record that must hold a value for each of `known`, of one `kind`, and for no other key. */
+function parseRecord<T>(
+  record: Readonly<Record<string, unknown>>,
+  path: string,
+  kind: 'region' | 'country',
+  known: ReadonlySet<string>,
+  noun: string,
+  readValue: (value: unknown, path: string) => T | undefined,
+  issues: Issues,
+): Map<string, T> {
+  const values = new Map<string, T>();
+  for (const [id, value] of Object.entries(record)) {
+    const valuePath = `${path}.${id}`;
+    if (!known.has(id)) {
+      issues.push(
+        `${valuePath}: ${kind === 'region' ? 'region is not on the map' : 'country is not of the scenario'}`,
+      );
       continue;
     }
     const parsed = readValue(value, valuePath);
-    if (parsed !== undefined) values.set(regionId, parsed);
+    if (parsed !== undefined) values.set(id, parsed);
   }
-  for (const regionId of regionIds) {
-    if (!Object.hasOwn(record, regionId))
-      issues.push(`${path}: region "${regionId}" has no ${noun}`);
+  for (const id of known) {
+    if (!Object.hasOwn(record, id)) issues.push(`${path}: ${kind} "${id}" has no ${noun}`);
   }
   return values;
 }
@@ -264,6 +294,14 @@ function readPopulation(value: unknown, path: string, issues: Issues): number | 
 function readArmy(value: unknown, path: string, issues: Issues): number | undefined {
   if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
   issues.push(`${path}: expected a whole non-negative number, got ${describe(value)}`);
+  return undefined;
+}
+
+function readWelfare(value: unknown, path: string, issues: Issues): number | undefined {
+  if (typeof value === 'number' && value >= WELFARE_LEAST && value <= WELFARE_LIMIT) return value;
+  issues.push(
+    `${path}: expected a number from ${String(WELFARE_LEAST)} to ${String(WELFARE_LIMIT)}, got ${describe(value)}`,
+  );
   return undefined;
 }
 

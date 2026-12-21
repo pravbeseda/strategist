@@ -5,15 +5,14 @@ import {
   endTurn,
   MISSION_COST,
   missionCost,
-  newGame,
   setMission,
   tradeBetween,
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
-import { france as world, funds } from './worlds.ts';
+import { france as world, frugalGame, funds } from './worlds.ts';
 
 describe('budget', () => {
-  const start = newGame(world, 'FRA', 7);
+  const start = frugalGame(world, 'FRA', 7);
   /** What France and Germany each earn by their trade as the game begins. */
   const TRADE = 162_329;
 
@@ -23,6 +22,7 @@ describe('budget', () => {
       trade: TRADE,
       sanctions: 0,
       mission: 0,
+      welfare: 0,
       upkeep: 450_000,
       income: 8_490_000 + TRADE,
     });
@@ -36,6 +36,7 @@ describe('budget', () => {
       trade: 154_143,
       sanctions: 0,
       mission: 0,
+      welfare: 0,
       upkeep: 824_000,
       income: 14_176_000 + 154_143,
     });
@@ -73,6 +74,7 @@ describe('budget', () => {
       trade: 0,
       sanctions: 0,
       mission: 0,
+      welfare: 0,
       upkeep: 0,
       income: 0,
     });
@@ -92,6 +94,7 @@ describe('budget', () => {
         trade: TRADE,
         sanctions,
         mission: 0,
+        welfare: 0,
         upkeep: 450_000,
         income: 8_940_000 + TRADE - sanctions - 450_000,
       });
@@ -103,6 +106,7 @@ describe('budget', () => {
         trade: TRADE,
         sanctions: 8_940_000 + TRADE,
         mission: 0,
+        welfare: 0,
         upkeep: 450_000,
         income: -450_000,
       });
@@ -130,6 +134,7 @@ describe('budget', () => {
         trade: tradeBetween(unarmed, 'FRA', 'DEU'),
         sanctions: people + tradeBetween(unarmed, 'FRA', 'DEU'),
         mission: 0,
+        welfare: 0,
         upkeep: 0,
         income: 0,
       });

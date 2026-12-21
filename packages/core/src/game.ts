@@ -33,6 +33,13 @@ export interface CountryState {
    * the share the AI spent as the last turn ended.
    */
   readonly culture: number;
+  /** How well its people live, from `WELFARE_LEAST` to `WELFARE_LIMIT`, unrounded. */
+  readonly welfare: number;
+  /**
+   * The whole percent of its taxes and trade, less the sanctions, it spends on welfare as the turn
+   * ends: the player's choice, or the one the AI made as the last turn ended.
+   */
+  readonly welfareShare: number;
 }
 
 /**

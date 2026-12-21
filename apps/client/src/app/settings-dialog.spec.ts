@@ -38,7 +38,7 @@ describe('SettingsDialog', () => {
     expect(dialog()?.open).toBe(false);
   });
 
-  it('credits the authors of the icons and of the flags', async () => {
+  it('credits the authors of the icons, of the flags and of the data', async () => {
     const { element } = await render();
 
     expect(
@@ -46,6 +46,7 @@ describe('SettingsDialog', () => {
     ).toEqual([
       'Icons: Delapouite, Lorc, Sbed (game-icons.net), CC BY 3.0',
       'Flags: Circle Flags (HatScripts), MIT',
+      'Income of countries: World Bank, CC BY 4.0',
     ]);
   });
 

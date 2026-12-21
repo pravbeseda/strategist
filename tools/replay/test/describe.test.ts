@@ -44,11 +44,20 @@ const world = loadWorld(
     ownership: { alsace: 'FRA', lorraine: 'FRA', saarland: 'DEU', basel: 'CHE' },
     population: { alsace: 1_900_000, lorraine: 2_300_000, saarland: 1_000_000, basel: 200_000 },
     army: { alsace: 10_000, lorraine: 3_000, saarland: 8_000, basel: 24_000 },
+    welfare: { FRA: 63, DEU: 63, CHE: 63 },
   },
 );
 
+const start = newGame(world, 'FRA', 7);
 const before: GameState = {
-  ...newGame(world, 'FRA', 7),
+  ...start,
+  // The player spends nothing on welfare, and so no turn tells of it unless a test sets it.
+  countries: Object.fromEntries(
+    Object.entries(start.countries).map(([country, values]) => [
+      country,
+      country === 'FRA' ? { ...values, welfareShare: 0 } : values,
+    ]),
+  ),
   turn: 10,
   wars: [
     { sides: ['DEU', 'FRA'], calmSince: 2 },
@@ -68,12 +77,19 @@ describe('describePart', () => {
 
 describe('describeTurn', () => {
   /** A country that pays no spies and has a clean reputation. */
-  const plain = { espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
+  const plain = {
+    espionage: 0,
+    espionagePaid: 0,
+    reputation: 0,
+    culture: 0,
+    welfare: 63,
+    welfareShare: 0,
+  };
   const played: GameState = {
     ...before,
     countries: {
       ...before.countries,
-      FRA: { treasury: 4_070_000, ...plain, espionage: 50_000, culture: 25 },
+      FRA: { treasury: 4_070_000, ...plain, espionage: 50_000, culture: 25, welfareShare: 12 },
     },
     wars: [{ sides: ['CHE', 'FRA'], calmSince: 3 }],
     orders: [{ from: 'alsace', to: 'basel', size: 8_000 }],
@@ -89,7 +105,14 @@ describe('describeTurn', () => {
         { sides: ['DEU', 'FRA'], calmSince: 11 },
       ],
       countries: {
-        FRA: { treasury: 5_000.4, ...plain, espionage: 50_000, espionagePaid: 50_000 },
+        FRA: {
+          treasury: 5_000.4,
+          ...plain,
+          espionage: 50_000,
+          espionagePaid: 50_000,
+          welfare: 62.4,
+          welfareShare: 12,
+        },
         DEU: { treasury: 70, ...plain, espionage: 70_000, espionagePaid: 70_000 },
         CHE: { treasury: 300, ...plain },
       },
@@ -135,15 +158,16 @@ describe('describeTurn', () => {
       'Fortifying: Lorraine',
       'Espionage: 50,000 a border',
       'Culture: 25 % of income',
+      'Welfare: 12 % of taxes and trade',
       'Battles, in the order fought:',
       '- Basel: FRA 8,000 ×0.95 against CHE 24,000 ×3.125 behind a fort of level 2, held; 18,000 left',
       'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give: CHE on DEU 0.500 of 0.050 at +2; DEU on FRA 0.130 of 0.200 at +2 declares',
       'Declarations: DEU on FRA',
       'Deserters: 1,200',
       'Standing:',
-      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins, spies 50,000 a border, at war with CHE, DEU',
-      '- CHE: 1 region, 18,000 soldiers, 300 coins, at war with FRA',
-      '- DEU: 1 region, 8,000 soldiers, 70 coins, spies 70,000 a border, at war with FRA',
+      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins, welfare 62 at 12%, spies 50,000 a border, at war with CHE, DEU',
+      '- CHE: 1 region, 18,000 soldiers, 300 coins, welfare 63 at 0%, at war with FRA',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins, welfare 63 at 0%, spies 70,000 a border, at war with FRA',
       'Sees: CHE',
       'Seen by: DEU',
     ]);
@@ -201,8 +225,8 @@ describe('describeTurn', () => {
       'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give: DEU on FRA 0.500 of 0.200 at +2',
       'Destroyed: CHE',
       'Standing:',
-      '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, at war with DEU',
-      '- DEU: 1 region, 8,000 soldiers, 70 coins, at war with FRA',
+      '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, welfare 63 at 0%, at war with DEU',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins, welfare 63 at 0%, at war with FRA',
     ]);
   });
 
@@ -250,8 +274,8 @@ describe('describeTurn', () => {
       expect(describeTurn(world, began, { played: began, turn }).slice(1)).toEqual([
         'Reputations: FRA -12',
         'Standing:',
-        '- FRA: 2 regions, 13,000 soldiers, 4,114,489 coins, 15,122 a turn from trade, reputation -12, at war with DEU',
-        '- DEU: 1 region, 8,000 soldiers, 950,741 coins, at war with FRA',
+        '- FRA: 2 regions, 13,000 soldiers, 3,902,265 coins, 15,122 a turn from trade, welfare 63 at 0%, reputation -12, at war with DEU',
+        '- DEU: 1 region, 8,000 soldiers, 899,204 coins, welfare 63 at 5%, at war with FRA',
       ]);
     });
   });
@@ -415,9 +439,9 @@ describe('describeTurn', () => {
         'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give: DEU on CHE 0.012 of 0.050 at +2 declares',
         'Declarations: DEU on CHE',
         'Standing:',
-        '- FRA: 2 regions, 13,000 soldiers, 4,114,489 coins, 48,937 a turn from trade',
-        '- CHE: 1 region, 24,000 soldiers, 0 coins, 15,122 a turn from trade, at war with DEU',
-        '- DEU: 1 region, 8,000 soldiers, 950,741 coins, 33,815 a turn from trade, at war with CHE',
+        '- FRA: 2 regions, 13,000 soldiers, 3,902,265 coins, 48,937 a turn from trade, welfare 63 at 0%',
+        '- CHE: 1 region, 24,000 soldiers, 0 coins, 15,122 a turn from trade, welfare 63 at 5%, at war with DEU',
+        '- DEU: 1 region, 8,000 soldiers, 899,204 coins, 33,815 a turn from trade, welfare 63 at 5%, at war with CHE',
       ]);
     });
 

@@ -6,12 +6,11 @@ import {
   endTurn,
   espionageBudget,
   knownGarrison,
-  newGame,
   outspies,
   setEspionage,
 } from '../src/index.ts';
 import type { CountryId, GameState } from '../src/index.ts';
-import { france, funds, rhine as world } from './worlds.ts';
+import { france, frugalGame, funds, rhine as world } from './worlds.ts';
 
 // Trade has tests of its own in `trade.test.ts`; without it the coins here stay round.
 vi.mock('../src/trade.ts', async (original) => ({
@@ -20,7 +19,7 @@ vi.mock('../src/trade.ts', async (original) => ({
   tradePartners: () => [],
 }));
 
-const start = newGame(world, 'FRA', 7);
+const start = frugalGame(world, 'FRA', 7);
 
 /** The state with what each of `paid` paid a border as the last turn ended. */
 const paying = (state: GameState, paid: Readonly<Record<CountryId, number>>): GameState => ({
@@ -146,8 +145,8 @@ describe('espionage in endTurn', () => {
   it("takes the player's sum for every border from the income and keeps it as paid", () => {
     const next = play(setEspionage(start, 100_000));
 
-    expect(next.countries.FRA).toEqual({
-      ...funds(2 * 4_070_000 - 300_000),
+    expect(next.countries.FRA).toMatchObject({
+      treasury: 2 * 4_070_000 - 300_000,
       espionage: 100_000,
       espionagePaid: 100_000,
     });
@@ -171,8 +170,8 @@ describe('espionage in endTurn', () => {
   it('pays what the income covers, and nothing from an income below 0', () => {
     const next = play(setEspionage(start, 2_000_000));
 
-    expect(next.countries.FRA).toEqual({
-      ...funds(4_070_000 + 2),
+    expect(next.countries.FRA).toMatchObject({
+      treasury: 4_070_000 + 2,
       espionage: 2_000_000,
       espionagePaid: 1_356_666,
     });
@@ -215,7 +214,7 @@ describe('espionage in endTurn', () => {
   });
 
   it('shows nothing of a region away from the border', () => {
-    const game = newGame(france, 'DEU', 7);
+    const game = frugalGame(france, 'DEU', 7);
 
     const next = endTurn(setEspionage(game, 1_000_000), france).state;
 

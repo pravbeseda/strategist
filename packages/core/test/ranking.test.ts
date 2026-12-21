@@ -78,6 +78,23 @@ describe('ranking', () => {
     ]);
   });
 
+  it('orders the countries by welfare from the best off, each with its welfare', () => {
+    const lives = {
+      ...start,
+      countries: {
+        FRA: { ...funds(0), welfare: 40 },
+        DEU: { ...funds(0), welfare: 80.5 },
+        CHE: { ...funds(0), welfare: 40 },
+      },
+    };
+
+    expect(ranking(lives, world, 'welfare')).toEqual([
+      { country: 'DEU', value: 80.5 },
+      { country: 'CHE', value: 40 },
+      { country: 'FRA', value: 40 },
+    ]);
+  });
+
   it('orders the countries by reputation from the cleanest, each with its reputation', () => {
     const reputations = { FRA: -40, DEU: 0, CHE: -40 };
     const reputed = {

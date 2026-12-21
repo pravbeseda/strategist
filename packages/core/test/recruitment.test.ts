@@ -4,14 +4,13 @@ import {
   budget,
   freeTreasury,
   MOBILISATION_RATE,
-  newGame,
   RECRUIT_PRICE,
   recruitable,
   setRecruitment,
   withRecruits,
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
-import { france as world, funds } from './worlds.ts';
+import { france as world, frugalGame, funds } from './worlds.ts';
 
 // Trade has tests of its own in `trade.test.ts`; without it the coins here stay round.
 vi.mock('../src/trade.ts', async (original) => ({
@@ -20,7 +19,7 @@ vi.mock('../src/trade.ts', async (original) => ({
   tradePartners: () => [],
 }));
 
-const start = newGame(world, 'FRA', 7);
+const start = frugalGame(world, 'FRA', 7);
 
 /** France with `treasury` coins. */
 const funded = (treasury: number): GameState => ({
@@ -121,6 +120,7 @@ describe('withRecruits', () => {
       trade: 0,
       sanctions: 0,
       mission: 0,
+      welfare: 0,
       upkeep: 460_000,
       income: 8_479_000,
     });

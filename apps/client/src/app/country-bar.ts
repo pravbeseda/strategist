@@ -13,16 +13,20 @@ import {
   budget,
   countryTotals,
   cultureSpending,
+  enemies,
   espionageBudget,
   fortifyingCost,
   freeTreasury,
   growthPerTurn,
+  heldWelfare,
   MAX_CULTURE_SHARE,
+  MAX_WELFARE_SHARE,
   MISSION_COST,
   RECRUIT_PRICE,
   relationsLevel,
   SOLDIER_UPKEEP,
-  TAX_PER_PERSON,
+  setWelfareShare,
+  taxPerPerson,
   TRADE_BY_LEVEL,
   tradePartners,
   withRecruits,
@@ -41,8 +45,11 @@ type Stat = 'treasury' | 'population' | 'army';
 
 const STATS: readonly Stat[] = ['treasury', 'population', 'army'];
 
-/** What a slider of the treasury card sets: the coins for a border's spies, or culture's share. */
-type Setting = 'espionage' | 'culture';
+/**
+ * What a slider of the treasury card sets: the coins for a border's spies, or the share for welfare
+ * or for culture.
+ */
+type Setting = 'welfare' | 'espionage' | 'culture';
 
 /** A translation key and its values. */
 interface Note {
@@ -83,10 +90,10 @@ function sliderStep(max: number): number {
  * country's numbers in compact notation, each opening a card of its details, and the statistics.
  * The treasury is what is left once the recruitment and the forts ordered are paid, and the budget
  * counts the recruits, the levels of the forts, the trade with each neighbour and, under it, what
- * the country's reputation withholds and its mission costs. The treasury's
- * card sets the coins for the spies on each border and the share of the income for culture with a
- * slider each: its numbers follow a slider as it moves, and the game takes the value when it is let
- * go.
+ * the country's reputation withholds and its mission costs. The treasury's card sets the share of
+ * the taxes and the trade for welfare, with the welfare it holds in the end, the coins for the
+ * spies on each border and the share of the income for culture with a slider each: its numbers
+ * follow a slider as it moves, and the game takes the value when it is let go.
  */
 @Component({
   selector: 'app-country-bar',
@@ -386,6 +393,7 @@ export class CountryBar {
     if (!stat || !state || !loaded) return undefined;
     const language = this.preferences.language();
     const whole = new Intl.NumberFormat(language);
+    const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
     const signed = new Intl.NumberFormat(language, { signDisplay: 'exceptZero' });
     const amount = (value: number) => signed.format(Math.round(value));
     const totals = countryTotals(state, state.country);
@@ -393,8 +401,11 @@ export class CountryBar {
     const next = countryTotals(recruited, state.country);
     const percent = new Intl.NumberFormat(language, { style: 'percent' });
     const { world } = loaded;
-    const { taxes, trade, sanctions, mission, upkeep, income } = budget(
-      recruited,
+    const own = state.countries[state.country];
+    const drafts = this.drafts();
+    const welfareShare = drafts.welfare ?? own?.welfareShare ?? 0;
+    const { taxes, trade, sanctions, mission, welfare, upkeep, income } = budget(
+      setWelfareShare(recruited, welfareShare),
       world,
       state.country,
     );
@@ -414,9 +425,7 @@ export class CountryBar {
       note: notes[relationsLevel(recruited, state.country, country)],
       value: amount(coins),
     }));
-    const own = state.countries[state.country];
     const reputation = own?.reputation ?? 0;
-    const drafts = this.drafts();
     const spies = espionageBudget(
       recruited,
       loaded.world,
@@ -436,7 +445,8 @@ export class CountryBar {
             key: 'country.taxBase',
             params: {
               people: whole.format(Math.round(next.population)),
-              rate: whole.format(TAX_PER_PERSON),
+              rate: decimal.format(taxPerPerson(own?.welfare ?? 0)),
+              welfare: whole.format(Math.round(own?.welfare ?? 0)),
             },
           },
           value: amount(taxes),
@@ -473,6 +483,27 @@ export class CountryBar {
               },
             ]
           : []),
+        {
+          key: 'welfare',
+          label: 'country.welfare',
+          note: {
+            key: 'country.welfareBase',
+            params: {
+              share: percent.format(welfareShare / 100),
+              held: whole.format(
+                Math.round(heldWelfare(welfareShare, enemies(state, state.country).length)),
+              ),
+            },
+          },
+          value: amount(-welfare),
+          slider: {
+            setting: 'welfare',
+            label: 'country.welfareShare',
+            max: MAX_WELFARE_SHARE,
+            step: 1,
+            value: welfareShare,
+          },
+        },
         {
           key: 'upkeep',
           label: 'country.armyUpkeep',
@@ -614,6 +645,7 @@ export class CountryBar {
 
   protected set(setting: Setting, value: number): void {
     if (setting === 'espionage') this.game.setEspionage(value);
+    else if (setting === 'welfare') this.game.setWelfareShare(value);
     else this.game.setCulture(value);
     this.drafts.update((drafts) => ({ ...drafts, [setting]: undefined }));
   }

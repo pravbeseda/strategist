@@ -195,14 +195,37 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
     expect(textOf(element.querySelector('.region'))).toBe('Brittany');
-    expect(rows(element, 'dl > div')).toEqual(['Country: France', 'Reputation: 0']);
+    expect(rows(element, 'dl > div')).toEqual(['Country: France', 'Reputation: 0', 'Welfare: 63']);
 
     // Without the app shell, the language and the translations switch separately.
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
     expect(textOf(element.querySelector('.region'))).toBe('Бретань');
-    expect(rows(element, 'dl > div')).toEqual(['Страна: Франция', 'Репутация: 0']);
+    expect(rows(element, 'dl > div')).toEqual([
+      'Страна: Франция',
+      'Репутация: 0',
+      'Благосостояние: 63',
+    ]);
+  });
+
+  it('tells what a turn does to the welfare of a country, by its share and its wars', async () => {
+    const { element, fixture } = await renderWars([{ sides: ['DEU', 'FRA'], calmSince: 2 }]);
+    const game = TestBed.inject(GameStore);
+    const welfare = async () => {
+      await fixture.whenStable();
+      return rows(element, '.welfare');
+    };
+
+    // 5 % holds 60, and an enemy takes half a point.
+    expect(await welfare()).toEqual(['Welfare: 63 (−0.5 a turn)']);
+    TestBed.inject(SelectionStore).pick('brittany');
+    game.setWelfareShare(50);
+    expect(await welfare()).toEqual(['Welfare: 63 (+1.2 a turn)']);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    expect(await welfare()).toEqual(['Благосостояние: 63 (+1,2 за ход)']);
   });
 
   it('names each tab by its number, for a screen reader too', async () => {
@@ -470,7 +493,7 @@ describe('RegionPanel', () => {
     expect(button(element, en.panel.recruit)).toBeUndefined();
 
     // Brittany's recruitment takes the whole treasury, so Normandy has none left to recruit with.
-    TestBed.inject(GameStore).recruit('brittany', 6_572);
+    TestBed.inject(GameStore).recruit('brittany', 6_230);
     selection.pick('normandy');
     await fixture.whenStable();
     expect(button(element, en.panel.recruit)).toBeUndefined();
@@ -786,7 +809,7 @@ describe('RegionPanel', () => {
     const { fixture, element } = await renderForts({}, 'normandy');
 
     // Brittany's recruitment takes the whole treasury.
-    TestBed.inject(GameStore).recruit('brittany', 6_572);
+    TestBed.inject(GameStore).recruit('brittany', 6_230);
     await fixture.whenStable();
 
     expect(element.querySelector<HTMLButtonElement>('.fortify')?.disabled).toBe(true);

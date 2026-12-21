@@ -2,13 +2,12 @@ import type { GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
 import { peaceTurns, relationsLevel } from './relations.ts';
 import type { RelationsLevel } from './relations.ts';
+import { taxPerPerson, welfareOf } from './welfare.ts';
 
 /**
  * What each of two neutral neighbours earns in a turn as their peace begins, as a part of the
- * square root of the product of their peoples.
+ * square root of the product of the taxes their peoples pay.
  */
-// shortcut: people stand for what a country has to trade; its welfare multiplies them once it
-// exists.
 export const TRADE_RATE = 0.015;
 
 /** What each turn of peace adds to the trade of two countries, as a part of what it began with. */
@@ -27,7 +26,7 @@ export const TRADE_BY_LEVEL: Readonly<Record<RelationsLevel, number>> = {
 /** What the trade of a country follows. */
 export type TradeState = Pick<
   GameState,
-  'turn' | 'wars' | 'relations' | 'ownership' | 'population'
+  'turn' | 'wars' | 'relations' | 'countries' | 'ownership' | 'population'
 >;
 
 /** The countries that share a border with `country`, over land or a sea crossing. */
@@ -47,26 +46,31 @@ export function neighbourCountries(
   return neighbours;
 }
 
-/** The people of every country that holds a region. */
-function peoples(state: TradeState): ReadonlyMap<CountryId, number> {
+/** The taxes the people of every country that holds a region pay it. */
+function taxesOfAll(state: TradeState): ReadonlyMap<CountryId, number> {
   const people = new Map<CountryId, number>();
   for (const [region, owner] of Object.entries(state.ownership)) {
     people.set(owner, (people.get(owner) ?? 0) + (state.population[region] ?? 0));
   }
-  return people;
+  return new Map(
+    [...people].map(([country, count]) => [
+      country,
+      count * taxPerPerson(welfareOf(state, country)),
+    ]),
+  );
 }
 
 /**
- * The whole coins each of two neighbours earns in a turn by trading with the other, by the `people`
+ * The whole coins each of two neighbours earns in a turn by trading with the other, by the `taxes`
  * of every country.
  */
 export function tradeBetween(
   state: TradeState,
   one: CountryId,
   other: CountryId,
-  people = peoples(state),
+  taxes = taxesOfAll(state),
 ): number {
-  const product = (people.get(one) ?? 0) * (people.get(other) ?? 0);
+  const product = (taxes.get(one) ?? 0) * (taxes.get(other) ?? 0);
   const peace = Math.min(TRADE_PEACE_LIMIT, TRADE_PEACE_GROWTH * peaceTurns(state, one, other));
   const times = TRADE_BY_LEVEL[relationsLevel(state, one, other)];
   return Math.round(TRADE_RATE * Math.sqrt(product) * (1 + peace) * times);
@@ -83,8 +87,8 @@ export interface TradePartner {
  * the most, equals in the order of their ids; a hostile one brings nothing.
  */
 export function tradePartners(state: TradeState, world: World, country: CountryId): TradePartner[] {
-  const people = peoples(state);
+  const taxes = taxesOfAll(state);
   return [...neighbourCountries(state, world, country)]
-    .map((other) => ({ country: other, coins: tradeBetween(state, country, other, people) }))
+    .map((other) => ({ country: other, coins: tradeBetween(state, country, other, taxes) }))
     .sort((a, b) => b.coins - a.coins || (a.country < b.country ? -1 : 1));
 }

@@ -44,6 +44,7 @@ const world = loadWorld(
     ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
     population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000 },
     army: { brittany: 13_600, normandy: 0, bavaria: 0 },
+    welfare: { FRA: 63, DEU: 63 },
   },
 );
 
@@ -90,6 +91,7 @@ const twins = loadWorld(
     ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
     population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000, tyrol: 760_000 },
     army: { brittany: 13_600, normandy: 0, bavaria: 0, tyrol: 0 },
+    welfare: { FRA: 63, DEU: 63, AUT: 63 },
   },
 );
 
@@ -246,8 +248,24 @@ describe('MapHost', () => {
         ...start,
         turn: 3,
         countries: {
-          FRA: { treasury: 0, espionage: 2, espionagePaid: 2, reputation: 0, culture: 0 },
-          DEU: { treasury: 0, espionage: 1, espionagePaid: 1, reputation: 0, culture: 0 },
+          FRA: {
+            treasury: 0,
+            espionage: 2,
+            espionagePaid: 2,
+            reputation: 0,
+            culture: 0,
+            welfare: 63,
+            welfareShare: 0,
+          },
+          DEU: {
+            treasury: 0,
+            espionage: 1,
+            espionagePaid: 1,
+            reputation: 0,
+            culture: 0,
+            welfare: 63,
+            welfareShare: 0,
+          },
         },
         army: { ...start.army, bavaria: soldiers },
         intel: { FRA: { bavaria: { turn: 3, soldiers } } },
@@ -328,7 +346,15 @@ describe('MapHost', () => {
 
   it("paints a captured region in the player's colour, and the scenario's again for a new game", async () => {
     const start = newGame(world, 'FRA', 1);
-    const germany = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
+    const germany = {
+      treasury: 0,
+      espionage: 0,
+      espionagePaid: 0,
+      reputation: 0,
+      culture: 0,
+      welfare: 63,
+      welfareShare: 0,
+    };
     // Germany has no coins to man Bavaria with.
     const { fixture, fills, ownership, focus } = await render(
       toSave({

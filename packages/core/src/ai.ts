@@ -29,6 +29,7 @@ import type { Dice } from './random.ts';
 import { declarationChance, relationsBetween } from './relations.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 import { tradePartners } from './trade.ts';
+import { HOLDING_SHARE_MOST, holdingShare, MAX_WELFARE_SHARE, welfareOf } from './welfare.ts';
 
 /** The odds of an attack up to which a country the AI plays never makes it. */
 export const AI_ODDS_NEVER = 0.8;
@@ -48,14 +49,20 @@ export const AI_CULTURE_CALM = 0.2;
 /** The power to which the share of its income left from culture gives a country's will to conquer. */
 export const AI_CULTURE_RESTRAINT = 1.5;
 
-/** The part of its aim for culture a war leaves. */
-export const AI_CULTURE_WAR = 0.6;
+/** The part a war leaves of its aim for culture, and of what it spends on the growth of welfare. */
+export const AI_WAR_SPARES = 0.6;
 
-/** The part of the way to its aim its share of culture goes in a turn. */
-export const AI_CULTURE_STEP = 0.2;
+/** The part of the way to its aim its share for culture or for welfare goes in a turn. */
+export const AI_SHARE_STEP = 0.2;
 
 /** The most percent its share of culture strays by chance in a turn, either way. */
 export const AI_CULTURE_STRAY = 10;
+
+/** The most percent it spends on the growth of its welfare, beside what holds it. */
+export const AI_WELFARE_GROWTH = 5;
+
+/** The most percent its share for welfare strays by chance in a turn, either way. */
+export const AI_WELFARE_STRAY = 3;
 
 /** The turns of income that count, beside its treasury, as its means to man its borders. */
 export const AI_MEANS_TURNS = 10;
@@ -258,25 +265,54 @@ export function aiEspionage(state: GameState, world: World, country: CountryId):
 
 /**
  * The whole percent of its income `country` spends on culture as the turn ends, planned from the
- * state as the turn began: its share of the last turn moved `AI_CULTURE_STEP` of the way to its
- * `cultureAim`, and by a roll up to `AI_CULTURE_STRAY` either way; nothing, without a roll, for a
- * country with no region.
+ * state as the turn began: its share of the last turn `drifted` to its `cultureAim`, strayed by up
+ * to `AI_CULTURE_STRAY`; nothing, without a roll, for a country with no region.
  */
 export function aiCulture(state: GameState, world: World, country: CountryId, dice: Dice): number {
   if (!Object.values(state.ownership).includes(country)) return 0;
   const last = state.countries[country]?.culture ?? 0;
-  const step = AI_CULTURE_STEP * (cultureAim(state, world, country) - last);
-  const stray = (2 * dice.roll() - 1) * AI_CULTURE_STRAY;
-  return Math.max(0, Math.min(MAX_CULTURE_SHARE, Math.round(last + step + stray)));
+  const next = drifted(last, cultureAim(state, world, country), AI_CULTURE_STRAY, dice);
+  return Math.min(MAX_CULTURE_SHARE, next);
+}
+
+/**
+ * The whole percent of its taxes and trade `country` spends on welfare in the turn that begins,
+ * planned from `state` as the last one ended: its share of the last turn `drifted` to its
+ * `welfareAim`, strayed by up to `AI_WELFARE_STRAY`; nothing, without a roll, for a country with no
+ * region.
+ */
+export function aiWelfare(state: GameState, world: World, country: CountryId, dice: Dice): number {
+  if (!Object.values(state.ownership).includes(country)) return 0;
+  const last = state.countries[country]?.welfareShare ?? 0;
+  const next = drifted(last, welfareAim(state, world, country), AI_WELFARE_STRAY, dice);
+  return Math.min(MAX_WELFARE_SHARE, next);
+}
+
+/**
+ * The whole percent a share of `last` percent moves to in a turn: `AI_SHARE_STEP` of the way to
+ * `aim`, and by a roll up to `stray` either way, never below 0.
+ */
+function drifted(last: number, aim: number, stray: number, dice: Dice): number {
+  const step = AI_SHARE_STEP * (aim - last);
+  return Math.max(0, Math.round(last + step + (2 * dice.roll() - 1) * stray));
+}
+
+/**
+ * The percent of its taxes and trade the situation of `country` calls to spend on welfare: what
+ * holds the welfare it has, and `AI_WELFARE_GROWTH` for more, of which it is `spared` what its army
+ * leaves; at most `HOLDING_SHARE_MOST`. What holds the welfare is never cut: a poor country that
+ * saved on it would grow poorer still.
+ */
+export function welfareAim(state: GameState, world: World, country: CountryId): number {
+  const growth = AI_WELFARE_GROWTH * spared(state, world, country);
+  return Math.min(HOLDING_SHARE_MOST, holdingShare(welfareOf(state, country)) + growth);
 }
 
 /**
  * The percent of its income the situation of `country` calls to spend on culture, the army it needs
  * coming first. The part of `AI_CULTURE_MOST` it is drawn to rises from `AI_CULTURE_CALM` to all of
  * it with the share of its people who are of other nations, with how bad its reputation is, and half
- * as much with its `surplus`. Of that, `AI_CULTURE_WAR` is left at war with anyone, and what the
- * price of the soldiers its borders lack leaves of that price and its means together: its treasury
- * and `AI_MEANS_TURNS` of its income.
+ * as much with its `surplus`; its army leaves what is `spared` of that.
  */
 export function cultureAim(state: GameState, world: World, country: CountryId): number {
   let people = 0;
@@ -290,6 +326,15 @@ export function cultureAim(state: GameState, world: World, country: CountryId): 
   const reasons =
     (people > 0 ? foreign / people : 0) + disrepute + surplus(state, world, country) / 2;
   const drawn = AI_CULTURE_CALM + (1 - AI_CULTURE_CALM) * Math.min(1, reasons);
+  return AI_CULTURE_MOST * drawn * spared(state, world, country);
+}
+
+/**
+ * The part of what `country` could spend on its people that its army leaves: what the price of the
+ * soldiers its borders lack leaves of that price and its means together, its treasury and
+ * `AI_MEANS_TURNS` of its income, and `AI_WAR_SPARES` of that at war with anyone.
+ */
+function spared(state: GameState, world: World, country: CountryId): number {
   const price =
     RECRUIT_PRICE *
     bordersOf(state, world, country).reduce((sum, region) => {
@@ -298,9 +343,8 @@ export function cultureAim(state: GameState, world: World, country: CountryId): 
     }, 0);
   const income = Math.max(0, budget(state, world, country).income);
   const means = (state.countries[country]?.treasury ?? 0) + AI_MEANS_TURNS * income;
-  const spared = price > 0 ? means / (means + price) : 1;
-  const war = enemies(state, country).length > 0 ? AI_CULTURE_WAR : 1;
-  return AI_CULTURE_MOST * drawn * spared * war;
+  const left = price > 0 ? means / (means + price) : 1;
+  return left * (enemies(state, country).length > 0 ? AI_WAR_SPARES : 1);
 }
 
 /** A declaration of war by `country` on `enemy`. */

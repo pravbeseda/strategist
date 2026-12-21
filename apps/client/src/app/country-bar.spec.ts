@@ -50,7 +50,15 @@ async function render({
           ? fresh.countries
           : {
               ...fresh.countries,
-              FRA: { treasury, espionage: 0, espionagePaid: 0, reputation, culture: 0 },
+              FRA: {
+                treasury,
+                espionage: 0,
+                espionagePaid: 0,
+                reputation,
+                culture: 0,
+                welfare: 63,
+                welfareShare: 0,
+              },
             },
       army: { ...fresh.army, ...army },
     });
@@ -75,14 +83,14 @@ async function render({
     stat,
     click,
     card: () => element.querySelector<HTMLElement>('.details'),
-    /** The slider of the spies, or of culture. */
-    slider: (setting: 'espionage' | 'culture' = 'espionage') =>
+    /** The slider of the spies, or of another `setting`. */
+    slider: (setting: 'welfare' | 'espionage' | 'culture' = 'espionage') =>
       element.querySelector<HTMLInputElement>(`[data-slider="${setting}"] input`),
     /** Moves the slider of `setting` to `value`, and lets it go when `released`. */
     slide: async (
       value: number,
       released: boolean,
-      setting: 'espionage' | 'culture' = 'espionage',
+      setting: 'welfare' | 'espionage' | 'culture' = 'espionage',
     ) => {
       const slider = element.querySelector<HTMLInputElement>(`[data-slider="${setting}"] input`);
       if (!slider) throw new Error('no slider');
@@ -153,7 +161,7 @@ describe('CountryBar', () => {
     expect(card()).toBeNull();
   });
 
-  it('opens the treasury card with the taxes, the trade, the army upkeep, the espionage, the culture and the income per turn', async () => {
+  it('opens the treasury card with the taxes, the trade, the welfare, the army upkeep, the espionage, the culture and the income per turn', async () => {
     const { stat, click, card, lines, rows } = await render({ treasury: 1_234.6 });
 
     await click(stat('treasury'));
@@ -161,8 +169,9 @@ describe('CountryBar', () => {
     expect(card()?.querySelector('h2')?.textContent).toContain(en.country.treasury);
     expect(card()?.querySelector('.total')?.textContent.trim()).toBe('1,235');
     expect(lines()).toEqual([
-      ['Taxes People: 6,700,000 × 1', '+6,700,000'],
+      ['Taxes People: 6,700,000 × 1 (welfare 63)', '+6,700,000'],
       ['Trade', '+140,528'],
+      ['Welfare 0% of the taxes and trade, holds 1', '0'],
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
       ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
       ['Culture 0% of the income', '0'],
@@ -178,9 +187,10 @@ describe('CountryBar', () => {
     await click(stat('treasury'));
 
     expect(lines()).toEqual([
-      ['Taxes People: 6,700,000 × 1', '+6,700,000'],
+      ['Taxes People: 6,700,000 × 1 (welfare 63)', '+6,700,000'],
       ['Trade', '+141,934'],
       ['Sanctions Reputation -40: 40% of the taxes and trade', '-2,736,774'],
+      ['Welfare 0% of the taxes and trade, holds 1', '0'],
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
       ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
       ['Culture 0% of the income', '0'],
@@ -280,16 +290,17 @@ describe('CountryBar', () => {
     TestBed.inject(GameStore).recruit('brittany', 1_000);
     await fixture.whenStable();
 
-    expect(stat('treasury')?.getAttribute('aria-label')).toBe('Treasury: 5,572,528');
+    expect(stat('treasury')?.getAttribute('aria-label')).toBe('Treasury: 5,230,502');
     await click(stat('treasury'));
-    expect(card()?.querySelector('.total')?.textContent.trim()).toBe('5,572,528');
+    expect(card()?.querySelector('.total')?.textContent.trim()).toBe('5,230,502');
     expect(lines()).toEqual([
-      ['Taxes People: 6,699,000 × 1', '+6,699,000'],
+      ['Taxes People: 6,699,000 × 1 (welfare 63)', '+6,699,000'],
       ['Trade', '+140,518'],
+      ['Welfare 5% of the taxes and trade, holds 60', '-341,976'],
       ['Army upkeep Soldiers: 27,800 × 10', '-278,000'],
       ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
       ['Culture 0% of the income', '0'],
-      ['Income per turn', '+6,561,518'],
+      ['Income per turn', '+6,219,542'],
       ['Recruitment Recruits: 1,000 × 1,000', '-1,000,000'],
     ]);
 
@@ -305,7 +316,7 @@ describe('CountryBar', () => {
     await fixture.whenStable();
     expect(lines()[0]?.[0]).toBe('Рекруты');
     await click(stat('treasury'));
-    expect(lines()[6]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
+    expect(lines()[7]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
   });
 
   it('shows the treasury less the forts ordered, and their levels in the treasury card', async () => {
@@ -315,9 +326,9 @@ describe('CountryBar', () => {
     game.fortify('normandy');
     await fixture.whenStable();
 
-    expect(stat('treasury')?.getAttribute('aria-label')).toBe('Treasury: 4,572,528');
+    expect(stat('treasury')?.getAttribute('aria-label')).toBe('Treasury: 4,230,502');
     await click(stat('treasury'));
-    expect(card()?.querySelector('.total')?.textContent.trim()).toBe('4,572,528');
+    expect(card()?.querySelector('.total')?.textContent.trim()).toBe('4,230,502');
     expect(lines().at(-1)).toEqual(['Forts Levels: 2', '-2,000,000']);
 
     TestBed.inject(Preferences).setLanguage('ru');
@@ -331,26 +342,26 @@ describe('CountryBar', () => {
     const game = TestBed.inject(GameStore);
     await click(stat('treasury'));
 
-    // France's budget of 6,572,528 coins may all go to its one border, Bavaria.
+    // France's budget of 6,230,501 coins may all go to its one border, Bavaria.
     expect([slider()?.min, slider()?.max, slider()?.step, slider()?.value]).toEqual([
       '0',
-      '6572528',
+      '6230501',
       '100000',
       '0',
     ]);
     expect(slider()?.getAttribute('aria-label')).toBe(en.country.espionageSum);
 
     await slide(600_000, false);
-    expect(lines().slice(3, 6)).toEqual([
-      ['Espionage Borders: 1 × 600,000 (9% of the budget)', '-600,000'],
+    expect(lines().slice(4, 7)).toEqual([
+      ['Espionage Borders: 1 × 600,000 (10% of the budget)', '-600,000'],
       ['Culture 0% of the income', '0'],
-      ['Income per turn', '+5,972,528'],
+      ['Income per turn', '+5,630,502'],
     ]);
     expect(game.state()?.countries['FRA']?.espionage).toBe(0);
 
     await slide(600_000, true);
     expect(game.state()?.countries['FRA']?.espionage).toBe(600_000);
-    expect(lines()[3]).toEqual(['Espionage Borders: 1 × 600,000 (9% of the budget)', '-600,000']);
+    expect(lines()[4]).toEqual(['Espionage Borders: 1 × 600,000 (10% of the budget)', '-600,000']);
     expect(slider()?.value).toBe('600000');
   });
 
@@ -362,7 +373,7 @@ describe('CountryBar', () => {
     await click(stat('treasury'));
     await click(stat('treasury'));
 
-    expect(lines()[3]).toEqual(['Espionage Borders: 1 × 0 (0% of the budget)', '0']);
+    expect(lines()[4]).toEqual(['Espionage Borders: 1 × 0 (0% of the budget)', '0']);
     expect(slider()?.value).toBe('0');
   });
 
@@ -373,12 +384,13 @@ describe('CountryBar', () => {
 
     await click(stat('treasury'));
 
-    expect(lines().slice(3, 6)).toEqual([
-      ['Espionage Borders: 1 × 6,572,528 (100% of the budget)', '-6,572,528'],
+    // What is left is a part of a coin.
+    expect(lines().slice(4, 7)).toEqual([
+      ['Espionage Borders: 1 × 6,230,501 (100% of the budget)', '-6,230,501'],
       ['Culture 0% of the income', '0'],
-      ['Income per turn', '0'],
+      ['Income per turn', '+1'],
     ]);
-    expect(slider()?.max).toBe('6572528');
+    expect(slider()?.max).toBe('6230501');
   });
 
   it('offers no slider for the spies while the army costs all the taxes and the trade', async () => {
@@ -387,15 +399,15 @@ describe('CountryBar', () => {
     await click(stat('treasury'));
 
     expect(slider()).toBeNull();
-    expect(lines()[3]).toEqual(['Espionage Borders: 1 × 0 (0% of the budget)', '0']);
+    expect(lines()[4]).toEqual(['Espionage Borders: 1 × 0 (0% of the budget)', '0']);
     expect(slider('culture')).not.toBeNull();
-    expect(lines()[4]).toEqual(['Culture 0% of the income', '0']);
+    expect(lines()[5]).toEqual(['Culture 0% of the income', '0']);
   });
 
   it('sets the share of the income for culture with a slider of whole percents, after the spies', async () => {
     const { fixture, stat, click, slider, slide, lines } = await render();
     const game = TestBed.inject(GameStore);
-    game.setEspionage(572_528);
+    game.setEspionage(230_501);
     await fixture.whenStable();
     await click(stat('treasury'));
 
@@ -409,7 +421,7 @@ describe('CountryBar', () => {
 
     // The spies leave 6,000,000 coins, a quarter of which goes to culture.
     await slide(25, false, 'culture');
-    expect(lines().slice(4, 6)).toEqual([
+    expect(lines().slice(5, 7)).toEqual([
       ['Culture 25% of the income', '-1,500,000'],
       ['Income per turn', '+4,500,000'],
     ]);
@@ -422,7 +434,49 @@ describe('CountryBar', () => {
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(lines()[4]).toEqual(['Культура 25 % дохода', '-1 500 000']);
+    expect(lines()[5]).toEqual(['Культура 25 % дохода', '-1 500 000']);
+  });
+
+  it('sets the share of the taxes and the trade for welfare with a slider, telling what it holds', async () => {
+    const { fixture, stat, click, slider, slide, lines } = await render();
+    const game = TestBed.inject(GameStore);
+    await click(stat('treasury'));
+
+    expect([
+      slider('welfare')?.min,
+      slider('welfare')?.max,
+      slider('welfare')?.step,
+      slider('welfare')?.value,
+    ]).toEqual(['0', '50', '1', '5']);
+    expect(slider('welfare')?.getAttribute('aria-label')).toBe(en.country.welfareShare);
+
+    // A fifth of 6,840,528 coins, and the income without it.
+    await slide(20, false, 'welfare');
+    expect(lines()[2]).toEqual(['Welfare 20% of the taxes and trade, holds 90', '-1,368,106']);
+    expect(lines().at(-1)).toEqual(['Income per turn', '+5,204,422']);
+    expect(game.state()?.countries['FRA']?.welfareShare).toBe(5);
+
+    await slide(20, true, 'welfare');
+    expect(game.state()?.countries['FRA']?.welfareShare).toBe(20);
+    expect(slider('welfare')?.value).toBe('20');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(lines()[2]).toEqual([
+      'Благосостояние 20 % налогов и торговли, удержит 90',
+      '-1 368 106',
+    ]);
+  });
+
+  it('tells how little a share for welfare holds at war', async () => {
+    const wars: War[] = [{ sides: ['DEU', 'FRA'], calmSince: 2 }];
+    const { stat, click, slide, lines } = await render({ treasury: 0, wars });
+    await click(stat('treasury'));
+
+    await slide(10, true, 'welfare');
+
+    expect(lines()[2]?.[0]).toBe('Welfare 10% of the taxes and trade, holds 30');
   });
 
   it('shows no sign on an upkeep of 0', async () => {
@@ -471,13 +525,14 @@ describe('CountryBar', () => {
 
     expect(stat('population')?.textContent).toMatch(/6,7\s*млн/);
     expect(stat('population')?.getAttribute('aria-label')).toMatch(/^Население: 6\s700\s000$/);
-    expect(stat('treasury')?.getAttribute('aria-label')).toMatch(/^Казна: 6\s572\s528$/);
+    expect(stat('treasury')?.getAttribute('aria-label')).toMatch(/^Казна: 6\s230\s502$/);
     expect(lines()[0]?.[0]).toMatch(/^Прирост за ход 0,5\s*% в год$/);
 
     await click(stat('treasury'));
     expect(lines().map(([label]) => label)).toEqual([
-      'Налоги Жителей: 6 700 000 × 1',
+      'Налоги Жителей: 6 700 000 × 1 (благосостояние 63)',
       'Торговля',
+      'Благосостояние 5 % налогов и торговли, удержит 60',
       'Содержание армии Солдат: 26 800 × 10',
       'Шпионаж Границ: 1 × 0 (0 % бюджета)',
       'Культура 0 % дохода',
