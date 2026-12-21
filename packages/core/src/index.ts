@@ -160,6 +160,7 @@ export {
   taxPerPerson,
   WELFARE_LEAST,
   WELFARE_LIMIT,
+  welfareAfter,
   welfareChange,
 } from './welfare.ts';
 export { ANNUAL_GROWTH, endTurn, growthPerTurn } from './turn.ts';

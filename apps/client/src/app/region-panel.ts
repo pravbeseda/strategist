@@ -24,7 +24,7 @@ import {
   tradePartners,
   turnsToPeace,
   uprising,
-  welfareChange,
+  welfareAfter,
   withRecruits,
 } from '@strategist/core';
 import type {
@@ -954,7 +954,8 @@ function welfareLine(
   language: string,
 ): { key: string; params: Record<string, unknown> } {
   const { welfare = 0, welfareShare = 0 } = state.countries[country] ?? {};
-  const change = tenths(welfareChange(welfare, welfareShare, enemies(state, country).length));
+  const foes = enemies(state, country).length;
+  const change = tenths(welfareAfter(welfare, welfareShare, foes) - welfare);
   return {
     key: change === 0 ? 'panel.welfareStill' : 'panel.welfareMoving',
     params: { welfare: whole.format(Math.round(welfare)), change: signed(change, language) },

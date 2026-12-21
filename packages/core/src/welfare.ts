@@ -35,6 +35,11 @@ export function welfareChange(welfare: number, share: number, foes: number): num
   );
 }
 
+/** The welfare a turn at `share` percent and with `foes` enemies leaves of `welfare`. */
+export function welfareAfter(welfare: number, share: number, foes: number): number {
+  return held(welfare + welfareChange(welfare, share, foes));
+}
+
 /** The percent of its budget that holds a welfare in peace, up to `HOLDING_SHARE_MOST`. */
 export function holdingShare(welfare: number): number {
   const left = WELFARE_GAIN * (1 - welfare / WELFARE_LIMIT);
@@ -85,8 +90,8 @@ export function captureWelfare(
 
 /**
  * `countries` with the welfare a turn leaves each: the mean of the regions `after` gives it, by
- * their people, each at the welfare of the country that held it in `before`, moved by the
- * `welfareChange` of its share and its enemies. A country without a region keeps its own.
+ * their people, each at the welfare of the country that held it in `before`, then `welfareAfter` a
+ * turn of its share and its enemies. A country without a region keeps its own.
  */
 export function withWelfare(
   countries: Readonly<Record<CountryId, CountryState>>,
@@ -98,9 +103,9 @@ export function withWelfare(
     Object.entries(countries).map(([country, state]) => {
       const taken = moved.get(country);
       if (taken === undefined) return [country, state];
-      const welfare = state.welfare + taken;
-      const change = welfareChange(welfare, state.welfareShare, enemies(after, country).length);
-      return [country, { ...state, welfare: held(welfare + change) }];
+      const foes = enemies(after, country).length;
+      const welfare = welfareAfter(state.welfare + taken, state.welfareShare, foes);
+      return [country, { ...state, welfare }];
     }),
   );
 }

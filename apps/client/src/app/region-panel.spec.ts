@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave, TURNS_PER_YEAR } from '@strategist/core';
-import type { Order, Relation, War } from '@strategist/core';
+import type { CountryState, Order, Relation, War } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -79,6 +79,7 @@ async function renderWars(
   relations: Relation[] = [],
   reputations: Readonly<Record<string, number>> = {},
   turn = 2,
+  values: Partial<CountryState> = {},
 ) {
   TestBed.configureTestingModule({
     imports: [RegionPanel, TEST_TRANSLOCO],
@@ -91,9 +92,9 @@ async function renderWars(
     wars,
     relations,
     countries: Object.fromEntries(
-      Object.entries(start.countries).map(([country, values]) => [
+      Object.entries(start.countries).map(([country, own]) => [
         country,
-        { ...values, reputation: reputations[country] ?? 0 },
+        { ...own, ...values, reputation: reputations[country] ?? 0 },
       ]),
     ),
   });
@@ -226,6 +227,12 @@ describe('RegionPanel', () => {
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     expect(await welfare()).toEqual(['Благосостояние: 63 (+1,2 за ход)']);
+  });
+
+  it('tells no loss of a welfare that is at its least', async () => {
+    const { element } = await renderWars([], [], {}, 2, { welfare: 1, welfareShare: 0 });
+
+    expect(rows(element, '.welfare')).toEqual(['Welfare: 1']);
   });
 
   it('names each tab by its number, for a screen reader too', async () => {

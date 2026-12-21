@@ -393,7 +393,12 @@ export class CountryBar {
     if (!stat || !state || !loaded) return undefined;
     const language = this.preferences.language();
     const whole = new Intl.NumberFormat(language);
-    const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
+    // Two digits of a tax far below a coin too.
+    const rate = new Intl.NumberFormat(language, {
+      maximumFractionDigits: 2,
+      maximumSignificantDigits: 2,
+      roundingPriority: 'morePrecision',
+    });
     const signed = new Intl.NumberFormat(language, { signDisplay: 'exceptZero' });
     const amount = (value: number) => signed.format(Math.round(value));
     const totals = countryTotals(state, state.country);
@@ -404,8 +409,9 @@ export class CountryBar {
     const own = state.countries[state.country];
     const drafts = this.drafts();
     const welfareShare = drafts.welfare ?? own?.welfareShare ?? 0;
+    const planned = setWelfareShare(recruited, welfareShare);
     const { taxes, trade, sanctions, mission, welfare, upkeep, income } = budget(
-      setWelfareShare(recruited, welfareShare),
+      planned,
       world,
       state.country,
     );
@@ -427,7 +433,7 @@ export class CountryBar {
     }));
     const reputation = own?.reputation ?? 0;
     const spies = espionageBudget(
-      recruited,
+      planned,
       loaded.world,
       state.country,
       drafts.espionage ?? own?.espionage ?? 0,
@@ -445,7 +451,7 @@ export class CountryBar {
             key: 'country.taxBase',
             params: {
               people: whole.format(Math.round(next.population)),
-              rate: decimal.format(taxPerPerson(own?.welfare ?? 0)),
+              rate: rate.format(taxPerPerson(own?.welfare ?? 0)),
               welfare: whole.format(Math.round(own?.welfare ?? 0)),
             },
           },

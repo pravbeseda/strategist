@@ -56,9 +56,8 @@ export interface EspionageBudget {
 
 /**
  * What `country` pays its spies in a turn with `sum` coins set aside for each border: that sum for
- * every border it has, or the same whole coins less for each when its income, the taxes and the
- * trade less the sanctions, the mission and the army's upkeep, does not cover them; nothing from an
- * income of 0 or below.
+ * every border it has, or the same whole coins less for each when the income `budget` gives does not
+ * cover them; nothing from an income of 0 or below.
  */
 export function espionageBudget(
   state: BudgetState,

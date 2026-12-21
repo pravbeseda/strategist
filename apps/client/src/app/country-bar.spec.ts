@@ -25,6 +25,7 @@ async function render({
   army,
   treasury,
   reputation = 0,
+  welfare = 63,
   relations = [],
   wars = [],
 }: {
@@ -32,6 +33,7 @@ async function render({
   army?: Readonly<Record<string, number>>;
   treasury?: number;
   reputation?: number;
+  welfare?: number;
   relations?: Relation[];
   wars?: War[];
 } = {}) {
@@ -41,8 +43,11 @@ async function render({
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
-      // A reputation, relations and a war first move as a turn ends.
-      turn: reputation < 0 || relations.length > 0 || wars.length > 0 ? 2 : fresh.turn,
+      // A reputation, a welfare, relations and a war first move as a turn ends.
+      turn:
+        reputation < 0 || welfare !== 63 || relations.length > 0 || wars.length > 0
+          ? 2
+          : fresh.turn,
       relations,
       wars,
       countries:
@@ -56,7 +61,7 @@ async function render({
                 espionagePaid: 0,
                 reputation,
                 culture: 0,
-                welfare: 63,
+                welfare,
                 welfareShare: 0,
               },
             },
@@ -171,7 +176,7 @@ describe('CountryBar', () => {
     expect(lines()).toEqual([
       ['Taxes People: 6,700,000 × 1 (welfare 63)', '+6,700,000'],
       ['Trade', '+140,528'],
-      ['Welfare 0% of the taxes and trade, holds 1', '0'],
+      ['Welfare 0% of what is collected, holds 1', '0'],
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
       ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
       ['Culture 0% of the income', '0'],
@@ -190,7 +195,7 @@ describe('CountryBar', () => {
       ['Taxes People: 6,700,000 × 1 (welfare 63)', '+6,700,000'],
       ['Trade', '+141,934'],
       ['Sanctions Reputation -40: 40% of the taxes and trade', '-2,736,774'],
-      ['Welfare 0% of the taxes and trade, holds 1', '0'],
+      ['Welfare 0% of what is collected, holds 1', '0'],
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
       ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
       ['Culture 0% of the income', '0'],
@@ -296,7 +301,7 @@ describe('CountryBar', () => {
     expect(lines()).toEqual([
       ['Taxes People: 6,699,000 × 1 (welfare 63)', '+6,699,000'],
       ['Trade', '+140,518'],
-      ['Welfare 5% of the taxes and trade, holds 60', '-341,976'],
+      ['Welfare 5% of what is collected, holds 60', '-341,976'],
       ['Army upkeep Soldiers: 27,800 × 10', '-278,000'],
       ['Espionage Borders: 1 × 0 (0% of the budget)', '0'],
       ['Culture 0% of the income', '0'],
@@ -452,7 +457,7 @@ describe('CountryBar', () => {
 
     // A fifth of 6,840,528 coins, and the income without it.
     await slide(20, false, 'welfare');
-    expect(lines()[2]).toEqual(['Welfare 20% of the taxes and trade, holds 90', '-1,368,106']);
+    expect(lines()[2]).toEqual(['Welfare 20% of what is collected, holds 90', '-1,368,106']);
     expect(lines().at(-1)).toEqual(['Income per turn', '+5,204,422']);
     expect(game.state()?.countries['FRA']?.welfareShare).toBe(5);
 
@@ -463,10 +468,7 @@ describe('CountryBar', () => {
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(lines()[2]).toEqual([
-      'Благосостояние 20 % налогов и торговли, удержит 90',
-      '-1 368 106',
-    ]);
+    expect(lines()[2]).toEqual(['Благосостояние 20 % собранного, удержит 90', '-1 368 106']);
   });
 
   it('tells how little a share for welfare holds at war', async () => {
@@ -476,7 +478,33 @@ describe('CountryBar', () => {
 
     await slide(10, true, 'welfare');
 
-    expect(lines()[2]?.[0]).toBe('Welfare 10% of the taxes and trade, holds 30');
+    expect(lines()[2]?.[0]).toBe('Welfare 10% of what is collected, holds 30');
+  });
+
+  it('counts the spies by the share for welfare the slider stands at while it moves', async () => {
+    const { fixture, stat, click, slide, slider, lines } = await render({ treasury: 0 });
+    TestBed.inject(GameStore).setEspionage(9_000_000);
+    await fixture.whenStable();
+    await click(stat('treasury'));
+    expect(lines()[4]?.[1]).toBe('-6,572,528');
+
+    // Half of 6,840,528 coins, less the 268,000 of the army.
+    await slide(50, false, 'welfare');
+
+    expect(lines()[4]).toEqual([
+      'Espionage Borders: 1 × 3,152,264 (100% of the budget)',
+      '-3,152,264',
+    ]);
+    expect(lines().at(-1)).toEqual(['Income per turn', '0']);
+    expect(slider()?.max).toBe('3152264');
+  });
+
+  it('tells the tax of a person where it is a small part of a coin', async () => {
+    const { stat, click, lines } = await render({ treasury: 0, welfare: 1 });
+
+    await click(stat('treasury'));
+
+    expect(lines()[0]?.[0]).toBe('Taxes People: 6,700,000 × 0.00025 (welfare 1)');
   });
 
   it('shows no sign on an upkeep of 0', async () => {
@@ -532,7 +560,7 @@ describe('CountryBar', () => {
     expect(lines().map(([label]) => label)).toEqual([
       'Налоги Жителей: 6 700 000 × 1 (благосостояние 63)',
       'Торговля',
-      'Благосостояние 5 % налогов и торговли, удержит 60',
+      'Благосостояние 5 % собранного, удержит 60',
       'Содержание армии Солдат: 26 800 × 10',
       'Шпионаж Границ: 1 × 0 (0 % бюджета)',
       'Культура 0 % дохода',

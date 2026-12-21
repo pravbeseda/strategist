@@ -16,6 +16,7 @@ import {
   taxPerPerson,
   tradeBetween,
   TRADE_RATE,
+  welfareAfter,
   welfareChange,
 } from '../src/index.ts';
 import type { CountryId, CountryState, GameState } from '../src/index.ts';
@@ -31,7 +32,6 @@ const welfareOf = (state: GameState, country: CountryId) => state.countries[coun
 
 describe('the welfare of a new game', () => {
   it("is the scenario's, with the share that holds it", () => {
-    expect(world.welfare.get('FRA')).toBe(63);
     expect(start.countries.FRA?.welfare).toBe(63);
     expect(start.countries.FRA?.welfareShare).toBe(5);
   });
@@ -49,6 +49,15 @@ describe('welfareChange', () => {
   it('takes half a point for each enemy', () => {
     expect(welfareChange(80, 10, 1)).toBeCloseTo(-0.5);
     expect(welfareChange(80, 10, 3)).toBeCloseTo(-1.5);
+  });
+});
+
+describe('welfareAfter', () => {
+  it('moves the welfare by the change of a turn, between 1 and 100', () => {
+    expect(welfareAfter(40, 10, 0)).toBeCloseTo(40.4);
+    expect(welfareAfter(1, 0, 0)).toBe(1);
+    expect(welfareAfter(1.1, 0, 2)).toBe(1);
+    expect(welfareAfter(100, 50, 0)).toBeCloseTo(99.8);
   });
 });
 

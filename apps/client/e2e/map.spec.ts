@@ -440,8 +440,8 @@ test('raises the welfare of the country by the share of the budget the slider se
   await expect(welfare).toHaveText('68');
 
   await bar.getByRole('button', { name: /^Treasury: / }).click();
-  await bar.getByRole('slider', { name: 'Welfare: share of the taxes and trade' }).fill('50');
-  await expect(bar.locator('[data-line="welfare"]')).toContainText('50% of the taxes and trade');
+  await bar.getByRole('slider', { name: 'Welfare: share of what is collected' }).fill('50');
+  await expect(bar.locator('[data-line="welfare"]')).toContainText('50% of what is collected');
   await expect(bar.locator('[data-line="welfare"]')).toContainText('holds 96');
   await expect(welfare).toHaveText('68 (+1.4 a turn)');
 
