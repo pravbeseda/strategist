@@ -13,7 +13,7 @@ Give every country a welfare of its people, from 1 to 100, which a share of its 
 ## Design decisions
 
 - **One number of a country, kept unrounded,** `CountryState.welfare`, beside `welfareShare`, the whole percent of the budget that goes to it.
-- **It grows ever more dearly and wears out (Q1).** A turn changes it by `0.1 × share × (1 − welfare / 100) − 0.2 − 0.5 × enemies`, held to 1 and 100. In peace 5 % of the budget holds 60, 10 % holds 80 and 20 % holds 90: `holdingShare(welfare) = 2 / (1 − welfare / 100)`.
+- **It grows ever more dearly and wears out (Q1, Q6).** A turn changes it by `0.05 × share × (1 − welfare / 100) − 0.1 − 0.25 × enemies`, held to 1 and 100. In peace 5 % of the budget holds 60, 10 % holds 80 and 20 % holds 90: `holdingShare(welfare) = 2 / (1 − welfare / 100)`.
 - **The share is of the taxes and the trade less the sanctions,** as a mission's cost is, and is paid before the upkeep. A share of what is left would be free for a country whose army eats all it earns. It is 50 % at most, so that with a mission it never takes all there is.
 - **A war costs by the enemies (Q4),** the same for an empire and for a small country.
 - **A region brings the welfare of the country it was taken from:** the welfare of a country is the mean of its regions by their people, each at the welfare of whoever held it as the turn began, before the turn's own change. The country that lost the region keeps its welfare. Risings count as battles do.
@@ -36,7 +36,7 @@ By the share alone, `+0.02 × share`; or ever more dearly, with wear.
 
 The economy; the economy and the rebellions; these and the morale of soldiers.
 
-**Decision:** (the owner's, 2026-12-21) the economy and the rebellions, a pull request each. The owner's condition: investing in welfare has to pay in the long run. Hence the square. In proportion to welfare, 20 % of the budget never earns more than 10 %; by the square it does after 50 turns from a welfare of 74 and after 114 from 85, and 19 % is the best share in the long run.
+**Decision:** (the owner's, 2026-12-21) the economy and the rebellions, a pull request each. The owner's condition: investing in welfare has to pay in the long run. Hence the square. In proportion to welfare, 20 % of the budget never earns more than 10 %; by the square it does after 98 turns from a welfare of 74 and after 228 from 85, at the pace of Q6, and 19 % is the best share in the long run.
 
 ### Q3: The scale of the start
 
@@ -48,7 +48,7 @@ The UN human development index; the income a person.
 
 By the enemies; by the soldiers lost.
 
-**Decision:** (2026-12-21) by the enemies, the owner's first rule. By the losses, a turn of war costs the largest country 0.24 and the others 0.71; by the enemies 0.63 and 0.59.
+**Decision:** (2026-12-21) by the enemies, the owner's first rule. By the losses, a turn of war costs the largest country 0.24 and the others 0.71; by the enemies 0.63 and 0.59, all before Q6 halved the toll.
 
 ### Q5: How the AI spends
 
@@ -56,25 +56,38 @@ Always 10 %; by its situation.
 
 **Decision:** (the owner's, 2026-12-21) by its situation, a country better off at the start spending more from the start. Rejected: one aim of 20 % for all (the difference is gone in 15 turns), an aim the army and a war cut as a whole (a poor country falls below what holds its welfare and never recovers: 23 countries are left at turn 400).
 
+### Q6: How fast welfare moves
+
+Raised by the review of step 39.1: a poor country that spends all the slider lets it pays its investment back in 6 turns, far from the long run the owner asked for. The growth, the wear and the toll of a war as they were, half of them, or a quarter; the shares that hold a welfare stay the same.
+
+**Decision:** (the owner's, 2026-12-21) half. Rejected: as they were, a quarter (the slider would show next to nothing in a game).
+
+|                                                | As they were | **Half** | A quarter |
+| ---------------------------------------------- | ------------ | -------- | --------- |
+| Syria at 50 % of the budget pays it back after | 6 turns      | **11**   | 20        |
+| Syria goes from 21 to 80 in                    | 31 turns     | **62**   | 123       |
+| Russia at 20 % pays it back after              | 27 turns     | **53**   | 105       |
+| Ten turns of a war take from the taxes         | 10 %         | **5 %**  | 3 %       |
+
 ## Simulation
 
-Seeds from 1000, 5000, 9000 and 13000 in steps of 7919, worlds of 400 turns with an idle Iceland (the scripts are not in the repository): 40 worlds of the game as it was and 40 of step 39.1 on the built core, 16 of step 39.2 on a copy of the core. The small countries are eight, over 120 turns, 128 games, defending by a script.
+Seeds from 1000, 5000, 9000 and 13000 in steps of 7919: 40 worlds of 400 turns with an idle Iceland, each step on the built core, that of step 39.2 with its one change of `rebelsFor` on a copy (the scripts are not in the repository). The small countries are eight, over 120 turns, 128 games, defending by a script.
 
-| Turn 400                                         | Before | Step 39.1, built | Step 39.2, the copy |
-| ------------------------------------------------ | ------ | ---------------- | ------------------- |
-| Countries left                                   | 29.0   | 24.4             | 27.3                |
-| Largest country, regions                         | 55     | 61               | 57                  |
-| Regions of 277 under 100 soldiers                | 61     | 75               | 52                  |
-| Soldiers, millions                               | 39     | 28               | 33                  |
-| Wars declared, turns 201 to 400                  | 18     | 21               | 17                  |
-| Taxes a person, the start at 100                 | 100    | 121              | 148                 |
-| Rebellions, turns 201 to 400                     | 256    | 260              | 1008                |
-| Welfare, the median country                      | —      | 80               | 87                  |
-| Share of the poorest and the richest third, %    | —      | 9 / 24           | 12 / 25             |
-| Small countries that live, the slider left alone | 120    | 108              | 111                 |
-| Small countries that live, 15 % for welfare      | 120    | 112              | 114                 |
+| Turn 400                                         | Before | Step 39.1 | Step 39.2 |
+| ------------------------------------------------ | ------ | --------- | --------- |
+| Countries left                                   | 29.0   | 26.0      | 27.4      |
+| Largest country, regions                         | 55     | 60        | 57        |
+| Regions of 277 under 100 soldiers                | 61     | 63        | 56        |
+| Soldiers, millions                               | 39     | 31        | 31        |
+| Wars declared, turns 201 to 400                  | 18     | 20        | 15        |
+| Taxes a person, the start at 100                 | 100    | 119       | 127       |
+| Rebellions, turns 201 to 400                     | 256    | 279       | 1064      |
+| Welfare, the median country                      | —      | 75        | 77        |
+| Share of the poorest and the richest third, %    | —      | 10 / 20   | 10 / 22   |
+| Small countries that live, the slider left alone | 120    | 110       | 116       |
+| Small countries that live, 15 % for welfare      | 120    | 111       | 112       |
 
-The mean of 40 worlds errs by about 0.6 countries and 1.5 million soldiers, that of 16 by twice as much.
+The mean of 40 worlds errs by about 0.6 countries and 1.5 million soldiers.
 
 ## Implementation steps
 
@@ -103,8 +116,8 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 
 ## Risks
 
-- **A poorer late game after step 39.1.** A part of every budget goes to the people, so there are fewer soldiers, more empty regions and fewer countries. `AI_WELFARE_GROWTH` is the knob: at 10 the copy kept 31 countries and 35 million soldiers with the rebellions of step 39.2, but the poor caught up with the rich by turn 400.
-- **Three times the rebellions.** If games show too much noise, `REBELLION_CHANCE` is the first knob.
-- **A small country has it a little harder:** 108 to 114 of 128 live against 120.
+- **A poorer late game after step 39.1.** A part of every budget goes to the people, so there are a fifth fewer soldiers and three fewer countries. `AI_WELFARE_GROWTH` is the knob.
+- **Four times the rebellions.** If games show too much noise, `REBELLION_CHANCE` is the first knob.
+- **A small country has it a little harder:** 110 to 116 of 128 live against 120.
 - **Poor countries start poor.** The army takes about 30 % of what Syria and Palestine earn at first; none starts in debt.
 - **Older saves and records dropped,** in step 39.1.

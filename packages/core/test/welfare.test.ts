@@ -39,25 +39,25 @@ describe('the welfare of a new game', () => {
 
 describe('welfareChange', () => {
   it('adds less for the same share the higher the welfare, and takes the wear', () => {
-    expect(welfareChange(0, 10, 0)).toBeCloseTo(0.8);
-    expect(welfareChange(40, 10, 0)).toBeCloseTo(0.4);
+    expect(welfareChange(0, 10, 0)).toBeCloseTo(0.4);
+    expect(welfareChange(40, 10, 0)).toBeCloseTo(0.2);
     expect(welfareChange(80, 10, 0)).toBeCloseTo(0);
-    expect(welfareChange(90, 10, 0)).toBeCloseTo(-0.1);
-    expect(welfareChange(50, 0, 0)).toBeCloseTo(-0.2);
+    expect(welfareChange(90, 10, 0)).toBeCloseTo(-0.05);
+    expect(welfareChange(50, 0, 0)).toBeCloseTo(-0.1);
   });
 
-  it('takes half a point for each enemy', () => {
-    expect(welfareChange(80, 10, 1)).toBeCloseTo(-0.5);
-    expect(welfareChange(80, 10, 3)).toBeCloseTo(-1.5);
+  it('takes a quarter of a point for each enemy', () => {
+    expect(welfareChange(80, 10, 1)).toBeCloseTo(-0.25);
+    expect(welfareChange(80, 10, 3)).toBeCloseTo(-0.75);
   });
 });
 
 describe('welfareAfter', () => {
   it('moves the welfare by the change of a turn, between 1 and 100', () => {
-    expect(welfareAfter(40, 10, 0)).toBeCloseTo(40.4);
+    expect(welfareAfter(40, 10, 0)).toBeCloseTo(40.2);
     expect(welfareAfter(1, 0, 0)).toBe(1);
     expect(welfareAfter(1.1, 0, 2)).toBe(1);
-    expect(welfareAfter(100, 50, 0)).toBeCloseTo(99.8);
+    expect(welfareAfter(100, 50, 0)).toBeCloseTo(99.9);
   });
 });
 
@@ -150,7 +150,7 @@ describe('welfare as a turn ends', () => {
   it('moves by the share spent, in a country at peace', () => {
     const { state } = endTurn(valued({ welfare: 40, welfareShare: 10 }), world);
 
-    expect(welfareOf(state, 'FRA')).toBeCloseTo(40.4);
+    expect(welfareOf(state, 'FRA')).toBeCloseTo(40.2);
   });
 
   it('falls by the enemies, for both sides of a war', () => {
@@ -163,8 +163,8 @@ describe('welfare as a turn ends', () => {
       world,
     );
 
-    expect(welfareOf(state, 'FRA')).toBeCloseTo(79.5);
-    expect(welfareOf(state, 'DEU')).toBeCloseTo(79.5);
+    expect(welfareOf(state, 'FRA')).toBeCloseTo(79.75);
+    expect(welfareOf(state, 'DEU')).toBeCloseTo(79.75);
   });
 
   it('stays between 1 and 100', () => {
@@ -172,7 +172,7 @@ describe('welfare as a turn ends', () => {
     const high = endTurn(valued({ welfare: 100, welfareShare: 50 }), world).state;
 
     expect(welfareOf(low, 'FRA')).toBe(1);
-    expect(welfareOf(high, 'FRA')).toBeCloseTo(99.8);
+    expect(welfareOf(high, 'FRA')).toBeCloseTo(99.9);
   });
 
   it('takes a region in at the welfare of the country it was taken from', () => {

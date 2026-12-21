@@ -443,11 +443,11 @@ test('raises the welfare of the country by the share of the budget the slider se
   await bar.getByRole('slider', { name: 'Welfare: share of what is collected' }).fill('50');
   await expect(bar.locator('[data-line="welfare"]')).toContainText('50% of what is collected');
   await expect(bar.locator('[data-line="welfare"]')).toContainText('holds 96');
-  await expect(welfare).toHaveText('68 (+1.4 a turn)');
+  await expect(welfare).toHaveText('68 (+0.7 a turn)');
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
-  await expect(welfare).toHaveText('69 (+1.3 a turn)');
+  await expect(welfare).toHaveText('69 (+0.7 a turn)');
 });
 
 test('sends a mission to a neighbour, which the next turn counts in the relations and the treasury card', async ({

@@ -11,13 +11,13 @@ export const WELFARE_LEAST = 1;
 export const AVERAGE_WELFARE = 63;
 
 /** What each percent of its budget adds to the welfare of a country in a turn, at a welfare of 0. */
-export const WELFARE_GAIN = 0.1;
+export const WELFARE_GAIN = 0.05;
 
 /** What a turn wears off a country's welfare. */
-export const WELFARE_WEAR = 0.2;
+export const WELFARE_WEAR = 0.1;
 
 /** What each war a country is in takes from its welfare in a turn. */
-export const WELFARE_WAR_COST = 0.5;
+export const WELFARE_WAR_COST = 0.25;
 
 /**
  * The most of its taxes and trade, in percent, a country may spend on welfare; with a mission, it

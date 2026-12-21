@@ -159,7 +159,7 @@ describe('StatisticsDialog', () => {
     await open();
     await pick('welfare');
 
-    expect(rows()[0]).toEqual(['1', 'France', '65']);
+    expect(rows()[0]).toEqual(['1', 'France', '64']);
     expect(
       rows()
         .slice(1)

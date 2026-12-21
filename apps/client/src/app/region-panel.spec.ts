@@ -218,15 +218,15 @@ describe('RegionPanel', () => {
       return rows(element, '.welfare');
     };
 
-    // 5 % holds 60, and an enemy takes half a point.
-    expect(await welfare()).toEqual(['Welfare: 63 (−0.5 a turn)']);
+    // 5 % holds 60, and an enemy takes a quarter of a point.
+    expect(await welfare()).toEqual(['Welfare: 63 (−0.3 a turn)']);
     TestBed.inject(SelectionStore).pick('brittany');
     game.setWelfareShare(50);
-    expect(await welfare()).toEqual(['Welfare: 63 (+1.2 a turn)']);
+    expect(await welfare()).toEqual(['Welfare: 63 (+0.6 a turn)']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
-    expect(await welfare()).toEqual(['Благосостояние: 63 (+1,2 за ход)']);
+    expect(await welfare()).toEqual(['Благосостояние: 63 (+0,6 за ход)']);
   });
 
   it('tells no loss of a welfare that is at its least', async () => {
