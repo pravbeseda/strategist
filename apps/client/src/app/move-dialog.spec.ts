@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import en from '../../public/i18n/en.json';
 import { GameStore } from './game';
 import { MoveDialog } from './move-dialog';
+import { Preferences } from './preferences';
 import { MoveStore } from './move';
 import {
   loadTestWorld,
@@ -57,6 +58,7 @@ async function render(
     dialog: () => element.querySelector('dialog'),
     defenders: () => element.querySelector('.defenders')?.textContent.trim(),
     capture: () => element.querySelector('.capture')?.textContent.trim(),
+    welfare: () => element.querySelector('.capture-welfare')?.textContent.trim(),
     slider: () => element.querySelector<HTMLInputElement>('input[type="range"]'),
   };
 }
@@ -107,6 +109,32 @@ describe('MoveDialog', () => {
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
     expect(capture()).toBe('Захват: народ нас поддерживает, репутация не пострадает');
+  });
+
+  it('tells what the capture of a region does to the welfare, unless it moves none of it', async () => {
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const lived = (welfare: number) => ({
+      ...start,
+      turn: 2,
+      countries: Object.fromEntries(
+        Object.entries(start.countries).map(([country, values]) => [
+          country,
+          country === 'DEU' ? { ...values, welfare } : values,
+        ]),
+      ),
+    });
+    const route = { from: 'normandy', to: 'bavaria' };
+    const poor = await render(undefined, route, lived(33));
+
+    // 13,100,000 people 30 points worse off among 19,800,000.
+    expect(poor.welfare()).toBe('Capture: welfare −19.8');
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await poor.fixture.whenStable();
+    expect(poor.welfare()).toBe('Захват: благосостояние −19,8');
+
+    TestBed.resetTestingModule();
+    expect((await render(undefined, route, lived(63))).welfare()).toBeUndefined();
   });
 
   it('shows the defenders a repelled attack sighted, with its turn', async () => {

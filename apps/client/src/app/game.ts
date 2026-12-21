@@ -27,6 +27,7 @@ import {
   setEspionage,
   setMission,
   setRecruitment,
+  setWelfareShare,
   startRecord,
   toSave,
 } from '@strategist/core';
@@ -220,6 +221,12 @@ export class GameStore {
   setCulture(share: number): void {
     const state = this.game();
     if (state) this.play(setCulture(state, share));
+  }
+
+  /** Spends `share` whole percent of the taxes and the trade on welfare each turn. */
+  setWelfareShare(share: number): void {
+    const state = this.game();
+    if (state) this.play(setWelfareShare(state, share));
   }
 
   /**

@@ -83,9 +83,27 @@ describe('GameStore', () => {
           espionagePaid: 600,
           reputation: -12,
           culture: 15,
+          welfare: 41.5,
+          welfareShare: 12,
         },
-        DEU: { treasury: 78.9, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 },
-        AUT: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 },
+        DEU: {
+          treasury: 78.9,
+          espionage: 0,
+          espionagePaid: 0,
+          reputation: 0,
+          culture: 0,
+          welfare: 63,
+          welfareShare: 0,
+        },
+        AUT: {
+          treasury: 0,
+          espionage: 0,
+          espionagePaid: 0,
+          reputation: 0,
+          culture: 0,
+          welfare: 63,
+          welfareShare: 0,
+        },
       },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
       population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7, tyrol: 7.6e5 },
@@ -340,7 +358,15 @@ describe('GameStore', () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     // Germany's culture, at peace, tips Normandy, the player's, and Tyrol, far from them.
     const close = { FRA: 4, DEU: 3.95 };
-    const cultured = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 50 };
+    const cultured = {
+      treasury: 0,
+      espionage: 0,
+      espionagePaid: 0,
+      reputation: 0,
+      culture: 50,
+      welfare: 63,
+      welfareShare: 0,
+    };
     const { game } = await start(
       toSave({
         ...fresh,
@@ -362,7 +388,15 @@ describe('GameStore', () => {
         ...fresh,
         countries: {
           ...fresh.countries,
-          FRA: { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 },
+          FRA: {
+            treasury: 0,
+            espionage: 0,
+            espionagePaid: 0,
+            reputation: 0,
+            culture: 0,
+            welfare: 63,
+            welfareShare: 0,
+          },
         },
         // On the border, so that what desertion leaves there still gives Germany no target.
         army: { ...fresh.army, normandy: 1_000_000 },
@@ -409,7 +443,15 @@ describe('GameStore', () => {
 
   it('reports a war between two other countries on a turn without anything else', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
+    const poor = {
+      treasury: 0,
+      espionage: 0,
+      espionagePaid: 0,
+      reputation: 0,
+      culture: 0,
+      welfare: 63,
+      welfareShare: 0,
+    };
     // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000, which Austria has no coins to raise, and
     // seed 26 rolls a war.
     const { game } = await start(
@@ -456,7 +498,15 @@ describe('GameStore', () => {
 
   it('reports a region of the player its partisans take back, and not a rising of theirs that fails', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
+    const poor = {
+      treasury: 0,
+      espionage: 0,
+      espionagePaid: 0,
+      reputation: 0,
+      culture: 0,
+      welfare: 63,
+      welfareShare: 0,
+    };
     // Austria holds Normandy with 1,000 soldiers, worth 1,500 against France's 3,300 partisans, and
     // Brittany with 100,000.
     const { game } = await start(
@@ -504,7 +554,15 @@ describe('GameStore', () => {
 
   it("reports a rebellion for the player or in the player's region, and none between others", async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    const poor = { treasury: 0, espionage: 0, espionagePaid: 0, reputation: 0, culture: 0 };
+    const poor = {
+      treasury: 0,
+      espionage: 0,
+      espionagePaid: 0,
+      reputation: 0,
+      culture: 0,
+      welfare: 63,
+      welfareShare: 0,
+    };
     /** The rebellions the report tells after a turn. */
     const told = async (state: GameState) => {
       const { game } = await start(toSave(state));

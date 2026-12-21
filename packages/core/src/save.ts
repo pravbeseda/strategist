@@ -17,9 +17,10 @@ import { PARTISAN_TURNS } from './partisans.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 import { MISSION_LIMIT, RELATIONS_LIMIT, SHARED_ENEMY_LIMIT } from './relations.ts';
+import { MAX_WELFARE_SHARE, WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -73,8 +74,9 @@ export function toSave(state: GameState): SavedGame {
  * or moved before a turn has ended, a mission to a country its sender may not visit, forts of no
  * level there is, orders, forts ordered or recruitment its ownership, forts, people or treasury
  * forbid, a turn taken not yet begun or whose people rise no more, spies paid or a reputation lost
- * before a turn has ended, a reputation out of its bounds, a share of income for culture that is
- * not a whole percent up to all of it, a country's sightings of its own regions, of a turn not yet
+ * before a turn has ended, a reputation or a welfare out of its bounds, a welfare other than the
+ * scenario's before a turn has ended, a share for culture or for welfare that is not a whole
+ * percent up to the most there is, a country's sightings of its own regions, of a turn not yet
  * played or of this turn where its spies see nothing, a region without a nation of points above 0,
  * or values no game can have or keep. Saves come from outside the code.
  */
@@ -249,9 +251,9 @@ function readSides(world: World, value: unknown): [CountryId, CountryId] | undef
 }
 
 /**
- * A state for exactly every country of the world, with no spy paid and no reputation lost at turn
- * 1, since the spies are first paid and a reputation first moves as it ends, and a whole percent of
- * income for culture.
+ * A state for exactly every country of the world, with no spy paid, no reputation lost and the
+ * welfare of the scenario at turn 1, since the spies are first paid and the two first move as it
+ * ends, and a whole percent for culture and for welfare.
  */
 function readCountries(
   world: World,
@@ -262,7 +264,8 @@ function readCountries(
   const countries: Record<CountryId, CountryState> = {};
   for (const [country, state] of Object.entries(value)) {
     if (!world.countries.has(country) || !isRecord(state)) return undefined;
-    const { treasury, espionage, espionagePaid, reputation, culture } = state;
+    const { treasury, espionage, espionagePaid, reputation, culture, welfare, welfareShare } =
+      state;
     // Past the safe integers a treasury could no longer count single coins.
     const fits =
       typeof treasury === 'number' &&
@@ -276,9 +279,23 @@ function readCountries(
       reputation >= -REPUTATION_LIMIT &&
       isCount(culture) &&
       culture <= MAX_CULTURE_SHARE &&
-      (turn > 1 || (espionagePaid === 0 && reputation === 0));
+      typeof welfare === 'number' &&
+      welfare >= WELFARE_LEAST &&
+      welfare <= WELFARE_LIMIT &&
+      isCount(welfareShare) &&
+      welfareShare <= MAX_WELFARE_SHARE &&
+      (turn > 1 ||
+        (espionagePaid === 0 && reputation === 0 && welfare === world.welfare.get(country)));
     if (!fits) return undefined;
-    countries[country] = { treasury, espionage, espionagePaid, reputation, culture };
+    countries[country] = {
+      treasury,
+      espionage,
+      espionagePaid,
+      reputation,
+      culture,
+      welfare,
+      welfareShare,
+    };
   }
   return countries;
 }

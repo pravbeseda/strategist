@@ -72,7 +72,7 @@ describe('the game record', () => {
     });
   });
 
-  it('adds the wars, the orders, the recruits, the forts ordered, the sum for the spies, the share for culture and the mission as the player ends each turn, and the seed it ends with', () => {
+  it('adds the wars, the orders, the recruits, the forts ordered, the sum for the spies, the shares for culture and welfare and the mission as the player ends each turn, and the seed it ends with', () => {
     const { part, turns } = play();
 
     expect(part.turns[0]).toEqual({
@@ -83,6 +83,7 @@ describe('the game record', () => {
       fortifying: ['lorraine'],
       espionage: 50_000,
       culture: 0,
+      welfare: 5,
     });
     expect(part.turns.map(({ espionage }) => espionage)).toEqual([50_000, 50_000, 0]);
     expect(part.turns.map(({ culture }) => culture)).toEqual([0, 30, 30]);
@@ -257,5 +258,8 @@ describe('fromRecord', () => {
     expect(fromRecord(rhine, withEntry({ culture: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ culture: 101 }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ culture: 2.5 }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ welfare: undefined }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ welfare: 51 }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ welfare: 2.5 }))).toBeUndefined();
   });
 });

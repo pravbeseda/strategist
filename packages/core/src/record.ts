@@ -10,9 +10,10 @@ import { fromSave, isRecord as isObject, toSave } from './save.ts';
 import type { SavedGame } from './save.ts';
 import { endTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
+import { MAX_WELFARE_SHARE, setWelfareShare } from './welfare.ts';
 
 /** Raised whenever the shape of a game record changes; older records are then refused. */
-export const RECORD_VERSION = 5;
+export const RECORD_VERSION = 6;
 
 /** The player's part of a turn as they ended it, and the seed the turn ended with. */
 export interface RecordedTurn {
@@ -31,6 +32,8 @@ export interface RecordedTurn {
   readonly espionage: number;
   /** The whole percent of income spent on culture. */
   readonly culture: number;
+  /** The whole percent of the taxes and the trade spent on welfare. */
+  readonly welfare: number;
   /** The neighbour the player's mission is with; left out without one. */
   readonly mission?: CountryId;
 }
@@ -80,6 +83,7 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     fortifying,
     espionage: played.countries[played.country]?.espionage ?? 0,
     culture: played.countries[played.country]?.culture ?? 0,
+    welfare: played.countries[played.country]?.welfareShare ?? 0,
     ...(mission !== undefined && { mission }),
   };
   return {
@@ -150,7 +154,7 @@ function isStart(world: World, value: unknown): value is RecordPart['start'] {
 
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
-  const { seed, wars, orders, recruits, fortifying, espionage, culture, mission } = value;
+  const { seed, wars, orders, recruits, fortifying, espionage, culture, welfare, mission } = value;
   return (
     isSeed(seed) &&
     typeof espionage === 'number' &&
@@ -160,6 +164,10 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     Number.isSafeInteger(culture) &&
     culture >= 0 &&
     culture <= MAX_CULTURE_SHARE &&
+    typeof welfare === 'number' &&
+    Number.isSafeInteger(welfare) &&
+    welfare >= 0 &&
+    welfare <= MAX_WELFARE_SHARE &&
     (mission === undefined || (typeof mission === 'string' && world.countries.has(mission))) &&
     Array.isArray(wars) &&
     wars.every((country) => typeof country === 'string' && world.countries.has(country)) &&
@@ -205,10 +213,10 @@ export class ReplayError extends Error {
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
  * peace with every country no longer at war, gives the orders in their order, orders the forts in
- * theirs and sets the mission, the recruits, the sum for the spies and the share for culture,
- * through the rules the client plays by, then ends the turn. Throws `ReplayError` at the first turn
- * whose seed differs from the recorded one, which means the rules differ from those it was played
- * by, or whose input the rules forbid.
+ * theirs and sets the mission, the recruits, the sum for the spies and the shares for culture and
+ * for welfare, through the rules the client plays by, then ends the turn. Throws `ReplayError` at
+ * the first turn whose seed differs from the recorded one, which means the rules differ from those
+ * it was played by, or whose input the rules forbid.
  */
 export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn, void, void> {
   let state = fromSave(world, part.start);
@@ -240,7 +248,8 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
       (now, [region, size]) => setRecruitment(now, region, size),
       played,
     );
-    return setCulture(setEspionage(played, entry.espionage), entry.culture);
+    played = setCulture(setEspionage(played, entry.espionage), entry.culture);
+    return setWelfareShare(played, entry.welfare);
   } catch (error) {
     if (error instanceof RangeError) throw new ReplayError(state.turn, error.message);
     throw error;

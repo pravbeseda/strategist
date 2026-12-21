@@ -7,16 +7,10 @@ export {
   aiOrders,
   aiPeace,
   aiRecruits,
+  aiWelfare,
 } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
-export {
-  budget,
-  MISSION_COST,
-  missionCost,
-  SOLDIER_UPKEEP,
-  TAX_PER_PERSON,
-  tradeShares,
-} from './budget.ts';
+export { budget, MISSION_COST, missionCost, SOLDIER_UPKEEP, tradeShares } from './budget.ts';
 export type { Budget, BudgetState } from './budget.ts';
 export {
   cultureSpending,
@@ -155,6 +149,19 @@ export {
   tradePartners,
 } from './trade.ts';
 export type { TradePartner } from './trade.ts';
+export {
+  AVERAGE_WELFARE,
+  captureWelfare,
+  heldWelfare,
+  HOLDING_SHARE_MOST,
+  holdingShare,
+  MAX_WELFARE_SHARE,
+  setWelfareShare,
+  taxPerPerson,
+  WELFARE_LEAST,
+  WELFARE_LIMIT,
+  welfareAfter,
+} from './welfare.ts';
 export { ANNUAL_GROWTH, endTurn, growthPerTurn } from './turn.ts';
 export type { Battle, Turn } from './turn.ts';
 export { SUPPORTED_LOCALES } from './model.ts';

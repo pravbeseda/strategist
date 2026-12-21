@@ -58,6 +58,7 @@ export const TEST_WORLD = loadWorld(
     ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
     population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000, tyrol: 760_000 },
     army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400, tyrol: 30_000 },
+    welfare: { FRA: 63, DEU: 63, AUT: 63 },
   },
 );
 

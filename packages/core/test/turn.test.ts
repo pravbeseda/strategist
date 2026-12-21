@@ -15,7 +15,6 @@ import {
   growthPerTurn,
   isDefeated,
   makePeace,
-  newGame,
   orderTargets,
   relationsBetween,
   REPUTATION_CONQUEST_COST,
@@ -29,7 +28,7 @@ import {
   withRecruits,
 } from '../src/index.ts';
 import type { Battle, CountryId, GameState, RegionId, Relation, Turn, War } from '../src/index.ts';
-import { france as world, funds, rhine, seeing, standing } from './worlds.ts';
+import { france as world, frugalGame, funds, rhine, seeing, standing } from './worlds.ts';
 
 // Trade has tests of its own in `trade.test.ts`; without it the coins here stay round.
 vi.mock('../src/trade.ts', async (original) => ({
@@ -46,13 +45,13 @@ const turns = (state: GameState, count: number): GameState =>
 
 /** A game of France with Normandy holding a third of Bavaria's garrison: Germany stays at peace. */
 const guarded = (): GameState => {
-  const start = newGame(world, 'FRA', 7);
+  const start = frugalGame(world, 'FRA', 7);
   return { ...start, army: { ...start.army, normandy: 17_500 } };
 };
 
 describe('endTurn', () => {
   it('moves the game one turn on and grows every region by the same rate', () => {
-    const next = play(newGame(world, 'FRA', 7));
+    const next = play(frugalGame(world, 'FRA', 7));
     const { brittany = 0, bavaria = 0 } = next.population;
 
     expect(next.turn).toBe(2);
@@ -69,21 +68,21 @@ describe('endTurn', () => {
   });
 
   it('grows a region by what growthPerTurn gives for its people', () => {
-    const next = play(newGame(world, 'FRA', 7));
+    const next = play(frugalGame(world, 'FRA', 7));
 
     expect(next.population.bavaria).toBeCloseTo(13_100_000 + growthPerTurn(13_100_000), 6);
   });
 
   it('leaves the state it was given unchanged', () => {
-    const start = newGame(world, 'FRA', 7);
+    const start = frugalGame(world, 'FRA', 7);
 
     play(start);
 
-    expect(start).toEqual(newGame(world, 'FRA', 7));
+    expect(start).toEqual(frugalGame(world, 'FRA', 7));
   });
 
   it('brings every detachment to its target and clears the orders', () => {
-    const ordered = giveOrder(newGame(world, 'FRA', 7), world, {
+    const ordered = giveOrder(frugalGame(world, 'FRA', 7), world, {
       from: 'brittany',
       to: 'normandy',
       size: 5_000,
@@ -102,7 +101,7 @@ describe('endTurn', () => {
   });
 
   it('keeps the state plain data that survives JSON', () => {
-    const ordered = giveOrder(newGame(world, 'FRA', 7), world, {
+    const ordered = giveOrder(frugalGame(world, 'FRA', 7), world, {
       from: 'brittany',
       to: 'normandy',
       size: 1,
@@ -116,7 +115,7 @@ describe('endTurn', () => {
 describe('battles in endTurn', () => {
   /** France with `normandy` soldiers in Normandy, next to Bavaria's 52,400, and the forts given. */
   const armed = (normandy: number, forts: Readonly<Record<string, number>> = {}): GameState => {
-    const start = newGame(world, 'FRA', 7);
+    const start = frugalGame(world, 'FRA', 7);
     return { ...start, army: { ...start.army, normandy }, forts };
   };
   const attack = (state: GameState, from: string, size: number): GameState =>
@@ -245,7 +244,7 @@ describe('forts in endTurn', () => {
    * 30,000 behind a fort, half of Bavaria's 52,400 between them.
    */
   const threatened = (): GameState => {
-    const start = newGame(world, 'FRA', 7);
+    const start = frugalGame(world, 'FRA', 7);
     return seeing(
       {
         ...start,
@@ -276,7 +275,7 @@ describe('forts in endTurn', () => {
   });
 
   it('raises a fort of the AI where a neighbour outnumbers it, from the state as the turn began', () => {
-    const start = newGame(world, 'FRA', 7);
+    const start = frugalGame(world, 'FRA', 7);
     // Half of Normandy's 120,000 outnumbers the 56,250 Bavaria's 30,000 are worth.
     const exposed = seeing(
       { ...start, army: { ...start.army, normandy: 120_000, bavaria: 30_000 } },
@@ -288,7 +287,7 @@ describe('forts in endTurn', () => {
 });
 
 describe('income in endTurn', () => {
-  const start = newGame(world, 'FRA', 7);
+  const start = frugalGame(world, 'FRA', 7);
   const broke = { FRA: funds(0), DEU: funds(0) };
 
   it("adds every country's income to its treasury, less its spies' and its culture, the countries at peace too", () => {
@@ -332,7 +331,7 @@ describe('income in endTurn', () => {
 });
 
 describe('desertion in endTurn', () => {
-  const start = newGame(world, 'FRA', 7);
+  const start = frugalGame(world, 'FRA', 7);
   const broke = { FRA: funds(0), DEU: funds(0) };
   // France's 8,940,000 coins of taxes against 10,450,000 of upkeep: 151,000 soldiers go unpaid.
   const armed = { ...start, countries: broke, army: { ...start.army, normandy: 1_000_000 } };
@@ -341,7 +340,7 @@ describe('desertion in endTurn', () => {
     const turn = endTurn(armed, world);
 
     expect(turn.deserters).toBe(151_000);
-    expect(turn.state.countries.FRA).toEqual(funds(0));
+    expect(turn.state.countries.FRA?.treasury).toBe(0);
     const left = 12_576_000 - 2 * 62_880;
     expect(turn.state.countries.DEU?.treasury).toBe(
       left - cultureSpending(left, turn.state.countries.DEU?.culture ?? 0),
@@ -373,7 +372,7 @@ describe('desertion in endTurn', () => {
     const turn = endTurn(saved, world);
 
     expect(turn.deserters).toBe(150_000);
-    expect(turn.state.countries.FRA).toEqual(funds(0));
+    expect(turn.state.countries.FRA?.treasury).toBe(0);
   });
 
   it("lets every country in debt lose its own soldiers, and counts the player's only", () => {
@@ -392,7 +391,7 @@ describe('desertion in endTurn', () => {
 });
 
 describe('recruitment in endTurn', () => {
-  const start = newGame(world, 'FRA', 7);
+  const start = frugalGame(world, 'FRA', 7);
   const rich = { ...start, countries: { ...start.countries, FRA: funds(40_000_000) } };
 
   it('moves the recruits from the people into the garrison, pays for them and clears the order', () => {
@@ -455,7 +454,7 @@ function onTheRhine(
   army: Readonly<Record<RegionId, number>> = {},
   wars: CountryId[] = [],
 ): GameState {
-  const start = newGame(rhine, 'FRA', 7);
+  const start = frugalGame(rhine, 'FRA', 7);
   return seeing(
     {
       ...start,
@@ -719,7 +718,7 @@ describe('sightings in endTurn', () => {
 
   it('lets the last battle for a region in a turn decide', () => {
     // Normandy's 60,001 fall at Bavaria's 52,400 and leave 20,400; 18,000 of Alsace leave 10,800.
-    const start = newGame(world, 'FRA', 7);
+    const start = frugalGame(world, 'FRA', 7);
     const armed = { ...start, army: { ...start.army, normandy: 60_001 } };
     const twice = giveOrder(
       giveOrder(armed, world, { from: 'normandy', to: 'bavaria', size: 60_001 }),
@@ -745,7 +744,7 @@ describe('sightings in endTurn', () => {
   });
 
   it('takes the sighting away from a region the player takes', () => {
-    const start = newGame(world, 'FRA', 7);
+    const start = frugalGame(world, 'FRA', 7);
     const sighted: GameState = {
       ...start,
       turn: 2,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AI_GARRISON_SHARE, AI_RESTRAINT_FLOOR, cultureAim } from '../src/ai.ts';
+import { AI_GARRISON_SHARE, AI_RESTRAINT_FLOOR, cultureAim, welfareAim } from '../src/ai.ts';
 import { AI_PEACE_CHANCE, WAR_CHANCE } from '../src/game.ts';
 import {
   aiCulture,
@@ -10,7 +10,9 @@ import {
   aiOrders,
   aiPeace,
   aiRecruits,
+  aiWelfare,
   declarationChance,
+  endTurn,
   giveOrder,
   newGame,
 } from '../src/index.ts';
@@ -24,7 +26,17 @@ import type {
   World,
 } from '../src/index.ts';
 import { Dice } from '../src/random.ts';
-import { against, depth, evenOdds, funds, loaded, rhine, seeing, standing } from './worlds.ts';
+import {
+  against,
+  depth,
+  evenOdds,
+  frugalGame,
+  funds,
+  loaded,
+  rhine,
+  seeing,
+  standing,
+} from './worlds.ts';
 
 // Trade has tests of its own in `trade.test.ts`; without it the coins here stay round.
 vi.mock('../src/trade.ts', async (original) => ({
@@ -72,7 +84,7 @@ function warring(
   wars: readonly (readonly [CountryId, CountryId])[],
   army: Readonly<Record<RegionId, number>> = {},
 ): GameState {
-  const start = newGame(rhine, 'FRA', 7);
+  const start = frugalGame(rhine, 'FRA', 7);
   return seeing(
     {
       ...start,
@@ -227,7 +239,7 @@ describe('aiOrders in the fog', () => {
     seen: GameState['intel'][CountryId] = {},
     army: Readonly<Record<RegionId, number>> = {},
   ): GameState => {
-    const start = newGame(rhine, 'FRA', 7);
+    const start = frugalGame(rhine, 'FRA', 7);
     return {
       ...start,
       turn: 5,
@@ -275,7 +287,7 @@ describe('aiOrders in the fog', () => {
 });
 
 describe('aiOrders behind the front', () => {
-  const start = newGame(depth, 'FRA', 7);
+  const start = frugalGame(depth, 'FRA', 7);
   const atWar: GameState = { ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };
 
   it('brings half of each garrison behind the front a step nearer to it, after the attacks', () => {
@@ -349,7 +361,7 @@ describe('aiRecruits', () => {
   });
 
   it('recruits nothing behind the front', () => {
-    const start = newGame(depth, 'FRA', 7);
+    const start = frugalGame(depth, 'FRA', 7);
 
     expect(
       recruit({ ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] }, depth, 'DEU'),
@@ -422,7 +434,7 @@ describe('aiRecruits for the garrisons of the borders', () => {
   });
 
   it('leaves alone a full garrison, and one behind the border', () => {
-    const start = newGame(depth, 'FRA', 7);
+    const start = frugalGame(depth, 'FRA', 7);
     const rich = { ...start, countries: { ...start.countries, DEU: funds(1e9) } };
 
     expect(recruit(guarding({}), rhine, 'DEU', loaded(0))).toEqual({});
@@ -495,7 +507,7 @@ describe('aiFortify', () => {
 
   it('judges a neighbour by what it knows', () => {
     // Unseen, Alsace's 30,000 stand for the 7,600 of its people, whose half outnumbers no defence.
-    const start = newGame(rhine, 'FRA', 7);
+    const start = frugalGame(rhine, 'FRA', 7);
 
     expect(
       aiFortify({ ...start, army: { ...start.army, alsace: 30_000 } }, rhine, 'DEU'),
@@ -514,7 +526,7 @@ describe('aiEspionage', () => {
     wars: readonly War[] = [],
     treasury = 3_420_000,
   ): GameState => {
-    const start = newGame(rhine, 'FRA', 7);
+    const start = frugalGame(rhine, 'FRA', 7);
     return {
       ...start,
       wars,
@@ -528,7 +540,7 @@ describe('aiEspionage', () => {
   const withSwitzerland: readonly War[] = [{ sides: ['CHE', 'DEU'], calmSince: 1 }];
 
   it('starts from AI_ESPIONAGE_START of its income spread over its borders', () => {
-    expect(aiEspionage(newGame(rhine, 'FRA', 7), rhine, 'DEU')).toBe(11_400);
+    expect(aiEspionage(frugalGame(rhine, 'FRA', 7), rhine, 'DEU')).toBe(11_400);
   });
 
   it('raises its sum by AI_ESPIONAGE_STEP while a neighbour pays as much or more', () => {
@@ -595,7 +607,7 @@ describe('aiEspionage', () => {
   });
 
   it('sets nothing aside without an income or without borders', () => {
-    const start = newGame(rhine, 'FRA', 7);
+    const start = frugalGame(rhine, 'FRA', 7);
     const conquered = { ...start, ownership: { ...start.ownership, basel: 'DEU' } };
 
     expect(aiEspionage(start, rhine, 'CHE')).toBe(0);
@@ -621,7 +633,7 @@ describe('cultureAim', () => {
       'DEU',
     );
   };
-  const start = newGame(rhine, 'FRA', 7);
+  const start = frugalGame(rhine, 'FRA', 7);
 
   it('is a fifth of the most for a country of one nation, a clean name and no riches', () => {
     expect(germany()).toBe(10);
@@ -688,6 +700,85 @@ describe('aiCulture', () => {
 
     expect(aiCulture(fallen, rhine, 'CHE', dice)).toBe(0);
     expect(dice.seed).toBe(7);
+  });
+});
+
+describe('welfareAim', () => {
+  /** Germany on the Rhine with both its regions manned, changed by `values`, `state` and `army`. */
+  const germany = (
+    values: Partial<CountryState> = {},
+    state: Partial<GameState> = {},
+    army: Readonly<Record<RegionId, number>> = {},
+  ): number => {
+    const start = warring([], army);
+    const countries = { ...start.countries, DEU: { ...funds(0), ...values } };
+    return welfareAim({ ...start, ...state, countries }, rhine, 'DEU');
+  };
+
+  it('is what holds the welfare of a country, and 5 % for its growth', () => {
+    expect(germany({ welfare: 20 })).toBeCloseTo(2.5 + 5);
+    expect(germany({ welfare: 60 })).toBeCloseTo(5 + 5);
+    expect(germany({ welfare: 80 })).toBeCloseTo(10 + 5);
+  });
+
+  it('is 25 % at most', () => {
+    expect(germany({ welfare: 91 })).toBe(25);
+    expect(germany({ welfare: 100 })).toBe(25);
+  });
+
+  it('leaves six tenths for the growth at war, and all that holds the welfare', () => {
+    const wars: GameState['wars'] = [{ sides: ['CHE', 'DEU'], calmSince: 1 }];
+
+    expect(germany({ welfare: 60 }, { wars })).toBeCloseTo(5 + 3);
+  });
+
+  it('gives the growth up to the soldiers the borders lack, and never what holds the welfare', () => {
+    const least = germany({ welfare: 60 }, {}, { saarland: 0, baden: 380_000 });
+
+    expect(germany({ welfare: 60 }, {}, { saarland: 0, baden: 0 })).toBeLessThan(10);
+    expect(least).toBeCloseTo(5);
+  });
+});
+
+describe('aiWelfare', () => {
+  /** What Germany, whose aim is 15 %, spends after `welfareShare` percent, by a roll of `value`. */
+  const spends = (welfareShare: number, value: number): number => {
+    const state = warring([]);
+    const countries = { ...state.countries, DEU: { ...funds(0), welfare: 80, welfareShare } };
+    return aiWelfare({ ...state, countries }, rhine, 'DEU', loaded(value));
+  };
+
+  it('goes a fifth of the way to its aim in whole percents', () => {
+    expect(spends(5, 0.5)).toBe(7);
+    expect(spends(15, 0.5)).toBe(15);
+    expect(spends(40, 0.5)).toBe(35);
+  });
+
+  it('strays by up to 3 either way, and never below nothing', () => {
+    expect(spends(15, 0)).toBe(12);
+    expect(spends(15, 1 - 2 ** -32)).toBe(18);
+    expect(spends(0, 0)).toBe(0);
+  });
+
+  it('is nothing for a country without land, which rolls nothing', () => {
+    const start = frugalGame(rhine, 'FRA', 7);
+    const fallen = { ...start, ownership: { ...start.ownership, basel: 'DEU' } };
+    const dice = loaded(0.5);
+    let rolls = 0;
+    const roll = dice.roll.bind(dice);
+    dice.roll = () => (rolls++, roll());
+
+    expect(aiWelfare(fallen, rhine, 'CHE', dice)).toBe(0);
+    expect(rolls).toBe(0);
+  });
+
+  it("sets every other country's share as the turn ends, and leaves the player's", () => {
+    const { state } = endTurn(newGame(rhine, 'FRA', 7), rhine);
+
+    expect(state.countries.FRA?.welfareShare).toBe(5);
+    // An aim of up to 10.4 % from 5 %, a fifth of the way, within 3 of it either way.
+    expect(state.countries.DEU?.welfareShare).toBeGreaterThanOrEqual(2);
+    expect(state.countries.DEU?.welfareShare).toBeLessThanOrEqual(9);
   });
 });
 
@@ -875,7 +966,7 @@ describe('aiDeclarations', () => {
 });
 
 describe('aiDeclarations in the fog', () => {
-  const start = newGame(rhine, 'FRA', 7);
+  const start = frugalGame(rhine, 'FRA', 7);
   /**
    * Half of Saarland's 8,000 outnumbers Lorraine's 1,000 by the defenders' strength, for whoever
    * knows of it; half of Baden's and of Basel's 22,000 falls short of the 7,600 Alsace's people
@@ -905,7 +996,7 @@ describe('aiDeclarations in the fog', () => {
 
 describe('aiPeace', () => {
   /** France on the Rhine at turn 5, with `wars`. */
-  const at = (...wars: War[]): GameState => ({ ...newGame(rhine, 'FRA', 7), turn: 5, wars });
+  const at = (...wars: War[]): GameState => ({ ...frugalGame(rhine, 'FRA', 7), turn: 5, wars });
   const seeds = Array.from({ length: 64 }, (_, seed) => seed);
 
   it('ends a war between two countries calm for PEACE_CALM_TURNS when its draw falls below AI_PEACE_CHANCE', () => {

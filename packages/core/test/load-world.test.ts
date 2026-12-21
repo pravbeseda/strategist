@@ -26,6 +26,7 @@ const scenario: Scenario = {
       color: '#c9a227',
     },
   ],
+  welfare: { FRA: 63, DEU: 63 },
   ownership: { brittany: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3_400_000, bavaria: 13_100_000 },
   army: { brittany: 13_600, bavaria: 52_400 },
@@ -51,6 +52,7 @@ describe('loadWorld', () => {
     expect(world.ownership.get('bavaria')).toBe('DEU');
     expect(world.population.get('bavaria')).toBe(13_100_000);
     expect(world.army.get('bavaria')).toBe(52_400);
+    expect(world.welfare.get('DEU')).toBe(63);
     expect(world.neighbours.get('bavaria')).toEqual(new Set(['brittany']));
     expect([world.regions.size, world.countries.size, world.ownership.size]).toEqual([2, 2, 2]);
   });
@@ -149,6 +151,25 @@ describe('loadWorld', () => {
     ]);
   });
 
+  it('rejects a country without a welfare and the welfare of a country not of the scenario', () => {
+    expect(issuesOf(map, { ...scenario, welfare: { FRA: 63, AUT: 80 } })).toEqual([
+      'scenario.welfare.AUT: country is not of the scenario',
+      'scenario.welfare: country "DEU" has no welfare',
+    ]);
+  });
+
+  it('rejects a welfare that is not a number from 1 to 100', () => {
+    expect(loadWorld(map, { ...scenario, welfare: { FRA: 1, DEU: 100 } }).welfare.size).toBe(2);
+    expect(issuesOf(map, { ...scenario, welfare: { FRA: 0.5, DEU: 101 } })).toEqual([
+      'scenario.welfare.FRA: expected a number from 1 to 100, got 0.5',
+      'scenario.welfare.DEU: expected a number from 1 to 100, got 101',
+    ]);
+    expect(issuesOf(map, { ...scenario, welfare: { FRA: Number.NaN, DEU: '63' } })).toEqual([
+      'scenario.welfare.FRA: expected a number from 1 to 100, got NaN',
+      'scenario.welfare.DEU: expected a number from 1 to 100, got "63"',
+    ]);
+  });
+
   it.each(SUPPORTED_LOCALES)('rejects a name missing in the "%s" locale', (locale) => {
     const [first, second] = map.regions;
     const regions = [{ ...first, names: { ...first?.names, [locale]: '' } }, second];
@@ -180,6 +201,7 @@ describe('loadWorld', () => {
       ownership: { Brittany: 'fra', bavaria: 'DEU' },
       population: { Brittany: 3_400_000, bavaria: 13_100_000 },
       army: { Brittany: 13_600, bavaria: 52_400 },
+      welfare: { fra: 63, DEU: 63 },
     };
 
     expect(issuesOf(badMap, badScenario)).toEqual([

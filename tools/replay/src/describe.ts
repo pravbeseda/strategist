@@ -51,10 +51,10 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * culture, if any, the declarations, the peace rolls of every war between two other countries, the
  * wars they ended, the countries destroyed, the deserters, the player's relations that more than
  * the years of peace moved, each country with its new value, and the reputations that fell, then
- * where the player and every country at war stand after it, with what trade and reputation and at
- * war with whom, and the neighbours whose border garrisons the player's spies see through the turn
- * that begins, and those whose spies see the player's. `before` is the state the turn began in. A
- * part the turn did not have is left out.
+ * where the player and every country at war stand after it, with what trade, welfare and share for
+ * it, and reputation and at war with whom, and the neighbours whose border garrisons the player's
+ * spies see through the turn that begins, and those whose spies see the player's. `before` is the
+ * state the turn began in. A part the turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -84,6 +84,8 @@ export function describeTurn(
   if (espionage > 0) lines.push(`Espionage: ${count(espionage)} a border`);
   const culture = played.countries[played.country]?.culture ?? 0;
   if (culture > 0) lines.push(`Culture: ${String(culture)} % of income`);
+  const welfare = played.countries[played.country]?.welfareShare ?? 0;
+  if (welfare > 0) lines.push(`Welfare: ${String(welfare)} % of what is collected`);
   const mission = played.missions[played.country];
   if (mission !== undefined) lines.push(`Mission: ${mission}`);
   const fought = (battle: Battle, attacking: string, note: string): string => {
@@ -177,7 +179,12 @@ export function describeTurn(
   for (const country of [state.country, ...others]) {
     const regions = Object.values(state.ownership).filter((owner) => owner === country).length;
     const { army } = countryTotals(state, country);
-    const { treasury = 0, espionagePaid = 0 } = state.countries[country] ?? {};
+    const {
+      treasury = 0,
+      espionagePaid = 0,
+      welfare = 0,
+      welfareShare = 0,
+    } = state.countries[country] ?? {};
     const { trade } = budget(state, world, country);
     const visited = state.missions[country];
     const foes = enemies(state, country);
@@ -185,6 +192,7 @@ export function describeTurn(
       `- ${country}: ${String(regions)} ${regions === 1 ? 'region' : 'regions'}, ` +
         `${count(army)} soldiers, ${count(treasury)} coins` +
         (trade > 0 ? `, ${count(trade)} a turn from trade` : '') +
+        `, welfare ${count(welfare)} at ${String(welfareShare)}%` +
         (espionagePaid > 0 ? `, spies ${count(espionagePaid)} a border` : '') +
         (reputation(state, country) < 0
           ? `, reputation ${signed(reputation(state, country))}`

@@ -23,7 +23,7 @@ import type { GameState, Order, RegionId } from '../src/index.ts';
 import { france as world, funds, rhine } from './worlds.ts';
 
 describe('newGame', () => {
-  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no relations moved, no mission, no sightings, every treasury holding a turn's income, no spy paid, nothing spent on culture, every region of its first owner's nation", () => {
+  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no relations moved, no mission, no sightings, every treasury holding a turn's income, no spy paid, nothing spent on culture, what holds its welfare spent on it, every region of its first owner's nation", () => {
     expect(newGame(world, 'DEU', 7)).toEqual({
       turn: 1,
       country: 'DEU',
@@ -31,8 +31,11 @@ describe('newGame', () => {
       relations: [],
       missions: {},
       seed: 7,
-      // Each with the 162,329 coins their trade brings both.
-      countries: { FRA: funds(8_490_000 + 162_329), DEU: funds(12_576_000 + 162_329) },
+      // Each with the 162,329 coins their trade brings both, less 5 % for welfare.
+      countries: {
+        FRA: { ...funds(9_102_329 - 9_102_329 * 0.05 - 450_000), welfareShare: 5 },
+        DEU: { ...funds(13_262_329 - 13_262_329 * 0.05 - 524_000), welfareShare: 5 },
+      },
       ownership: {
         brittany: 'FRA',
         normandy: 'FRA',
@@ -68,7 +71,7 @@ describe('newGame', () => {
 describe('newGame treasuries', () => {
   it('start at 0 for a country whose army costs more than its people pay', () => {
     // Basel's 200,000 people pay 200,000 coins for 24,000 soldiers who cost 240,000.
-    expect(newGame(rhine, 'FRA', 7).countries.CHE).toEqual(funds(0));
+    expect(newGame(rhine, 'FRA', 7).countries.CHE?.treasury).toBe(0);
   });
 });
 

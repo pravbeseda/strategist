@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { loadWorld } from '@strategist/core';
+import { loadWorld, taxPerPerson } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { ARMY_SHARE } from '../maps/europe/army.ts';
@@ -49,6 +49,22 @@ describe('the committed Europe map and modern scenario', () => {
       ([region, people]) => world.army.get(region) !== Math.round(people * ARMY_SHARE),
     );
     expect(odd).toEqual([]);
+  });
+
+  it('give the world taxes of a coin a person at the start, by the welfare of its countries', async () => {
+    const world = loadWorld(
+      await readJson('maps', 'europe', 'map.json'),
+      await readJson('scenarios', 'europe-modern', 'scenario.json'),
+    );
+
+    let people = 0;
+    let taxes = 0;
+    for (const [region, count] of world.population) {
+      people += count;
+      const country = world.ownership.get(region) ?? '';
+      taxes += count * taxPerPerson(world.welfare.get(country) ?? 0);
+    }
+    expect(Math.abs(taxes / people - 1)).toBeLessThan(0.01);
   });
 
   it('link regions across land borders and sea crossings', async () => {

@@ -39,6 +39,8 @@ export interface Scenario {
   readonly population: Readonly<Record<RegionId, number>>;
   /** Soldiers of each region's owner standing in it at the start. */
   readonly army: Readonly<Record<RegionId, number>>;
+  /** The welfare of each country's people at the start, from 1 to 100. */
+  readonly welfare: Readonly<Record<CountryId, number>>;
 }
 
 export interface World {
@@ -47,5 +49,6 @@ export interface World {
   readonly ownership: ReadonlyMap<RegionId, CountryId>;
   readonly population: ReadonlyMap<RegionId, number>;
   readonly army: ReadonlyMap<RegionId, number>;
+  readonly welfare: ReadonlyMap<CountryId, number>;
   readonly neighbours: ReadonlyMap<RegionId, ReadonlySet<RegionId>>;
 }

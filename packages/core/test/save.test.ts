@@ -43,6 +43,7 @@ const world = loadWorld(
         color: '#c9a227',
       },
     ],
+    welfare: { FRA: 63, DEU: 63 },
     ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
     population: { brittany: 3_400_000, normandy: 3_300_000, bavaria: 13_100_000 },
     army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400 },
@@ -60,8 +61,24 @@ const save = {
   missions: {},
   seed: 42,
   countries: {
-    FRA: { treasury: 1_234.5, espionage: 500, espionagePaid: 400, reputation: -40, culture: 35 },
-    DEU: { treasury: 98_765_432.1, espionage: 0, espionagePaid: 300, reputation: 0, culture: 0 },
+    FRA: {
+      treasury: 1_234.5,
+      espionage: 500,
+      espionagePaid: 400,
+      reputation: -40,
+      culture: 35,
+      welfare: 41.5,
+      welfareShare: 12,
+    },
+    DEU: {
+      treasury: 98_765_432.1,
+      espionage: 0,
+      espionagePaid: 300,
+      reputation: 0,
+      culture: 0,
+      welfare: 63,
+      welfareShare: 0,
+    },
   },
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
   population: { brittany: 3.5e6, normandy: 3.3e6, bavaria: 1.3e7 },
@@ -142,7 +159,7 @@ const germany = (values: Record<string, unknown>) => ({
 const unpaidFirstTurn = {
   ...firstTurn,
   countries: {
-    FRA: { ...firstTurn.countries.FRA, espionagePaid: 0 },
+    FRA: { ...firstTurn.countries.FRA, welfare: 63, espionagePaid: 0 },
     DEU: { ...firstTurn.countries.DEU, espionagePaid: 0 },
   },
 };
@@ -232,6 +249,17 @@ describe('toSave and fromSave', () => {
     expect(loaded?.nations.normandy).toEqual({ DEU: 0, FRA: 4 });
     expect(loaded?.countries.FRA?.culture).toBe(35);
     expect(fromSave(world, germany({ culture: 100 }))?.countries.DEU?.culture).toBe(100);
+  });
+
+  it('load the welfare of each country between its bounds and the share spent on it', () => {
+    expect(fromSave(world, save)?.countries.FRA?.welfare).toBe(41.5);
+    expect(fromSave(world, save)?.countries.FRA?.welfareShare).toBe(12);
+    for (const values of [
+      { welfare: 1, welfareShare: 0 },
+      { welfare: 100, welfareShare: 50 },
+    ]) {
+      expect(fromSave(world, germany(values))?.countries.DEU).toMatchObject(values);
+    }
   });
 
   it('load the sums for the spies, set aside and paid', () => {
@@ -499,6 +527,24 @@ describe('toSave and fromSave', () => {
         },
       },
     ],
+    ['no welfare', germany({ welfare: undefined })],
+    ['a welfare below the least', germany({ welfare: 0.9 })],
+    ['a welfare above the most', germany({ welfare: 100.1 })],
+    ['a welfare that is no number', germany({ welfare: Number.NaN })],
+    [
+      "a welfare other than the scenario's before any turn has ended",
+      {
+        ...unpaidFirstTurn,
+        countries: {
+          ...unpaidFirstTurn.countries,
+          DEU: { ...unpaidFirstTurn.countries.DEU, welfare: 62 },
+        },
+      },
+    ],
+    ['no welfare share', germany({ welfareShare: undefined })],
+    ['a welfare share above the most', germany({ welfareShare: 51 })],
+    ['a fractional welfare share', germany({ welfareShare: 2.5 })],
+    ['a negative welfare share', germany({ welfareShare: -1 })],
     ['no turns taken', { ...save, taken: undefined }],
     ['turns taken that are not an object', { ...save, taken: [] }],
     ['a turn taken of a region not on the map', { ...save, taken: { atlantis: 2 } }],

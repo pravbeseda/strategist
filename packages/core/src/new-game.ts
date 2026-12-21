@@ -1,13 +1,14 @@
 import { budget } from './budget.ts';
 import { NATION_START_POINTS } from './game.ts';
-import type { GameState } from './game.ts';
+import type { CountryState, GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
 import type { Seed } from './random.ts';
+import { AVERAGE_WELFARE, holdingShare } from './welfare.ts';
 
 /**
  * A game at its first turn, every treasury already holding that turn's income, if any, no spy paid
- * yet, no mission sent, every reputation clean, nothing spent on culture, and each region of its
- * first owner's nation alone.
+ * yet, no mission sent, every reputation clean, nothing spent on culture, every country spending on
+ * welfare what holds its own, and each region of its first owner's nation alone.
  */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
   const regions = {
@@ -16,21 +17,32 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     army: Object.fromEntries(world.army),
   };
   const peace = { turn: 1, wars: [], relations: [], missions: {} };
+  const poor = Object.fromEntries(
+    [...world.countries.keys()].map((id): [CountryId, CountryState] => {
+      const welfare = world.welfare.get(id) ?? AVERAGE_WELFARE;
+      return [
+        id,
+        {
+          treasury: 0,
+          espionage: 0,
+          espionagePaid: 0,
+          reputation: 0,
+          culture: 0,
+          welfare,
+          welfareShare: Math.round(holdingShare(welfare)),
+        },
+      ];
+    }),
+  );
   return {
     ...peace,
     country,
     seed,
     countries: Object.fromEntries(
-      [...world.countries.keys()].map((id) => [
-        id,
-        {
-          treasury: Math.max(0, budget({ ...peace, ...regions, countries: {} }, world, id).income),
-          espionage: 0,
-          espionagePaid: 0,
-          reputation: 0,
-          culture: 0,
-        },
-      ]),
+      Object.entries(poor).map(([id, values]) => {
+        const { income } = budget({ ...peace, ...regions, countries: poor }, world, id);
+        return [id, { ...values, treasury: Math.max(0, income) }];
+      }),
     ),
     ...regions,
     orders: [],

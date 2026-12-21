@@ -1,12 +1,13 @@
 import { AI_ODDS_CERTAIN, AI_ODDS_NEVER } from '../src/ai.ts';
 import { sidesOf } from '../src/game.ts';
-import { loadWorld } from '../src/index.ts';
-import type { CountryId, CountryState, GameState, Relation } from '../src/index.ts';
+import { AVERAGE_WELFARE, budget, loadWorld, newGame } from '../src/index.ts';
+import type { CountryId, CountryState, GameState, Relation, World } from '../src/index.ts';
 import { between, Dice } from '../src/random.ts';
+import type { Seed } from '../src/random.ts';
 
 /**
  * A country holding `treasury` coins that sets nothing aside for spies, has paid none, has a clean
- * reputation and spends nothing on culture.
+ * reputation and the average welfare, and spends nothing on it or on culture.
  */
 export const funds = (treasury: number): CountryState => ({
   treasury,
@@ -14,7 +15,29 @@ export const funds = (treasury: number): CountryState => ({
   espionagePaid: 0,
   reputation: 0,
   culture: 0,
+  welfare: AVERAGE_WELFARE,
+  welfareShare: 0,
 });
+
+/** A new game in which no country spends on welfare yet, its first treasury included. */
+export const frugalGame = (world: World, country: CountryId, seed: Seed): GameState => {
+  const start = newGame(world, country, seed);
+  const frugal = {
+    ...start,
+    countries: Object.fromEntries(
+      Object.entries(start.countries).map(([id, values]) => [id, { ...values, welfareShare: 0 }]),
+    ),
+  };
+  return {
+    ...frugal,
+    countries: Object.fromEntries(
+      Object.entries(frugal.countries).map(([id, values]) => {
+        const treasury = Math.max(0, budget(frugal, world, id).income);
+        return [id, { ...values, treasury }];
+      }),
+    ),
+  };
+};
 
 /**
  * Two countries at relations of `value` until years of peace add to it: for an enemy they shared,
@@ -96,6 +119,7 @@ export const france = loadWorld(
         color: '#c9a227',
       },
     ],
+    welfare: { FRA: 63, DEU: 63 },
     ownership: {
       brittany: 'FRA',
       normandy: 'FRA',
@@ -156,6 +180,7 @@ export const rhine = loadWorld(
         color: '#b3474b',
       },
     ],
+    welfare: { FRA: 63, DEU: 63, CHE: 63 },
     ownership: { alsace: 'FRA', lorraine: 'FRA', saarland: 'DEU', baden: 'DEU', basel: 'CHE' },
     population: {
       alsace: 1_900_000,
@@ -207,6 +232,7 @@ export const depth = loadWorld(
         color: '#c9a227',
       },
     ],
+    welfare: { FRA: 63, DEU: 63 },
     ownership: {
       alsace: 'FRA',
       baden: 'DEU',

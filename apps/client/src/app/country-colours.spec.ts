@@ -49,6 +49,7 @@ const world = loadWorld(
     },
     population: { brittany: 1, normandy: 1, bavaria: 1, tyrol: 1, bohemia: 1, grisons: 1 },
     army: { brittany: 0, normandy: 0, bavaria: 0, tyrol: 0, bohemia: 0, grisons: 0 },
+    welfare: { FRA: 63, DEU: 63, AUT: 63, CZE: 63, CHE: 63 },
   },
 );
 

@@ -85,6 +85,7 @@ describe('StatisticsDialog', () => {
       en.country.treasury,
       en.country.population,
       en.country.army,
+      en.country.welfare,
       en.country.espionage,
       en.country.reputation,
     ]);
@@ -147,6 +148,23 @@ describe('StatisticsDialog', () => {
       ['2', 'Germany'],
       ['3', 'Austria'],
     ]);
+  });
+
+  it('ranks the countries by welfare from the best off, each with its welfare', async () => {
+    const { open, pick, rows } = await render();
+    const game = TestBed.inject(GameStore);
+    game.setWelfareShare(50);
+    game.endTurn();
+
+    await open();
+    await pick('welfare');
+
+    expect(rows()[0]).toEqual(['1', 'France', '64']);
+    expect(
+      rows()
+        .slice(1)
+        .map(([, , value]) => value),
+    ).toEqual(['63', '63']);
   });
 
   it('ranks the countries by reputation from the cleanest, each with its reputation', async () => {

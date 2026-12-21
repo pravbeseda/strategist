@@ -15,8 +15,8 @@ import {
   orderedOut,
   ordersAgainst,
   orderTargets,
-  rebelsFor,
   REBELLION_CHANCE,
+  rebelsFor,
   recruitable,
   relationsBetween,
   relationsLevel,
@@ -24,6 +24,7 @@ import {
   tradePartners,
   turnsToPeace,
   uprising,
+  welfareAfter,
   withRecruits,
 } from '@strategist/core';
 import type {
@@ -43,7 +44,7 @@ import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
 import { SelectionStore } from './selection';
-import { signed } from './signed';
+import { signed, tenths } from './signed';
 import { WorldStore } from './world';
 
 type TabId = 'country' | 'people' | 'army' | 'defence';
@@ -68,13 +69,13 @@ interface Tab {
  * with the player, the partisans that rise there or the chance that its people rebel, and four
  * tabs, each a number with its facts above them while it is open. One tab is always open, the
  * country at first, and stays open from region to region. The country's tab has its reputation, its
- * relations with the player and each reason for them, the trade of a neighbour, the turns to peace
- * and its other wars; the people's the nations; the army's the garrison with the orders and the
- * recruitment; the defence's the fort and the factors of a defender's strength. Under the tabs come
- * the player's actions: `Move`, `Recruit` and `Fortify` with the next level's price and strength,
- * disabled while the free treasury does not pay for it, or `Make peace` once the country agrees to
- * it, or what the player's one mission may do there with its cost. Hidden while no region is
- * selected.
+ * welfare with what a turn does to it, its relations with the player and each reason for them, the
+ * trade of a neighbour, the turns to peace and its other wars; the people's the nations; the army's
+ * the garrison with the orders and the recruitment; the defence's the fort and the factors of a
+ * defender's strength. Under the tabs come the player's actions: `Move`, `Recruit` and `Fortify`
+ * with the next level's price and strength, disabled while the free treasury does not pay for it,
+ * or `Make peace` once the country agrees to it, or what the player's one mission may do there with
+ * its cost. Hidden while no region is selected.
  */
 @Component({
   selector: 'app-region-panel',
@@ -107,6 +108,10 @@ interface Tab {
                 <div class="reputation">
                   <dt>{{ 'panel.reputation' | transloco }}</dt>
                   <dd>{{ details.reputation }}</dd>
+                </div>
+                <div class="welfare">
+                  <dt>{{ 'panel.welfare' | transloco }}</dt>
+                  <dd>{{ details.welfare.key | transloco: details.welfare.params }}</dd>
                 </div>
                 @if (details.relations; as relations) {
                   <div class="relations">
@@ -763,6 +768,7 @@ export class RegionPanel {
         ? missionAction(recruited, world, country.id, name, grouped)
         : undefined,
       reputation,
+      welfare: welfareLine(state, country.id, whole, language),
       wars: own
         ? []
         : enemies(state, country.id)
@@ -938,6 +944,22 @@ function partisansLine(
       params: { partisans: grouped(rising.partisans), turns: rising.turns },
     }
   );
+}
+
+/** The welfare of `country`, and what a turn of its share and its wars does to it, if anything. */
+function welfareLine(
+  state: GameState,
+  country: CountryId,
+  whole: Intl.NumberFormat,
+  language: string,
+): { key: string; params: Record<string, unknown> } {
+  const { welfare = 0, welfareShare = 0 } = state.countries[country] ?? {};
+  const foes = enemies(state, country).length;
+  const change = tenths(welfareAfter(welfare, welfareShare, foes) - welfare);
+  return {
+    key: change === 0 ? 'panel.welfareStill' : 'panel.welfareMoving',
+    params: { welfare: whole.format(Math.round(welfare)), change: signed(change, language) },
+  };
 }
 
 /** The panel's line for a region that may rebel: for the player or for which nation's country. */

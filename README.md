@@ -22,6 +22,7 @@ pnpm check                               # every quality gate CI runs
 
 - Icons from [game-icons.net](https://game-icons.net/), under CC BY 3.0; the game's settings name each author.
 - Map data from [Natural Earth](https://www.naturalearthdata.com/).
+- The income of countries from the [World Bank](https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.KD), under CC BY 4.0.
 
 ## License
 

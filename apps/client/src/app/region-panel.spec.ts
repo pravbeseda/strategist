@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave, TURNS_PER_YEAR } from '@strategist/core';
-import type { Order, Relation, War } from '@strategist/core';
+import type { CountryState, Order, Relation, War } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -79,6 +79,7 @@ async function renderWars(
   relations: Relation[] = [],
   reputations: Readonly<Record<string, number>> = {},
   turn = 2,
+  values: Partial<CountryState> = {},
 ) {
   TestBed.configureTestingModule({
     imports: [RegionPanel, TEST_TRANSLOCO],
@@ -91,9 +92,9 @@ async function renderWars(
     wars,
     relations,
     countries: Object.fromEntries(
-      Object.entries(start.countries).map(([country, values]) => [
+      Object.entries(start.countries).map(([country, own]) => [
         country,
-        { ...values, reputation: reputations[country] ?? 0 },
+        { ...own, ...values, reputation: reputations[country] ?? 0 },
       ]),
     ),
   });
@@ -195,14 +196,43 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
     expect(textOf(element.querySelector('.region'))).toBe('Brittany');
-    expect(rows(element, 'dl > div')).toEqual(['Country: France', 'Reputation: 0']);
+    expect(rows(element, 'dl > div')).toEqual(['Country: France', 'Reputation: 0', 'Welfare: 63']);
 
     // Without the app shell, the language and the translations switch separately.
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
     expect(textOf(element.querySelector('.region'))).toBe('Бретань');
-    expect(rows(element, 'dl > div')).toEqual(['Страна: Франция', 'Репутация: 0']);
+    expect(rows(element, 'dl > div')).toEqual([
+      'Страна: Франция',
+      'Репутация: 0',
+      'Благосостояние: 63',
+    ]);
+  });
+
+  it('tells what a turn does to the welfare of a country, by its share and its wars', async () => {
+    const { element, fixture } = await renderWars([{ sides: ['DEU', 'FRA'], calmSince: 2 }]);
+    const game = TestBed.inject(GameStore);
+    const welfare = async () => {
+      await fixture.whenStable();
+      return rows(element, '.welfare');
+    };
+
+    // 5 % holds 60, and an enemy takes a quarter of a point.
+    expect(await welfare()).toEqual(['Welfare: 63 (−0.3 a turn)']);
+    TestBed.inject(SelectionStore).pick('brittany');
+    game.setWelfareShare(50);
+    expect(await welfare()).toEqual(['Welfare: 63 (+0.6 a turn)']);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    expect(await welfare()).toEqual(['Благосостояние: 63 (+0,6 за ход)']);
+  });
+
+  it('tells no loss of a welfare that is at its least', async () => {
+    const { element } = await renderWars([], [], {}, 2, { welfare: 1, welfareShare: 0 });
+
+    expect(rows(element, '.welfare')).toEqual(['Welfare: 1']);
   });
 
   it('names each tab by its number, for a screen reader too', async () => {
@@ -470,7 +500,7 @@ describe('RegionPanel', () => {
     expect(button(element, en.panel.recruit)).toBeUndefined();
 
     // Brittany's recruitment takes the whole treasury, so Normandy has none left to recruit with.
-    TestBed.inject(GameStore).recruit('brittany', 6_572);
+    TestBed.inject(GameStore).recruit('brittany', 6_230);
     selection.pick('normandy');
     await fixture.whenStable();
     expect(button(element, en.panel.recruit)).toBeUndefined();
@@ -786,7 +816,7 @@ describe('RegionPanel', () => {
     const { fixture, element } = await renderForts({}, 'normandy');
 
     // Brittany's recruitment takes the whole treasury.
-    TestBed.inject(GameStore).recruit('brittany', 6_572);
+    TestBed.inject(GameStore).recruit('brittany', 6_230);
     await fixture.whenStable();
 
     expect(element.querySelector<HTMLButtonElement>('.fortify')?.disabled).toBe(true);

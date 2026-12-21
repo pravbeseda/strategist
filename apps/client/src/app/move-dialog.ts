@@ -9,19 +9,20 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { availableSoldiers, conquestCost, knownGarrison } from '@strategist/core';
+import { availableSoldiers, captureWelfare, conquestCost, knownGarrison } from '@strategist/core';
 
 import { openModal } from './dialog';
 import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
-import { signed } from './signed';
+import { signed, tenths } from './signed';
 import { WorldStore } from './world';
 
 /**
  * Sizes the detachment of a move order with a slider, up to the soldiers not yet ordered out and
  * half of them at first, and sends it; into a foreign region, as an attack, with the defenders last
- * sighted there, if any, and what its capture costs the player's reputation.
+ * sighted there, if any, and what its capture costs the player's reputation and does to the welfare
+ * of their country.
  */
 @Component({
   selector: 'app-move-dialog',
@@ -35,6 +36,9 @@ import { WorldStore } from './world';
         }
         @if (details.capture; as capture) {
           <p class="capture">{{ capture.key | transloco: capture.params }}</p>
+        }
+        @if (details.welfare; as welfare) {
+          <p class="capture-welfare">{{ 'move.captureWelfare' | transloco: { welfare } }}</p>
         }
         <label class="size">
           <input
@@ -63,7 +67,8 @@ import { WorldStore } from './world';
   styleUrl: './dialog.css',
   styles: `
     .defenders,
-    .capture {
+    .capture,
+    .capture-welfare {
       margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
     }
@@ -87,6 +92,8 @@ export class MoveDialog {
     if (!state || from === undefined || !target) return undefined;
     const foreign = state.ownership[target.id] !== state.country;
     const language = this.preferences.language();
+    // Nothing for a region of the player's own.
+    const moved = tenths(captureWelfare(state, target.id, state.country));
     return {
       title: foreign ? 'move.attack' : 'move.title',
       target: target.names[language],
@@ -97,6 +104,7 @@ export class MoveDialog {
       capture: foreign
         ? captureLine(conquestCost(state, target.id, state.country), language)
         : undefined,
+      welfare: moved === 0 ? undefined : signed(moved, language),
     };
   });
 

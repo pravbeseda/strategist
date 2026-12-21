@@ -8,7 +8,6 @@ import {
   mayVisit,
   MISSION_COST,
   MISSION_LIMIT,
-  newGame,
   relationsBetween,
   relationsReasons,
   setMission,
@@ -16,9 +15,9 @@ import {
 } from '../src/index.ts';
 import type { GameState, War } from '../src/index.ts';
 import { Dice } from '../src/random.ts';
-import { france, loaded, rhine, standing } from './worlds.ts';
+import { france, frugalGame, loaded, rhine, standing } from './worlds.ts';
 
-const start = newGame(france, 'FRA', 7);
+const start = frugalGame(france, 'FRA', 7);
 const sent = setMission(start, france, 'DEU');
 const war: War = { sides: ['DEU', 'FRA'], calmSince: 2 };
 /** What the mission of France gave its relations with Germany. */
@@ -44,7 +43,7 @@ describe('mayVisit', () => {
 
 describe('setMission', () => {
   it("sends the player's one mission, moves it and calls it back", () => {
-    const onTheRhine = newGame(rhine, 'FRA', 7);
+    const onTheRhine = frugalGame(rhine, 'FRA', 7);
     const first = setMission(onTheRhine, rhine, 'DEU');
     const moved = setMission(first, rhine, 'CHE');
 
@@ -131,7 +130,7 @@ describe('a mission as a turn ends', () => {
 });
 
 describe('aiMissions', () => {
-  const onTheRhine = newGame(rhine, 'FRA', 7);
+  const onTheRhine = frugalGame(rhine, 'FRA', 7);
   const just = 1e-9;
 
   it('sends a mission when the roll falls below AI_MISSION_SEND, to a neighbour drawn by its trade', () => {
