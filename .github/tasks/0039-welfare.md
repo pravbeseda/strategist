@@ -21,7 +21,7 @@ Give every country a welfare of its people, from 1 to 100, which a share of its 
 - **The start is the income a person (Q3):** `100 × √(GDP / 100 000)`, held to 100, by the World Bank's GDP per capita at purchasing power parity (`NY.GDP.PCAP.PP.KD`, 2025, Syria 2022). With the square above, the first taxes of a person are in proportion to the real GDP. Yugoslavia, with Kosovo, and Czechoslovakia take the mean of their parts by people. No country lacks data.
 - **A country starts with the share that holds its welfare (Q5),** up to 25 %: 3 % in Syria, 6 % in Russia, 10 % in Germany, 25 % in Norway. The player's slider starts there too.
 - **The AI holds what it has and invests by its situation (Q5).** Its aim is `holdingShare + 5 × spared × war`, up to 25 %: `spared` is what the soldiers its borders lack leave of its means, as in `cultureAim`, and `war` is 0.6 at war and 1 at peace. The share goes a fifth of the way to the aim each turn and strays by a roll of up to 3 points either way. It is rolled last, for the turn that begins, so that a budget follows the state alone.
-- **A region rebels for the better life (Q2):** `rebelsFor` compares the sum of the welfare and the reputation, in place of the reputation alone. The other conditions stay.
+- **A region rebels for the better life (Q2):** `rebelsFor` compares the sum of the welfare and the reputation, in place of the reputation alone, superseding plan 0033. The other conditions stay, and so do the texts: none of them names the reason, and the country's tab shows both numbers.
 - **The screen.** The treasury card gets a line with a slider, which says what welfare the share holds. The country's tab of the region panel shows the welfare under the reputation, with what the last share and the wars do to it a turn. The statistics rank the countries by it, with values. The attack dialog tells what a capture does to it, since a region less than half as well off lowers the taxes at first.
 
 ## Questions
@@ -71,7 +71,7 @@ Raised by the review of step 39.1: a poor country that spends all the slider let
 
 ## Simulation
 
-Seeds from 1000, 5000, 9000 and 13000 in steps of 7919: 40 worlds of 400 turns with an idle Iceland, each step on the built core, that of step 39.2 with its one change of `rebelsFor` on a copy (the scripts are not in the repository). The small countries are eight, over 120 turns, 128 games, defending by a script.
+Seeds from 1000, 5000, 9000 and 13000 in steps of 7919: 40 worlds of 400 turns with an idle Iceland, each step on the built core (the scripts are not in the repository). The small countries are eight, over 120 turns, 128 games, defending by a script.
 
 | Turn 400                                         | Before | Step 39.1 | Step 39.2 |
 | ------------------------------------------------ | ------ | --------- | --------- |
@@ -103,7 +103,6 @@ Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, 
 ### Step 39.2 — Rebellions by welfare
 
 - Core: `rebelsFor` by the sum.
-- Client: the texts of the panel, where they name the reason.
 - The simulation on the built core, for both steps.
 
 ## Testing plan
