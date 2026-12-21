@@ -1,0 +1,94 @@
+# 0040 — The peaceful road: the order of the next steps
+
+## Goal
+
+Give a peaceful country something to do and something to win. In the owner's game of 2026-12-21, 100 turns as Romania, nobody attacked, welfare reached 82, the neighbours' regions rebelled for Romania again and again and always in vain, and there was little to decide.
+
+This is a roadmap, not a plan of one step. It orders the owner's ideas and a few taken from other games. Each step gets a plan of its own, with its questions decided one at a time and its mechanic simulated first, and this file is updated when the order changes.
+
+## Order
+
+Decided by the owner, 2026-12-21: the peaceful stages first. Rejected: war first (the largest rework of the state, and peace stays as empty as it is), the economy first (it needs data for every region, and relations between countries stay as they are).
+
+### Stage 1 — Influence
+
+1. **Influence apart from nationality.** The people of a region hold a goodwill towards countries. Culture raises it, in the next region and beyond, less with distance. Abroad, culture no longer turns the people of a region into another nation.
+2. **Regions leave by influence.** A region goes over to the country it favours. That country takes it in, which its former holder resents, or gives it back, which improves their relations. This replaces the rebellions of plan 0033.
+
+### Stage 2 — Treaties
+
+3. **Open borders,** a treaty of two countries, with a screen of diplomacy. Trade reaches beyond the neighbours, and relations warm faster.
+4. **Investments** in the economy of another country: a poor one pays more, at a higher risk.
+5. **Migration** across open borders to a better life, gradual. From then on it is the main thing that changes the nations of a region.
+
+### Stage 3 — Alliances and a peaceful victory
+
+6. **The AI weighs strength** before it declares a war, the allies of its target included. An alliance deters nobody without it.
+7. **Defensive alliances,** and **a guarantee of independence** a strong country gives a small one (after Europa Universalis IV).
+8. **Economic unions,** a deeper form of open borders.
+9. **Coalitions** of the countries that fear an aggressor (after Europa Universalis IV).
+10. **A peaceful victory** (after Civilization). Today a game is won only when every other country is destroyed, so a peaceful player cannot win. The military victory then asks for every country outside the alliance, as plan 0013 foresaw.
+
+### Stage 4 — War
+
+11. **Armies of several countries in one region.** A region keeps one number of soldiers today, all of them its holder's. The three steps after this one stand on this rework.
+12. **Passage of troops** through the land of another country.
+13. **Battles longer than a turn,** with losses on both sides.
+14. **What to do with a captured region:** occupy it, give it back to its former holder, or plunder it and leave.
+15. **A supply limit, then training:** a budget line that makes soldiers stronger, while recruits dilute it. Plan 0030 (pull request #73, closed) simulated training alone and found no gain, since recruits buy more strength for a coin, and postponed it until the supply limit.
+
+### Stage 5 — Economy
+
+16. **Industry.**
+17. **Resources** of some regions.
+
+### Between the stages
+
+**Events with a choice** (after Crusader Kings) give a quiet turn a decision. They depend on no stage and can follow any.
+
+## Why this order
+
+- **Influence comes before any repair of the rebellions,** since they go by the largest nation of a region, which step 1 takes away from culture abroad.
+- **Investments need no industry.** Taxes go by the square of welfare and welfare grows more dearly the higher it is, so a poor country already gains the most from a coin.
+- **Migration follows open borders,** the only way it can go, and step 1, which leaves nations to it.
+- **Passage, long battles and occupation come together,** since all three need step 11.
+
+## Figures
+
+By scripts on the core of 4ed9cd8, not in the repository.
+
+**Rebellions.** Romania played by a peaceful script, 25 % of its income on culture and 20 % of its budget on welfare, 32 games of 100 turns a row. At the start of a rebellion the median garrison is worth 67 waves of its partisans, and a rebellion has four. When plan 0033 was built, 12 % of the world's rebellions were won; now 3 % are.
+
+| Rule                                                                | Rebellions for Romania a game | Regions that joined it | Countries left of 51 at turn 100 |
+| ------------------------------------------------------------------- | ----------------------------- | ---------------------- | -------------------------------- |
+| Now                                                                 | 21.1                          | 0.3                    | 35.3                             |
+| 15 times the partisans                                              | 17.6                          | 2.4                    | 31.3                             |
+| A quarter of the nation's share of the garrison goes over each turn | 17.7                          | 2.2                    | 35.3                             |
+| The region leaves without a fight, 1 % a turn                       | 2.3                           | 2.4                    | 34.0                             |
+| The region leaves without a fight, 3 % a turn                       | 4.1                           | 4.2                    | 32.6                             |
+
+**Investments.** What a coin put into a country's welfare adds to its taxes each turn, as the game begins and while that welfare lasts: 0.38 in Syria, 0.06 in Romania, 0.01 in Switzerland. Syria pays it back in 3 turns, so investments need a limit beside the risk.
+
+**Trade beyond the neighbours.** As the game begins, in parts of the taxes:
+
+| Country  | Its neighbours | Their neighbours would add |
+| -------- | -------------- | -------------------------- |
+| Romania  | 5 %            | 17 %                       |
+| Estonia  | 14 %           | 34 %                       |
+| Portugal | 4 %            | 6 %                        |
+| Germany  | 5 %            | 7 %                        |
+| Georgia  | 22 %           | 39 %                       |
+
+## Questions left to the plans of the steps
+
+- **Step 1:** how influence grows and fades with distance; whether a holder's culture still changes the nations of its own regions; whether partisans, own land and the reputation a conquest costs go by the nation or by the influence.
+- **Step 2:** whether a region leaves at once or its holder may answer. Plan 0033 rejected leaving at once for want of an answer; the table above speaks for it.
+- **Step 3:** whether trade reaches the neighbours of a partner or every country the treaties link; whether closed borders also sour relations.
+- **Step 4:** what an investor risks: a war, a change of the holder, a fall of welfare.
+- **Step 10:** what a peaceful victory asks for.
+- **Step 12:** whether open borders let troops through, or an alliance alone.
+
+## Risks
+
+- **Every step needs the AI to play it.** A treaty the AI signs too readily calms the world until nothing happens: with a mission always kept by every country, the world of plan 0038 grew too calm. The AI decides by chance, and each step is simulated over 400 turns.
+- **The figures above cover 100 turns at most,** and none covers a player who conquers.
