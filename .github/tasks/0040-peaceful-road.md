@@ -17,7 +17,7 @@ Decided by the owner, 2026-12-21: the peaceful stages first. Rejected: war first
 
 ### Stage 2 — Treaties
 
-3. **Open borders,** a treaty of two countries, with a screen of diplomacy. Trade reaches beyond the neighbours, and relations warm faster.
+3. **Open borders,** a treaty of two countries, with a screen of diplomacy and a mode of the map that colours each region by its people's goodwill towards the player, so that the reach of influence shows at a glance. Trade reaches beyond the neighbours, and relations warm faster.
 4. **Investments** in the economy of another country: a poor one pays more, at a higher risk.
 5. **Migration** across open borders to a better life, gradual. From then on it is the main thing that changes the nations of a region.
 
