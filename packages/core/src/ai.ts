@@ -1,5 +1,5 @@
 import { budget, SOLDIER_UPKEEP, tradeShares } from './budget.ts';
-import { isOwnLand, MAX_CULTURE_SHARE, nationShares } from './culture.ts';
+import { attitudeShare, isOwnLand, MAX_CULTURE_SHARE } from './culture.ts';
 import {
   AI_ESPIONAGE_PEACE,
   AI_ESPIONAGE_START,
@@ -97,12 +97,12 @@ export const AI_MISSION_RECALL = 1 / 40;
  * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
  * Each of its regions next to an enemy rolls for each neighbouring region of any enemy, with a
  * chance that rises with the `attackOdds` from nothing at `AI_ODDS_NEVER` to a certainty at
- * `AI_ODDS_CERTAIN`, of which an attack on land of another nation than its own keeps what is
- * `uncultured`, and sends what is `sendable`, half its garrison but never the guard its
- * partisans call for, at the weakest of those whose roll came up, the first of its neighbours among
- * equals; with none it stays. Then each of its regions away from the enemy sends what is sendable
- * one step towards the nearest region next to one, counted over the country's own regions, the
- * first on the map among equally near ones; a region with no way there stays.
+ * `AI_ODDS_CERTAIN`, of which an attack on land other than its own keeps what is `uncultured`,
+ * and sends what is `sendable`, half its garrison but never the guard its partisans call for, at
+ * the weakest of those whose roll came up, the first of its neighbours among equals; with none it
+ * stays. Then each of its regions away from the enemy sends what is sendable one step towards the
+ * nearest region next to one, counted over the country's own regions, the first on the map among
+ * equally near ones; a region with no way there stays.
  */
 export function aiOrders(state: GameState, world: World, country: CountryId, dice: Dice): Order[] {
   const isFoe = enemyRegion(state, country);
@@ -311,14 +311,15 @@ export function welfareAim(state: GameState, world: World, country: CountryId): 
 /**
  * The percent of its income the situation of `country` calls to spend on culture, the army it needs
  * coming first. The part of `AI_CULTURE_MOST` it is drawn to rises from `AI_CULTURE_CALM` to all of
- * it with the share of its people who are of other nations, with how bad its reputation is, and half
- * as much with its `surplus`; its army leaves what is `spared` of that.
+ * it with the share of its people who like other countries, by the `attitudeShare` of each of its
+ * regions, with how bad its reputation is, and half as much with its `surplus`; its army leaves
+ * what is `spared` of that.
  */
 export function cultureAim(state: GameState, world: World, country: CountryId): number {
   let people = 0;
   let foreign = 0;
   for (const region of regionsOf(state, world, country)) {
-    const own = nationShares(state, region).find(({ nation }) => nation === country)?.share ?? 0;
+    const own = attitudeShare(state, region, country);
     people += state.population[region] ?? 0;
     foreign += (state.population[region] ?? 0) * (1 - own);
   }

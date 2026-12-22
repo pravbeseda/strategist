@@ -50,15 +50,15 @@ describe('defence', () => {
 });
 
 describe('defenderStrength', () => {
-  it("counts own land where the holder's nation is the largest, whoever held the region first", () => {
-    const germans = { ...start.nations, normandy: { FRA: 4, DEU: 5 } };
+  it('counts own land where the people like the holder best, whoever held the region first', () => {
+    const germans = { ...start.attitudes, normandy: { FRA: 40, DEU: 50 } };
 
     expect(defenderStrength(start, 'bavaria').total).toBe(1.875);
     expect(defenderStrength(occupied(0), 'normandy')).toEqual(defence(0, false, 0));
-    expect(defenderStrength({ ...occupied(0), nations: germans }, 'normandy')).toEqual(
+    expect(defenderStrength({ ...occupied(0), attitudes: germans }, 'normandy')).toEqual(
       defence(0, true, 0),
     );
-    expect(defenderStrength({ ...start, nations: germans }, 'normandy')).toEqual(
+    expect(defenderStrength({ ...start, attitudes: germans }, 'normandy')).toEqual(
       defence(0, false, 0),
     );
   });
@@ -91,17 +91,17 @@ describe('motivation in battles', () => {
     ]);
   });
 
-  it("gives a conqueror own land's strength where its nation is the largest, as the turn began", () => {
-    // The Germans outnumber the French until the turn's culture, which comes after the battle.
+  it("gives a conqueror own land's strength where it is liked best, as the turn began", () => {
+    // Germany is liked best until the turn's culture, which comes after the battle.
     const state: GameState = {
       ...occupied(1_000),
       countries: { FRA: { ...funds(1_000_000), culture: 100 }, DEU: funds(0) },
-      nations: { ...start.nations, normandy: { FRA: 4, DEU: 4.000001 } },
+      attitudes: { ...start.attitudes, normandy: { FRA: 50, DEU: 50.000001 } },
     };
     const turn = attack(state, 'brittany', 'normandy', 1_875);
 
     expect(turn.battles).toMatchObject([{ captured: false, defenderStrength: 1.875 }]);
-    expect(turn.shifts).toContainEqual({ region: 'normandy', nation: 'FRA', previous: 'DEU' });
+    expect(turn.shifts).toContainEqual({ region: 'normandy', country: 'FRA', previous: 'DEU' });
   });
 
   it("weakens the soldiers of a country with a bad reputation, the attacker's", () => {

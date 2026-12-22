@@ -1,4 +1,4 @@
-import { MAX_CULTURE_SHARE } from './culture.ts';
+import { ATTITUDE_LIMIT, MAX_CULTURE_SHARE } from './culture.ts';
 import { spiedRegions } from './espionage.ts';
 import {
   freeTreasury,
@@ -10,7 +10,7 @@ import {
   REPUTATION_LIMIT,
   warBetween,
 } from './game.ts';
-import type { CountryState, GameState, Nations, Order, Relation, Sighting, War } from './game.ts';
+import type { Attitudes, CountryState, GameState, Order, Relation, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { mayVisit } from './missions.ts';
 import { PARTISAN_TURNS } from './partisans.ts';
@@ -20,7 +20,7 @@ import { MISSION_LIMIT, RELATIONS_LIMIT, SHARED_ENEMY_LIMIT } from './relations.
 import { MAX_WELFARE_SHARE, WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -41,7 +41,7 @@ export interface SavedGame {
   readonly fortifying: readonly RegionId[];
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
   readonly taken: Readonly<Record<RegionId, number>>;
-  readonly nations: Readonly<Record<RegionId, Nations>>;
+  readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
 }
 
 export function toSave(state: GameState): SavedGame {
@@ -63,7 +63,7 @@ export function toSave(state: GameState): SavedGame {
     fortifying: state.fortifying,
     intel: state.intel,
     taken: state.taken,
-    nations: state.nations,
+    attitudes: state.attitudes,
   };
 }
 
@@ -77,8 +77,8 @@ export function toSave(state: GameState): SavedGame {
  * before a turn has ended, a reputation or a welfare out of its bounds, a welfare other than the
  * scenario's before a turn has ended, a share for culture or for welfare that is not a whole
  * percent up to the most there is, a country's sightings of its own regions, of a turn not yet
- * played or of this turn where its spies see nothing, a region without a nation of points above 0,
- * or values no game can have or keep. Saves come from outside the code.
+ * played or of this turn where its spies see nothing, an attitude out of its bounds, or values no
+ * game can have or keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -120,8 +120,8 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   );
   const intel = readIntel(world, { turn, countries, ownership, army }, saved['intel']);
   const taken = readTaken(world, turn, saved['taken']);
-  const nations = readNations(world, saved['nations']);
-  if (!recruits || !intel || !taken || !nations) return undefined;
+  const attitudes = readAttitudes(world, saved['attitudes']);
+  if (!recruits || !intel || !taken || !attitudes) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
   const soldiers = [...Object.values(army), ...Object.values(recruits)].reduce(
@@ -146,7 +146,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     fortifying,
     intel,
     taken,
-    nations,
+    attitudes,
   };
 }
 
@@ -374,21 +374,20 @@ function readTaken(
 }
 
 /**
- * The nations of exactly every region of the world: points of countries of the world, from 0 to the
- * safe integers, some above 0.
+ * The attitudes of exactly every region of the world: towards countries of the world, each above 0
+ * and up to `ATTITUDE_LIMIT`; a region may hold none.
  */
-function readNations(world: World, value: unknown): Record<RegionId, Nations> | undefined {
-  const fits = (points: unknown) =>
-    isRecord(points) &&
-    Object.entries(points).every(
-      ([nation, count]) =>
-        world.countries.has(nation) &&
-        typeof count === 'number' &&
-        count >= 0 &&
-        count <= Number.MAX_SAFE_INTEGER,
-    ) &&
-    Object.values(points).some((count) => typeof count === 'number' && count > 0);
-  return readRegions<Nations>(world, value, fits);
+function readAttitudes(world: World, value: unknown): Record<RegionId, Attitudes> | undefined {
+  const fits = (attitudes: unknown) =>
+    isRecord(attitudes) &&
+    Object.entries(attitudes).every(
+      ([country, attitude]) =>
+        world.countries.has(country) &&
+        typeof attitude === 'number' &&
+        attitude > 0 &&
+        attitude <= ATTITUDE_LIMIT,
+    );
+  return readRegions<Attitudes>(world, value, fits);
 }
 
 /** Forts ordered in regions of the player's, each once, that `nextFort` and the treasury allow. */

@@ -539,16 +539,16 @@ describe('describeTurn', () => {
       ]);
     });
 
-    it('tells each region whose largest nation changed, after the risings', () => {
+    it('tells each region whose favourite changed, after the risings', () => {
       const turn = quiet({
         shifts: [
-          { region: 'saarland', nation: 'FRA', previous: 'DEU' },
-          { region: 'basel', nation: 'DEU', previous: 'CHE' },
+          { region: 'saarland', country: 'FRA', previous: 'DEU' },
+          { region: 'basel', country: 'DEU', previous: 'CHE' },
         ],
       });
 
       expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 2)).toEqual([
-        'Largest nations: Saarland DEU → FRA; Basel CHE → DEU',
+        'Favourites: Saarland DEU → FRA; Basel CHE → DEU',
       ]);
     });
 

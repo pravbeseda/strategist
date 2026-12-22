@@ -10,7 +10,7 @@ import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
-import { nationsOf, RegionPanel } from './region-panel';
+import { RegionPanel, shownAttitudes } from './region-panel';
 import { SelectionStore } from './selection';
 import {
   loadTestWorld,
@@ -604,14 +604,15 @@ describe('RegionPanel', () => {
     const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const germany = start.countries['DEU'];
     if (!germany) throw new Error('no Germany');
-    // Germany, of a worse reputation than France and Austria, holds French Normandy, Austrians in
-    // Bavaria next to Tyrol, and French Brittany, which rises already.
+    // Germany, of a worse reputation than France and Austria, holds Normandy, which likes France
+    // best, France holds Bavaria, which likes Austria best, next to Tyrol, and Germany holds
+    // Brittany, which rises already.
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...start,
       turn: 3,
       countries: { ...start.countries, DEU: { ...germany, reputation: -10 } },
       ownership: { brittany: 'DEU', normandy: 'DEU', bavaria: 'FRA', tyrol: 'AUT' },
-      nations: { ...start.nations, bavaria: { AUT: 5, FRA: 4 } },
+      attitudes: { ...start.attitudes, bavaria: { AUT: 50, FRA: 40 } },
       taken: { brittany: 3 },
     });
     await loadTestWorld();
@@ -635,7 +636,7 @@ describe('RegionPanel', () => {
     expect(await line('normandy')).toBe('Может восстать за нас: 10 % за ход');
   });
 
-  it('names the nation of a region that may rebel for another country', async () => {
+  it('names the country a region may rebel to join', async () => {
     TestBed.configureTestingModule({
       imports: [RegionPanel, TEST_TRANSLOCO],
       providers: TEST_DEVICE,
@@ -647,7 +648,7 @@ describe('RegionPanel', () => {
       ...start,
       turn: 3,
       countries: { ...start.countries, FRA: { ...france, reputation: -10 } },
-      nations: { ...start.nations, normandy: { DEU: 5, FRA: 4 } },
+      attitudes: { ...start.attitudes, normandy: { DEU: 50, FRA: 40 } },
     });
     await loadTestWorld();
     const fixture = TestBed.createComponent(RegionPanel);
@@ -656,15 +657,15 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('normandy');
     await fixture.whenStable();
 
-    expect(line()).toBe('The Germans may rebel: 10% a turn');
+    expect(line()).toBe('May rebel to join Germany: 10% a turn');
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(line()).toBe('Могут восстать немцы: 10 % за ход');
+    expect(line()).toBe('Может восстать за страну Германия: 10 % за ход');
   });
 
-  it('shows the nations of a region, largest first, in either language', async () => {
+  it('shows the attitudes towards the countries liked best and the player, in either language', async () => {
     TestBed.configureTestingModule({
       imports: [RegionPanel, TEST_TRANSLOCO],
       providers: TEST_DEVICE,
@@ -672,7 +673,7 @@ describe('RegionPanel', () => {
     const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...start,
-      nations: { ...start.nations, normandy: { FRA: 6.2, DEU: 3.8 } },
+      attitudes: { ...start.attitudes, normandy: { FRA: 61.6, DEU: 38.2 } },
     });
     await loadTestWorld();
     const fixture = TestBed.createComponent(RegionPanel);
@@ -681,22 +682,30 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
     await open(fixture, 'people');
 
-    expect(rows(element, '.nation')).toEqual(['French: 62%', 'Germans: 38%']);
+    expect(rows(element, '.attitudes, .attitude')).toEqual([
+      'Attitude towards countries: out of 100',
+      'France: 62',
+      'Germany: 38',
+    ]);
     expect(
       [...element.querySelectorAll<HTMLElement>('.bar span')].map(({ style }) => style.width),
-    ).toEqual(['62%', '38%']);
+    ).toEqual(['61.6%', '38.2%']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(rows(element, '.nation')).toEqual(['французы: 62 %', 'немцы: 38 %']);
+    expect(rows(element, '.attitudes, .attitude')).toEqual([
+      'Отношение к странам: из 100',
+      'Франция: 62',
+      'Германия: 38',
+    ]);
 
     TestBed.inject(SelectionStore).pick('tyrol');
     await fixture.whenStable();
-    expect(rows(element, '.nation')).toEqual(['австрийцы: 100 %']);
+    expect(rows(element, '.attitude')).toEqual(['Австрия: 50', 'Франция: 0']);
   });
 
-  it("counts own land among a defender's factors by the region's largest nation", async () => {
+  it("counts own land among a defender's factors by the country the region likes best", async () => {
     TestBed.configureTestingModule({
       imports: [RegionPanel, TEST_TRANSLOCO],
       providers: TEST_DEVICE,
@@ -705,10 +714,10 @@ describe('RegionPanel', () => {
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...start,
       ownership: { ...start.ownership, tyrol: 'DEU' },
-      nations: {
-        ...start.nations,
-        normandy: { FRA: 4, DEU: 5 },
-        tyrol: { AUT: 4, DEU: 5 },
+      attitudes: {
+        ...start.attitudes,
+        normandy: { FRA: 40, DEU: 50 },
+        tyrol: { AUT: 40, DEU: 50 },
       },
     });
     await loadTestWorld();
@@ -728,17 +737,21 @@ describe('RegionPanel', () => {
     ]);
   });
 
-  it('names the three largest nations and gathers the rest as one share', () => {
-    const shares = [
-      { nation: 'FRA', share: 0.5 },
-      { nation: 'DEU', share: 0.25 },
-      { nation: 'AUT', share: 0.125 },
-      { nation: 'CHE', share: 0.0625 },
-      { nation: 'ITA', share: 0.0625 },
+  it("lists the three countries liked best, then the player's, if need be at 0", () => {
+    const attitudes = [
+      { country: 'FRA', attitude: 60 },
+      { country: 'DEU', attitude: 40 },
+      { country: 'AUT', attitude: 30 },
+      { country: 'CHE', attitude: 20 },
+      { country: 'ITA', attitude: 10 },
     ];
 
-    expect(nationsOf(shares)).toEqual([...shares.slice(0, 3), { share: 0.125 }]);
-    expect(nationsOf(shares.slice(0, 3))).toEqual(shares.slice(0, 3));
+    expect(shownAttitudes(attitudes, 'ITA')).toEqual([...attitudes.slice(0, 3), attitudes[4]]);
+    expect(shownAttitudes(attitudes, 'DEU')).toEqual(attitudes.slice(0, 3));
+    expect(shownAttitudes(attitudes.slice(0, 2), 'ESP')).toEqual([
+      ...attitudes.slice(0, 2),
+      { country: 'ESP', attitude: 0 },
+    ]);
   });
 
   it("counts the people the player's recruits take from a region before its partisans rise", async () => {

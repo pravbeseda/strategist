@@ -46,19 +46,19 @@ const rebelling = (state: GameState): Turn => {
 };
 
 describe('rebelsFor', () => {
-  it('gives the country of the largest nation, next to the region and with a better life', () => {
+  it('gives the favourite, next to the region and with a better life', () => {
     expect(rebelsFor(held(), world, 'normandy')).toBe('FRA');
   });
 
-  it("gives none where the holder's nation is the largest", () => {
+  it('gives none where the people like the holder best', () => {
     const state = held();
-    const settled = { ...state, nations: { ...state.nations, normandy: { FRA: 4, DEU: 5 } } };
+    const settled = { ...state, attitudes: { ...state.attitudes, normandy: { FRA: 40, DEU: 50 } } };
 
     expect(rebelsFor(settled, world, 'normandy')).toBeUndefined();
     expect(rebelsFor(state, world, 'bavaria')).toBeUndefined();
   });
 
-  it('gives none where the country of the largest nation holds no region next to it', () => {
+  it('gives none where the favourite holds no region next to it', () => {
     const state = held();
     const far = { ...state, ownership: { ...state.ownership, corsica: 'DEU' } };
     const destroyed = {
@@ -112,7 +112,7 @@ describe('rebellions', () => {
       turn: 3,
       countries: { FRA: reputed(0), DEU: reputed(-10), CHE: reputed(0) },
       ownership: { ...start.ownership, alsace: 'DEU', basel: 'DEU', baden: 'CHE' },
-      nations: { ...start.nations, baden: { CHE: 4 } },
+      attitudes: { ...start.attitudes, baden: { CHE: 40 } },
     };
     const rolls = (seed: number) => {
       const dice = new Dice(seed);

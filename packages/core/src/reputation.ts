@@ -16,7 +16,7 @@ export const REPUTATION_HEALING = 1;
 
 /** What taking `region` costs the reputation of `country`: nothing on its own land. */
 export function conquestCost(
-  state: Pick<GameState, 'nations'>,
+  state: Pick<GameState, 'attitudes'>,
   region: RegionId,
   country: CountryId,
 ): number {
@@ -29,7 +29,7 @@ interface Conquests extends TurnEvents {
 }
 
 /**
- * `countries` with the reputation a turn leaves each. `before` holds the wars and the nations the
+ * `countries` with the reputation a turn leaves each. `before` holds the wars and the attitudes the
  * turn began with and `turn` what it did. A war a country started takes `REPUTATION_WAR_COST` from
  * it, and each region it took what `conquestCost` gives. A country that started no war and took no
  * region, its own land included, moves `REPUTATION_HEALING` towards 0. A reputation stays between
@@ -37,7 +37,7 @@ interface Conquests extends TurnEvents {
  */
 export function withReputations(
   countries: Readonly<Record<CountryId, CountryState>>,
-  before: Pick<GameState, 'wars' | 'nations'>,
+  before: Pick<GameState, 'wars' | 'attitudes'>,
   turn: Conquests,
 ): Record<CountryId, CountryState> {
   // What the turn cost each country that started a war or took a region in it; its own land costs

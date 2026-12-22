@@ -646,32 +646,32 @@ describe('TurnReport', () => {
     ]);
   });
 
-  it('shows each region near the player whose largest nation changed as a chip, last', async () => {
+  it('shows each region near the player whose favourite changed as a chip, last', async () => {
     const { texts, flags, marks, sentences, speakRussian } = await render({
       destroyed: ['AUT'],
       shifts: [
-        { region: 'normandy', nation: 'DEU', previous: 'FRA' },
-        { region: 'bavaria', nation: 'FRA', previous: 'DEU' },
+        { region: 'normandy', country: 'DEU', previous: 'FRA' },
+        { region: 'bavaria', country: 'FRA', previous: 'DEU' },
       ],
     });
 
     expect(sentences()).toEqual([
       'Austria is destroyed',
-      'Normandy: the Germans are now the most numerous',
-      'Bavaria: the French are now the most numerous',
+      'Normandy: now likes Germany best',
+      'Bavaria: now likes France best',
     ]);
-    expect(texts('.chip > [aria-hidden]').slice(1)).toEqual(['Normandy Germans', 'Bavaria French']);
+    expect(texts('.chip > [aria-hidden]').slice(1)).toEqual(['Normandy Germany', 'Bavaria France']);
     expect(flags('.chip').slice(1)).toEqual(['DEU', 'FRA'].map(flagOf));
     expect(marks('.chip').slice(1)).toEqual([ICONS.culture.path, ICONS.culture.path]);
 
     await speakRussian();
     expect(sentences().slice(1)).toEqual([
-      'Нормандия: немцы теперь самые многочисленные',
-      'Бавария: французы теперь самые многочисленные',
+      'Нормандия: любимая страна теперь Германия',
+      'Бавария: любимая страна теперь Франция',
     ]);
     expect(texts('.chip > [aria-hidden]').slice(1)).toEqual([
-      'Нормандия немцы',
-      'Бавария французы',
+      'Нормандия Германия',
+      'Бавария Франция',
     ]);
   });
 
@@ -685,8 +685,8 @@ describe('TurnReport', () => {
     });
 
     expect(texts('.rebellion')).toEqual([
-      'Bavaria (Germany) The French have risen to join us',
-      'Normandy (France) The Germans have risen to leave us',
+      'Bavaria (Germany) Have risen to join us',
+      'Normandy (France) Have risen to join Germany',
     ]);
     expect(element.querySelector('.mine > li')?.className).toBe('declared');
     expect(flags('.rebellion')).toEqual(['DEU', 'FRA', 'FRA', 'DEU'].map(flagOf));
@@ -697,8 +697,8 @@ describe('TurnReport', () => {
 
     await speakRussian();
     expect(texts('.rebellion')).toEqual([
-      'Бавария (Германия) французы восстали и хотят к нам',
-      'Нормандия (Франция) немцы восстали и хотят отделиться',
+      'Бавария (Германия) Восстали и хотят к нам',
+      'Нормандия (Франция) Восстали за страну Германия',
     ]);
   });
 

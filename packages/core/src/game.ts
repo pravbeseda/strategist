@@ -42,14 +42,11 @@ export interface CountryState {
   readonly welfareShare: number;
 }
 
-/**
- * The culture points of each nation in a region; a nation's share of the region's people is its
- * share of them.
- */
-export type Nations = Readonly<Record<CountryId, number>>;
+/** The attitude of a region's people towards each country they hold one towards, above 0. */
+export type Attitudes = Readonly<Record<CountryId, number>>;
 
-/** The culture points of a region's first owner's nation as the game begins, its only nation. */
-export const NATION_START_POINTS = 4;
+/** The attitude of a region's people towards its first owner as the game begins, their only one. */
+export const ATTITUDE_START = 50;
 
 /** A war between two countries, which the AI agrees to end once it has been calm long enough. */
 export interface War {
@@ -119,8 +116,8 @@ export interface GameState {
   readonly taken: Readonly<Record<RegionId, number>>;
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
-  /** The nations of each region, which culture spreads. */
-  readonly nations: Readonly<Record<RegionId, Nations>>;
+  /** The attitudes of the people of each region, which culture and a better life raise. */
+  readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
 }
 
 /**

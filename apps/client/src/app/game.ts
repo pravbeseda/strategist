@@ -61,7 +61,7 @@ export const COMMIT = new InjectionToken<string>('commit', {
 /**
  * What a turn tells the player: the wars declared, the player's battles, the risings against the
  * player's garrisons and those of the player's partisans that won a region, the regions of the
- * player's or next to one, as the turn left them, whose largest nation changed, the rebellions for
+ * player's or next to one, as the turn left them, whose favourite changed, the rebellions for
  * the player or in a region of the player's, the countries destroyed, the wars ended in peace, the
  * soldiers deserted.
  */

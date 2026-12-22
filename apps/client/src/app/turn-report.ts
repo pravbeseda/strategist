@@ -75,7 +75,7 @@ interface Pair {
  * region of the player's, the battles and risings for each region under a head that tells what they
  * came to and the garrison the turn left there, each a bar of its two sides with their strengths
  * other than 1 and the partisans marked on theirs, then the other countries' wars, peace and
- * destruction, and last the regions near the player whose largest nation changed. Each row carries
+ * destruction, and last the regions near the player whose favourite changed. Each row carries
  * its sentence for a screen reader.
  */
 @Component({
@@ -138,9 +138,9 @@ interface Pair {
                         <span class="unseen">({{ rebellion.holder.name }})</span>
                       </b>
                       <span class="rebels">
-                        <app-country-flag [country]="rebellion.nation.id" />{{
+                        <app-country-flag [country]="rebellion.country.id" />{{
                           (rebellion.ours ? 'report.rebelledForUs' : 'report.rebelledAgainstUs')
-                            | transloco: { nation: rebellion.nation.name }
+                            | transloco: { country: rebellion.country.name }
                         }}
                       </span>
                     </span>
@@ -258,7 +258,8 @@ interface Pair {
               @for (shift of view.shifts; track shift.region) {
                 <li class="chip">
                   <span class="unseen">{{
-                    'report.shift' | transloco: { region: shift.region, nation: shift.nation.name }
+                    'report.shift'
+                      | transloco: { region: shift.region, country: shift.country.name }
                   }}</span>
                   <span class="row" aria-hidden="true">
                     <span class="part">
@@ -266,7 +267,7 @@ interface Pair {
                       {{ shift.region }}
                     </span>
                     <span class="part">
-                      <app-country-flag [country]="shift.nation.id" />{{ shift.nation.name }}
+                      <app-country-flag [country]="shift.country.id" />{{ shift.country.name }}
                     </span>
                   </span>
                 </li>
@@ -617,7 +618,8 @@ export class TurnReport {
     const regions = [...fought].map(([id, { wasOurs, last, fights }]): RegionBattles => {
       const name = world?.regions.get(id)?.names[language] ?? id;
       // The player's partisans take back what the turn's battles may have lost first, or win for
-      // the player a region of its nation that was not the player's as the turn or the game began.
+      // the player a region that likes it best and was not the player's as the turn or the game
+      // began.
       const partisansWon = last.won && last.partisans === 'ours';
       const ours = wasOurs || world?.ownership.get(id) === player;
       const kept = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? 'captured' : 'repelled';
@@ -637,10 +639,6 @@ export class TurnReport {
       };
     });
 
-    const nationOf = (id: CountryId): Country => ({
-      id,
-      name: world?.countries.get(id)?.nation[language] ?? id,
-    });
     const pair = (peace: boolean, one: Country, other: Country): Pair => ({
       peace,
       one,
@@ -661,7 +659,7 @@ export class TurnReport {
         region: world?.regions.get(region)?.names[language] ?? region,
         ours: country === player,
         holder: named(holder),
-        nation: nationOf(country),
+        country: named(country),
       })),
       pairs: [
         ...report.declarations
@@ -670,9 +668,9 @@ export class TurnReport {
         ...report.peace.map(([one, other]) => pair(true, named(one), named(other))),
       ],
       destroyed: report.destroyed.map(named),
-      shifts: report.shifts.map(({ region, nation }) => ({
+      shifts: report.shifts.map(({ region, country }) => ({
         region: world?.regions.get(region)?.names[language] ?? region,
-        nation: nationOf(nation),
+        country: named(country),
       })),
     };
   });
