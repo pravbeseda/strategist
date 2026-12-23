@@ -3,6 +3,7 @@ import { orderTargets } from '@strategist/core';
 import type { RegionId } from '@strategist/core';
 
 import { GameStore } from './game';
+import { SelectionStore } from './selection';
 import { WorldStore } from './world';
 
 /**
@@ -13,6 +14,7 @@ import { WorldStore } from './world';
 export class MoveStore {
   private readonly world = inject(WorldStore);
   private readonly game = inject(GameStore);
+  private readonly selection = inject(SelectionStore);
   private readonly origin = signal<RegionId | undefined>(undefined);
   private readonly target = signal<RegionId | undefined>(undefined);
 
@@ -33,10 +35,14 @@ export class MoveStore {
     this.target.set(undefined);
   }
 
-  /** Takes a pick on one of the targets and returns `true`; any other pick ends the move. */
+  /**
+   * Takes a pick on one of the targets, which ends the highlight as any pick on the map does, and
+   * returns `true`; any other pick ends the move.
+   */
   pick(region: RegionId | undefined): boolean {
     if (region !== undefined && this.targets().includes(region)) {
       this.target.set(region);
+      this.selection.endHighlight();
       return true;
     }
     this.cancel();

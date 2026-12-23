@@ -24,8 +24,7 @@ export class SelectionStore {
    */
   pick(region: RegionId | undefined): void {
     this.region.update((current) => (region === current ? undefined : region));
-    this.ownCountry.set(false);
-    this.highlighted.set(undefined);
+    this.endHighlight();
   }
 
   /** Clears the selection, keeping the highlight. */
@@ -43,5 +42,10 @@ export class SelectionStore {
   showRegion(region: RegionId): void {
     this.ownCountry.set(false);
     this.highlighted.set(region);
+  }
+
+  endHighlight(): void {
+    this.ownCountry.set(false);
+    this.highlighted.set(undefined);
   }
 }

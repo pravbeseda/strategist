@@ -550,6 +550,36 @@ describe('MapHost', () => {
     expect(TestBed.inject(SelectionStore).selected()).toBe('bavaria');
   });
 
+  it.each([
+    [
+      'a region from the report',
+      (selection: SelectionStore) => {
+        selection.showRegion('bavaria');
+      },
+    ],
+    [
+      "the player's country",
+      (selection: SelectionStore) => {
+        selection.toggleCountry();
+      },
+    ],
+  ])('leaves the map where a move ends after %s was highlighted', async (_, highlight) => {
+    const { fixture, tap, focus, showCount } = await render();
+    const moving = TestBed.inject(MoveStore);
+    TestBed.inject(GameStore).start('FRA');
+    highlight(TestBed.inject(SelectionStore));
+    await fixture.whenStable();
+
+    moving.start('brittany');
+    await fixture.whenStable();
+    await tap('normandy');
+    moving.send(5_000);
+    await fixture.whenStable();
+
+    expect(focus()).toBeUndefined();
+    expect(showCount()).toBe(1);
+  });
+
   it('drops the focus of an unfinished move once a new game asks for a country', async () => {
     const { fixture, focus } = await render();
     const game = TestBed.inject(GameStore);
