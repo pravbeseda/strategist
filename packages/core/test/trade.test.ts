@@ -6,15 +6,15 @@ import {
   budget,
   endTurn,
   giveOrder,
+  TRADE_BORDER_SHARE,
   TRADE_PEACE_GROWTH,
   TRADE_RATE,
-  tradeBetween,
   tradePartners,
   tradeShares,
   WAR_CHANCE,
 } from '../src/index.ts';
 import type { GameState, Relation } from '../src/index.ts';
-import { france, frugalGame, funds, loaded, rhine, seeing, standing } from './worlds.ts';
+import { depth, france, frugalGame, funds, loaded, rhine, seeing, standing } from './worlds.ts';
 
 /** France's 8,940,000 people beside Germany's 13,100,000, as the game begins. */
 const start = frugalGame(france, 'FRA', 7);
@@ -27,14 +27,18 @@ const related = (values: Partial<Relation>, turn = 1): GameState => ({
   relations: [{ ...standing('DEU', 'FRA', 0), ...values }],
 });
 
-describe('tradeBetween', () => {
+/** What the trade with `other` brings `one`. */
+const brings = (state: GameState, one: string, other: string, world = france) =>
+  tradePartners(state, world, one).find(({ country }) => country === other)?.coins;
+
+describe('the trade of two neighbours', () => {
   it('gives both countries the same whole coins, a part of the root of the product of their peoples', () => {
-    expect(tradeBetween(start, 'FRA', 'DEU')).toBe(162_329);
-    expect(tradeBetween(start, 'DEU', 'FRA')).toBe(tradeBetween(start, 'FRA', 'DEU'));
+    expect(brings(start, 'FRA', 'DEU')).toBe(162_329);
+    expect(brings(start, 'DEU', 'FRA')).toBe(brings(start, 'FRA', 'DEU'));
   });
 
   it('grows with each turn of peace, up to twice as much', () => {
-    const after = (turns: number) => tradeBetween({ ...start, turn: 1 + turns }, 'FRA', 'DEU');
+    const after = (turns: number) => brings({ ...start, turn: 1 + turns }, 'FRA', 'DEU');
 
     expect(after(1)).toBe(whole(1 + TRADE_PEACE_GROWTH));
     expect(after(50)).toBe(whole(1.5));
@@ -43,64 +47,109 @@ describe('tradeBetween', () => {
   });
 
   it('grows anew from the peace after a war', () => {
-    expect(tradeBetween(related({ peaceSince: 81 }, 91), 'FRA', 'DEU')).toBe(whole(1.1));
+    expect(brings(related({ peaceSince: 81 }, 91), 'FRA', 'DEU')).toBe(whole(1.1));
   });
 
   it('doubles between friends, and stops between hostile countries', () => {
-    expect(tradeBetween(related({ sharedEnemy: 40 }), 'FRA', 'DEU')).toBe(whole(2));
-    expect(tradeBetween(related({ grievance: 49 }), 'FRA', 'DEU')).toBe(whole(1));
-    expect(tradeBetween(related({ grievance: 50 }), 'FRA', 'DEU')).toBe(0);
+    expect(brings(related({ sharedEnemy: 40 }), 'FRA', 'DEU')).toBe(whole(2));
+    expect(brings(related({ grievance: 49 }), 'FRA', 'DEU')).toBe(whole(1));
+    expect(brings(related({ grievance: 50 }), 'FRA', 'DEU')).toBe(0);
   });
 
   it('stops for as long as the two are at war', () => {
     const wars: GameState['wars'] = [{ sides: ['DEU', 'FRA'], calmSince: 2 }];
 
-    expect(tradeBetween({ ...related({ sharedEnemy: 40 }), wars }, 'FRA', 'DEU')).toBe(0);
+    expect(brings({ ...related({ sharedEnemy: 40 }), wars }, 'FRA', 'DEU')).toBe(0);
   });
 });
 
 describe('tradePartners', () => {
   const onTheRhine = frugalGame(rhine, 'FRA', 7);
+  /** What France's 4,200,000 people and Switzerland's 200,000 make of theirs. */
+  const swiss = Math.round(TRADE_RATE * Math.sqrt(4_200_000 * 200_000));
 
-  it('lists every neighbour once, from the one that brings the most', () => {
+  it('lists every country once, from the one that brings the most', () => {
     expect(tradePartners(onTheRhine, rhine, 'FRA')).toEqual([
-      { country: 'DEU', coins: tradeBetween(onTheRhine, 'FRA', 'DEU') },
-      { country: 'CHE', coins: tradeBetween(onTheRhine, 'FRA', 'CHE') },
+      { country: 'DEU', coins: Math.round(TRADE_RATE * Math.sqrt(4_200_000 * 3_800_000)) },
+      { country: 'CHE', coins: swiss },
     ]);
+  });
+
+  it('follows the people, the welfare and the relations as they change', () => {
+    const before = brings(onTheRhine, 'FRA', 'DEU', rhine) ?? 0;
+    const people = { ...onTheRhine.population, baden: 5_600_000 };
+    const poor = { ...onTheRhine.countries, DEU: { ...funds(0), welfare: 10 } };
+
+    expect(brings({ ...onTheRhine, population: people }, 'FRA', 'DEU', rhine)).toBeGreaterThan(
+      before,
+    );
+    expect(brings({ ...onTheRhine, countries: poor }, 'FRA', 'DEU', rhine)).toBeLessThan(before);
+    expect(brings(onTheRhine, 'FRA', 'DEU', rhine)).toBe(before);
   });
 
   it('keeps a hostile neighbour, which brings nothing', () => {
     const hostile = { ...onTheRhine, relations: [standing('DEU', 'FRA', -50)] };
 
     expect(tradePartners(hostile, rhine, 'FRA')).toEqual([
-      { country: 'CHE', coins: tradeBetween(hostile, 'FRA', 'CHE') },
+      { country: 'CHE', coins: swiss },
       { country: 'DEU', coins: 0 },
     ]);
   });
 
-  it('leaves out a country with no border left, and gives none to one without a region', () => {
-    const ownership = { ...onTheRhine.ownership, alsace: 'DEU' };
-
-    expect(tradePartners({ ...onTheRhine, ownership }, rhine, 'CHE')).toEqual([
-      { country: 'DEU', coins: tradeBetween({ ...onTheRhine, ownership }, 'CHE', 'DEU') },
-    ]);
+  it('gives none to a country without a region', () => {
     expect(tradePartners(onTheRhine, rhine, 'ITA')).toEqual([]);
+  });
+
+  /** A chain of countries from Alsace on: France, Germany, Switzerland and Italy; Iceland apart. */
+  const chain: GameState = {
+    ...frugalGame(depth, 'FRA', 7),
+    ownership: {
+      alsace: 'FRA',
+      baden: 'DEU',
+      palatinate: 'CHE',
+      swabia: 'CHE',
+      franconia: 'ITA',
+      heligoland: 'ISL',
+    },
+  };
+  const nextDoor = (state: GameState, other: string) =>
+    TRADE_RATE * Math.sqrt(1_900_000 * (state.population[other] ?? 0));
+  const all = (state: GameState) =>
+    Object.fromEntries(
+      tradePartners(state, depth, 'FRA').map(({ country, coins }) => [country, coins]),
+    );
+
+  it('halves the trade with each border on the way beyond the first, and leaves out a country no way leads to', () => {
+    const behind = TRADE_RATE * Math.sqrt(1_900_000 * 2_500_000);
+
+    expect(all(chain)).toEqual({
+      DEU: Math.round(nextDoor(chain, 'baden')),
+      CHE: Math.round(behind * TRADE_BORDER_SHARE),
+      ITA: Math.round(nextDoor(chain, 'franconia') * TRADE_BORDER_SHARE ** 2),
+    });
+  });
+
+  it('goes by the shortest way', () => {
+    const shorter = { ...chain, ownership: { ...chain.ownership, swabia: 'DEU' } };
+
+    expect(all(shorter)['ITA']).toBe(Math.round(nextDoor(chain, 'franconia') * TRADE_BORDER_SHARE));
+  });
+
+  it('passes through a hostile country, which itself brings nothing', () => {
+    const hostile = { ...chain, relations: [standing('DEU', 'FRA', -50)] };
+
+    expect(all(hostile)).toEqual({ ...all(chain), DEU: 0 });
   });
 });
 
 describe('tradeShares', () => {
-  it('gives the part of the taxes and the trade of a country that each neighbour brings', () => {
+  it('gives the part of the taxes and the trade of a country that each partner brings', () => {
     const { taxes, trade } = budget(start, france, 'FRA');
 
     expect([...tradeShares(start, france, 'FRA')]).toEqual([['DEU', 162_329 / (taxes + trade)]]);
   });
 
-  it('leaves out a country with no common border, and gives none to one without a region', () => {
-    // Alsace was France's one border with Switzerland.
-    const open = frugalGame(rhine, 'FRA', 7);
-    const cut = { ...open, ownership: { ...open.ownership, alsace: 'DEU' } };
-
-    expect([...tradeShares(cut, rhine, 'FRA').keys()]).toEqual(['DEU']);
+  it('gives none to a country without a region', () => {
     expect(tradeShares(start, france, 'ITA').size).toBe(0);
   });
 

@@ -143,6 +143,16 @@ describe('aiMissions', () => {
     expect(drawn(AI_MISSION_SEND - just, 1 - just, 1)).toEqual({ DEU: 'CHE' });
   });
 
+  it('sends none to a country it trades with across another', () => {
+    // Without Alsace, France lies behind Germany for Switzerland.
+    const apart = { ...onTheRhine, ownership: { ...onTheRhine.ownership, alsace: 'DEU' } };
+    const drawn = (roll: number) =>
+      aiMissions(apart, rhine, loaded(1, AI_MISSION_SEND - just, roll, 1));
+
+    expect(drawn(0)).toEqual({ CHE: 'DEU' });
+    expect(drawn(1 - just)).toEqual({ CHE: 'DEU' });
+  });
+
   it('recalls one when the roll falls below AI_MISSION_RECALL, and keeps it otherwise', () => {
     const visiting = { ...onTheRhine, missions: { DEU: 'FRA' } };
 

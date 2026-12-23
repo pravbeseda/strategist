@@ -17,7 +17,7 @@ Decided by the owner, 2026-12-21: the peaceful stages first. Rejected: war first
 
 ### Stage 2 — Treaties
 
-3. **Open borders,** a treaty of two countries, with a screen of diplomacy and a mode of the map that colours each region by its people's goodwill towards the player, so that the reach of influence shows at a glance. Trade reaches beyond the neighbours, and relations warm faster.
+3. **Open borders,** a treaty of two countries, and a mode of the map that colours each region by its people's goodwill towards the player, so that the reach of influence shows at a glance. Trade reaches beyond the neighbours, with or without a treaty, and relations warm faster under one. A screen of diplomacy is put off (plan 0043).
 4. **Investments** in the economy of another country: a poor one pays more, at a higher risk.
 5. **Migration** across open borders to a better life, gradual. From then on it is the main thing that changes the nations of a region.
 
@@ -83,7 +83,7 @@ By scripts on the core of 4ed9cd8, not in the repository.
 
 - **Step 1:** how influence grows and fades with distance; whether a holder's culture still changes the nations of its own regions; whether partisans, own land and the reputation a conquest costs go by the nation or by the influence; what the rebellions go by until step 2 replaces them, so that culture abroad is never without effect.
 - **Step 2:** decided in plan 0042: one battle, a turn after the rebellion begins, so that the holder may answer.
-- **Step 3:** whether trade reaches the neighbours of a partner or every country the treaties link; whether closed borders also sour relations.
+- **Step 3:** decided in plan 0043: trade reaches every country, less with distance, and closed borders sour nothing.
 - **Step 4:** what an investor risks: a war, a change of the holder, a fall of welfare.
 - **Step 10:** what a peaceful victory asks for.
 - **Step 12:** whether open borders let troops through, or an alliance alone.

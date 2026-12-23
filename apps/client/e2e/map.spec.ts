@@ -176,9 +176,9 @@ test('fills the treasury by the income its card showed at the end of the turn', 
   // The game starts with the first turn's income already collected.
   expect(before).toBe(income);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
-  // Each number is rounded by itself, so their sum may be a coin off.
+  // What the other countries recruit in the turn leaves their taxes, and so a little of the trade.
   const after = coins(await treasury.getAttribute('aria-label'));
-  expect(Math.abs(after - before - income)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after - before - income)).toBeLessThan(income / 10_000);
 });
 
 test('draws the map again once the browser restores its lost graphics', async ({ page }) => {

@@ -501,7 +501,7 @@ describe('RegionPanel', () => {
     expect(button(element, en.panel.recruit)).toBeUndefined();
 
     // Brittany's recruitment takes the whole treasury, so Normandy has none left to recruit with.
-    TestBed.inject(GameStore).recruit('brittany', 6_230);
+    TestBed.inject(GameStore).recruit('brittany', 6_246);
     selection.pick('normandy');
     await fixture.whenStable();
     expect(button(element, en.panel.recruit)).toBeUndefined();
@@ -936,7 +936,7 @@ describe('RegionPanel', () => {
     const { fixture, element } = await renderForts({}, 'normandy');
 
     // Brittany's recruitment takes the whole treasury.
-    TestBed.inject(GameStore).recruit('brittany', 6_230);
+    TestBed.inject(GameStore).recruit('brittany', 6_246);
     await fixture.whenStable();
 
     expect(element.querySelector<HTMLButtonElement>('.fortify')?.disabled).toBe(true);
@@ -1098,7 +1098,7 @@ describe('RegionPanel', () => {
     expect(rows(element, '.reason')).toEqual(['Shared enemy: Austria: +9']);
   });
 
-  it('tells the trade with a neighbour under the reasons, in the chosen language, and none with a country that shares no border', async () => {
+  it('tells the trade with another country under the reasons, in the chosen language, and none in a region of the player', async () => {
     const { element, fixture } = await renderWars([], [standing('DEU', 'FRA', 9)]);
 
     expect(rows(element, '.reason + .trade')).toEqual(['Trade: +141,934']);
@@ -1111,7 +1111,8 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('tyrol');
     await fixture.whenStable();
     expect(element.querySelector('.region')?.textContent).toBe('Тироль');
-    expect(element.querySelector('.trade')).toBeNull();
+    // A half of what a neighbour would bring: Germany lies between.
+    expect(rows(element, '.trade')).toEqual(['Торговля: +17 093']);
 
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
@@ -1124,20 +1125,20 @@ describe('RegionPanel', () => {
     const text = () => mission()?.textContent.replace(/\s+/g, ' ').trim();
     const game = TestBed.inject(GameStore);
 
-    expect(text()).toBe('Send a mission −136,839 a turn');
+    expect(text()).toBe('Send a mission −137,181 a turn');
     mission()?.click();
     await fixture.whenStable();
     expect(game.state()?.missions).toEqual({ FRA: 'DEU' });
-    expect(text()).toBe('Recall the mission saves 136,839 a turn');
+    expect(text()).toBe('Recall the mission saves 137,181 a turn');
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(text()).toBe('Отозвать миссию сбережёт 136 839 за ход');
+    expect(text()).toBe('Отозвать миссию сбережёт 137 181 за ход');
     mission()?.click();
     await fixture.whenStable();
     expect(game.state()?.missions).toEqual({});
-    expect(text()).toBe('Отправить миссию −136 839 за ход');
+    expect(text()).toBe('Отправить миссию −137 181 за ход');
   });
 
   it('offers no mission to an enemy, across no common border or to the player', async () => {

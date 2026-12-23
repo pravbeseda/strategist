@@ -14,7 +14,7 @@ import {
   setMission,
   setWelfareShare,
   taxPerPerson,
-  tradeBetween,
+  tradePartners,
   TRADE_RATE,
   welfareAfter,
 } from '../src/index.ts';
@@ -119,8 +119,8 @@ describe('the budget by welfare', () => {
     const state = valued({ welfare: 31.5 }, { welfare: 94.5 });
     const coins = Math.round(TRADE_RATE * Math.sqrt((8_940_000 / 4) * 13_100_000 * 2.25));
 
-    expect(tradeBetween(state, 'FRA', 'DEU')).toBe(coins);
-    expect(tradeBetween(state, 'DEU', 'FRA')).toBe(coins);
+    expect(tradePartners(state, world, 'FRA')).toEqual([{ country: 'DEU', coins }]);
+    expect(tradePartners(state, world, 'DEU')).toEqual([{ country: 'FRA', coins }]);
   });
 
   it('spends the share on what the sanctions leave of the taxes and the trade, before the upkeep', () => {

@@ -22,7 +22,7 @@ export const MISSION_COST = 0.02;
 export interface Budget {
   /** What its people pay, by its welfare. */
   readonly taxes: number;
-  /** What its trade with its neighbours brings. */
+  /** What its trade with the other countries brings. */
   readonly trade: number;
   /**
    * What its reputation withholds: the share of the taxes and the trade the reputation is of the
@@ -51,7 +51,7 @@ export function missionCost({
 }
 
 /**
- * The budget of `country` over the regions it holds, by its relations with its neighbours, its
+ * The budget of `country` over the regions it holds, by its relations with the others, its
  * reputation, its welfare and the share it spends on it as `state` has them; a country `state` does
  * not have is taken for one of a clean reputation and the average welfare that spends nothing on
  * it.
@@ -73,7 +73,7 @@ export function budget(state: BudgetState, world: World, country: CountryId): Bu
   return { taxes, trade, sanctions, mission, welfare, upkeep, income };
 }
 
-/** The part of the taxes and the trade of `country` that its trade with each neighbour brings. */
+/** The part of the taxes and the trade of `country` that its trade with each other one brings. */
 export function tradeShares(
   state: BudgetState,
   world: World,

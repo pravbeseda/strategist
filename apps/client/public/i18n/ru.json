@@ -105,6 +105,7 @@
     "trade": "Торговля",
     "friendlyTrade": "дружба ×{{times}}",
     "hostileTrade": "вражда",
+    "otherTrade": "Остальные: {{count}}",
     "sanctions": "Санкции",
     "sanctionsBase": "Репутация {{reputation}}: {{share}} налогов и торговли",
     "mission": "Миссия",

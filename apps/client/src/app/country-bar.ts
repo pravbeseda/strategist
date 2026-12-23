@@ -63,13 +63,18 @@ interface Line {
   readonly label: string;
   readonly note?: Note;
   readonly value: string;
-  /** What each neighbour brings of the value, and why unless it is neutral, in rows under it. */
+  /**
+   * What each of the partners that bring the most of the value brings, and why unless it is
+   * neutral, in rows under it.
+   */
   readonly partners?: readonly {
     readonly id: CountryId;
     readonly name: string;
     readonly note: Note | undefined;
     readonly value: string;
   }[];
+  /** What the rest of the partners bring together, in a row under those, if there are any. */
+  readonly others?: { readonly count: string; readonly value: string } | undefined;
   /** The slider that sets the line's value, in the row under it, and the key of its name. */
   readonly slider?: {
     readonly setting: Setting;
@@ -80,6 +85,9 @@ interface Line {
   };
 }
 
+/** How many partners the trade lists, those that bring the most, before it sums up the rest. */
+const PARTNERS_LISTED = 5;
+
 /** A power of ten that takes a slider to `max` in fifty steps or more. */
 function sliderStep(max: number): number {
   return 10 ** Math.max(0, Math.floor(Math.log10(max / 50)));
@@ -89,11 +97,12 @@ function sliderStep(max: number): number {
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
  * country's numbers in compact notation, each opening a card of its details, and the statistics.
  * The treasury is what is left once the recruitment and the forts ordered are paid, and the budget
- * counts the recruits, the levels of the forts, the trade with each neighbour and, under it, what
- * the country's reputation withholds and its mission costs. The treasury's card sets the share of
- * the taxes and the trade for welfare, with the welfare it holds in the end, the coins for the
- * spies on each border and the share of the income for culture with a slider each: its numbers
- * follow a slider as it moves, and the game takes the value when it is let go.
+ * counts the recruits, the levels of the forts, the trade with the partners that bring the most and
+ * with the rest and, under it, what the country's reputation withholds and its mission costs. The
+ * treasury's card sets the share of the taxes and the trade for welfare, with the welfare it holds
+ * in the end, the coins for the spies on each border and the share of the income for culture with a
+ * slider each: its numbers follow a slider as it moves, and the game takes the value when it is let
+ * go.
  */
 @Component({
   selector: 'app-country-bar',
@@ -174,6 +183,12 @@ function sliderStep(max: number): number {
                     }
                   </td>
                   <td class="number">{{ partner.value }}</td>
+                </tr>
+              }
+              @if (line.others; as others) {
+                <tr class="partner others">
+                  <td>{{ 'country.otherTrade' | transloco: { count: others.count } }}</td>
+                  <td class="number">{{ others.value }}</td>
                 </tr>
               }
               @if (line.slider; as slider) {
@@ -425,12 +440,21 @@ export class CountryBar {
         params: { times: whole.format(TRADE_BY_LEVEL.friendly) },
       },
     };
-    const partners = tradePartners(recruited, world, state.country).map(({ country, coins }) => ({
+    const traders = tradePartners(recruited, world, state.country);
+    const partners = traders.slice(0, PARTNERS_LISTED).map(({ country, coins }) => ({
       id: country,
       name: name(country),
       note: notes[relationsLevel(recruited, state.country, country)],
       value: amount(coins),
     }));
+    const rest = traders.slice(PARTNERS_LISTED);
+    const others =
+      rest.length > 0
+        ? {
+            count: whole.format(rest.length),
+            value: amount(rest.reduce((sum, { coins }) => sum + coins, 0)),
+          }
+        : undefined;
     const reputation = own?.reputation ?? 0;
     const spies = espionageBudget(
       planned,
@@ -458,7 +482,7 @@ export class CountryBar {
           value: amount(taxes),
         },
         ...(partners.length > 0
-          ? [{ key: 'trade', label: 'country.trade', value: amount(trade), partners }]
+          ? [{ key: 'trade', label: 'country.trade', value: amount(trade), partners, others }]
           : []),
         ...(reputation < 0
           ? [

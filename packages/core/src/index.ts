@@ -154,11 +154,11 @@ export {
 } from './strength.ts';
 export type { Defence } from './strength.ts';
 export {
+  TRADE_BORDER_SHARE,
   TRADE_BY_LEVEL,
   TRADE_PEACE_GROWTH,
   TRADE_PEACE_LIMIT,
   TRADE_RATE,
-  tradeBetween,
   tradePartners,
 } from './trade.ts';
 export type { TradePartner } from './trade.ts';
