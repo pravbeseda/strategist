@@ -3,6 +3,7 @@ import {
   assumedGarrison,
   borderRegions,
   budget,
+  closedThisTurn,
   countriesAtWar,
   countryTotals,
   enemies,
@@ -49,8 +50,9 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * turn changed, the war rolls of every pair, each with the chance it was rolled against, the
  * relations of the pair as it was rolled, a reputation below 0 of the country that rolled as the
  * turn began, and the share of its income that country spent on culture, if any, the declarations,
- * the peace rolls of every war between two other countries, the wars they ended, the countries
- * destroyed, the deserters, the player's relations that more than the years of peace moved, each
+ * the peace rolls of every war between two other countries, the wars they ended, the answers to the
+ * player's offers of open borders, the borders opened and closed, the offers to the player, the
+ * countries destroyed, the deserters, the player's relations that more than the years of peace moved, each
  * country with its new value, and the reputations that fell, then where the player and every
  * country at war stand after it, with what trade, welfare and share for it, and reputation and at
  * war with whom, and the neighbours whose border garrisons the player's spies see through the turn
@@ -76,6 +78,8 @@ export function describeTurn(
     'Given back',
     played.givenBack.map((id) => `${region(id)} to ${before.joined[id] ?? '?'}`),
   );
+  add('Borders closed', closedThisTurn(played));
+  add('Offers', played.offers);
   add(
     'Orders',
     played.orders.map(({ from, to, size }) => `${region(from)} → ${region(to)} ${count(size)}`),
@@ -162,6 +166,16 @@ export function describeTurn(
     }),
   );
   add('Wars ended', turn.peace.map(pair));
+  add(
+    'Answers',
+    turn.answers.map(({ country, agreed }) => `${country} ${agreed ? 'agrees' : 'refuses'}`),
+  );
+  add('Borders opened', turn.opened.map(pair));
+  add(
+    'Borders closed by',
+    turn.closings.map(({ country, partner }) => `${country} to ${partner}`),
+  );
+  add('Offers to the player', turn.state.offered);
   add('Destroyed', turn.destroyed);
   if (turn.deserters > 0) lines.push(`Deserters: ${count(turn.deserters)}`);
   const { state } = turn;

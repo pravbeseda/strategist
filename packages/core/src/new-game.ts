@@ -36,6 +36,8 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
   );
   return {
     ...peace,
+    offers: [],
+    offered: [],
     country,
     seed,
     countries: Object.fromEntries(

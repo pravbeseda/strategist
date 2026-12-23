@@ -73,9 +73,10 @@ export {
   withRecruits,
 } from './game.ts';
 export type {
+  Attitudes,
+  Borders,
   CountryState,
   FortStep,
-  Attitudes,
   GameState,
   Order,
   Relation,
@@ -102,16 +103,19 @@ export {
 } from './rebellions.ts';
 export type { Rebellion } from './rebellions.ts';
 export {
+  bordersOf,
   CAPTURE_GRIEVANCE,
   declarationChance,
   FRIENDLY_RELATIONS,
   GRATITUDE_LIMIT,
   GRIEVANCE_HEALING,
+  hasOpenBorders,
   HOSTILE_RELATIONS,
   JOINING_GRIEVANCE,
   joiningCost,
   MISSION_GAIN,
   MISSION_LIMIT,
+  OPEN_BORDERS_LIMIT,
   PEACE_RELATIONS_LIMIT,
   RELATIONS_LIMIT,
   relationsAfter,
@@ -126,9 +130,11 @@ export {
 export type { RelationsLevel, RelationsReason } from './relations.ts';
 export {
   conquestCost,
+  REPUTATION_BETRAYAL_COST,
   REPUTATION_CONQUEST_COST,
   REPUTATION_HEALING,
   REPUTATION_WAR_COST,
+  warCost,
   withReputations,
 } from './reputation.ts';
 export {
@@ -156,12 +162,30 @@ export type { Defence } from './strength.ts';
 export {
   TRADE_BORDER_SHARE,
   TRADE_BY_LEVEL,
+  TRADE_OPEN_BORDERS,
   TRADE_PEACE_GROWTH,
   TRADE_PEACE_LIMIT,
   TRADE_RATE,
   tradePartners,
 } from './trade.ts';
 export type { TradePartner } from './trade.ts';
+export {
+  agreementChance,
+  AI_CLOSING_RATE,
+  AI_CLOSING_RELATIONS,
+  AI_OFFER_RATE,
+  BETRAYAL_TURNS,
+  BORDERS_PAUSE,
+  closeBorders,
+  closedThisTurn,
+  isBetrayal,
+  maySign,
+  offerBorders,
+  offerChance,
+  treatiesAfter,
+  withdrawOffer,
+} from './treaties.ts';
+export type { TreatyEvents } from './treaties.ts';
 export {
   AVERAGE_WELFARE,
   captureWelfare,

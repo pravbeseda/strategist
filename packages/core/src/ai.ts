@@ -28,6 +28,7 @@ import { between } from './random.ts';
 import type { Dice } from './random.ts';
 import { rebelsOf } from './rebellions.ts';
 import { declarationChance, FRIENDLY_RELATIONS, relationsBetween } from './relations.ts';
+import { REPUTATION_WAR_COST, warCost } from './reputation.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 import { neighbourCountries, tradePartners } from './trade.ts';
 import { HOLDING_SHARE_MOST, holdingShare, MAX_WELFARE_SHARE, welfareOf } from './welfare.ts';
@@ -376,9 +377,9 @@ export interface WarRoll extends Declaration {
  * other than the player's rolls for each neighbour at peace with it on which its attacks find a
  * target, a region whose garrison what one of its own may send `outnumbers` as far as it knows, and
  * declares war when the roll falls below the chance `declarationChance` gives their relations,
- * `restrained` by its own reputation, less what is not `uncultured` of it and what its trade with
- * the neighbour takes, as `unbound` gives it, the same against the player as against any other
- * country; a friendly country rolls and never declares.
+ * `restrained` by its own reputation, less what a betrayal would cost it, less what is not
+ * `uncultured` of it and what its trade with the neighbour takes, as `unbound` gives it, the same
+ * against the player as against any other country; a friendly country rolls and never declares.
  * Pairs roll in the order of the declaring country's id, then the target's, and a war declared
  * counts at once.
  */
@@ -392,6 +393,10 @@ export function aiDeclarations(
   const atWar = (country: CountryId, enemy: CountryId) =>
     warBetween(state, country, enemy) !== undefined ||
     declarations.some((declared) => declared.country === enemy && declared.enemy === country);
+  // The turn a war is declared in is the one that has just ended.
+  const ending = { turn: state.turn - 1, relations: state.relations };
+  const betrayalCost = (country: CountryId, enemy: CountryId) =>
+    warCost(ending, country, enemy) - REPUTATION_WAR_COST;
   for (const country of [...world.countries.keys()].sort()) {
     if (country === state.country) continue;
     const reputation = state.countries[country]?.reputation ?? 0;
@@ -400,7 +405,10 @@ export function aiDeclarations(
       if (atWar(country, enemy)) continue;
       const roll = dice.roll();
       const chance =
-        restrained(declarationChance(relationsBetween(state, country, enemy)), reputation) *
+        restrained(
+          declarationChance(relationsBetween(state, country, enemy)),
+          Math.max(-REPUTATION_LIMIT, reputation - betrayalCost(country, enemy)),
+        ) *
         uncultured(state, country) *
         unbound(shares.get(enemy) ?? 0);
       rolls.push({ country, enemy, roll, chance });

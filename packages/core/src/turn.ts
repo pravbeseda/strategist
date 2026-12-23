@@ -26,6 +26,8 @@ import type { Rebellion } from './rebellions.ts';
 import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
+import { treatiesAfter } from './treaties.ts';
+import type { TreatyEvents } from './treaties.ts';
 import { withWelfare } from './welfare.ts';
 
 // shortcut: one rate for all; once the growth formula exists, rates are computed per country from
@@ -71,7 +73,7 @@ export interface RebelBattle extends Battle {
 }
 
 /** A turn played: the state it ended in and the battles fought, in the order they were fought. */
-export interface Turn {
+export interface Turn extends TreatyEvents {
   readonly state: GameState;
   readonly battles: readonly Battle[];
   /**
@@ -155,8 +157,8 @@ interface CountryOrder extends Order {
  * the regions that rebel, to be fought for as the next turn ends. A mission is paid for from the
  * income and adds to the relations unless a war or the loss of a border has ended it, and the very
  * last rolls are those by which `aiMissions` sends and recalls missions for the turn that begins,
- * and then those by which `aiWelfare` sets the share every other country spends on welfare in it,
- * in the order of the map.
+ * then those by which `aiWelfare` sets the share every other country spends on welfare in it, in
+ * the order of the map, and then those of `treatiesAfter`, by which borders open and close.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const dice = new Dice(state.seed);
@@ -417,6 +419,8 @@ export function endTurn(state: GameState, world: World): Turn {
       sides.every((side) => side === player || holders.has(side)),
     ),
     missions: afterFighting.missions,
+    offers: [],
+    offered: [],
     countries: withWelfare(countries, state, { ownership, population, wars: warsFought }),
     ownership,
     population: Object.fromEntries(
@@ -470,9 +474,12 @@ export function endTurn(state: GameState, world: World): Turn {
         : { ...values, welfareShare: aiWelfare({ ...left, missions }, world, country, dice) },
     ]),
   );
+  const { relations, offered, ...treaties } = treatiesAfter(state, left, world, dice);
   return {
     state: {
       ...left,
+      relations,
+      offered,
       countries: planned,
       missions,
       rebelling: Object.fromEntries(rebelled.map(({ region, country }) => [region, country])),
@@ -487,6 +494,7 @@ export function endTurn(state: GameState, world: World): Turn {
     warRolls: declared.rolls,
     peace: peace.peace,
     peaceRolls: peace.rolls,
+    ...treaties,
     destroyed,
     deserters: unpaid.find(([country]) => country === player)?.[1] ?? 0,
   };

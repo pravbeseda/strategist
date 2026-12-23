@@ -83,6 +83,8 @@ describe('GameStore', () => {
         },
       ],
       missions: {},
+      offers: [],
+      offered: [],
       seed: 9,
       countries: {
         FRA: {
@@ -271,6 +273,9 @@ describe('GameStore', () => {
       risings: [],
       rebelBattles: [],
       brokenOff: [],
+      closed: [],
+      offered: [],
+      answers: [],
       shifts: [],
       rebellions: [],
     });
@@ -429,6 +434,9 @@ describe('GameStore', () => {
       risings: [],
       rebelBattles: [],
       brokenOff: [],
+      closed: [],
+      offered: [],
+      answers: [],
       shifts: [],
       rebellions: [],
     });
@@ -455,6 +463,9 @@ describe('GameStore', () => {
       risings: [],
       rebelBattles: [],
       brokenOff: [],
+      closed: [],
+      offered: [],
+      answers: [],
       shifts: [],
       rebellions: [],
     });
@@ -492,6 +503,9 @@ describe('GameStore', () => {
       risings: [],
       rebelBattles: [],
       brokenOff: [],
+      closed: [],
+      offered: [],
+      answers: [],
       shifts: [],
       rebellions: [],
     });
@@ -570,6 +584,9 @@ describe('GameStore', () => {
       risings: [],
       rebelBattles: [],
       brokenOff: [],
+      closed: [],
+      offered: [],
+      answers: [],
       shifts: [],
       rebellions: [],
     });
@@ -595,6 +612,9 @@ describe('GameStore', () => {
       battles: [],
       rebelBattles: [],
       brokenOff: [{ region: 'bavaria', country: 'FRA', holder: 'AUT', orphaned: false }],
+      closed: [],
+      offered: [],
+      answers: [],
     });
   });
 

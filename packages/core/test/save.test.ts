@@ -67,6 +67,8 @@ const save = {
     },
   ],
   missions: {},
+  offers: [],
+  offered: [],
   seed: 42,
   countries: {
     FRA: {
@@ -311,6 +313,21 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, related())?.relations).toEqual([]);
   });
 
+  it('load what stands of a treaty of open borders, and the offers of one', () => {
+    for (const borders of [
+      { kind: 'open', since: 2 },
+      { kind: 'open', since: 3 },
+      { kind: 'closed', since: 3 },
+      { kind: 'refused', since: 1 },
+    ]) {
+      const told = between({ borders });
+      expect(fromSave(world, told)?.relations).toEqual(told.relations);
+    }
+    const offers = { ...save, wars: [], relations: [], offers: ['DEU'], offered: ['DEU'] };
+    expect(fromSave(world, offers)?.offers).toEqual(['DEU']);
+    expect(fromSave(world, offers)?.offered).toEqual(['DEU']);
+  });
+
   it('load the regions up in rebellion and those that have just joined the player', () => {
     const told = {
       ...save,
@@ -481,6 +498,27 @@ describe('toSave and fromSave', () => {
     ['something from a shared enemy to a pair at war', atWar({ sharedEnemy: 6 })],
     ['gratitude to a pair at war', atWar({ gratitude: 6 })],
     ['something from a mission to a pair at war', atWar({ missions: [0, 4] })],
+    ['open borders at war', atWar({ borders: { kind: 'open', since: 2 } })],
+    ['borders that are not an object', between({ borders: 'open' })],
+    ['borders of no kind there is', between({ borders: { kind: 'ajar', since: 2 } })],
+    ['borders open since the first turn', between({ borders: { kind: 'open', since: 1 } })],
+    ['borders open since a turn to come', between({ borders: { kind: 'open', since: 4 } })],
+    ['borders closed since no turn', between({ borders: { kind: 'closed' } })],
+    ['borders closed before the first turn', between({ borders: { kind: 'closed', since: 0 } })],
+    [
+      'borders refused too long ago',
+      { ...between({ borders: { kind: 'refused', since: 1 } }), turn: 9 },
+    ],
+    ['no list of offers', { ...save, offers: undefined }],
+    ['no list of offers to the player', { ...save, offered: undefined }],
+    ['an offer to an enemy', { ...save, offers: ['DEU'] }],
+    ['an offer to no country', { ...save, wars: [], relations: [], offers: [null] }],
+    ['an offer to the player', { ...save, wars: [], relations: [], offered: ['FRA'] }],
+    ['an offer made twice', { ...save, wars: [], relations: [], offers: ['DEU', 'DEU'] }],
+    [
+      'an offer to a partner',
+      { ...between({ borders: { kind: 'open', since: 2 } }), offers: ['DEU'] },
+    ],
     ['no list of missions', { ...save, missions: undefined }],
     ['missions that are not an object', { ...save, missions: [] }],
     ['a mission with an enemy', { ...save, missions: { FRA: 'DEU' } }],

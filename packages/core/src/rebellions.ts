@@ -2,7 +2,7 @@ import { ATTITUDE_LIMIT, attitudeOf, attitudeShare, coolTowards, favourite } fro
 import { spiedRegions } from './espionage.ts';
 import { warBetween } from './game.ts';
 import type { GameState, Sighting } from './game.ts';
-import { standingMissions } from './missions.ts';
+import { mayVisit, standingMissions } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import type { Dice } from './random.ts';
@@ -125,9 +125,8 @@ export function formerHolder(
  * Gives `region` back to its `formerHolder` with the garrison that stands there: their relations
  * move as `relationsOnReturn` gives, and the region's people `coolTowards` the player. A rebellion
  * to join that country is over. The player's orders, recruitment and fort there are dropped, and so
- * are the missions that lose their border.
- * The player remembers the garrison as the last turn left it. Throws `RangeError` for a region
- * without a `formerHolder`.
+ * are the missions and the offers of open borders that lose their border. The player remembers the
+ * garrison as the last turn left it. Throws `RangeError` for a region without a `formerHolder`.
  */
 export function giveBack(state: GameState, world: World, region: RegionId): GameState {
   const former = formerHolder(state, region);
@@ -137,6 +136,8 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
   const without = <T>(values: Readonly<Record<RegionId, T>>): Record<RegionId, T> =>
     Object.fromEntries(Object.entries(values).filter(([other]) => other !== region));
   const ownership = { ...state.ownership, [region]: former };
+  const beside = (country: CountryId) =>
+    mayVisit({ ...state, ownership }, world, state.country, country);
   const seen = {
     ...state.intel[state.country],
     [region]: { turn: state.turn, soldiers: state.army[region] ?? 0 },
@@ -149,6 +150,8 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     rebelling: state.rebelling[region] === former ? without(state.rebelling) : state.rebelling,
     recruits: without(state.recruits),
     missions: standingMissions({ ...state, ownership }, world),
+    offers: state.offers.filter(beside),
+    offered: state.offered.filter(beside),
     orders: state.orders.filter(({ from, to }) => from !== region && to !== region),
     fortifying: state.fortifying.filter((other) => other !== region),
     attitudes: coolTowards(state.attitudes, region, state.country),

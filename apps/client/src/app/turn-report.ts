@@ -8,6 +8,7 @@ import type { Report } from './game';
 import { GiveBack } from './give-back';
 import { ICONS } from './icons';
 import type { Icon } from './icons';
+import { OpenBorders } from './open-borders';
 import { Preferences } from './preferences';
 import { WorldStore } from './world';
 
@@ -85,7 +86,9 @@ interface Pair {
 
 /**
  * What the turn just ended tells the player, over the map, in marks, flags and numbers: the
- * soldiers deserted unpaid, the wars declared on the player, the rebellions broken off or begun for
+ * soldiers deserted unpaid, the wars declared on the player, the treaties of open borders a partner
+ * ended, the answers to the player's offers and the offers of others with the button to accept,
+ * the rebellions broken off or begun for
  * the player or in a region of the player's, the battles, risings and rebellions fought for each
  * region under a head that tells what they came to and the garrison the turn left there, each a bar
  * of its two sides with their strengths other than 1 and the partisans or rebels marked on theirs,
@@ -95,7 +98,7 @@ interface Pair {
  */
 @Component({
   selector: 'app-turn-report',
-  imports: [CountryFlag, GiveBack, TranslocoPipe],
+  imports: [CountryFlag, GiveBack, OpenBorders, TranslocoPipe],
   template: `
     <div class="card">
       <div class="head">
@@ -114,6 +117,7 @@ interface Pair {
           @if (
             view.deserters ||
             view.declared.length > 0 ||
+            view.treaties.length > 0 ||
             view.brokenOff.length > 0 ||
             view.rebellions.length > 0
           ) {
@@ -144,6 +148,28 @@ interface Pair {
                     </span>
                     <span class="tag">{{ 'report.warOnYou' | transloco }}</span>
                   </span>
+                </li>
+              }
+              @for (treaty of view.treaties; track $index) {
+                <li class="treaty" [attr.data-treaty]="treaty.kind">
+                  <span class="row">
+                    <span class="disk" aria-hidden="true">
+                      <svg viewBox="0 0 512 512">
+                        <path
+                          [attr.d]="(treaty.open ? icons.openBorders : icons.closedBorders).path"
+                        />
+                      </svg>
+                    </span>
+                    <span>
+                      <b class="land">
+                        <app-country-flag [country]="treaty.country.id" />{{ treaty.country.name }}
+                      </b>
+                      {{ 'report.treaties.' + treaty.kind | transloco }}
+                    </span>
+                  </span>
+                  @if (treaty.kind === 'offered') {
+                    <app-open-borders [country]="treaty.country.id" />
+                  }
                 </li>
               }
               @for (rebellion of view.brokenOff; track rebellion.id) {
@@ -401,15 +427,26 @@ interface Pair {
       grid-template-columns: 30px minmax(0, 1fr) auto;
       gap: 10px;
     }
+    .treaty .row,
     .rebellion .row {
       grid-template-columns: 30px minmax(0, 1fr);
       gap: 10px;
     }
+    .treaty app-open-borders {
+      margin-top: 8px;
+    }
+    .treaty[data-treaty='agreed'] .disk {
+      background: var(--good);
+      color: var(--on-good);
+    }
+    .treaty[data-treaty='closed'] .disk,
     .rebellion .disk {
       background: var(--war);
       color: var(--on-war);
     }
     /* Not the green of a region won: the garrison may yet put the rebellion down. */
+    .treaty[data-treaty='refused'] .disk,
+    .treaty[data-treaty='offered'] .disk,
     .rebellion.hoped .disk {
       background: color-mix(in srgb, var(--muted) 22%, transparent);
       color: var(--text);
@@ -734,6 +771,18 @@ export class TurnReport {
       declared: report.declarations
         .filter(({ enemy }) => enemy === player)
         .map(({ country }) => named(country)),
+      treaties: [
+        ...report.closed.map((country) => ({ country, kind: 'closed' as const })),
+        ...report.answers.map(({ country, agreed }) => ({
+          country,
+          kind: agreed ? ('agreed' as const) : ('refused' as const),
+        })),
+        ...report.offered.map((country) => ({ country, kind: 'offered' as const })),
+      ].map(({ country, kind }) => ({
+        country: named(country),
+        kind,
+        open: kind === 'agreed' || kind === 'offered',
+      })),
       regions,
       brokenOff: report.brokenOff.map(({ region, country, holder, orphaned }) => ({
         id: region,

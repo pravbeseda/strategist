@@ -42,7 +42,7 @@ export interface View {
 }
 
 /** What stands between two countries and colours the border they share. */
-export type RelationKind = 'war';
+export type RelationKind = 'war' | 'open';
 
 /** Two countries, in either order, and what stands between them. */
 export interface Relation {
@@ -105,6 +105,7 @@ export function borderLines(
     region: lines('region'),
     country: lines('country'),
     war: lines('war'),
+    open: lines('open'),
   };
 }
 

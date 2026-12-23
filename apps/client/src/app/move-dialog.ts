@@ -9,7 +9,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { availableSoldiers, captureWelfare, conquestCost, knownGarrison } from '@strategist/core';
+import {
+  availableSoldiers,
+  captureWelfare,
+  conquestCost,
+  isBetrayal,
+  knownGarrison,
+  warCost,
+} from '@strategist/core';
 
 import { openModal } from './dialog';
 import { GameStore } from './game';
@@ -21,7 +28,8 @@ import { WorldStore } from './world';
 /**
  * Sizes the detachment of a move order with a slider, up to the soldiers not yet ordered out and
  * half of them at first, and sends it; into a foreign region, as an attack, with the defenders last
- * sighted there, if any, and what its capture costs the player's reputation and does to the welfare
+ * sighted there, if any, what it costs the player's reputation to betray an open border, and what
+ * its capture costs the player's reputation and does to the welfare
  * of their country.
  */
 @Component({
@@ -33,6 +41,9 @@ import { WorldStore } from './world';
         <h2 id="move-title">{{ details.title | transloco: { region: details.target } }}</h2>
         @if (details.defenders; as defenders) {
           <p class="defenders">{{ defenders.key | transloco: defenders.params }}</p>
+        }
+        @if (details.betrayal; as reputation) {
+          <p class="betrayal">{{ 'move.betrayal' | transloco: { reputation } }}</p>
         }
         @if (details.capture; as capture) {
           <p class="capture">{{ capture.key | transloco: capture.params }}</p>
@@ -67,10 +78,15 @@ import { WorldStore } from './world';
   styleUrl: './dialog.css',
   styles: `
     .defenders,
+    .betrayal,
     .capture,
     .capture-welfare {
       margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
+    }
+    .betrayal {
+      color: var(--war);
+      font-weight: 600;
     }
   `,
 })
@@ -90,7 +106,8 @@ export class MoveDialog {
     const state = this.game.state();
     const target = to === undefined ? undefined : this.world.loaded()?.world.regions.get(to);
     if (!state || from === undefined || !target) return undefined;
-    const foreign = state.ownership[target.id] !== state.country;
+    const holder = state.ownership[target.id] ?? state.country;
+    const foreign = holder !== state.country;
     const language = this.preferences.language();
     // Nothing for a region of the player's own.
     const moved = tenths(captureWelfare(state, target.id, state.country));
@@ -101,6 +118,10 @@ export class MoveDialog {
       defenders: foreign
         ? defendersLine(knownGarrison(state, target.id), (count) => this.grouped(count))
         : undefined,
+      betrayal:
+        foreign && isBetrayal(state, state.country, holder)
+          ? signed(-warCost(state, state.country, holder), language)
+          : undefined,
       capture: foreign
         ? captureLine(conquestCost(state, target.id, state.country), language)
         : undefined,

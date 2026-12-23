@@ -1,6 +1,6 @@
 import type { GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
-import { peaceTurns, relationsLevel } from './relations.ts';
+import { hasOpenBorders, peaceTurns, relationsLevel } from './relations.ts';
 import type { RelationsLevel } from './relations.ts';
 import { taxPerPerson, welfareOf } from './welfare.ts';
 
@@ -22,6 +22,9 @@ export const TRADE_BY_LEVEL: Readonly<Record<RelationsLevel, number>> = {
   neutral: 1,
   friendly: 2,
 };
+
+/** The trade of two countries whose borders are open, in times what it would be with them closed. */
+export const TRADE_OPEN_BORDERS = 1.5;
 
 /** What each border on the way between two countries, beyond the first, leaves of their trade. */
 export const TRADE_BORDER_SHARE = 0.5;
@@ -102,10 +105,14 @@ function bordersFrom({ neighbours }: Market, country: CountryId): Map<CountryId,
   return borders;
 }
 
-/** What the peace and the relations of `one` and `other` make of their trade, in times its start. */
+/**
+ * What the peace, the relations and the borders of `one` and `other` make of their trade, in times
+ * its start.
+ */
 function terms(state: TradeState, one: CountryId, other: CountryId): number {
   const peace = Math.min(TRADE_PEACE_LIMIT, TRADE_PEACE_GROWTH * peaceTurns(state, one, other));
-  return (1 + peace) * TRADE_BY_LEVEL[relationsLevel(state, one, other)];
+  const open = hasOpenBorders(state, one, other) ? TRADE_OPEN_BORDERS : 1;
+  return (1 + peace) * TRADE_BY_LEVEL[relationsLevel(state, one, other)] * open;
 }
 
 /** A country another trades with and the coins their trade brings it in a turn. */

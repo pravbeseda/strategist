@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave } from '@strategist/core';
-import type { GameState } from '@strategist/core';
+import type { Borders, GameState } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -57,6 +57,7 @@ async function render(
     button,
     dialog: () => element.querySelector('dialog'),
     defenders: () => element.querySelector('.defenders')?.textContent.trim(),
+    betrayal: () => element.querySelector('.betrayal')?.textContent.trim(),
     capture: () => element.querySelector('.capture')?.textContent.trim(),
     welfare: () => element.querySelector('.capture-welfare')?.textContent.trim(),
     slider: () => element.querySelector<HTMLInputElement>('input[type="range"]'),
@@ -84,6 +85,39 @@ describe('MoveDialog', () => {
     const title = document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '');
     expect(title?.textContent).toBe('Attack Bavaria');
     expect(defenders()).toBe('Defenders: unknown');
+  });
+
+  it('tells what a war on a partner costs the reputation, for some turns after the borders closed too, in either language', async () => {
+    const route = { from: 'normandy', to: 'bavaria' };
+    const partners = (borders: Borders): GameState => ({
+      ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+      turn: 9,
+      relations: [
+        {
+          ...{ sides: ['DEU', 'FRA'], peaceSince: 1, grievance: 0, sharedEnemy: 0, gratitude: 0 },
+          missions: [0, 0],
+          borders,
+        },
+      ],
+    });
+    const { fixture, betrayal } = await render(
+      undefined,
+      route,
+      partners({ kind: 'open', since: 5 }),
+    );
+
+    expect(betrayal()).toBe('War on a partner: reputation −30');
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(betrayal()).toBe('Война с партнёром: репутация −30');
+
+    TestBed.resetTestingModule();
+    const lately = await render(undefined, route, partners({ kind: 'closed', since: 5 }));
+    expect(lately.betrayal()).toBe('War on a partner: reputation −30');
+    TestBed.resetTestingModule();
+    const longAgo = await render(undefined, route, partners({ kind: 'closed', since: 4 }));
+    expect(longAgo.betrayal()).toBeUndefined();
   });
 
   it('tells what the capture of a foreign region costs the reputation, in either language', async () => {

@@ -30,6 +30,8 @@ describe('newGame', () => {
       wars: [],
       relations: [],
       missions: {},
+      offers: [],
+      offered: [],
       seed: 7,
       // Each with the 162,329 coins their trade brings both, less 5 % for welfare.
       countries: {

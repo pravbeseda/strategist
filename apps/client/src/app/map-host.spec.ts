@@ -407,6 +407,31 @@ describe('MapHost', () => {
     expect(relations()).toEqual([]);
   });
 
+  it("draws every open border, the player's or not, as one, and as any other once closed", async () => {
+    const treaty = (sides: readonly [string, string]) => ({
+      ...{ sides, peaceSince: 1, grievance: 0, sharedEnemy: 0, gratitude: 0 },
+      missions: [0, 0] as const,
+      borders: { kind: 'open', since: 2 } as const,
+    });
+    const { fixture, relations } = await render(
+      toSave({
+        ...newGame(twins, 'FRA', 1),
+        turn: 3,
+        relations: [treaty(['AUT', 'DEU']), treaty(['DEU', 'FRA'])],
+      }),
+      twins,
+    );
+
+    expect(relations()).toEqual([
+      { sides: ['AUT', 'DEU'], kind: 'open' },
+      { sides: ['DEU', 'FRA'], kind: 'open' },
+    ]);
+
+    TestBed.inject(GameStore).closeBorders('DEU');
+    await fixture.whenStable();
+    expect(relations()).toEqual([{ sides: ['AUT', 'DEU'], kind: 'open' }]);
+  });
+
   it('leaves the borders as traced through a turn that changes no war', async () => {
     const { fixture, relations, relationsSet } = await render(atWar);
     const before = relationsSet();

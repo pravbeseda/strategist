@@ -146,6 +146,9 @@ describe('describeTurn', () => {
     ],
     peace: [],
     peaceRolls: [],
+    answers: [],
+    closings: [],
+    opened: [],
     destroyed: [],
     deserters: 1_200,
   };
@@ -209,6 +212,9 @@ describe('describeTurn', () => {
       warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.5, chance: 0.2 }],
       peace: [],
       peaceRolls: [],
+      answers: [],
+      closings: [],
+      opened: [],
       destroyed: ['CHE'],
       deserters: 0,
     };
@@ -255,6 +261,9 @@ describe('describeTurn', () => {
       warRolls: [],
       peace: [],
       peaceRolls: [],
+      answers: [],
+      closings: [],
+      opened: [],
       destroyed: [],
       deserters: 0,
     });
@@ -309,6 +318,9 @@ describe('describeTurn', () => {
       warRolls: [],
       peace: [],
       peaceRolls: [],
+      answers: [],
+      closings: [],
+      opened: [],
       destroyed: [],
       deserters: 0,
     });
@@ -428,6 +440,9 @@ describe('describeTurn', () => {
       warRolls: [],
       peace: [],
       peaceRolls: [],
+      answers: [],
+      closings: [],
+      opened: [],
       destroyed: [],
       deserters: 0,
       ...changes,
@@ -581,6 +596,34 @@ describe('describeTurn', () => {
       );
     });
 
+    it("tells the player's offers and the borders they closed, and what the turn did to the treaties", () => {
+      const relation = { peaceSince: 1, grievance: 0, sharedEnemy: 0, gratitude: 0 };
+      const borders = { kind: 'closed', since: idle.turn } as const;
+      const played: GameState = {
+        ...idle,
+        offers: ['CHE'],
+        relations: [{ ...relation, sides: ['DEU', 'FRA'], missions: [0, 0], borders }],
+      };
+      const turn = quiet({
+        answers: [
+          { country: 'CHE', agreed: true },
+          { country: 'DEU', agreed: false },
+        ],
+        opened: [['CHE', 'FRA']],
+        closings: [{ country: 'DEU', partner: 'CHE' }],
+      });
+      const offering = { ...turn, state: { ...turn.state, offered: ['DEU'] } };
+
+      expect(describeTurn(world, idle, { played, turn: offering }).slice(1, 7)).toEqual([
+        'Borders closed: DEU',
+        'Offers: CHE',
+        'Answers: CHE agrees; DEU refuses',
+        'Borders opened: CHE–FRA',
+        'Borders closed by: DEU to CHE',
+        'Offers to the player: DEU',
+      ]);
+    });
+
     it('tells each region whose favourite changed, after the risings', () => {
       const turn = quiet({
         shifts: [
@@ -611,6 +654,9 @@ describe('describeTurn', () => {
       const turn = quiet({
         peace: [['CHE', 'DEU']],
         peaceRolls: [{ sides: ['CHE', 'DEU'], roll: 0.15 }],
+        answers: [],
+        closings: [],
+        opened: [],
       });
 
       expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 3)).toEqual([

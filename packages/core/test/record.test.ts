@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   cancelOrder,
+  closeBorders,
   endTurn,
   fortify,
   fromRecord,
@@ -9,6 +10,7 @@ import {
   giveOrder,
   makePeace,
   newGame,
+  offerBorders,
   RECORD_VERSION,
   recordTurn,
   replay,
@@ -22,8 +24,8 @@ import {
   startRecord,
   toSave,
 } from '../src/index.ts';
-import type { GameRecord, GameState, RecordPart, Turn } from '../src/index.ts';
-import { rhine } from './worlds.ts';
+import type { GameRecord, GameState, RecordPart, Relation, Turn } from '../src/index.ts';
+import { rhine, standing } from './worlds.ts';
 
 /** France on the Rhine at turn 10, at war with Germany long enough to make peace, Lorraine's 1,000 ordered into Alsace. */
 const start: GameState = giveOrder(
@@ -80,6 +82,8 @@ describe('the game record', () => {
       seed: turns[0]?.state.seed,
       wars: [],
       givenBack: [],
+      closed: [],
+      offers: [],
       orders: [{ from: 'alsace', to: 'lorraine', size: 2_000 }],
       recruits: { alsace: 500 },
       fortifying: ['lorraine'],
@@ -205,6 +209,29 @@ describe('replay', () => {
     expect(() => [...replay(rhine, strange)]).toThrow(ReplayError);
   });
 
+  it('closes the borders the player closed and offers the treaties they offered', () => {
+    const peace: Relation = { ...standing('DEU', 'FRA', 9), borders: { kind: 'open', since: 5 } };
+    const partners: GameState = { ...start, wars: [], orders: [], relations: [peace] };
+    const closed = closeBorders(partners, 'DEU');
+    const played = offerBorders(closed, rhine, 'CHE');
+    const { state: ended } = endTurn(played, rhine);
+    const replayed = (from: GameState) => {
+      const [part] = recordTurn(startRecord(from, 'abc123'), played, ended).parts;
+      if (!part) throw new Error('a turn was played');
+      return { part, states: [...replay(rhine, part)].map(({ turn }) => turn.state) };
+    };
+    const { part, states } = replayed(partners);
+
+    expect(part.turns[0]).toMatchObject({ closed: ['DEU'], offers: ['CHE'] });
+    expect(states).toEqual([ended]);
+    // A part that starts within the turn, after the borders closed or the treaty was offered.
+    expect(replayed(closed).states).toEqual([ended]);
+    expect(replayed(played).states).toEqual([ended]);
+
+    const strange = { ...part, turns: part.turns.map((turn) => ({ ...turn, closed: ['CHE'] })) };
+    expect(() => [...replay(rhine, strange)]).toThrow(ReplayError);
+  });
+
   it('stops at the first turn whose seed differs from the recorded one', () => {
     const { part } = play();
     const [first, second] = part.turns;
@@ -286,6 +313,8 @@ describe('fromRecord', () => {
     expect(fromRecord(rhine, withEntry({ recruits: { alsace: 0.5 } }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ givenBack: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ givenBack: ['rome'] }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ closed: undefined }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ offers: ['ATL'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ fortifying: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ fortifying: ['rome'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ espionage: undefined }))).toBeUndefined();

@@ -76,6 +76,9 @@ async function render(
       risings: [],
       rebelBattles: [],
       brokenOff: [],
+      closed: [],
+      offered: [],
+      answers: [],
       shifts: [],
       rebellions: [],
       declarations: [],
@@ -770,6 +773,41 @@ describe('TurnReport', () => {
     expect(texts('.outcome')).toEqual(['Has risen to join us, and we gave it back to Germany']);
     await speakRussian();
     expect(texts('.outcome')).toEqual(['Регион восстал за нас, мы вернули его стране Германия']);
+  });
+
+  it('tells the treaties of open borders ended, answered and offered, and accepts one', async () => {
+    stubDialogs();
+    const { fixture, element, texts, marks, flags, speakRussian } = await render(
+      {
+        closed: ['AUT'],
+        answers: [
+          { country: 'DEU', agreed: true },
+          { country: 'AUT', agreed: false },
+        ],
+        offered: ['DEU'],
+      },
+      {},
+      { offered: ['DEU'] },
+    );
+
+    expect(texts('.treaty .row')).toEqual([
+      'Austria closes its borders with us',
+      'Germany opens its borders with us',
+      'Austria refuses to open its borders',
+      'Germany offers open borders',
+    ]);
+    expect(marks('.treaty .disk')).toEqual(
+      [ICONS.closedBorders, ICONS.openBorders, ICONS.closedBorders, ICONS.openBorders].map(
+        ({ path }) => path,
+      ),
+    );
+    expect(flags('.treaty')).toHaveLength(4);
+
+    element.querySelector<HTMLButtonElement>('app-open-borders > button')?.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(GameStore).state()?.offers).toEqual(['DEU']);
+    await speakRussian();
+    expect(texts('.treaty .row').at(-1)).toBe('Германия предлагает открыть границы');
   });
 
   it("shows each rebellion for the player and in the player's regions under the region's holder, after the wars on the player", async () => {
