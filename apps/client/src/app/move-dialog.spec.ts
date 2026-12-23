@@ -96,12 +96,12 @@ describe('MoveDialog', () => {
     expect(capture()).toBe('Захват: репутация −2');
   });
 
-  it("tells that the people support the capture where the player's nation is the largest", async () => {
+  it('tells that the people support the capture where they like the player best', async () => {
     const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const { fixture, capture } = await render(
       undefined,
       { from: 'normandy', to: 'bavaria' },
-      { ...start, nations: { ...start.nations, bavaria: { DEU: 4, FRA: 5 } } },
+      { ...start, attitudes: { ...start.attitudes, bavaria: { DEU: 40, FRA: 50 } } },
     );
 
     expect(capture()).toBe('Capture: the people support us, no loss of reputation');

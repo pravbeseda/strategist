@@ -11,8 +11,8 @@ import {
 } from './ai.ts';
 import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 import { budget, SOLDIER_UPKEEP } from './budget.ts';
-import { cultureSpending, nationShifts, spreadCulture } from './culture.ts';
-import type { NationShift } from './culture.ts';
+import { cultureSpending, favouriteShifts, spreadCulture } from './culture.ts';
+import type { FavouriteShift } from './culture.ts';
 import { espionageBudget, spiedRegions } from './espionage.ts';
 import { countriesAtWar, sidesOf, TURNS_PER_YEAR, withForts, withRecruits } from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
@@ -63,11 +63,11 @@ export interface Turn {
   readonly battles: readonly Battle[];
   /**
    * The risings that followed the battles, in the order of the map: each a battle of the region's
-   * partisans, at `PARTISAN_STRENGTH`, for the country of its largest nation.
+   * partisans, at `PARTISAN_STRENGTH`, for its favourite.
    */
   readonly risings: readonly Battle[];
-  /** The regions whose largest nation the turn's culture changed, in the order of the map. */
-  readonly shifts: readonly NationShift[];
+  /** The regions whose favourite the turn changed, in the order of the map. */
+  readonly shifts: readonly FavouriteShift[];
   /** The regions that rebelled as the turn ended, to rise from the next, in the order rolled. */
   readonly rebellions: readonly Rebellion[];
   /** The declarations of war at the end of the turn, in the order `aiDeclarations` rolls for them. */
@@ -122,9 +122,9 @@ interface CountryOrder extends Order {
  * state as the turn began, and less what `cultureSpending` takes from what is left for culture: the
  * share the player set, or the one `aiCulture` plans. A treasury this leaves below 0 is cleared by
  * the soldiers it cannot pay, who desert to the people of their regions before the people grow.
- * Then the coins spent on culture spread as `spreadCulture` gives, by the people the deserters
- * leave, and `Turn.shifts` lists the regions whose largest nation they changed; own land this turn
- * goes by the nations it began with. `withWelfare` gives the welfare the regions taken, what was
+ * Then the coins spent on culture and the welfare the turn began with move the attitudes as
+ * `spreadCulture` gives, by the people the deserters leave, and `Turn.shifts` lists the regions
+ * whose favourite they changed; own land this turn goes by the attitudes it began with. `withWelfare` gives the welfare the regions taken, what was
  * spent on it and the wars fought leave each country. Then the spies report: each country gets a
  * sighting of the garrison of each of its border regions whose holder paid less for a border, dated
  * by the turn that begins. Last, from the state the turn ended in, the countries `aiDeclarations`
@@ -230,7 +230,7 @@ export function endTurn(state: GameState, world: World): Turn {
     turn: state.turn,
     taken: Object.fromEntries(taken),
     ownership: { ...ownership },
-    nations: state.nations,
+    attitudes: state.attitudes,
   };
   for (const region of world.regions.keys()) {
     const rising = uprising({ ...afterBattles, population }, region);
@@ -323,7 +323,11 @@ export function endTurn(state: GameState, world: World): Turn {
     const regions = [...world.regions.keys()].filter((region) => ownership[region] === country);
     desert(regions, deserters, army, population);
   }
-  const nations = spreadCulture({ ownership, population, nations: state.nations }, world, spent);
+  const attitudes = spreadCulture(
+    { ownership, population, attitudes: state.attitudes, countries: state.countries },
+    world,
+    spent,
+  );
   for (const country of holders) {
     for (const region of spiedRegions({ countries, ownership }, world, country)) {
       seenBy(country).set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
@@ -364,7 +368,7 @@ export function endTurn(state: GameState, world: World): Turn {
     taken: Object.fromEntries(
       [...taken].filter(([, turn]) => turn + PARTISAN_TURNS > state.turn + 1),
     ),
-    nations,
+    attitudes,
   };
   const declared = aiDeclarations(ended, world, dice);
   const afterDeclarations: GameState = {
@@ -413,7 +417,7 @@ export function endTurn(state: GameState, world: World): Turn {
     },
     battles,
     risings,
-    shifts: nationShifts(state, ended, world),
+    shifts: favouriteShifts(state, ended, world),
     rebellions: rebelled,
     declarations: declared.declarations,
     warRolls: declared.rolls,

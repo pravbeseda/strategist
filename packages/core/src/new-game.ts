@@ -1,5 +1,5 @@
 import { budget } from './budget.ts';
-import { NATION_START_POINTS } from './game.ts';
+import { ATTITUDE_START } from './game.ts';
 import type { CountryState, GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
 import type { Seed } from './random.ts';
@@ -8,7 +8,7 @@ import { AVERAGE_WELFARE, holdingShare } from './welfare.ts';
 /**
  * A game at its first turn, every treasury already holding that turn's income, if any, no spy paid
  * yet, no mission sent, every reputation clean, nothing spent on culture, every country spending on
- * welfare what holds its own, and each region of its first owner's nation alone.
+ * welfare what holds its own, and the people of each region liking its first owner alone.
  */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
   const regions = {
@@ -51,8 +51,8 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     fortifying: [],
     intel: {},
     taken: {},
-    nations: Object.fromEntries(
-      [...world.ownership].map(([region, owner]) => [region, { [owner]: NATION_START_POINTS }]),
+    attitudes: Object.fromEntries(
+      [...world.ownership].map(([region, owner]) => [region, { [owner]: ATTITUDE_START }]),
     ),
   };
 }

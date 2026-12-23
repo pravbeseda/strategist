@@ -23,7 +23,7 @@ import type { GameState, Order, RegionId } from '../src/index.ts';
 import { france as world, funds, rhine } from './worlds.ts';
 
 describe('newGame', () => {
-  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no relations moved, no mission, no sightings, every treasury holding a turn's income, no spy paid, nothing spent on culture, what holds its welfare spent on it, every region of its first owner's nation", () => {
+  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no relations moved, no mission, no sightings, every treasury holding a turn's income, no spy paid, nothing spent on culture, what holds its welfare spent on it, the people of every region liking its first owner alone", () => {
     expect(newGame(world, 'DEU', 7)).toEqual({
       turn: 1,
       country: 'DEU',
@@ -57,12 +57,12 @@ describe('newGame', () => {
       fortifying: [],
       intel: {},
       taken: {},
-      nations: {
-        brittany: { FRA: 4 },
-        normandy: { FRA: 4 },
-        corsica: { FRA: 4 },
-        bavaria: { DEU: 4 },
-        alsace: { FRA: 4 },
+      attitudes: {
+        brittany: { FRA: 50 },
+        normandy: { FRA: 50 },
+        corsica: { FRA: 50 },
+        bavaria: { DEU: 50 },
+        alsace: { FRA: 50 },
       },
     });
   });

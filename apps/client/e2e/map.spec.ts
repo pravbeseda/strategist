@@ -265,7 +265,7 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   await dialog.getByRole('button', { name: 'Send' }).click();
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 
-  // Bohemia's panel, its nations mixed by the turn, reaches over Upper Austria on a phone.
+  // Bohemia's panel, its attitudes mixed by the turn, reaches over Upper Austria on a phone.
   await pick(page, 'bohemia', isMobile);
   await expect(region).toHaveCount(0);
   await pick(page, 'upper-austria', isMobile);
@@ -277,7 +277,7 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   expect(await garrison(page)).toBe(
     half - Math.ceil(1.875 * defenders) - Math.floor(partisans / 1.5),
   );
-  // Next turn's rise from the Austrians alone, whom the neighbours' culture has thinned since.
+  // Next turn's rise for Austria, whose share of the attitudes the neighbours' culture has thinned.
   const saved = await page.evaluate(() => localStorage.getItem('strategist.game'));
   const next = saved ? fromSave(world, JSON.parse(saved)) : undefined;
   const rising = next && uprising(next, 'upper-austria');

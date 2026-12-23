@@ -42,17 +42,17 @@ const after = (
   countries: Record<CountryId, CountryState>,
   wars: War[],
   turn: Parameters<typeof withReputations>[2],
-  nations: GameState['nations'] = start.nations,
+  attitudes: GameState['attitudes'] = start.attitudes,
 ): Record<CountryId, number> =>
   Object.fromEntries(
-    Object.entries(withReputations(countries, { wars, nations }, turn)).map(
+    Object.entries(withReputations(countries, { wars, attitudes }, turn)).map(
       ([country, { reputation }]) => [country, reputation],
     ),
   );
 
 describe('conquestCost', () => {
-  it("is REPUTATION_CONQUEST_COST, and nothing where the captor's nation is the largest", () => {
-    const state = { nations: { ...start.nations, baden: { DEU: 4, FRA: 5 } } };
+  it('is REPUTATION_CONQUEST_COST, and nothing where the people like the captor best', () => {
+    const state = { attitudes: { ...start.attitudes, baden: { DEU: 40, FRA: 50 } } };
 
     expect(conquestCost(start, 'baden', 'FRA')).toBe(REPUTATION_CONQUEST_COST);
     expect(conquestCost(start, 'alsace', 'FRA')).toBe(0);
@@ -107,8 +107,8 @@ describe('withReputations', () => {
     });
   });
 
-  it('takes nothing from a country that takes a region of its nation, and mends nothing in that turn', () => {
-    // Alsace is of the French, Saarland of the Germans, and Basel of the French by their culture.
+  it('takes nothing from a country that takes its own land, and mends nothing in that turn', () => {
+    // Alsace likes France best, Saarland Germany, and Basel France by its culture.
     const turn = {
       battles: [
         battle('alsace', 'FRA', 'DEU', true),
@@ -119,20 +119,20 @@ describe('withReputations', () => {
     };
 
     const wars = [war('DEU', 'FRA'), war('CHE', 'FRA')];
-    const nations = { ...start.nations, basel: { CHE: 4, FRA: 5 } };
+    const attitudes = { ...start.attitudes, basel: { CHE: 40, FRA: 50 } };
 
-    expect(after(reputed({ FRA: -40, CHE: -40 }), wars, turn, nations)).toEqual({
+    expect(after(reputed({ FRA: -40, CHE: -40 }), wars, turn, attitudes)).toEqual({
       FRA: -40,
       DEU: 0,
       CHE: -40 + REPUTATION_HEALING,
     });
   });
 
-  it('takes it from a first owner that takes back a region of another nation', () => {
+  it('takes it from a first owner that takes back a region that likes another country best', () => {
     const turn = { battles: [battle('alsace', 'FRA', 'DEU', true)], declarations: [] };
-    const nations = { ...start.nations, alsace: { FRA: 4, DEU: 5 } };
+    const attitudes = { ...start.attitudes, alsace: { FRA: 40, DEU: 50 } };
 
-    expect(after(reputed(), [war('DEU', 'FRA')], turn, nations).FRA).toBe(
+    expect(after(reputed(), [war('DEU', 'FRA')], turn, attitudes).FRA).toBe(
       -REPUTATION_CONQUEST_COST,
     );
   });

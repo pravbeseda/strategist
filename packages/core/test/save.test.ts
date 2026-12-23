@@ -92,15 +92,18 @@ const save = {
     DEU: { normandy: { turn: 1, soldiers: 9_000 } },
   },
   taken: {},
-  nations: {
-    brittany: { FRA: 4.5 },
-    normandy: { FRA: 4.5, DEU: 0.19 },
-    bavaria: { DEU: 4.19, FRA: 0.5 },
+  attitudes: {
+    brittany: { FRA: 52.5 },
+    normandy: { FRA: 52.5, DEU: 1.9 },
+    bavaria: { DEU: 51.9, FRA: 5 },
   },
 };
 const order = save.orders[0];
-/** The save with the nations of Normandy alone changed to `points`. */
-const mixed = (points: unknown) => ({ ...save, nations: { ...save.nations, normandy: points } });
+/** The save with the attitudes of Normandy alone changed to `attitudes`. */
+const mixed = (attitudes: unknown) => ({
+  ...save,
+  attitudes: { ...save.attitudes, normandy: attitudes },
+});
 const war = (sides: unknown, calmSince: unknown) => ({ sides, calmSince });
 /** The save with the relations of each of `sides` alone. */
 const related = (...sides: unknown[]) => ({
@@ -243,10 +246,11 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, { ...save, taken: { brittany: 2 } })?.taken).toEqual({ brittany: 2 });
   });
 
-  it('load the nations of every region and the shares of income spent on culture', () => {
-    const loaded = fromSave(world, mixed({ DEU: 0, FRA: 4 }));
+  it('load the attitudes of every region, none too, and the shares of income spent on culture', () => {
+    const loaded = fromSave(world, mixed({ DEU: 0.01, FRA: 100 }));
 
-    expect(loaded?.nations.normandy).toEqual({ DEU: 0, FRA: 4 });
+    expect(loaded?.attitudes.normandy).toEqual({ DEU: 0.01, FRA: 100 });
+    expect(fromSave(world, mixed({}))?.attitudes.normandy).toEqual({});
     expect(loaded?.countries.FRA?.culture).toBe(35);
     expect(fromSave(world, germany({ culture: 100 }))?.countries.DEU?.culture).toBe(100);
   });
@@ -552,19 +556,22 @@ describe('toSave and fromSave', () => {
     ['a turn taken of 0', occupied(0)],
     ['a turn taken within a turn', occupied(1.5)],
     ['a turn taken whose people rise no more', { ...occupied(2), turn: 6 }],
-    ['no nations', { ...save, nations: undefined }],
-    ['nations that are not an object', { ...save, nations: [] }],
+    ['no attitudes', { ...save, attitudes: undefined }],
+    ['attitudes that are not an object', { ...save, attitudes: [] }],
     [
-      'a region without nations',
-      { ...save, nations: { brittany: { FRA: 4 }, bavaria: { DEU: 4 } } },
+      'a region left out of the attitudes',
+      { ...save, attitudes: { brittany: { FRA: 50 }, bavaria: { DEU: 50 } } },
     ],
-    ['nations of a region not on the map', { ...save, nations: { ...save.nations, atlantis: {} } }],
-    ['a region with no nation', mixed({})],
-    ['a region whose nations have no points', mixed({ FRA: 0 })],
-    ['a nation not of the world', mixed({ FRA: 4, ATL: 1 })],
-    ['negative points', mixed({ FRA: 4, DEU: -1 })],
-    ['points that are not a number', mixed({ FRA: '4' })],
-    ['points past the safe integers', mixed({ FRA: Number.MAX_VALUE })],
+    [
+      'attitudes of a region not on the map',
+      { ...save, attitudes: { ...save.attitudes, atlantis: {} } },
+    ],
+    ['attitudes of a region that are not an object', mixed([50])],
+    ['an attitude of 0', mixed({ FRA: 0 })],
+    ['an attitude towards a country not of the world', mixed({ FRA: 40, ATL: 1 })],
+    ['a negative attitude', mixed({ FRA: 40, DEU: -1 })],
+    ['an attitude that is not a number', mixed({ FRA: '40' })],
+    ['an attitude above 100', mixed({ FRA: 100.5 })],
     ['no culture share', germany({ culture: undefined })],
     ['a culture share above all the income', germany({ culture: 101 })],
     ['a fractional culture share', germany({ culture: 2.5 })],

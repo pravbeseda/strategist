@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
-import { isOwnLand } from '../src/culture.ts';
+import { attitudeShare, isOwnLand, spreadCulture } from '../src/culture.ts';
 import {
+  ATTITUDE_START,
+  ATTITUDE_WEAR,
+  attitudeOf,
+  attitudesIn,
+  BETTER_LIFE_GAIN,
   budget,
+  CULTURE_GAIN,
   cultureSpending,
   endTurn,
-  largestNation,
+  favourite,
+  INFLUENCE_FADE,
+  INFLUENCE_RINGS,
   MAX_CULTURE_SHARE,
-  NATION_START_POINTS,
-  nationShares,
   newGame,
   setCulture,
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
-import { france as world, funds } from './worlds.ts';
+import { depth, france as world, funds } from './worlds.ts';
 
 const start = newGame(world, 'FRA', 7);
 /** The start with Germany having spent `culture` percent of its income on culture the turn before. */
@@ -22,47 +28,53 @@ const spending = (culture: number): GameState => ({
   countries: { ...start.countries, DEU: { ...funds(0), culture } },
 });
 
-describe('the nations of a new game', () => {
-  it("hold each region's first owner's nation alone, at the start points", () => {
-    expect(NATION_START_POINTS).toBe(4);
-    expect(start.nations).toEqual({
-      brittany: { FRA: 4 },
-      normandy: { FRA: 4 },
-      corsica: { FRA: 4 },
-      bavaria: { DEU: 4 },
-      alsace: { FRA: 4 },
+describe('the attitudes of a new game', () => {
+  it("hold each region's people at the start towards its first owner alone", () => {
+    expect(ATTITUDE_START).toBe(50);
+    expect(start.attitudes).toEqual({
+      brittany: { FRA: 50 },
+      normandy: { FRA: 50 },
+      corsica: { FRA: 50 },
+      bavaria: { DEU: 50 },
+      alsace: { FRA: 50 },
     });
     expect(start.countries.FRA?.culture).toBe(0);
   });
 });
 
-describe('largestNation and nationShares', () => {
-  const mixed = (points: Record<string, number>) => ({ nations: { normandy: points } });
+describe('attitudeOf, attitudeShare, attitudesIn and favourite', () => {
+  const mixed = (attitudes: Record<string, number>) => ({ attitudes: { normandy: attitudes } });
 
-  it('find the nation with the most points and each share of the people, largest first', () => {
-    const state = mixed({ DEU: 1, FRA: 3 });
+  it('find the attitude towards a country, its share, each country best liked first, and the favourite', () => {
+    const state = mixed({ DEU: 20, FRA: 60 });
 
-    expect(largestNation(state, 'normandy')).toBe('FRA');
-    expect(nationShares(state, 'normandy')).toEqual([
-      { nation: 'FRA', share: 0.75 },
-      { nation: 'DEU', share: 0.25 },
+    expect(attitudeOf(state, 'normandy', 'DEU')).toBe(20);
+    expect(attitudeOf(state, 'normandy', 'CHE')).toBe(0);
+    expect(attitudeOf(state, 'brittany', 'FRA')).toBe(0);
+    expect(attitudeShare(state, 'normandy', 'FRA')).toBe(0.75);
+    expect(attitudeShare(state, 'normandy', 'CHE')).toBe(0);
+    expect(attitudeShare(state, 'brittany', 'FRA')).toBe(0);
+    expect(attitudesIn(state, 'normandy')).toEqual([
+      { country: 'FRA', attitude: 60 },
+      { country: 'DEU', attitude: 20 },
     ]);
+    expect(favourite(state, 'normandy')).toBe('FRA');
   });
 
-  it('take the first by id among equals, and know no nation of a region without points', () => {
-    expect(largestNation(mixed({ FRA: 2, DEU: 2 }), 'normandy')).toBe('DEU');
-    expect(nationShares(mixed({ FRA: 2, DEU: 2 }), 'normandy').map(({ nation }) => nation)).toEqual(
-      ['DEU', 'FRA'],
-    );
-    expect(largestNation(mixed({}), 'normandy')).toBeUndefined();
-    expect(largestNation(mixed({}), 'brittany')).toBeUndefined();
-    expect(nationShares(mixed({}), 'normandy')).toEqual([]);
+  it('take the first by id among equals, and know no favourite of a region without attitudes', () => {
+    expect(favourite(mixed({ FRA: 30, DEU: 30 }), 'normandy')).toBe('DEU');
+    expect(
+      attitudesIn(mixed({ FRA: 30, DEU: 30 }), 'normandy').map(({ country }) => country),
+    ).toEqual(['DEU', 'FRA']);
+    expect(favourite(mixed({}), 'normandy')).toBeUndefined();
+    expect(favourite(mixed({}), 'brittany')).toBeUndefined();
+    expect(attitudesIn(mixed({}), 'normandy')).toEqual([]);
   });
 });
 
 describe('isOwnLand', () => {
-  it('is true of the country of the largest nation alone, whoever held the region first', () => {
-    const state = { nations: { normandy: { DEU: 3, FRA: 2, CHE: 2 } } };
+  it('is true of the favourite alone, whoever held the region first', () => {
+    const state = { attitudes: { normandy: { DEU: 70, FRA: 40, CHE: 40 } } };
 
     expect(isOwnLand(start, 'normandy', 'FRA')).toBe(true);
     expect(isOwnLand(start, 'normandy', 'DEU')).toBe(false);
@@ -70,12 +82,62 @@ describe('isOwnLand', () => {
     expect(isOwnLand(state, 'normandy', 'FRA')).toBe(false);
   });
 
-  it('is true of the first country by id among equals, and of none without points', () => {
-    const state = { nations: { normandy: { FRA: 2, DEU: 2 } } };
+  it('is true of the first country by id among equals, and of none without attitudes', () => {
+    const state = { attitudes: { normandy: { FRA: 40, DEU: 40 } } };
 
     expect(isOwnLand(state, 'normandy', 'DEU')).toBe(true);
     expect(isOwnLand(state, 'normandy', 'FRA')).toBe(false);
-    expect(isOwnLand({ nations: {} }, 'normandy', 'FRA')).toBe(false);
+    expect(isOwnLand({ attitudes: {} }, 'normandy', 'FRA')).toBe(false);
+  });
+});
+
+describe('spreadCulture', () => {
+  const deep = newGame(depth, 'FRA', 7);
+  /** France spends a coin a person of its 1 900 000 in Alsace; Germany nothing. */
+  const coin = new Map([['FRA', 1_900_000]]);
+  const welfare = (fra: number, deu: number) => ({
+    ...deep,
+    countries: {
+      ...deep.countries,
+      FRA: { ...funds(0), welfare: fra },
+      DEU: { ...funds(0), welfare: deu },
+    },
+  });
+
+  it('raises the attitude towards a spender less in each ring away, and wears every attitude', () => {
+    expect([CULTURE_GAIN, ATTITUDE_WEAR, INFLUENCE_FADE, INFLUENCE_RINGS]).toEqual([
+      6.25, 0.25, 0.7, 4,
+    ]);
+    const attitudes = spreadCulture(welfare(63, 63), depth, coin);
+
+    expect(attitudes.alsace?.FRA).toBeCloseTo(50 + 6.25 * 0.5 - 0.25, 12);
+    expect(attitudes.baden?.FRA).toBeCloseTo(6.25 * 0.7 - 0.25, 12);
+    expect(attitudes.palatinate?.FRA).toBeCloseTo(6.25 * 0.49 - 0.25, 12);
+    expect(attitudes.swabia?.FRA).toBeCloseTo(6.25 * 0.49 - 0.25, 12);
+    expect(attitudes.franconia?.FRA).toBeCloseTo(6.25 * 0.343 - 0.25, 12);
+    expect(attitudes.heligoland).toEqual({ DEU: 49.75 });
+    expect(attitudes.baden?.DEU).toBe(49.75);
+  });
+
+  it('raises an attitude by what it lacks of 100, and never past it', () => {
+    const fond = { ...deep, attitudes: { ...deep.attitudes, baden: { DEU: 50, FRA: 90 } } };
+
+    expect(spreadCulture(fond, depth, coin).baden?.FRA).toBeCloseTo(
+      90 + 6.25 * 0.7 * 0.1 - 0.25,
+      12,
+    );
+    expect(spreadCulture(deep, depth, new Map([['FRA', 1_900_000_000]])).alsace?.FRA).toBe(99.75);
+  });
+
+  it('draws the people of a poorer holder to a country by the gap in welfare, and drops an attitude at 0', () => {
+    expect(BETTER_LIFE_GAIN).toBe(3.5);
+    const attitudes = spreadCulture(welfare(83, 63), depth, new Map());
+
+    expect(attitudes.alsace).toEqual({ FRA: 49.75 });
+    expect(attitudes.baden?.FRA).toBeCloseTo(3.5 * 0.7 * 0.2 - 0.25, 12);
+    expect(attitudes.palatinate?.FRA).toBeCloseTo(3.5 * 0.49 * 0.2 - 0.25, 12);
+    expect(attitudes.franconia).toEqual({ DEU: 49.75 });
+    expect(spreadCulture(welfare(43, 63), depth, new Map()).baden).toEqual({ DEU: 49.75 });
   });
 });
 
@@ -103,28 +165,33 @@ describe('cultureSpending', () => {
 });
 
 describe('culture as a turn ends', () => {
-  it("adds the coins spent a person to the country's regions and those next to them", () => {
+  it('raises the attitude towards the country in its regions and further, less with distance', () => {
     const income = budget(start, world, 'FRA').income;
     const turn = endTurn(setCulture(start, 50), world);
-    const flow = cultureSpending(income, 50) / 8_940_000;
+    const flow = (CULTURE_GAIN * cultureSpending(income, 50)) / 8_940_000;
 
     expect(turn.state.countries.FRA?.treasury).toBe(income + income - cultureSpending(income, 50));
     expect(turn.state.countries.FRA?.culture).toBe(50);
-    expect(turn.state.nations.brittany).toEqual({ FRA: 4 + flow });
-    expect(turn.state.nations.corsica).toEqual({ FRA: 4 + flow });
-    expect(turn.state.nations.bavaria?.FRA).toBeCloseTo(flow, 12);
+    expect(turn.state.attitudes.brittany?.FRA).toBeCloseTo(50 + flow / 2 - ATTITUDE_WEAR, 12);
+    expect(turn.state.attitudes.corsica?.FRA).toBeCloseTo(50 + flow / 2 - ATTITUDE_WEAR, 12);
+    expect(turn.state.attitudes.bavaria?.FRA).toBeCloseTo(
+      flow * INFLUENCE_FADE - ATTITUDE_WEAR,
+      12,
+    );
   });
 
-  it('lets the AI spend on its regions and the borders next to them, and no further', () => {
-    const { nations, countries } = endTurn(spending(60), world).state;
-    const german = nations.normandy?.DEU ?? 0;
+  it('lets the AI spend on its regions and further, as far as they reach', () => {
+    const { attitudes, countries } = endTurn(spending(60), world).state;
+    const german = attitudes.normandy?.DEU ?? 0;
 
     expect(countries.DEU?.culture).toBeGreaterThanOrEqual(40);
-    expect(german).toBeGreaterThan(0.3);
-    expect(nations.alsace).toEqual({ FRA: 4, DEU: german });
-    expect(nations.bavaria).toEqual({ DEU: 4 + german });
-    expect(nations.brittany).toEqual({ FRA: 4 });
-    expect(nations.corsica).toEqual({ FRA: 4 });
+    expect(german).toBeGreaterThan(1);
+    expect(attitudes.alsace).toEqual({ FRA: 50 - ATTITUDE_WEAR, DEU: german });
+    expect(attitudes.brittany?.DEU).toBeCloseTo(
+      (german + ATTITUDE_WEAR) * INFLUENCE_FADE - ATTITUDE_WEAR,
+      12,
+    );
+    expect(attitudes.corsica).toEqual({ FRA: 50 - ATTITUDE_WEAR });
   });
 
   it('adds nothing from a share of 0, or an income of 0 or below', () => {
@@ -133,18 +200,20 @@ describe('culture as a turn ends', () => {
       army: { ...start.army, corsica: 1_000_000 },
     };
     const french = (state: GameState) =>
-      Object.values(endTurn(state, world).state.nations).map((nations) => nations.FRA ?? 0);
+      Object.values(endTurn(state, world).state.attitudes).map((attitudes) => attitudes.FRA ?? 0);
 
-    expect(french(broke)).toEqual(Object.values(start.nations).map(({ FRA }) => FRA ?? 0));
+    expect(french(broke)).toEqual(
+      [50, 50, 50, 0, 50].map((value) => value && value - ATTITUDE_WEAR),
+    );
     expect(french(start)).toEqual(french(broke));
   });
 
-  it("lists each region whose largest nation the turn's culture changed", () => {
-    const close = { ...start, nations: { ...start.nations, normandy: { FRA: 4, DEU: 3.95 } } };
+  it("lists each region whose favourite the turn's culture changed", () => {
+    const close = { ...start, attitudes: { ...start.attitudes, normandy: { FRA: 50, DEU: 49.9 } } };
     const turn = endTurn({ ...close, countries: spending(60).countries }, world);
 
-    expect(largestNation(turn.state, 'normandy')).toBe('DEU');
-    expect(turn.shifts).toEqual([{ region: 'normandy', nation: 'DEU', previous: 'FRA' }]);
+    expect(favourite(turn.state, 'normandy')).toBe('DEU');
+    expect(turn.shifts).toEqual([{ region: 'normandy', country: 'DEU', previous: 'FRA' }]);
     expect(endTurn(start, world).shifts).toEqual([]);
   });
 });

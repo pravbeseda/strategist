@@ -13,13 +13,19 @@ export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 export { budget, MISSION_COST, missionCost, SOLDIER_UPKEEP, tradeShares } from './budget.ts';
 export type { Budget, BudgetState } from './budget.ts';
 export {
+  ATTITUDE_WEAR,
+  attitudeOf,
+  attitudesIn,
+  BETTER_LIFE_GAIN,
+  CULTURE_GAIN,
   cultureSpending,
-  largestNation,
+  favourite,
+  INFLUENCE_FADE,
+  INFLUENCE_RINGS,
   MAX_CULTURE_SHARE,
-  nationShares,
   setCulture,
 } from './culture.ts';
-export type { NationShift } from './culture.ts';
+export type { FavouriteShift } from './culture.ts';
 export {
   assumedGarrison,
   borderRegions,
@@ -50,7 +56,7 @@ export {
   makePeace,
   MAX_FORT_LEVEL,
   MOBILISATION_RATE,
-  NATION_START_POINTS,
+  ATTITUDE_START,
   nextFort,
   orderedOut,
   orderTargets,
@@ -69,8 +75,8 @@ export {
 export type {
   CountryState,
   FortStep,
+  Attitudes,
   GameState,
-  Nations,
   Order,
   Relation,
   Sighting,

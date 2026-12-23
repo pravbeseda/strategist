@@ -132,9 +132,9 @@ describe('aiOrders', () => {
     const taken = { ...swiss, ownership: { ...swiss.ownership, lorraine: 'CHE' } };
 
     expect(plan(taken, rhine, 'DEU')).toEqual([{ from: 'saarland', to: 'lorraine', size: 5_000 }]);
-    // Once the Swiss are the most numerous there, it is Swiss land, at 1.875 again.
-    const settled = { ...taken.nations, lorraine: { FRA: 4, CHE: 5 } };
-    expect(plan({ ...taken, nations: settled }, rhine, 'DEU')).toEqual([]);
+    // Once its people like Switzerland best, it is Swiss land, at 1.875 again.
+    const settled = { ...taken.attitudes, lorraine: { FRA: 40, CHE: 50 } };
+    expect(plan({ ...taken, attitudes: settled }, rhine, 'DEU')).toEqual([]);
     // At a reputation of −40 its own soldiers fight at 0.8, and 5,000 fall short of 4,500 / 0.8.
     const reputed = {
       ...taken,
@@ -207,24 +207,24 @@ describe('aiOrders by the odds', () => {
 
 describe('aiOrders of a country given to culture', () => {
   /** Germany at 50 % for culture, with Saarland alone to attack, certain of Lorraine. */
-  const given = (nations: GameState['nations'] = {}): GameState => {
+  const given = (attitudes: GameState['attitudes'] = {}): GameState => {
     const state = atWar({ saarland: 20_000, baden: 0 });
     return {
       ...state,
-      nations: { ...state.nations, ...nations },
+      attitudes: { ...state.attitudes, ...attitudes },
       countries: { ...state.countries, DEU: { ...funds(0), culture: 50 } },
     };
   };
   const attack = [{ from: 'saarland', to: 'lorraine', size: 10_000 }];
 
-  it('attacks land of another nation with what the share leaves of the chance', () => {
+  it('attacks land not its own with what the share leaves of the chance', () => {
     // Half of its income left to the power of 1.5 is 0.354.
     expect(plan(given(), rhine, 'DEU', loaded(0.35))).toEqual(attack);
     expect(plan(given(), rhine, 'DEU', loaded(0.36))).toEqual([]);
   });
 
-  it('attacks land of its own nation as ever', () => {
-    const german = { lorraine: { DEU: 5, FRA: 4 } };
+  it('attacks its own land as ever', () => {
+    const german = { lorraine: { DEU: 50, FRA: 40 } };
 
     expect(plan(given(german), rhine, 'DEU', loaded(0.99))).toEqual(attack);
   });
@@ -635,14 +635,13 @@ describe('cultureAim', () => {
   };
   const start = frugalGame(rhine, 'FRA', 7);
 
-  it('is a fifth of the most for a country of one nation, a clean name and no riches', () => {
+  it('is a fifth of the most for a country liked best at home, a clean name and no riches', () => {
     expect(germany()).toBe(10);
   });
 
-  it('rises with the people of other nations and with a bad reputation, up to 50 %', () => {
-    const mixed = {
-      nations: { ...start.nations, saarland: { DEU: 1, FRA: 1 }, baden: { DEU: 1, FRA: 1 } },
-    };
+  it('rises with the attitudes towards other countries and with a bad reputation, up to 50 %', () => {
+    const half = { DEU: 30, FRA: 30 };
+    const mixed = { attitudes: { ...start.attitudes, saarland: half, baden: half } };
 
     expect(germany({}, mixed)).toBeCloseTo(50 * (0.2 + 0.8 * 0.5));
     expect(germany({ reputation: -40 })).toBeCloseTo(50 * (0.2 + 0.8 * 0.4));

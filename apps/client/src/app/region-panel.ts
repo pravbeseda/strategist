@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  attitudesIn,
   budget,
   defenderStrength,
   enemies,
@@ -10,7 +11,6 @@ import {
   MAX_FORT_LEVEL,
   mayVisit,
   missionCost,
-  nationShares,
   nextFort,
   orderedOut,
   ordersAgainst,
@@ -70,12 +70,13 @@ interface Tab {
  * tabs, each a number with its facts above them while it is open. One tab is always open, the
  * country at first, and stays open from region to region. The country's tab has its reputation, its
  * welfare with what a turn does to it, its relations with the player and each reason for them, the
- * trade of a neighbour, the turns to peace and its other wars; the people's the nations; the army's
- * the garrison with the orders and the recruitment; the defence's the fort and the factors of a
- * defender's strength. Under the tabs come the player's actions: `Move`, `Recruit` and `Fortify`
- * with the next level's price and strength, disabled while the free treasury does not pay for it,
- * or `Make peace` once the country agrees to it, or what the player's one mission may do there with
- * its cost. Hidden while no region is selected.
+ * trade of a neighbour, the turns to peace and its other wars; the people's the attitudes towards
+ * the countries they like best and towards the player; the army's the garrison with the orders and
+ * the recruitment; the defence's the fort and the factors of a defender's strength. Under the tabs
+ * come the player's actions: `Move`, `Recruit` and `Fortify` with the next level's price and
+ * strength, disabled while the free treasury does not pay for it, or `Make peace` once the country
+ * agrees to it, or what the player's one mission may do there with its cost. Hidden while no region
+ * is selected.
  */
 @Component({
   selector: 'app-region-panel',
@@ -157,22 +158,21 @@ interface Tab {
                   <dt>{{ 'panel.population' | transloco }}</dt>
                   <dd>{{ details.population }}</dd>
                 </div>
-                @for (nation of details.nations; track $index) {
-                  <div class="nation">
-                    <dt>
-                      @if (nation.id; as id) {
-                        <app-country-flag [country]="id" />
-                      }
-                      {{ nation.name ?? ('panel.otherNations' | transloco) }}
-                    </dt>
+                <div class="attitudes">
+                  <dt>{{ 'panel.attitudes' | transloco }}</dt>
+                  <dd>{{ 'panel.attitudeScale' | transloco }}</dd>
+                </div>
+                @for (attitude of details.attitudes; track attitude.id) {
+                  <div class="attitude">
+                    <dt><app-country-flag [country]="attitude.id" />{{ attitude.name }}</dt>
                     <dd>
                       <span class="bar">
                         <span
-                          [style.width.%]="nation.percent"
-                          [style.background]="nation.colour"
+                          [style.width.%]="attitude.percent"
+                          [style.background]="attitude.colour"
                         ></span>
                       </span>
-                      {{ nation.share }}
+                      {{ attitude.value }}
                     </dd>
                   </div>
                 }
@@ -460,19 +460,19 @@ interface Tab {
       gap: 0 10px;
     }
     .enemy,
-    .nation dt,
-    .nation dd {
+    .attitude dt,
+    .attitude dd {
       display: flex;
       align-items: center;
       gap: 6px;
     }
     /* The same width for every name, so that the bars start in one line. */
-    .nation dt {
+    .attitude dt {
       flex: none;
       width: 46%;
       color: var(--text);
     }
-    .nation dd {
+    .attitude dd {
       flex: 1;
       justify-content: space-between;
       white-space: nowrap;
@@ -689,7 +689,6 @@ export class RegionPanel {
     const compact = new Intl.NumberFormat(language, { notation: 'compact' });
     const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
     const percent = new Intl.NumberFormat(language, { style: 'percent' });
-    const nation = (of: CountryId) => world.countries.get(of)?.nation[language] ?? of;
     const name = (of: CountryId) => world.countries.get(of)?.names[language] ?? of;
     const own = country.id === state.country;
     const relations = own ? undefined : relationsBetween(state, state.country, country.id);
@@ -779,13 +778,15 @@ export class RegionPanel {
             })),
       cancelsOrders: ordersAgainst(state, country.id).length > 0,
       population: grouped(people),
-      nations: nationsOf(nationShares(state, id)).map(({ nation: of, share }) => ({
-        id: of,
-        name: of && nation(of),
-        colour: (of && world.countries.get(of)?.color) ?? 'var(--muted)',
-        percent: share * 100,
-        share: percent.format(share),
-      })),
+      attitudes: shownAttitudes(attitudesIn(state, id), state.country).map(
+        ({ country: of, attitude }) => ({
+          id: of,
+          name: name(of),
+          colour: world.countries.get(of)?.color ?? 'var(--muted)',
+          percent: attitude,
+          value: whole.format(Math.round(attitude)),
+        }),
+      ),
       garrison: garrison && { soldiers, turn: garrison.turn },
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,
       orders,
@@ -795,7 +796,7 @@ export class RegionPanel {
       canRecruit: recruitable(state, id) > 0,
       fort,
       strength,
-      unrest: partisansLine(state, id, grouped) ?? rebelsLine(state, world, id, nation, percent),
+      unrest: partisansLine(state, id, grouped) ?? rebelsLine(state, world, id, name, percent),
       fortifying,
       nextFort: nextFortOf(state, id, grouped, compact, decimal),
     };
@@ -808,19 +809,28 @@ export class RegionPanel {
   }
 }
 
-/** The most nations the panel names; the rest share one entry. */
-const NAMED_NATIONS = 3;
+/** The most countries the panel lists the attitudes towards, the player's aside. */
+const LISTED_ATTITUDES = 3;
 
 /**
- * The nations of a region as the panel lists them, largest first: the first `NAMED_NATIONS`, and
- * the rest as one share of no nation.
+ * The attitudes of a region as the panel lists them, best liked first: the first
+ * `LISTED_ATTITUDES`, and the one towards `player` after them when it is not among them, 0 where
+ * its people hold none.
  */
-export function nationsOf(
-  shares: readonly { readonly nation: CountryId; readonly share: number }[],
-): { readonly nation?: CountryId; readonly share: number }[] {
-  const rest = shares.slice(NAMED_NATIONS).reduce((sum, { share }) => sum + share, 0);
-  const named = shares.slice(0, NAMED_NATIONS);
-  return rest > 0 ? [...named, { share: rest }] : named;
+export function shownAttitudes(
+  attitudes: readonly Attitude[],
+  player: CountryId,
+): readonly Attitude[] {
+  const listed = attitudes.slice(0, LISTED_ATTITUDES);
+  if (listed.some(({ country }) => country === player)) return listed;
+  const own = attitudes.find(({ country }) => country === player);
+  return [...listed, own ?? { country: player, attitude: 0 }];
+}
+
+/** The attitude of a region's people towards a country. */
+interface Attitude {
+  readonly country: CountryId;
+  readonly attitude: number;
 }
 
 /** A defender's strength and its factors, the fort's always and the others where they are not 1. */
@@ -962,12 +972,12 @@ function welfareLine(
   };
 }
 
-/** The panel's line for a region that may rebel: for the player or for which nation's country. */
+/** The panel's line for a region that may rebel: for the player or for which other country. */
 function rebelsLine(
   state: GameState,
   world: World,
   region: RegionId,
-  name: (nation: CountryId) => string,
+  name: (country: CountryId) => string,
   percent: Intl.NumberFormat,
 ): Line | undefined {
   const country = rebelsFor(state, world, region);
@@ -975,5 +985,5 @@ function rebelsLine(
   const chance = percent.format(REBELLION_CHANCE);
   return country === state.country
     ? { key: 'panel.mayRebelForUs', params: { chance } }
-    : { key: 'panel.mayRebel', params: { nation: name(country), chance } };
+    : { key: 'panel.mayRebel', params: { country: name(country), chance } };
 }

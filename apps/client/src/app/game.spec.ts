@@ -2,6 +2,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   endTurn,
+  favourite,
   giveOrder,
   newGame,
   recordTurn,
@@ -114,11 +115,11 @@ describe('GameStore', () => {
       fortifying: [],
       intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },
       taken: {},
-      nations: {
-        brittany: { FRA: 4.3 },
-        normandy: { FRA: 4.3, DEU: 0.2 },
-        bavaria: { DEU: 4.2 },
-        tyrol: { AUT: 4 },
+      attitudes: {
+        brittany: { FRA: 53 },
+        normandy: { FRA: 53, DEU: 2 },
+        bavaria: { DEU: 52 },
+        tyrol: { AUT: 50 },
       },
     };
     const { game } = await start({ version: SAVE_VERSION, ...stored });
@@ -345,7 +346,7 @@ describe('GameStore', () => {
     [
       'the rules now end it otherwise',
       // Without the culture that has spread: the seed, the owners and the garrisons are the same.
-      { played: toSave(attacking), ended: { ...ended, nations: attacking.nations } },
+      { played: toSave(attacking), ended: { ...ended, attitudes: attacking.attitudes } },
     ],
   ])('has no report of the last turn after a restart when %s', async (_, savedLastTurn) => {
     const { game } = await start(ended, undefined, savedLastTurn);
@@ -354,10 +355,10 @@ describe('GameStore', () => {
     expect(game.hasReport()).toBe(false);
   });
 
-  it("reports the regions of the player's or next to one whose largest nation changed", async () => {
+  it("reports the regions of the player's or next to one whose favourite changed", async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     // Germany's culture, at peace, tips Normandy, the player's, and Tyrol, far from them.
-    const close = { FRA: 4, DEU: 3.95 };
+    const close = { FRA: 50, DEU: 49.9 };
     const cultured = {
       treasury: 0,
       espionage: 0,
@@ -371,14 +372,16 @@ describe('GameStore', () => {
       toSave({
         ...fresh,
         countries: { ...fresh.countries, DEU: cultured },
-        nations: { ...fresh.nations, normandy: close, tyrol: { AUT: 4, DEU: 3.95 } },
+        attitudes: { ...fresh.attitudes, normandy: close, tyrol: { AUT: 50, DEU: 49.9 } },
       }),
     );
 
     game.endTurn();
 
-    expect(game.state()?.nations['tyrol']?.['DEU']).toBeGreaterThan(4);
-    expect(game.report()?.shifts).toEqual([{ region: 'normandy', nation: 'DEU', previous: 'FRA' }]);
+    expect(favourite(game.state() ?? fresh, 'tyrol')).toBe('DEU');
+    expect(game.report()?.shifts).toEqual([
+      { region: 'normandy', country: 'DEU', previous: 'FRA' },
+    ]);
   });
 
   it("reports the player's deserters, and nothing after a quiet turn", async () => {
@@ -569,15 +572,15 @@ describe('GameStore', () => {
       game.endTurn();
       return game.report()?.rebellions;
     };
-    // France holds Bavaria, whose Germans may rebel to join Germany in Tyrol, and Germany's
-    // reputation is the better; seed 13 makes them.
+    // France holds Bavaria, whose people like Germany best and may rebel to join it in Tyrol, and
+    // Germany's reputation is the better; seed 13 makes them.
     const ours: GameState = {
       ...fresh,
       turn: 3,
       seed: 13,
       countries: { FRA: { ...poor, reputation: -50 }, DEU: poor, AUT: poor },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'FRA', tyrol: 'DEU' },
-      nations: { ...fresh.nations, tyrol: { DEU: 4 } },
+      attitudes: { ...fresh.attitudes, tyrol: { DEU: 50 } },
       army: { brittany: 0, normandy: 0, bavaria: 100_000, tyrol: 0 },
     };
 

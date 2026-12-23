@@ -48,7 +48,7 @@ export function defence(level: number, home: boolean, reputation: number): Defen
 
 /** The strength of a defender of `region` for its holder, behind its fort or one of `level`. */
 export function defenderStrength(
-  state: Pick<GameState, 'forts' | 'ownership' | 'countries' | 'nations'>,
+  state: Pick<GameState, 'forts' | 'ownership' | 'countries' | 'attitudes'>,
   region: RegionId,
   level: number = fortLevel(state, region),
 ): Defence {
