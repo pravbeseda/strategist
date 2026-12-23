@@ -250,7 +250,10 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
     let played = enemies(state, state.country)
       .filter((country) => !entry.wars.includes(country))
       .reduce((now, country) => makePeace(now, country), state);
-    played = entry.givenBack.reduce((now, region) => giveBack(now, world, region), played);
+    // A part may start within a turn, some of its regions given back already.
+    played = entry.givenBack
+      .slice(state.givenBack.length)
+      .reduce((now, region) => giveBack(now, world, region), played);
     played = setMission(played, world, entry.mission);
     played = entry.orders.reduce((now, order) => giveOrder(now, world, order), played);
     played = entry.fortifying.reduce((now, region) => fortify(now, region), played);

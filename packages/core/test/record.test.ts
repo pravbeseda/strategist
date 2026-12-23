@@ -196,6 +196,11 @@ describe('replay', () => {
     expect(given('alsace', 'saarland').missions).toEqual({});
     expect(turn.givenBack).toEqual(['saarland', 'alsace']);
     expect([...replay(rhine, part)].map((replayed) => replayed.turn.state)).toEqual([ended]);
+    // A part that starts within the turn, after the first of the two went back, gives back the rest.
+    const resumed = recordTurn(startRecord(given('saarland'), 'def456'), played, ended).parts[0];
+    if (!resumed) throw new Error('a turn was played');
+    expect([...replay(rhine, resumed)].map((replayed) => replayed.turn.state)).toEqual([ended]);
+
     const strange = { ...part, turns: [{ ...turn, givenBack: ['lorraine'] }] };
     expect(() => [...replay(rhine, strange)]).toThrow(ReplayError);
   });

@@ -185,6 +185,19 @@ const thankful = ({ gratitude }: Relation) => ({
   gratitude: Math.min(GRATITUDE_LIMIT, gratitude + RETURN_GRATITUDE),
 });
 
+/**
+ * What a region that left `other` for `one` will take from their relations as the turn ends, if kept:
+ * `JOINING_GRIEVANCE`, or less where the grievance, healed for the turn, nears its limit.
+ */
+export function joiningCost(
+  state: Pick<GameState, 'relations'>,
+  one: CountryId,
+  other: CountryId,
+): number {
+  const grievance = relationOf(state, one, other)?.grievance ?? 0;
+  return Math.min(JOINING_GRIEVANCE, RELATIONS_LIMIT - Math.max(0, grievance - GRIEVANCE_HEALING));
+}
+
 /** `relations` with the `RETURN_GRATITUDE` of a region one of the two countries gave the other back. */
 export function relationsOnReturn(
   relations: readonly Relation[],

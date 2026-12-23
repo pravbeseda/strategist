@@ -10,7 +10,9 @@ import {
   giveBack,
   giveOrder,
   growthPerTurn,
+  GRIEVANCE_HEALING,
   JOINING_GRIEVANCE,
+  joiningCost,
   knownGarrison,
   mayRebel,
   MILITIA_RATE,
@@ -467,6 +469,23 @@ describe('a region that joins the player', () => {
       value: -JOINING_GRIEVANCE,
     });
     expect(kept.givenBack).toEqual([]);
+  });
+
+  it.each([
+    [0, JOINING_GRIEVANCE],
+    [81, 20],
+    [85, 16],
+    [94, 7],
+    [100, 1],
+  ])('costs, kept at a grievance of %i, the %i points `joiningCost` tells', (grievance, cost) => {
+    const state = { ...joined(), relations: [standing('DEU', 'FRA', -grievance)] };
+    const before = Math.max(0, grievance - GRIEVANCE_HEALING);
+    const after = relationsReasons(endTurn(state, world).state, 'FRA', 'DEU').find(
+      ({ kind }) => kind === 'grievance',
+    );
+
+    expect(joiningCost(state, 'FRA', 'DEU')).toBe(cost);
+    expect(after?.value).toBe(-before - cost);
   });
 
   it('leaves an old grievance near its limit as it was once given back', () => {
