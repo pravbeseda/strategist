@@ -5,6 +5,7 @@ import {
   endTurn,
   fortify,
   fromRecord,
+  giveBack,
   giveOrder,
   makePeace,
   newGame,
@@ -78,6 +79,7 @@ describe('the game record', () => {
     expect(part.turns[0]).toEqual({
       seed: turns[0]?.state.seed,
       wars: [],
+      givenBack: [],
       orders: [{ from: 'alsace', to: 'lorraine', size: 2_000 }],
       recruits: { alsace: 500 },
       fortifying: ['lorraine'],
@@ -171,6 +173,38 @@ describe('replay', () => {
     expect(first?.played.wars).toEqual([]);
   });
 
+  it('gives back the regions the player gave back in their order, which a mission may hang on', () => {
+    // France holds Saarland, just come from Switzerland, and Alsace, just come from Germany, beside
+    // Lorraine: with Saarland given back first, France still borders Switzerland once Alsace is.
+    const left: GameState = {
+      ...start,
+      ownership: { alsace: 'FRA', lorraine: 'FRA', saarland: 'FRA', baden: 'DEU', basel: 'CHE' },
+      joined: { alsace: 'DEU', saarland: 'CHE' },
+      wars: [],
+      orders: [],
+      missions: { FRA: 'CHE', CHE: 'FRA' },
+    };
+    const given = (...regions: string[]) =>
+      regions.reduce((state, region) => giveBack(state, rhine, region), left);
+    const played = given('saarland', 'alsace');
+    const { state: ended } = endTurn(played, rhine);
+    const [part] = recordTurn(startRecord(left, 'abc123'), played, ended).parts;
+    const [turn] = part?.turns ?? [];
+    if (!part || !turn) throw new Error('a turn was played');
+
+    expect(played.missions).toEqual(left.missions);
+    expect(given('alsace', 'saarland').missions).toEqual({});
+    expect(turn.givenBack).toEqual(['saarland', 'alsace']);
+    expect([...replay(rhine, part)].map((replayed) => replayed.turn.state)).toEqual([ended]);
+    // A part that starts within the turn, after the first of the two went back, gives back the rest.
+    const resumed = recordTurn(startRecord(given('saarland'), 'def456'), played, ended).parts[0];
+    if (!resumed) throw new Error('a turn was played');
+    expect([...replay(rhine, resumed)].map((replayed) => replayed.turn.state)).toEqual([ended]);
+
+    const strange = { ...part, turns: [{ ...turn, givenBack: ['lorraine'] }] };
+    expect(() => [...replay(rhine, strange)]).toThrow(ReplayError);
+  });
+
   it('stops at the first turn whose seed differs from the recorded one', () => {
     const { part } = play();
     const [first, second] = part.turns;
@@ -250,6 +284,8 @@ describe('fromRecord', () => {
     ).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ recruits: { rome: 500 } }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ recruits: { alsace: 0.5 } }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ givenBack: undefined }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ givenBack: ['rome'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ fortifying: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ fortifying: ['rome'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ espionage: undefined }))).toBeUndefined();

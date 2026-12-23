@@ -9,14 +9,15 @@ import {
   freeTreasury,
   knownGarrison,
   MAX_FORT_LEVEL,
+  mayRebel,
   mayVisit,
   missionCost,
   nextFort,
   orderedOut,
   ordersAgainst,
   orderTargets,
-  REBELLION_CHANCE,
-  rebelsFor,
+  rebelOdds,
+  rebelsOf,
   recruitable,
   relationsBetween,
   relationsLevel,
@@ -39,6 +40,7 @@ import type {
 import { ConfirmDialog } from './confirm-dialog';
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
+import { GiveBack } from './give-back';
 import { ICONS } from './icons';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
@@ -66,21 +68,22 @@ interface Tab {
 
 /**
  * The selected region in a game, in the player's language: its name, `At war` for a country at war
- * with the player, the partisans that rise there or the chance that its people rebel, and four
- * tabs, each a number with its facts above them while it is open. One tab is always open, the
- * country at first, and stays open from region to region. The country's tab has its reputation, its
- * welfare with what a turn does to it, its relations with the player and each reason for them, the
- * trade of a neighbour, the turns to peace and its other wars; the people's the attitudes towards
- * the countries they like best and towards the player; the army's the garrison with the orders and
- * the recruitment; the defence's the fort and the factors of a defender's strength. Under the tabs
- * come the player's actions: `Move`, `Recruit` and `Fortify` with the next level's price and
- * strength, disabled while the free treasury does not pay for it, or `Make peace` once the country
- * agrees to it, or what the player's one mission may do there with its cost. Hidden while no region
- * is selected.
+ * with the player, the partisans that rise there, the rebels with their chance to win or the chance
+ * that its people rebel, and four tabs, each a number with its facts above them while it is open.
+ * One tab is always open, the country at first, and stays open from region to region. The country's
+ * tab has its reputation, its welfare with what a turn does to it, its relations with the player
+ * and each reason for them, the trade of a neighbour, the turns to peace and its other wars; the
+ * people's the attitudes towards the countries they like best and towards the player; the army's
+ * the garrison with the orders and the recruitment; the defence's the fort and the factors of a
+ * defender's strength. Under the tabs come the player's actions: `Move`, `Recruit` and `Fortify`
+ * with the next level's price and strength, disabled while the free treasury does not pay for it,
+ * or `Make peace` once the country agrees to it, or what the player's one mission may do there with
+ * its cost, or `Give back` for a region that has just joined the player. Hidden while no region is
+ * selected.
  */
 @Component({
   selector: 'app-region-panel',
-  imports: [ConfirmDialog, CountryFlag, TranslocoPipe],
+  imports: [ConfirmDialog, CountryFlag, GiveBack, TranslocoPipe],
   template: `
     @if (details(); as details) {
       <div class="card">
@@ -353,6 +356,7 @@ interface Tab {
             </button>
           </div>
         }
+        <app-give-back class="give-back" [region]="details.id" />
         @if (details.turnsToPeace === 0) {
           <div class="actions">
             <button type="button" class="make-peace" (click)="peace.open()">
@@ -417,7 +421,8 @@ interface Tab {
     dl,
     .unrest,
     .tabs,
-    .actions {
+    .actions,
+    .give-back {
       margin-right: 6px;
     }
     .details {
@@ -613,6 +618,9 @@ interface Tab {
       background: var(--on-accent);
       color: var(--accent);
     }
+    .give-back {
+      display: block;
+    }
     .actions {
       display: flex;
       flex-wrap: wrap;
@@ -796,7 +804,10 @@ export class RegionPanel {
       canRecruit: recruitable(state, id) > 0,
       fort,
       strength,
-      unrest: partisansLine(state, id, grouped) ?? rebelsLine(state, world, id, name, percent),
+      unrest:
+        partisansLine(state, id, grouped) ??
+        rebelsLine(state, id, name, grouped, percent) ??
+        mayRebelLine(state, world, id, name, language),
       fortifying,
       nextFort: nextFortOf(state, id, grouped, compact, decimal),
     };
@@ -972,18 +983,69 @@ function welfareLine(
   };
 }
 
-/** The panel's line for a region that may rebel: for the player or for which other country. */
+/**
+ * The panel's line for a region up in rebellion, for the player or for which other country: its
+ * militia, and the chance that it wins where the player knows the garrison it will meet.
+ */
 function rebelsLine(
+  state: GameState,
+  region: RegionId,
+  name: (country: CountryId) => string,
+  grouped: (count: number) => string,
+  percent: Intl.NumberFormat,
+): Line | undefined {
+  // The player's recruits leave the people before the rebels rise.
+  const recruited = withRecruits(state, state.recruits);
+  const rebels = rebelsOf(recruited, region);
+  if (!rebels) return undefined;
+  const { country, militia } = rebels;
+  const garrison = garrisonMet(recruited, region);
+  const level = fortLevel(state, region) + (state.fortifying.includes(region) ? 1 : 0);
+  const odds =
+    garrison === undefined
+      ? undefined
+      : rebelOdds(militia, garrison, defenderStrength(state, region, level).total);
+  const key = country === state.country ? 'panel.rebelsForUs' : 'panel.rebels';
+  const params = { country: name(country), militia: grouped(militia) };
+  if (odds === undefined) return { key, params };
+  // Short of a certainty the chance is never told as one.
+  const shown = percent.format(odds < 1 ? Math.min(0.99, odds) : 1);
+  return { key: `${key}Odds`, params: { ...params, odds: shown } };
+}
+
+/**
+ * The garrison the rebels of `region` meet as the turn ends, by what the player knows: in a region
+ * of theirs with their recruits, given in `recruited`, and by their marches; none for a garrison
+ * their spies do not see.
+ */
+function garrisonMet(recruited: GameState, region: RegionId): number | undefined {
+  const known = knownGarrison(recruited, region);
+  if (known === undefined || known.turn !== undefined) return undefined;
+  if (recruited.ownership[region] !== recruited.country) return known.soldiers;
+  const joining = recruited.orders.reduce(
+    (sum, { to, size }) => sum + (to === region ? size : 0),
+    0,
+  );
+  return known.soldiers - orderedOut(recruited, region) + joining;
+}
+
+/** The panel's line for a region that may rebel: for the player or for which other country. */
+function mayRebelLine(
   state: GameState,
   world: World,
   region: RegionId,
   name: (country: CountryId) => string,
-  percent: Intl.NumberFormat,
+  language: string,
 ): Line | undefined {
-  const country = rebelsFor(state, world, region);
-  if (country === undefined) return undefined;
-  const chance = percent.format(REBELLION_CHANCE);
-  return country === state.country
+  const risk = mayRebel(state, world, region);
+  if (!risk) return undefined;
+  // Two digits, since the chance may be far below a percent.
+  const percent = new Intl.NumberFormat(language, {
+    style: 'percent',
+    maximumSignificantDigits: 2,
+  });
+  const chance = percent.format(risk.chance);
+  return risk.country === state.country
     ? { key: 'panel.mayRebelForUs', params: { chance } }
-    : { key: 'panel.mayRebel', params: { country: name(country), chance } };
+    : { key: 'panel.mayRebel', params: { country: name(risk.country), chance } };
 }

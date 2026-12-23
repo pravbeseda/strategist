@@ -62,10 +62,12 @@ export interface Relation {
   readonly sides: readonly [CountryId, CountryId];
   /** The turn their peace counts from: 1 if they never fought, the turn under way at war. */
   readonly peaceSince: number;
-  /** What their wars took, up to `RELATIONS_LIMIT`. */
+  /** What their wars and the regions that left one for the other took, up to `RELATIONS_LIMIT`. */
   readonly grievance: number;
   /** What the enemies they shared gave, up to `SHARED_ENEMY_LIMIT`. */
   readonly sharedEnemy: number;
+  /** What the regions one gave back to the other gave, up to `GRATITUDE_LIMIT`. */
+  readonly gratitude: number;
   /** What the mission of each of the two with the other gave, up to `MISSION_LIMIT`. */
   readonly missions: readonly [number, number];
 }
@@ -110,10 +112,19 @@ export interface GameState {
   /** The player's regions whose fort rises a level at the end of the turn, in the order ordered. */
   readonly fortifying: readonly RegionId[];
   /**
-   * The turn each region was last taken in, or the first of its last rebellion, kept for the
-   * `PARTISAN_TURNS` its people may rise in, as `uprising` gives them.
+   * The turn each region was last taken in, kept for the `PARTISAN_TURNS` its people may rise in,
+   * as `uprising` gives them.
    */
   readonly taken: Readonly<Record<RegionId, number>>;
+  /** The regions up in rebellion, fought for as this turn ends, each with the country it is for. */
+  readonly rebelling: Readonly<Record<RegionId, CountryId>>;
+  /**
+   * The regions that left another country for the player's as the last turn ended, each with that
+   * country, to which the player may still give it back.
+   */
+  readonly joined: Readonly<Record<RegionId, CountryId>>;
+  /** The regions of these the player has given back this turn, in the order given. */
+  readonly givenBack: readonly RegionId[];
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
   /** The attitudes of the people of each region, which culture and a better life raise. */

@@ -73,7 +73,14 @@ describe('GameStore', () => {
       country: 'FRA',
       wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
       relations: [
-        { sides: ['DEU', 'FRA'], peaceSince: 5, grievance: 45, sharedEnemy: 0, missions: [0, 0] },
+        {
+          sides: ['DEU', 'FRA'],
+          peaceSince: 5,
+          grievance: 45,
+          sharedEnemy: 0,
+          gratitude: 0,
+          missions: [0, 0],
+        },
       ],
       missions: {},
       seed: 9,
@@ -115,6 +122,9 @@ describe('GameStore', () => {
       fortifying: [],
       intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },
       taken: {},
+      rebelling: {},
+      joined: {},
+      givenBack: [],
       attitudes: {
         brittany: { FRA: 53 },
         normandy: { FRA: 53, DEU: 2 },
@@ -259,6 +269,8 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
     });
@@ -415,6 +427,8 @@ describe('GameStore', () => {
       peace: [],
       deserters: 329_548,
       risings: [],
+      rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
     });
@@ -439,6 +453,8 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
     });
@@ -474,6 +490,8 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
     });
@@ -550,8 +568,33 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
+    });
+  });
+
+  it('reports a rebellion for the player that a third country broke off by taking the region', async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    // Austria takes Bavaria, which rebels to join France, and France fights for nothing.
+    const state: GameState = {
+      ...fresh,
+      turn: 2,
+      wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+      army: { ...fresh.army, bavaria: 100, tyrol: 100_000 },
+      attitudes: { ...fresh.attitudes, bavaria: { FRA: 60, DEU: 50 } },
+      rebelling: { bavaria: 'FRA' },
+      intel: { AUT: { bavaria: { turn: 1, soldiers: 100 } } },
+    };
+    const { game } = await start(toSave(state));
+    game.endTurn();
+
+    expect(game.state()?.ownership.bavaria).toBe('AUT');
+    expect(game.report()).toMatchObject({
+      battles: [],
+      rebelBattles: [],
+      brokenOff: [{ region: 'bavaria', country: 'FRA', holder: 'AUT', orphaned: false }],
     });
   });
 
@@ -594,6 +637,16 @@ describe('GameStore', () => {
     };
     expect(endTurn(theirs, TEST_WORLD).rebellions).toHaveLength(1);
     expect((await told(theirs)) ?? []).toEqual([]);
+
+    /** The regions whose rebellion the report tells the end of, once one there is fought. */
+    const fought = async (state: GameState) => {
+      TestBed.resetTestingModule();
+      const { game } = await start(toSave({ ...state, rebelling: { bavaria: 'DEU' } }));
+      game.endTurn();
+      return game.report()?.rebelBattles.map(({ region }) => region) ?? [];
+    };
+    expect(await fought(ours)).toEqual(['bavaria']);
+    expect(await fought(theirs)).toEqual([]);
   });
 
   it.each([

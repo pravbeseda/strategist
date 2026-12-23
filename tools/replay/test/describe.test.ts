@@ -136,6 +136,7 @@ describe('describeTurn', () => {
       },
     ],
     risings: [],
+    rebelBattles: [],
     shifts: [],
     rebellions: [],
     declarations: [{ country: 'DEU', enemy: 'FRA' }],
@@ -201,6 +202,7 @@ describe('describeTurn', () => {
         },
       ],
       risings: [],
+      rebelBattles: [],
       shifts: [],
       rebellions: [],
       declarations: [],
@@ -246,6 +248,7 @@ describe('describeTurn', () => {
       state: { ...state, turn: 11 },
       battles: [],
       risings: [],
+      rebelBattles: [],
       shifts: [],
       rebellions: [],
       declarations: [],
@@ -287,6 +290,7 @@ describe('describeTurn', () => {
       peaceSince: 10,
       grievance: Math.max(0, -value),
       sharedEnemy: Math.max(0, value),
+      gratitude: 0,
       missions: [0, 0],
     });
     const strained: GameState = {
@@ -298,6 +302,7 @@ describe('describeTurn', () => {
       state: { ...strained, turn: 11, relations },
       battles: [],
       risings: [],
+      rebelBattles: [],
       shifts: [],
       rebellions: [],
       declarations: [],
@@ -416,6 +421,7 @@ describe('describeTurn', () => {
       state: { ...idle, turn: 11 },
       battles: [],
       risings: [],
+      rebelBattles: [],
       shifts: [],
       rebellions: [],
       declarations: [],
@@ -537,6 +543,42 @@ describe('describeTurn', () => {
         'Risings, in the order of the map:',
         '- Saarland: DEU partisans 1,000 against FRA 2,000 ×1.5, held; 1,334 left',
       ]);
+    });
+
+    it('tells the battles of the rebels, with the soldiers gone over and the regions given back', () => {
+      const battle = {
+        region: 'saarland',
+        attacker: 'DEU',
+        defender: 'FRA',
+        attackers: 11_000,
+        defenders: 1_000,
+        attackersLeft: 9_500,
+        defendersLeft: 0,
+        captured: true,
+        fort: 0,
+        attackerStrength: 1,
+        defenderStrength: 1.5,
+        wentOver: 1_000,
+        returned: true,
+      };
+      const turn = quiet({
+        rebelBattles: [battle, { ...battle, region: 'basel', wentOver: 0, returned: false }],
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 4)).toEqual([
+        'Rebels, in the order of the map:',
+        '- Saarland: DEU rebels 11,000 against FRA 1,000 ×1.5 (1,000 gone over), captured; 9,500 left, given back',
+        '- Basel: DEU rebels 11,000 against FRA 1,000 ×1.5, captured; 9,500 left',
+      ]);
+    });
+
+    it('tells the regions the player gave back', () => {
+      const joined = { ...idle, joined: { alsace: 'DEU', lorraine: 'DEU' } };
+      const played = { ...joined, joined: { lorraine: 'DEU' }, givenBack: ['alsace'] };
+
+      expect(describeTurn(world, joined, { played, turn: quiet({}) })[1]).toBe(
+        'Given back: Alsace to DEU',
+      );
     });
 
     it('tells each region whose favourite changed, after the risings', () => {

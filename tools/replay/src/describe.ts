@@ -44,17 +44,18 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 /**
  * A turn played again, for reading: the player's input, the battles in the order fought, each with
  * the strength of each side other than 1, the fort that stood and the garrison another country
- * planned its attack against where it met another, the risings of partisans that followed, the
- * regions whose favourite the turn changed, the war rolls of every pair, each with the chance it
- * was rolled against, the relations of the pair as it was rolled, a reputation below 0 of the
- * country that rolled as the turn began, and the share of its income that country spent on culture,
- * if any, the declarations, the peace rolls of every war between two other countries, the wars they
- * ended, the countries destroyed, the deserters, the player's relations that more than the years of
- * peace moved, each country with its new value, and the reputations that fell, then where the
- * player and every country at war stand after it, with what trade, welfare and share for it, and
- * reputation and at war with whom, and the neighbours whose border garrisons the player's spies see
- * through the turn that begins, and those whose spies see the player's. `before` is the state the
- * turn began in. A part the turn did not have is left out.
+ * planned its attack against where it met another, the risings of partisans that followed and the
+ * battles of the rebels, with the soldiers that went over to them, the regions whose favourite the
+ * turn changed, the war rolls of every pair, each with the chance it was rolled against, the
+ * relations of the pair as it was rolled, a reputation below 0 of the country that rolled as the
+ * turn began, and the share of its income that country spent on culture, if any, the declarations,
+ * the peace rolls of every war between two other countries, the wars they ended, the countries
+ * destroyed, the deserters, the player's relations that more than the years of peace moved, each
+ * country with its new value, and the reputations that fell, then where the player and every
+ * country at war stand after it, with what trade, welfare and share for it, and reputation and at
+ * war with whom, and the neighbours whose border garrisons the player's spies see through the turn
+ * that begins, and those whose spies see the player's. `before` is the state the turn began in. A
+ * part the turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -70,6 +71,10 @@ export function describeTurn(
   add(
     'Peace',
     enemies(before, before.country).filter((country) => !atWar.includes(country)),
+  );
+  add(
+    'Given back',
+    played.givenBack.map((id) => `${region(id)} to ${before.joined[id] ?? '?'}`),
   );
   add(
     'Orders',
@@ -111,6 +116,12 @@ export function describeTurn(
   }
   if (turn.risings.length > 0) lines.push('Risings, in the order of the map:');
   for (const rising of turn.risings) lines.push(fought(rising, `${rising.attacker} partisans`, ''));
+  if (turn.rebelBattles.length > 0) lines.push('Rebels, in the order of the map:');
+  for (const battle of turn.rebelBattles) {
+    const over = battle.wentOver > 0 ? ` (${count(battle.wentOver)} gone over)` : '';
+    const outcome = battle.returned ? ', given back' : '';
+    lines.push(`${fought(battle, `${battle.attacker} rebels`, over)}${outcome}`);
+  }
   add(
     'Favourites',
     turn.shifts.map(

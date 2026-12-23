@@ -3,6 +3,7 @@ import {
   aiDeclarations,
   aiEspionage,
   aiFortify,
+  aiGivesBack,
   aiMissions,
   aiOrders,
   aiPeace,
@@ -11,16 +12,17 @@ import {
 } from './ai.ts';
 import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 import { budget, SOLDIER_UPKEEP } from './budget.ts';
-import { cultureSpending, favouriteShifts, spreadCulture } from './culture.ts';
+import { coolTowards, cultureSpending, favouriteShifts, spreadCulture } from './culture.ts';
 import type { FavouriteShift } from './culture.ts';
 import { espionageBudget, spiedRegions } from './espionage.ts';
 import { countriesAtWar, sidesOf, TURNS_PER_YEAR, withForts, withRecruits } from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { standingMissions } from './missions.ts';
-import { PARTISAN_STRENGTH, PARTISAN_TURNS, rebellions, uprising } from './partisans.ts';
-import type { Rebellion } from './partisans.ts';
+import { PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './partisans.ts';
 import { Dice, shuffle } from './random.ts';
+import { rebellions, rebelsOf } from './rebellions.ts';
+import type { Rebellion } from './rebellions.ts';
 import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
@@ -57,6 +59,17 @@ export interface Battle {
   readonly defenderStrength: number;
 }
 
+/**
+ * The battle that ends the rebellion of `region`: the militia of its people and the part of the
+ * garrison that went over, the attackers, against the rest of the garrison.
+ */
+export interface RebelBattle extends Battle {
+  /** The soldiers of the garrison that went over, among the attackers. */
+  readonly wentOver: number;
+  /** Whether the attacker, having won the region, gave it back to the defender. */
+  readonly returned: boolean;
+}
+
 /** A turn played: the state it ended in and the battles fought, in the order they were fought. */
 export interface Turn {
   readonly state: GameState;
@@ -66,9 +79,11 @@ export interface Turn {
    * partisans, at `PARTISAN_STRENGTH`, for its favourite.
    */
   readonly risings: readonly Battle[];
+  /** The battles of the regions up in rebellion as the turn began, in the order of the map. */
+  readonly rebelBattles: readonly RebelBattle[];
   /** The regions whose favourite the turn changed, in the order of the map. */
   readonly shifts: readonly FavouriteShift[];
-  /** The regions that rebelled as the turn ended, to rise from the next, in the order rolled. */
+  /** The regions that rebelled as the turn ended, to fight as the next does, in the order rolled. */
   readonly rebellions: readonly Rebellion[];
   /** The declarations of war at the end of the turn, in the order `aiDeclarations` rolls for them. */
   readonly declarations: readonly Declaration[];
@@ -108,34 +123,40 @@ interface CountryOrder extends Order {
  * partisans `uprising` raises in each region from the map as the battles left it leave its people
  * and fight its garrison by the same rule, at `PARTISAN_STRENGTH`, taking the region for the
  * country they fight for; a rising starts no war, moves no relations, costs no reputation and
- * leaves every war's calm as it was. Each battle and each rising gives both its sides a sighting of
- * its region's garrison as the battle left it, the last battle for a region deciding; a region
- * taken in either loses the sightings of every other country, a country keeps none of a region it
- * holds, and a country destroyed keeps none, save the player. Before the queues run, the forts the
- * player ordered and those `aiFortify` plans for every other country from the state as the turn
- * began rise a level, paid for; then the recruits of the player and of every other country, which
- * `aiRecruits` plans from the state those forts leave, join their garrisons, so they defend but
- * march from the next turn. Once the risings are over, every country adds to its treasury the
- * income `budget` gives for the regions it holds, by the wars as the battles left them and by the
- * relations, the reputation and the welfare the turn began with, less what `espionageBudget` gives
- * for its spies: the sum the player set aside for a border, or the one `aiEspionage` plans from the
- * state as the turn began, and less what `cultureSpending` takes from what is left for culture: the
- * share the player set, or the one `aiCulture` plans. A treasury this leaves below 0 is cleared by
- * the soldiers it cannot pay, who desert to the people of their regions before the people grow.
- * Then the coins spent on culture and the welfare the turn began with move the attitudes as
- * `spreadCulture` gives, by the people the deserters leave, and `Turn.shifts` lists the regions
- * whose favourite they changed; own land this turn goes by the attitudes it began with. `withWelfare` gives the welfare the regions taken, what was
- * spent on it and the wars fought leave each country. Then the spies report: each country gets a
- * sighting of the garrison of each of its border regions whose holder paid less for a border, dated
- * by the turn that begins. Last, from the state the turn ended in, the countries `aiDeclarations`
- * picks declare war, by the relations the turn began with and the peace up to its end, calm from
- * the next turn, and then the wars `aiPeace` picks end; `relationsAfter` gives the relations all of
- * this leaves, and `withReputations` every country's reputation. From the state this gives,
- * `rebellions` picks the regions that rebel, whose people `uprising` raises from the next turn. A
- * mission is paid for from the income and adds to the relations unless a war or the loss of a
- * border has ended it, and the very last rolls are those by which `aiMissions` sends and recalls
- * missions for the turn that begins, and then those by which `aiWelfare` sets the share every other
- * country spends on welfare in it, in the order of the map.
+ * leaves every war's calm as it was. So do the rebels of each region up in rebellion that no one
+ * has taken during the turn: the militia `rebelsOf` gives, which leaves its people, and a part of
+ * the garrison, any from none to all of it by a roll, against the rest of the garrison. A region
+ * they win joins their country, or, when `aiGivesBack` decides so for a country the AI plays, stays
+ * with its holder, the rebels left its garrison, and its people `coolTowards` that country; one
+ * that joins the player waits in `joined` for `giveBack`. Each battle, each rising and each
+ * rebellion gives both its sides a sighting of its region's garrison as the battle left it, the
+ * last battle for a region deciding; a region taken in any loses the sightings of every other
+ * country, a country keeps none of a region it holds, and a country destroyed keeps none, save the
+ * player. Before the queues run, the forts the player ordered and those `aiFortify` plans for every
+ * other country from the state as the turn began rise a level, paid for; then the recruits of the
+ * player and of every other country, which `aiRecruits` plans from the state those forts leave,
+ * join their garrisons, so they defend but march from the next turn. Once the risings are over,
+ * every country adds to its treasury the income `budget` gives for the regions it holds, by the
+ * wars as the battles left them and by the relations, the reputation and the welfare the turn began
+ * with, less what `espionageBudget` gives for its spies: the sum the player set aside for a border,
+ * or the one `aiEspionage` plans from the state as the turn began, and less what `cultureSpending`
+ * takes from what is left for culture: the share the player set, or the one `aiCulture` plans. A
+ * treasury this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people
+ * of their regions before the people grow. Then the coins spent on culture and the welfare the turn
+ * began with move the attitudes as `spreadCulture` gives, by the people the deserters leave, and
+ * `Turn.shifts` lists the regions whose favourite they changed; own land this turn goes by the
+ * attitudes it began with. `withWelfare` gives the welfare the regions taken, what was spent on it
+ * and the wars fought leave each country. Then the spies report: each country gets a sighting of
+ * the garrison of each of its border regions whose holder paid less for a border, dated by the turn
+ * that begins. Last, from the state the turn ended in, the countries `aiDeclarations` picks declare
+ * war, by the relations the turn began with and the peace up to its end, calm from the next turn,
+ * and then the wars `aiPeace` picks end; `relationsAfter` gives the relations all of this leaves,
+ * and `withReputations` every country's reputation. From the state this gives, `rebellions` picks
+ * the regions that rebel, to be fought for as the next turn ends. A mission is paid for from the
+ * income and adds to the relations unless a war or the loss of a border has ended it, and the very
+ * last rolls are those by which `aiMissions` sends and recalls missions for the turn that begins,
+ * and then those by which `aiWelfare` sets the share every other country spends on welfare in it,
+ * in the order of the map.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const dice = new Dice(state.seed);
@@ -222,44 +243,80 @@ export function endTurn(state: GameState, world: World): Turn {
     slice.forEach(run);
   }
 
-  const population = { ...recruited.population };
-  const risings: Battle[] = [];
-  // The risings are as one: each reads the map as the battles left it, which no rising before it
-  // changes but in its own region, so the order of the map decides nothing.
-  const afterBattles = {
-    turn: state.turn,
-    taken: Object.fromEntries(taken),
-    ownership: { ...ownership },
-    attitudes: state.attitudes,
-  };
-  for (const region of world.regions.keys()) {
-    const rising = uprising({ ...afterBattles, population }, region);
-    const holder = ownership[region];
-    if (!rising || holder === undefined) continue;
-    const garrison = army[region] ?? 0;
+  /**
+   * The battle of the people of `region` up in arms for `attacker` against the `defenders` of its
+   * garrison that stand by `defender`, by the rule of any other; it leaves the winners there.
+   */
+  const rise = (
+    region: RegionId,
+    [attacker, attackers]: readonly [CountryId, number],
+    [defender, defenders]: readonly [CountryId, number],
+  ): Battle => {
     const fort = forts.get(region) ?? 0;
     const held = { ...state, forts: { [region]: fort }, ownership };
     const defending = defenderStrength(held, region).total;
-    const { partisans, country } = rising;
-    const result = fight(partisans, PARTISAN_STRENGTH, garrison, defending);
-    population[region] = (population[region] ?? 0) - partisans;
+    const result = fight(attackers, PARTISAN_STRENGTH, defenders, defending);
+    if (result.captured && (army[region] ?? 0) > 0) forts.delete(region);
     army[region] = result.attackersLeft + result.defendersLeft;
-    if (result.captured) {
-      ownership[region] = country;
-      taken.delete(region);
-      if (garrison > 0) forts.delete(region);
-    }
-    risings.push({
+    return {
       region,
-      attacker: country,
-      defender: holder,
-      attackers: partisans,
-      defenders: garrison,
+      attacker,
+      defender,
+      attackers,
+      defenders,
       ...result,
       fort,
       attackerStrength: PARTISAN_STRENGTH,
       defenderStrength: defending,
-    });
+    };
+  };
+
+  const population = { ...recruited.population };
+  const risings: Battle[] = [];
+  const rebelBattles: RebelBattle[] = [];
+  const joined: Record<RegionId, CountryId> = {};
+  // The risings and the rebellions are as one: each reads the map as the battles left it, which none
+  // before it changes but in its own region, so the order of the map decides nothing but the rolls.
+  const afterBattles = {
+    turn: state.turn,
+    taken: Object.fromEntries(taken),
+    rebelling: Object.fromEntries(
+      Object.entries(state.rebelling).filter(([region]) => !changedHands.has(region)),
+    ),
+    ownership: { ...ownership },
+    attitudes: state.attitudes,
+  };
+  for (const region of world.regions.keys()) {
+    const holder = ownership[region];
+    if (holder === undefined) continue;
+    const garrison = army[region] ?? 0;
+    const rising = uprising({ ...afterBattles, population }, region);
+    if (rising) {
+      const { country, partisans } = rising;
+      const battle = rise(region, [country, partisans], [holder, garrison]);
+      population[region] = (population[region] ?? 0) - partisans;
+      if (battle.captured) {
+        ownership[region] = country;
+        taken.delete(region);
+      }
+      risings.push(battle);
+      continue;
+    }
+    const rebels = rebelsOf({ ...afterBattles, population }, region);
+    if (!rebels) continue;
+    const { country, militia } = rebels;
+    const wentOver = Math.round(garrison * dice.roll());
+    const battle = rise(region, [country, militia + wentOver], [holder, garrison - wentOver]);
+    population[region] = (population[region] ?? 0) - militia;
+    const returned =
+      battle.captured &&
+      country !== player &&
+      aiGivesBack({ ...state, wars: [...wars.values()] }, country, holder, dice);
+    if (battle.captured && !returned) {
+      ownership[region] = country;
+      if (country === player) joined[region] = holder;
+    }
+    rebelBattles.push({ ...battle, wentOver, returned });
   }
 
   const sightings = new Map<CountryId, Map<RegionId, Sighting>>(
@@ -273,6 +330,7 @@ export function endTurn(state: GameState, world: World): Turn {
   for (const { region, attacker, defender, attackersLeft, defendersLeft, captured } of [
     ...battles,
     ...risings,
+    ...rebelBattles,
   ]) {
     // The garrison a captured region held was another country's, so only its battle tells of it.
     if (captured) for (const seen of sightings.values()) seen.delete(region);
@@ -323,11 +381,16 @@ export function endTurn(state: GameState, world: World): Turn {
     const regions = [...world.regions.keys()].filter((region) => ownership[region] === country);
     desert(regions, deserters, army, population);
   }
-  const attitudes = spreadCulture(
-    { ownership, population, attitudes: state.attitudes, countries: state.countries },
-    world,
-    spent,
-  );
+  const attitudes = rebelBattles
+    .filter(({ returned }) => returned)
+    .reduce(
+      (all, { region, attacker }) => coolTowards(all, region, attacker),
+      spreadCulture(
+        { ownership, population, attitudes: state.attitudes, countries: state.countries },
+        world,
+        spent,
+      ),
+    );
   for (const country of holders) {
     for (const region of spiedRegions({ countries, ownership }, world, country)) {
       seenBy(country).set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
@@ -368,6 +431,9 @@ export function endTurn(state: GameState, world: World): Turn {
     taken: Object.fromEntries(
       [...taken].filter(([, turn]) => turn + PARTISAN_TURNS > state.turn + 1),
     ),
+    rebelling: {},
+    joined,
+    givenBack: [],
     attitudes,
   };
   const declared = aiDeclarations(ended, world, dice);
@@ -387,7 +453,7 @@ export function endTurn(state: GameState, world: World): Turn {
     ...afterDeclarations,
     wars: afterDeclarations.wars.filter(({ sides }) => !ending.has(sides.join())),
   };
-  const events = { battles, declarations: declared.declarations };
+  const events = { battles, declarations: declared.declarations, rebelBattles };
   const settled: GameState = { ...afterPeace, missions: standingMissions(afterPeace, world) };
   const left: GameState = {
     ...settled,
@@ -409,14 +475,12 @@ export function endTurn(state: GameState, world: World): Turn {
       ...left,
       countries: planned,
       missions,
-      taken: {
-        ...left.taken,
-        ...Object.fromEntries(rebelled.map(({ region }) => [region, left.turn])),
-      },
+      rebelling: Object.fromEntries(rebelled.map(({ region, country }) => [region, country])),
       seed: dice.seed,
     },
     battles,
     risings,
+    rebelBattles,
     shifts: favouriteShifts(state, ended, world),
     rebellions: rebelled,
     declarations: declared.declarations,

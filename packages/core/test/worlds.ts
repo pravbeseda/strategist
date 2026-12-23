@@ -48,6 +48,7 @@ export const standing = (one: CountryId, other: CountryId, value: number): Relat
   peaceSince: 1,
   grievance: Math.max(0, -value),
   sharedEnemy: Math.max(0, value),
+  gratitude: 0,
   missions: [0, 0],
 });
 

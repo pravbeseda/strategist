@@ -85,25 +85,31 @@ export type {
 export { loadWorld, WorldValidationError } from './load-world.ts';
 export { mayVisit, setMission, standingMissions } from './missions.ts';
 export { newGame } from './new-game.ts';
-export {
-  PARTISAN_RATE,
-  PARTISAN_STRENGTH,
-  PARTISAN_TURNS,
-  REBELLION_CHANCE,
-  rebelsFor,
-  uprising,
-} from './partisans.ts';
-export type { Rebellion, Uprising } from './partisans.ts';
+export { PARTISAN_RATE, PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './partisans.ts';
+export type { Uprising } from './partisans.ts';
 export { Dice } from './random.ts';
 export type { Seed } from './random.ts';
 export { RANKED_STATS, ranking } from './ranking.ts';
 export type { RankedStat, RankingEntry } from './ranking.ts';
 export {
+  formerHolder,
+  giveBack,
+  mayRebel,
+  MILITIA_RATE,
+  REBELLION_RATE,
+  rebelOdds,
+  rebelsOf,
+} from './rebellions.ts';
+export type { Rebellion } from './rebellions.ts';
+export {
   CAPTURE_GRIEVANCE,
   declarationChance,
   FRIENDLY_RELATIONS,
+  GRATITUDE_LIMIT,
   GRIEVANCE_HEALING,
   HOSTILE_RELATIONS,
+  JOINING_GRIEVANCE,
+  joiningCost,
   MISSION_GAIN,
   MISSION_LIMIT,
   PEACE_RELATIONS_LIMIT,
@@ -112,6 +118,7 @@ export {
   relationsBetween,
   relationsLevel,
   relationsReasons,
+  RETURN_GRATITUDE,
   SHARED_ENEMY_GAIN,
   SHARED_ENEMY_LIMIT,
   WAR_GRIEVANCE,
@@ -169,7 +176,7 @@ export {
   welfareAfter,
 } from './welfare.ts';
 export { ANNUAL_GROWTH, endTurn, growthPerTurn } from './turn.ts';
-export type { Battle, Turn } from './turn.ts';
+export type { Battle, RebelBattle, Turn } from './turn.ts';
 export { SUPPORTED_LOCALES } from './model.ts';
 export type {
   Country,

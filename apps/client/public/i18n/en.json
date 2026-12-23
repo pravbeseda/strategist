@@ -40,6 +40,10 @@
     "partisans": "Partisans: {{partisans}} a turn · turns left: {{turns}}",
     "mayRebelForUs": "May rebel to join us: {{chance}} a turn",
     "mayRebel": "May rebel to join {{country}}: {{chance}} a turn",
+    "rebelsForUs": "Rebellion to join us, militia: {{militia}}",
+    "rebelsForUsOdds": "Rebellion to join us, militia: {{militia}}, chance to win: {{odds}}",
+    "rebels": "Rebellion to join {{country}}, militia: {{militia}}",
+    "rebelsOdds": "Rebellion to join {{country}}, militia: {{militia}}, chance to win: {{odds}}",
     "move": "Move",
     "recruit": "Recruit",
     "fortify": "Fortify",
@@ -63,7 +67,8 @@
     "sharedEnemyNamed": "Shared enemy: {{enemies}}",
     "ownMission": "Your mission",
     "theirMission": "Their mission",
-    "grievance": "War grievances"
+    "gratitude": "Gratitude for regions",
+    "grievance": "Grievances"
   },
   "settings": {
     "title": "Settings",
@@ -145,6 +150,13 @@
     "confirm": "Start new game",
     "cancel": "Cancel"
   },
+  "giveBack": {
+    "button": "Give back to {{country}}",
+    "title": "Give {{region}} back to {{country}}?",
+    "text": "The region goes back with its garrison, and your orders there are dropped. Relations grow by {{points}}, and its people will like us half as well. If we keep it, relations fall by {{cost}} as the turn ends.",
+    "confirm": "Give back",
+    "cancel": "Cancel"
+  },
   "peace": {
     "title": "Make peace with {{country}}?",
     "text": "Each side keeps the regions it holds.",
@@ -195,9 +207,24 @@
     "sidesFort": "Ours: {{ours}} · enemy: {{enemy}} · fort {{fort}} · survived: {{survived}}",
     "sidesPartisans": "Ours: {{ours}} · partisans: {{enemy}} · survived: {{survived}}",
     "sidesPartisansFort": "Ours: {{ours}} · partisans: {{enemy}} · fort {{fort}} · survived: {{survived}}",
+    "sidesRebels": "Ours: {{ours}} · rebels: {{enemy}} · survived: {{survived}}",
+    "sidesRebelsFort": "Ours: {{ours}} · rebels: {{enemy}} · fort {{fort}} · survived: {{survived}}",
+    "sidesOurRebels": "Our rebels: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
+    "sidesOurRebelsFort": "Our rebels: {{ours}} · enemy: {{enemy}} · fort {{fort}} · survived: {{survived}}",
+    "rebels": {
+      "joined": "Has risen and joined us",
+      "crushed": "Its rebellion to join us was put down",
+      "held": "Its rebellion was put down",
+      "lost": "Has risen and left to join {{country}}",
+      "givenBack": "Has risen, but {{country}} gives it back to us",
+      "gaveBack": "Has risen to join us, and we gave it back to {{country}}"
+    },
+    "wentOver": "Went over to the rebels: {{soldiers}}",
     "sidesOurPartisans": "Our partisans: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
     "sidesOurPartisansFort": "Our partisans: {{ours}} · enemy: {{enemy}} · fort {{fort}} · survived: {{survived}}",
     "destroyed": "{{country}} is destroyed",
+    "rebellionTaken": "Its rebellion to join us is over: the region was captured and now belongs to {{country}}",
+    "rebellionOrphaned": "Its rebellion is over: {{country}} is destroyed",
     "rebelledForUs": "Have risen to join us",
     "rebelledAgainstUs": "Have risen to join {{country}}",
     "shift": "{{region}}: now likes {{country}} best",

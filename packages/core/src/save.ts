@@ -16,11 +16,16 @@ import { mayVisit } from './missions.ts';
 import { PARTISAN_TURNS } from './partisans.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
-import { MISSION_LIMIT, RELATIONS_LIMIT, SHARED_ENEMY_LIMIT } from './relations.ts';
+import {
+  GRATITUDE_LIMIT,
+  MISSION_LIMIT,
+  RELATIONS_LIMIT,
+  SHARED_ENEMY_LIMIT,
+} from './relations.ts';
 import { MAX_WELFARE_SHARE, WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 23;
+export const SAVE_VERSION = 24;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -41,6 +46,9 @@ export interface SavedGame {
   readonly fortifying: readonly RegionId[];
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
   readonly taken: Readonly<Record<RegionId, number>>;
+  readonly rebelling: Readonly<Record<RegionId, CountryId>>;
+  readonly joined: Readonly<Record<RegionId, CountryId>>;
+  readonly givenBack: readonly RegionId[];
   readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
 }
 
@@ -63,6 +71,9 @@ export function toSave(state: GameState): SavedGame {
     fortifying: state.fortifying,
     intel: state.intel,
     taken: state.taken,
+    rebelling: state.rebelling,
+    joined: state.joined,
+    givenBack: state.givenBack,
     attitudes: state.attitudes,
   };
 }
@@ -73,12 +84,13 @@ export function toSave(state: GameState): SavedGame {
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, a mission to a country its sender may not visit, forts of no
  * level there is, orders, forts ordered or recruitment its ownership, forts, people or treasury
- * forbid, a turn taken not yet begun or whose people rise no more, spies paid or a reputation lost
- * before a turn has ended, a reputation or a welfare out of its bounds, a welfare other than the
- * scenario's before a turn has ended, a share for culture or for welfare that is not a whole
- * percent up to the most there is, a country's sightings of its own regions, of a turn not yet
- * played or of this turn where its spies see nothing, an attitude out of its bounds, or values no
- * game can have or keep. Saves come from outside the code.
+ * forbid, a turn taken not yet begun or whose people rise no more, a rebellion for the holder of
+ * its region, a region that joined the player and is not theirs or came from them, spies paid or a
+ * reputation lost before a turn has ended, a reputation or a welfare out of its bounds, a welfare
+ * other than the scenario's before a turn has ended, a share for culture or for welfare that is not
+ * a whole percent up to the most there is, a country's sightings of its own regions, of a turn not
+ * yet played or of this turn where its spies see nothing, an attitude out of its bounds, or values
+ * no game can have or keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -121,7 +133,15 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   const intel = readIntel(world, { turn, countries, ownership, army }, saved['intel']);
   const taken = readTaken(world, turn, saved['taken']);
   const attitudes = readAttitudes(world, saved['attitudes']);
+  const rebelling = readClaims(world, saved['rebelling'], (region, to) => ownership[region] !== to);
+  const joined = readClaims(
+    world,
+    saved['joined'],
+    (region, from) => ownership[region] === country && from !== country,
+  );
+  const givenBack = readGivenBack(world, { country, ownership }, saved['givenBack']);
   if (!recruits || !intel || !taken || !attitudes) return undefined;
+  if (!rebelling || !joined || !givenBack) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
   const soldiers = [...Object.values(army), ...Object.values(recruits)].reduce(
@@ -146,6 +166,9 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     fortifying,
     intel,
     taken,
+    rebelling,
+    joined,
+    givenBack,
     attitudes,
   };
 }
@@ -178,7 +201,7 @@ function readWars(world: World, turn: number, value: unknown): War[] | undefined
  * Relations of two different countries of the world, in the order of their ids, each pair once, at
  * peace since a turn up to the game's, each of their points a whole number from 0 to its limit, and
  * none at turn 1, since a turn's end first moves them. A pair at war keeps its grievance alone: its
- * peace counts from the game's turn, and neither an enemy they shared nor a mission gives it
+ * peace counts from the game's turn, and no enemy they shared, region given back or mission gives it
  * anything.
  */
 function readRelations(
@@ -193,7 +216,7 @@ function readRelations(
   for (const entry of value as readonly unknown[]) {
     if (!isRecord(entry)) return undefined;
     const sides = readSides(world, entry['sides']);
-    const { peaceSince, grievance, sharedEnemy, missions } = entry;
+    const { peaceSince, grievance, sharedEnemy, gratitude, missions } = entry;
     const fits =
       sides !== undefined &&
       !pairs.has(sides.join()) &&
@@ -204,12 +227,17 @@ function readRelations(
       grievance <= RELATIONS_LIMIT &&
       isCount(sharedEnemy) &&
       sharedEnemy <= SHARED_ENEMY_LIMIT &&
+      isCount(gratitude) &&
+      gratitude <= GRATITUDE_LIMIT &&
       isMissionPoints(missions) &&
       (!warBetween({ wars }, ...sides) ||
-        (peaceSince === turn && sharedEnemy === 0 && missions.every((points) => points === 0)));
+        (peaceSince === turn &&
+          sharedEnemy === 0 &&
+          gratitude === 0 &&
+          missions.every((points) => points === 0)));
     if (!fits) return undefined;
     pairs.add(sides.join());
-    relations.push({ sides, peaceSince, grievance, sharedEnemy, missions });
+    relations.push({ sides, peaceSince, grievance, sharedEnemy, gratitude, missions });
   }
   return relations;
 }
@@ -354,9 +382,43 @@ function readForts(world: World, value: unknown): Record<RegionId, number> | und
   return forts;
 }
 
+/** Regions of the world, each with a country of the world that `fits` it. */
+function readClaims(
+  world: World,
+  value: unknown,
+  fits: (region: RegionId, country: CountryId) => boolean,
+): Record<RegionId, CountryId> | undefined {
+  if (!isRecord(value)) return undefined;
+  const claims: Record<RegionId, CountryId> = {};
+  for (const [region, country] of Object.entries(value)) {
+    const known =
+      world.regions.has(region) && typeof country === 'string' && world.countries.has(country);
+    if (!known || !fits(region, country)) return undefined;
+    claims[region] = country;
+  }
+  return claims;
+}
+
+/** Regions of the world the player no longer holds, each once. */
+function readGivenBack(
+  world: World,
+  state: Pick<GameState, 'country' | 'ownership'>,
+  value: unknown,
+): RegionId[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const regions = value as readonly unknown[];
+  const fits = regions.every(
+    (region): region is RegionId =>
+      typeof region === 'string' &&
+      world.regions.has(region) &&
+      state.ownership[region] !== state.country,
+  );
+  return fits && new Set(regions).size === regions.length ? [...regions] : undefined;
+}
+
 /**
- * The turns regions of the world were taken in or began to rebel in, none after the game's turn and
- * each recent enough for its people to rise still.
+ * The turns regions of the world were taken in, none after the game's turn and each recent enough
+ * for its people to rise still.
  */
 function readTaken(
   world: World,

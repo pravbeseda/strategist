@@ -1,10 +1,11 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { Battle, CountryId, RegionId } from '@strategist/core';
+import type { Battle, CountryId, RebelBattle, RegionId } from '@strategist/core';
 
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import type { Report } from './game';
+import { GiveBack } from './give-back';
 import { ICONS } from './icons';
 import type { Icon } from './icons';
 import { Preferences } from './preferences';
@@ -24,7 +25,7 @@ interface Country {
 /** A side of a battle, the player's or the other. */
 type Side = 'ours' | 'foes';
 
-/** A battle or a rising from the player's side. */
+/** A battle, a rising or a rebellion from the player's side. */
 interface Fight {
   readonly enemy: CountryId;
   /** The soldiers each side began with, which its part of the bar is as wide as. */
@@ -38,24 +39,37 @@ interface Fight {
   readonly sides: Readonly<Record<'ours' | 'enemy' | 'survived', string>>;
   /** The fort that stood and the side it stood with, if one did. */
   readonly fort: { readonly level: number; readonly side: Side } | undefined;
-  /** The side the partisans fought on, in a rising. */
+  /** The side the partisans or the rebels fought on, in a rising or a rebellion. */
   readonly partisans: Side | undefined;
   /** The sentence of both sides, which names the fort that stood. */
   readonly sentence: Sentence;
 }
 
-/** The battles for a region in the order fought, then its rising, and what they came to. */
+/** The battles for a region in the order fought, its rising or rebellion last, and their outcome. */
 interface RegionBattles {
   readonly id: RegionId;
   readonly name: string;
   /**
    * Whose the region was before the first fight, and whose it is after the last: `returned` when
    * the player's partisans took back a region of the player's, as the turn or the game began, and
-   * `joined` when they won one that was the player's at neither.
+   * `joined` when they, or its rebels, won one that was the player's at neither. Of rebels alone:
+   * `crushed` for a rebellion for the player put down, `givenBack` for a region of the player's
+   * that the country its rebels joined gave back, and `gaveBack` for one the player did.
    */
-  readonly outcome: 'captured' | 'returned' | 'joined' | 'repelled' | 'held' | 'lost';
+  readonly outcome:
+    | 'captured'
+    | 'returned'
+    | 'joined'
+    | 'repelled'
+    | 'held'
+    | 'lost'
+    | 'crushed'
+    | 'givenBack'
+    | 'gaveBack';
   readonly won: boolean;
   readonly sentence: Sentence;
+  /** Of a rebellion, whose sentence all are shown: the soldiers that went over to it, if any. */
+  readonly rebellion: { readonly wentOver: string | undefined } | undefined;
   /** The player's garrison in the region as the turn ended, as the map shows it; none if lost. */
   readonly garrison: string;
   readonly fights: readonly Fight[];
@@ -71,16 +85,17 @@ interface Pair {
 
 /**
  * What the turn just ended tells the player, over the map, in marks, flags and numbers: the
- * soldiers deserted unpaid, the wars declared on the player, the rebellions for the player or in a
- * region of the player's, the battles and risings for each region under a head that tells what they
- * came to and the garrison the turn left there, each a bar of its two sides with their strengths
- * other than 1 and the partisans marked on theirs, then the other countries' wars, peace and
- * destruction, and last the regions near the player whose favourite changed. Each row carries
- * its sentence for a screen reader.
+ * soldiers deserted unpaid, the wars declared on the player, the rebellions broken off or begun for
+ * the player or in a region of the player's, the battles, risings and rebellions fought for each
+ * region under a head that tells what they came to and the garrison the turn left there, each a bar
+ * of its two sides with their strengths other than 1 and the partisans or rebels marked on theirs,
+ * a rebellion with its outcome in words and the button to give the region back, then the other
+ * countries' wars, peace and destruction, and last the regions near the player whose favourite
+ * changed. Each row carries its sentence for a screen reader.
  */
 @Component({
   selector: 'app-turn-report',
-  imports: [CountryFlag, TranslocoPipe],
+  imports: [CountryFlag, GiveBack, TranslocoPipe],
   template: `
     <div class="card">
       <div class="head">
@@ -96,7 +111,12 @@ interface Pair {
       </div>
       @if (view(); as view) {
         <div class="parts">
-          @if (view.deserters || view.declared.length > 0 || view.rebellions.length > 0) {
+          @if (
+            view.deserters ||
+            view.declared.length > 0 ||
+            view.brokenOff.length > 0 ||
+            view.rebellions.length > 0
+          ) {
             <ul class="mine">
               @if (view.deserters; as soldiers) {
                 <li class="deserters">
@@ -123,6 +143,21 @@ interface Pair {
                       <app-country-flag [country]="country.id" />{{ country.name }}
                     </span>
                     <span class="tag">{{ 'report.warOnYou' | transloco }}</span>
+                  </span>
+                </li>
+              }
+              @for (rebellion of view.brokenOff; track rebellion.id) {
+                <li class="rebellion hoped broken">
+                  <span class="row">
+                    <span class="disk" aria-hidden="true">
+                      <svg viewBox="0 0 512 512"><path [attr.d]="icons.partisans.path" /></svg>
+                    </span>
+                    <span>
+                      <b class="land">
+                        <app-country-flag [country]="rebellion.holder" />{{ rebellion.region }}
+                      </b>
+                      {{ rebellion.sentence.key | transloco: rebellion.sentence.params }}
+                    </span>
                   </span>
                 </li>
               }
@@ -153,9 +188,13 @@ interface Pair {
             <ul class="battles">
               @for (region of view.regions; track region.id) {
                 <li class="region" [class.won]="region.won" [attr.data-outcome]="region.outcome">
-                  <span class="unseen">{{
-                    region.sentence.key | transloco: region.sentence.params
-                  }}</span>
+                  @if (region.rebellion) {
+                    <span class="unseen">{{ region.name }}</span>
+                  } @else {
+                    <span class="unseen">{{
+                      region.sentence.key | transloco: region.sentence.params
+                    }}</span>
+                  }
                   @if (region.won) {
                     <span class="unseen">{{
                       'report.garrison' | transloco: { soldiers: region.garrison }
@@ -171,6 +210,14 @@ interface Pair {
                       {{ region.garrison }}
                     </span>
                   </span>
+                  @if (region.rebellion; as rebellion) {
+                    <span class="outcome">
+                      {{ region.sentence.key | transloco: region.sentence.params }}
+                      @if (rebellion.wentOver; as soldiers) {
+                        <small>{{ 'report.wentOver' | transloco: { soldiers } }}</small>
+                      }
+                    </span>
+                  }
                   @for (fight of region.fights; track $index) {
                     <span class="unseen">{{
                       fight.sentence.key | transloco: fight.sentence.params
@@ -218,6 +265,9 @@ interface Pair {
                       </span>
                       <app-country-flag [country]="fight.enemy" />
                     </span>
+                  }
+                  @if (region.outcome === 'joined') {
+                    <app-give-back [region]="region.id" />
                   }
                 </li>
               }
@@ -395,9 +445,11 @@ interface Pair {
       font-weight: 600;
     }
 
+    /* No wider than the card, so that one long bar cuts no other row short. */
     .battles,
     .region {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
     }
     .battles {
       gap: 12px;
@@ -424,6 +476,11 @@ interface Pair {
       flex: 1;
       color: var(--text);
     }
+    small {
+      display: block;
+      color: var(--muted);
+      font-size: inherit;
+    }
     .left {
       gap: 4px;
       font-size: 17px;
@@ -438,6 +495,8 @@ interface Pair {
       height: 26px;
       border-radius: 7px;
       overflow: hidden;
+      /* Two garrisons of six digits fit a 320 px phone at 13 px. */
+      font-size: min(15px, 4.1vw);
       font-weight: 700;
       white-space: nowrap;
     }
@@ -538,6 +597,9 @@ export class TurnReport {
     repelled: ICONS.repelled,
     held: ICONS.held,
     lost: ICONS.lost,
+    crushed: ICONS.repelled,
+    givenBack: ICONS.peace,
+    gaveBack: ICONS.peace,
   } as const satisfies Record<RegionBattles['outcome'], Icon>;
 
   /** The report's parts as the card shows them, in the player's language. */
@@ -557,7 +619,7 @@ export class TurnReport {
       name: world?.countries.get(id)?.names[language] ?? id,
     });
 
-    const fightOf = (battle: Battle, rising: boolean): Fight => {
+    const fightOf = (battle: Battle, people?: 'Partisans' | 'Rebels'): Fight => {
       const attacked = battle.attacker === player;
       const [ours, foes, left, ourStrength, foeStrength] = attacked
         ? [
@@ -579,12 +641,8 @@ export class TurnReport {
         enemy: side(foes, foeStrength),
         survived: grouped.format(left),
       };
-      const partisans = rising ? (attacked ? 'ours' : 'foes') : undefined;
-      const key = {
-        ours: 'report.sidesOurPartisans',
-        foes: 'report.sidesPartisans',
-        none: 'report.sides',
-      }[partisans ?? 'none'];
+      const partisans = people && (attacked ? 'ours' : 'foes');
+      const key = `report.sides${partisans === 'ours' ? 'Our' : ''}${people ?? ''}`;
       return {
         enemy: attacked ? battle.defender : battle.attacker,
         ours,
@@ -601,21 +659,34 @@ export class TurnReport {
       };
     };
     // In the order the first fight for each region was fought, the risings after the battles.
-    const fought = new Map<RegionId, { wasOurs: boolean; last: Fight; fights: Fight[] }>();
-    const all = [
-      ...report.battles.map((battle) => ({ battle, rising: false })),
-      ...report.risings.map((battle) => ({ battle, rising: true })),
+    const fought = new Map<
+      RegionId,
+      { wasOurs: boolean; last: Fight; fights: Fight[]; rebels?: RebelBattle }
+    >();
+    const all: {
+      battle: Battle;
+      people?: 'Partisans' | 'Rebels';
+      rebels?: RebelBattle;
+    }[] = [
+      ...report.battles.map((battle) => ({ battle })),
+      ...report.risings.map((battle) => ({ battle, people: 'Partisans' as const })),
+      ...report.rebelBattles.map((battle) => ({
+        battle,
+        people: 'Rebels' as const,
+        rebels: battle,
+      })),
     ];
-    for (const { battle, rising } of all) {
+    for (const { battle, people, rebels } of all) {
       const before = fought.get(battle.region);
-      const last = fightOf(battle, rising);
+      const last = fightOf(battle, people);
       fought.set(battle.region, {
         wasOurs: before?.wasOurs ?? battle.defender === player,
         last,
         fights: [...(before?.fights ?? []), last],
+        ...(rebels && { rebels }),
       });
     }
-    const regions = [...fought].map(([id, { wasOurs, last, fights }]): RegionBattles => {
+    const regions = [...fought].map(([id, { wasOurs, last, fights, rebels }]): RegionBattles => {
       const name = world?.regions.get(id)?.names[language] ?? id;
       // The player's partisans take back what the turn's battles may have lost first, or win for
       // the player a region that likes it best and was not the player's as the turn or the game
@@ -623,18 +694,28 @@ export class TurnReport {
       const partisansWon = last.won && last.partisans === 'ours';
       const ours = wasOurs || world?.ownership.get(id) === player;
       const kept = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? 'captured' : 'repelled';
-      const outcome = partisansWon ? (ours ? 'returned' : 'joined') : kept;
+      const outcome = rebels
+        ? rebellionOutcome(rebels, player, state.ownership[id] === player)
+        : partisansWon
+          ? ours
+            ? 'returned'
+            : 'joined'
+          : kept;
+      const won = last.won || outcome === 'givenBack';
       return {
         id,
         name,
         outcome,
-        won: last.won,
+        won,
+        rebellion: rebels && {
+          wentOver: rebels.wentOver > 0 ? grouped.format(rebels.wentOver) : undefined,
+        },
         sentence: {
-          key: `report.${outcome}`,
+          key: rebels ? `report.rebels.${outcome}` : `report.${outcome}`,
           params: { region: name, country: named(last.enemy).name },
         },
         // Not the survivors of the last battle: a detachment may have marched in or out since.
-        garrison: grouped.format(last.won ? (state.army[id] ?? 0) : 0),
+        garrison: grouped.format(won && outcome !== 'gaveBack' ? (state.army[id] ?? 0) : 0),
         fights,
       };
     });
@@ -654,6 +735,14 @@ export class TurnReport {
         .filter(({ enemy }) => enemy === player)
         .map(({ country }) => named(country)),
       regions,
+      brokenOff: report.brokenOff.map(({ region, country, holder, orphaned }) => ({
+        id: region,
+        region: world?.regions.get(region)?.names[language] ?? region,
+        holder,
+        sentence: orphaned
+          ? { key: 'report.rebellionOrphaned', params: { country: named(country).name } }
+          : { key: 'report.rebellionTaken', params: { country: named(holder).name } },
+      })),
       rebellions: report.rebellions.map(({ region, country, holder }) => ({
         id: region,
         region: world?.regions.get(region)?.names[language] ?? region,
@@ -674,4 +763,15 @@ export class TurnReport {
       })),
     };
   });
+}
+
+/** What the battle of a rebellion came to for `player`, who holds the region now when `ours`. */
+function rebellionOutcome(
+  { attacker, captured, returned }: RebelBattle,
+  player: CountryId,
+  ours: boolean,
+): RegionBattles['outcome'] {
+  if (attacker === player) return captured ? (ours ? 'joined' : 'gaveBack') : 'crushed';
+  if (!captured) return 'held';
+  return returned ? 'givenBack' : 'lost';
 }
