@@ -362,7 +362,7 @@ interface Tab {
             }
           </div>
         }
-        @if (details.mission || details.treaty) {
+        @if (details.mission || details.treaty === 'open') {
           <div class="actions">
             @if (details.mission; as mission) {
               <button type="button" class="mission" (click)="game.setMission(mission.to)">

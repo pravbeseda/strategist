@@ -1,6 +1,5 @@
-import { REPUTATION_LIMIT, sidesOf } from './game.ts';
+import { REPUTATION_LIMIT, sidesOf, warBetween } from './game.ts';
 import type { Borders, GameState, Relation } from './game.ts';
-import { mayVisit } from './missions.ts';
 import type { CountryId, World } from './model.ts';
 import { between } from './random.ts';
 import type { Dice } from './random.ts';
@@ -64,7 +63,16 @@ export function maySign(
   one: CountryId,
   other: CountryId,
 ): boolean {
-  return mayVisit(state, world, one, other) && bordersOf(state, one, other) === undefined;
+  return neighbourCountries(state, world, one).has(other) && areFree(state, one, other);
+}
+
+/** Whether nothing between `one` and `other` but the want of a common border keeps them from signing. */
+function areFree(
+  state: Pick<GameState, 'wars' | 'relations'>,
+  one: CountryId,
+  other: CountryId,
+): boolean {
+  return !warBetween(state, one, other) && bordersOf(state, one, other) === undefined;
 }
 
 /**
@@ -100,7 +108,7 @@ export function closeBorders(state: GameState, country: CountryId): GameState {
   };
 }
 
-/** The countries the player has closed their borders with this turn, in the order of their ids. */
+/** The countries the player has closed their borders with this turn. */
 export function closedThisTurn(
   state: Pick<GameState, 'turn' | 'country' | 'relations'>,
 ): CountryId[] {
@@ -196,7 +204,7 @@ export function treatiesAfter(
   const standing = { ...after, relations: withBorders(after.relations, [...changes.values()]) };
   for (const [one, others] of neighbours) {
     for (const other of [...others].sort()) {
-      if (one > other || !maySign(standing, world, one, other)) continue;
+      if (one > other || !areFree(standing, one, other)) continue;
       const sides = sidesOf(one, other);
       if (one !== player && other !== player) {
         const chance = agreementChance(after, one, other) * esteem(after, one);

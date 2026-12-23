@@ -15,7 +15,7 @@ import {
   conquestCost,
   isBetrayal,
   knownGarrison,
-  warCost,
+  REPUTATION_BETRAYAL_COST,
 } from '@strategist/core';
 
 import { openModal } from './dialog';
@@ -120,7 +120,7 @@ export class MoveDialog {
         : undefined,
       betrayal:
         foreign && isBetrayal(state, state.country, holder)
-          ? signed(-warCost(state, state.country, holder), language)
+          ? signed(-REPUTATION_BETRAYAL_COST, language)
           : undefined,
       capture: foreign
         ? captureLine(conquestCost(state, target.id, state.country), language)

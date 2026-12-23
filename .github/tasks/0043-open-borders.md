@@ -24,7 +24,7 @@ Step 3 of plan 0040. A country trades with the whole map, less with distance, an
 - **How it ends (Q4).**
   - The player closes the borders by a button that acts at once after a confirmation, as making peace does. An AI closes them as a turn ends with a chance of `5 % × (1 − r × between(relations, −40, 0))`, `r` what the partner's reputation leaves, squared: never for a clean partner at relations of 0 or better, 2.5 % at a reputation of −30. The two may sign again after 8 turns.
   - A war ends it, and so does the loss of the last common border, which costs nothing.
-  - **A betrayal:** a war on a partner costs its aggressor 30 of reputation in place of `REPUTATION_WAR_COST`, for 4 turns after the borders closed too, whoever closed them, or closing first would dodge the price. The AI weighs its chance to declare by the reputation it would have left.
+  - **A betrayal:** a war on a partner costs its aggressor 30 of reputation in place of `REPUTATION_WAR_COST`, for 4 turns after the borders closed too, whoever closed them, or closing first would dodge the price. The AI weighs its chance to declare by its reputation less the 20 a betrayal costs above another war, whose own 10 it never weighs; so it was simulated.
 
   Rejected: no special price; no war until the borders have been closed for 4 turns.
 

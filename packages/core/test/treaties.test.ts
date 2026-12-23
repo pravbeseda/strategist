@@ -203,7 +203,7 @@ describe('a betrayal', () => {
     expect(attack(start).countries.FRA?.reputation).toBe(-REPUTATION_WAR_COST);
   });
 
-  it('is weighed by the AI as the reputation it would have left', () => {
+  it('is weighed by the AI by what it costs the reputation above another war', () => {
     /** Germany finds a target in Lorraine. */
     const chance = (borders?: Borders) => {
       const state = between('DEU', 'FRA', 0, borders);

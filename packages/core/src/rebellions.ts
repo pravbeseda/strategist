@@ -2,12 +2,13 @@ import { ATTITUDE_LIMIT, attitudeOf, attitudeShare, coolTowards, favourite } fro
 import { spiedRegions } from './espionage.ts';
 import { warBetween } from './game.ts';
 import type { GameState, Sighting } from './game.ts';
-import { mayVisit, standingMissions } from './missions.ts';
+import { standingMissions } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import type { Dice } from './random.ts';
 import { relationsOnReturn } from './relations.ts';
 import { soldiersWorth } from './strength.ts';
+import { maySign } from './treaties.ts';
 import { welfareOf } from './welfare.ts';
 
 /** The chance a turn that a region rebels when it likes a country `ATTITUDE_LIMIT` points better. */
@@ -136,8 +137,8 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
   const without = <T>(values: Readonly<Record<RegionId, T>>): Record<RegionId, T> =>
     Object.fromEntries(Object.entries(values).filter(([other]) => other !== region));
   const ownership = { ...state.ownership, [region]: former };
-  const beside = (country: CountryId) =>
-    mayVisit({ ...state, ownership }, world, state.country, country);
+  const signing = (country: CountryId) =>
+    maySign({ ...state, ownership }, world, state.country, country);
   const seen = {
     ...state.intel[state.country],
     [region]: { turn: state.turn, soldiers: state.army[region] ?? 0 },
@@ -150,8 +151,8 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     rebelling: state.rebelling[region] === former ? without(state.rebelling) : state.rebelling,
     recruits: without(state.recruits),
     missions: standingMissions({ ...state, ownership }, world),
-    offers: state.offers.filter(beside),
-    offered: state.offered.filter(beside),
+    offers: state.offers.filter(signing),
+    offered: state.offered.filter(signing),
     orders: state.orders.filter(({ from, to }) => from !== region && to !== region),
     fortifying: state.fortifying.filter((other) => other !== region),
     attitudes: coolTowards(state.attitudes, region, state.country),

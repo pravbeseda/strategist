@@ -654,9 +654,6 @@ describe('describeTurn', () => {
       const turn = quiet({
         peace: [['CHE', 'DEU']],
         peaceRolls: [{ sides: ['CHE', 'DEU'], roll: 0.15 }],
-        answers: [],
-        closings: [],
-        opened: [],
       });
 
       expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 3)).toEqual([
