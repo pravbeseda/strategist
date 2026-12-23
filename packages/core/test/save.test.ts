@@ -6,6 +6,7 @@ import {
   fromSave,
   giveOrder,
   loadWorld,
+  GRATITUDE_LIMIT,
   MISSION_LIMIT,
   newGame,
   RELATIONS_LIMIT,
@@ -56,7 +57,14 @@ const save = {
   country: 'FRA',
   wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
   relations: [
-    { sides: ['DEU', 'FRA'], peaceSince: 3, grievance: 45, sharedEnemy: 0, missions: [0, 0] },
+    {
+      sides: ['DEU', 'FRA'],
+      peaceSince: 3,
+      grievance: 45,
+      sharedEnemy: 0,
+      gratitude: 0,
+      missions: [0, 0],
+    },
   ],
   missions: {},
   seed: 42,
@@ -92,6 +100,8 @@ const save = {
     DEU: { normandy: { turn: 1, soldiers: 9_000 } },
   },
   taken: {},
+  rebelling: {},
+  joined: {},
   attitudes: {
     brittany: { FRA: 52.5 },
     normandy: { FRA: 52.5, DEU: 1.9 },
@@ -280,10 +290,17 @@ describe('toSave and fromSave', () => {
   });
 
   it('load the relations of a pair, each of their points from none to its limit', () => {
-    const none = between({ peaceSince: 1, grievance: 0, sharedEnemy: 0, missions: [0, 0] });
+    const none = between({
+      peaceSince: 1,
+      grievance: 0,
+      sharedEnemy: 0,
+      gratitude: 0,
+      missions: [0, 0],
+    });
     const most = between({
       grievance: RELATIONS_LIMIT,
       sharedEnemy: SHARED_ENEMY_LIMIT,
+      gratitude: GRATITUDE_LIMIT,
       missions: [MISSION_LIMIT, MISSION_LIMIT],
     });
 
@@ -291,6 +308,13 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, none)?.relations).toEqual(none.relations);
     expect(fromSave(world, most)?.relations).toEqual(most.relations);
     expect(fromSave(world, related())?.relations).toEqual([]);
+  });
+
+  it('load the regions up in rebellion and those that have just joined the player', () => {
+    const told = { ...save, rebelling: { bavaria: 'FRA' }, joined: { normandy: 'DEU' } };
+
+    expect(fromSave(world, told)?.rebelling).toEqual(told.rebelling);
+    expect(fromSave(world, told)?.joined).toEqual(told.joined);
   });
 
   it('load the missions of neighbours at peace', () => {
@@ -437,6 +461,10 @@ describe('toSave and fromSave', () => {
     ['less than nothing from a shared enemy', between({ sharedEnemy: -1 })],
     ['more than shared enemies give', between({ sharedEnemy: SHARED_ENEMY_LIMIT + 1 })],
     ['a fraction from a shared enemy', between({ sharedEnemy: 1.5 })],
+    ['nothing told of gratitude', between({ gratitude: undefined })],
+    ['less than no gratitude', between({ gratitude: -1 })],
+    ['more gratitude than there is', between({ gratitude: GRATITUDE_LIMIT + 1 })],
+    ['a fraction of gratitude', between({ gratitude: 1.5 })],
     ['nothing told of missions', between({ missions: undefined })],
     ['what one mission gave alone', between({ missions: [4] })],
     ['more than a mission gives', between({ missions: [0, MISSION_LIMIT + 1] })],
@@ -444,6 +472,7 @@ describe('toSave and fromSave', () => {
     ['a fraction from a mission', between({ missions: [0.5, 0] })],
     ['a peace of a pair at war', atWar({ peaceSince: 2 })],
     ['something from a shared enemy to a pair at war', atWar({ sharedEnemy: 6 })],
+    ['gratitude to a pair at war', atWar({ gratitude: 6 })],
     ['something from a mission to a pair at war', atWar({ missions: [0, 4] })],
     ['no list of missions', { ...save, missions: undefined }],
     ['missions that are not an object', { ...save, missions: [] }],
@@ -556,6 +585,15 @@ describe('toSave and fromSave', () => {
     ['a turn taken of 0', occupied(0)],
     ['a turn taken within a turn', occupied(1.5)],
     ['a turn taken whose people rise no more', { ...occupied(2), turn: 6 }],
+    ['no rebellions told', { ...save, rebelling: undefined }],
+    ['rebellions that are not an object', { ...save, rebelling: [] }],
+    ['a rebellion of a region not on the map', { ...save, rebelling: { atlantis: 'DEU' } }],
+    ['a rebellion for no country of the world', { ...save, rebelling: { normandy: 'ITA' } }],
+    ['a rebellion for the holder', { ...save, rebelling: { normandy: 'FRA' } }],
+    ['no regions told to have joined', { ...save, joined: undefined }],
+    ['a region that joined from the player', { ...save, joined: { normandy: 'FRA' } }],
+    ['a region that joined another country', { ...save, joined: { bavaria: 'DEU' } }],
+    ['a region that joined from nowhere', { ...save, joined: { normandy: 7 } }],
     ['no attitudes', { ...save, attitudes: undefined }],
     ['attitudes that are not an object', { ...save, attitudes: [] }],
     [

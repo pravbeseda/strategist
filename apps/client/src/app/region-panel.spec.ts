@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave, TURNS_PER_YEAR } from '@strategist/core';
-import type { CountryState, Order, Relation, War } from '@strategist/core';
+import type { CountryState, GameState, Order, Relation, War } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -67,6 +67,7 @@ const standing = (one: string, other: string, value: number): Relation => ({
   peaceSince: 1,
   grievance: Math.max(0, -value),
   sharedEnemy: Math.max(0, value),
+  gratitude: 0,
   missions: [0, 0],
 });
 
@@ -657,12 +658,117 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('normandy');
     await fixture.whenStable();
 
-    expect(line()).toBe('May rebel to join Germany: 10% a turn');
+    expect(line()).toBe('May rebel to join Germany: 2% a turn');
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(line()).toBe('Может восстать за страну Германия: 10 % за ход');
+    expect(line()).toBe('Может восстать за страну Германия: 2 % за ход');
+  });
+
+  /** The panel over `region` in France's game on turn 3, changed by `changes`. */
+  const renderChanged = async (
+    region: string,
+    changes: (start: GameState) => Partial<GameState>,
+  ) => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = { ...newGame(TEST_WORLD, 'FRA', TEST_SEED), turn: 3 };
+    TestBed.inject(MemoryGameStorage).saved = toSave({ ...start, ...changes(start) });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    TestBed.inject(SelectionStore).pick(region);
+    await fixture.whenStable();
+    return { fixture, element, unrest: () => textOf(element.querySelector('.unrest')) };
+  };
+
+  it("tells the militia of a rebellion in the player's region and its chance to win, by the orders the player gives", async () => {
+    const { fixture, element, unrest } = await renderChanged('normandy', (start) => ({
+      countries: Object.fromEntries(
+        Object.entries(start.countries).map(([id, own]) => [id, { ...own, treasury: 1e9 }]),
+      ),
+      attitudes: { ...start.attitudes, normandy: { DEU: 50, FRA: 40 } },
+      rebelling: { normandy: 'DEU' },
+    }));
+    const game = TestBed.inject(GameStore);
+    const line = async () => {
+      await fixture.whenStable();
+      return unrest();
+    };
+
+    expect(await line()).toBe('Rebellion to join Germany, militia: 18,333, chance to win: 96%');
+    expect(element.querySelector('.threat')).not.toBeNull();
+    // The recruits leave the people the militia rises from.
+    game.recruit('normandy', 10_000);
+    expect(await line()).toBe('Rebellion to join Germany, militia: 18,277, chance to win: 72%');
+    game.order({ from: 'brittany', to: 'normandy', size: 5_000 });
+    expect(await line()).toBe('Rebellion to join Germany, militia: 18,277, chance to win: 66%');
+    game.fortify('normandy');
+    expect(await line()).toBe('Rebellion to join Germany, militia: 18,277, chance to win: 55%');
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    expect(await line()).toBe(
+      `Восстание за страну Германия, ополчение: ${grouped('ru', 18_277)}, шанс победы: 55 %`,
+    );
+  });
+
+  it('tells the chance of a rebellion for the player only while their spies see the garrison', async () => {
+    const rebelling = (seen: boolean, garrison: number) => (start: GameState) => ({
+      countries: Object.fromEntries(
+        Object.entries(start.countries).map(([id, own]) => [
+          id,
+          { ...own, espionagePaid: id === 'FRA' ? 10 : 0 },
+        ]),
+      ),
+      army: { ...start.army, bavaria: garrison },
+      attitudes: { ...start.attitudes, bavaria: { FRA: 50, DEU: 45 } },
+      rebelling: { bavaria: 'FRA' },
+      intel: { FRA: { bavaria: { turn: seen ? 3 : 2, soldiers: garrison } } },
+    });
+
+    const seen = await renderChanged('bavaria', rebelling(true, 52_400));
+    expect(seen.unrest()).toBe('Rebellion to join us, militia: 68,947, chance to win: 93%');
+    expect(seen.element.querySelector('.threat')).toBeNull();
+    TestBed.resetTestingModule();
+    // 46,000 are worth 53 more than the militia, all but a certainty for it.
+    const close = await renderChanged('bavaria', rebelling(true, 46_000));
+    expect(close.unrest()).toBe('Rebellion to join us, militia: 68,947, chance to win: 99%');
+    TestBed.resetTestingModule();
+    const unseen = await renderChanged('bavaria', rebelling(false, 52_400));
+    expect(unseen.unrest()).toBe('Rebellion to join us, militia: 68,947');
+  });
+
+  it('gives a region that has just joined the player back once confirmed', async () => {
+    stubDialogs();
+    const { fixture, element } = await renderChanged('bavaria', (start) => ({
+      ownership: { ...start.ownership, bavaria: 'FRA', tyrol: 'DEU' },
+      attitudes: { ...start.attitudes, bavaria: { FRA: 50 } },
+      relations: [{ ...standing('DEU', 'FRA', -20) }],
+      joined: { bavaria: 'DEU' },
+    }));
+    const game = TestBed.inject(GameStore);
+    const button = () => element.querySelector<HTMLButtonElement>('app-give-back > button');
+    const dialog = () => element.querySelector<HTMLDialogElement>('app-give-back dialog');
+
+    expect(button()?.textContent.trim()).toBe('Give back to Germany');
+    button()?.click();
+    await fixture.whenStable();
+    expect(dialog()?.open).toBe(true);
+    expect(textOf(dialog()?.querySelector('h2') ?? null)).toBe('Give Bavaria back to Germany?');
+    expect(textOf(dialog()?.querySelector('p') ?? null)).toContain('Relations grow by 40,');
+    expect(game.state()?.ownership['bavaria']).toBe('FRA');
+
+    dialog()?.querySelector<HTMLButtonElement>('.confirm')?.click();
+    await fixture.whenStable();
+    expect(game.state()?.ownership['bavaria']).toBe('DEU');
+    expect(button()).toBeNull();
+    TestBed.inject(SelectionStore).pick('normandy');
+    await fixture.whenStable();
+    expect(button()).toBeNull();
   });
 
   it('shows the attitudes towards the countries liked best and the player, in either language', async () => {
@@ -941,20 +1047,30 @@ describe('RegionPanel', () => {
   it('lists the reasons for the relations, those against them apart, in the chosen language', async () => {
     const { element, fixture } = await renderWars(
       [],
-      [{ sides: ['DEU', 'FRA'], peaceSince: 1, grievance: 37, sharedEnemy: 9, missions: [4, 7] }],
+      [
+        {
+          sides: ['DEU', 'FRA'],
+          peaceSince: 1,
+          grievance: 37,
+          sharedEnemy: 9,
+          gratitude: 5,
+          missions: [4, 7],
+        },
+      ],
       {},
       1 + 12 * TURNS_PER_YEAR,
     );
 
-    expect(rows(element, '.relations')).toEqual(['Relations: neutral −5']);
+    expect(rows(element, '.relations')).toEqual(['Relations: neutral 0']);
     expect(rows(element, '.reason')).toEqual([
       'Years of peace: +12',
       'Shared enemy: +9',
+      'Gratitude for regions: +5',
       'Your mission: +7',
       'Their mission: +4',
-      'War grievances: −37',
+      'Grievances: −37',
     ]);
-    expect(rows(element, '.reason.against')).toEqual(['War grievances: −37']);
+    expect(rows(element, '.reason.against')).toEqual(['Grievances: −37']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
@@ -962,9 +1078,10 @@ describe('RegionPanel', () => {
     expect(rows(element, '.reason')).toEqual([
       'Годы мира: +12',
       'Общий враг: +9',
+      'Благодарность за регионы: +5',
       'Ваша миссия: +7',
       'Их миссия: +4',
-      'Обиды за войны: −37',
+      'Обиды: −37',
     ]);
   });
 

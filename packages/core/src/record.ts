@@ -6,6 +6,7 @@ import { setMission } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
+import { giveBack } from './rebellions.ts';
 import { fromSave, isRecord as isObject, toSave } from './save.ts';
 import type { SavedGame } from './save.ts';
 import { endTurn } from './turn.ts';
@@ -13,7 +14,7 @@ import type { Turn } from './turn.ts';
 import { MAX_WELFARE_SHARE, setWelfareShare } from './welfare.ts';
 
 /** Raised whenever the shape of a game record changes; older records are then refused. */
-export const RECORD_VERSION = 6;
+export const RECORD_VERSION = 7;
 
 /** The player's part of a turn as they ended it, and the seed the turn ended with. */
 export interface RecordedTurn {
@@ -24,6 +25,8 @@ export interface RecordedTurn {
   readonly seed: Seed;
   /** The countries still at war with the player. */
   readonly wars: readonly CountryId[];
+  /** The regions that had joined the player as the last turn ended and were not given back. */
+  readonly joined: readonly RegionId[];
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
   /** The regions whose fort the player ordered to rise, in the order ordered. */
@@ -78,6 +81,7 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
   const turn = {
     seed: ended.seed,
     wars: enemies(played, played.country),
+    joined: Object.keys(played.joined),
     orders,
     recruits,
     fortifying,
@@ -154,7 +158,8 @@ function isStart(world: World, value: unknown): value is RecordPart['start'] {
 
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
-  const { seed, wars, orders, recruits, fortifying, espionage, culture, welfare, mission } = value;
+  const { seed, wars, joined, orders, recruits, fortifying } = value;
+  const { espionage, culture, welfare, mission } = value;
   return (
     isSeed(seed) &&
     typeof espionage === 'number' &&
@@ -171,6 +176,7 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     (mission === undefined || (typeof mission === 'string' && world.countries.has(mission))) &&
     Array.isArray(wars) &&
     wars.every((country) => typeof country === 'string' && world.countries.has(country)) &&
+    isRegions(world, joined) &&
     Array.isArray(orders) &&
     orders.every(
       (order) =>
@@ -185,10 +191,13 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     Object.entries(recruits).every(
       ([region, size]) => world.regions.has(region) && isSoldiers(size),
     ) &&
-    Array.isArray(fortifying) &&
-    fortifying.every((region) => typeof region === 'string' && world.regions.has(region))
+    isRegions(world, fortifying)
   );
 }
+
+const isRegions = (world: World, value: unknown): boolean =>
+  Array.isArray(value) &&
+  value.every((region) => typeof region === 'string' && world.regions.has(region));
 
 const isSoldiers = (value: unknown): boolean =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
@@ -212,11 +221,11 @@ export class ReplayError extends Error {
 
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
- * peace with every country no longer at war, gives the orders in their order, orders the forts in
- * theirs and sets the mission, the recruits, the sum for the spies and the shares for culture and
- * for welfare, through the rules the client plays by, then ends the turn. Throws `ReplayError` at
- * the first turn whose seed differs from the recorded one, which means the rules differ from those
- * it was played by, or whose input the rules forbid.
+ * peace with every country no longer at war, gives back the regions no longer kept, gives the
+ * orders in their order, orders the forts in theirs and sets the mission, the recruits, the sum for
+ * the spies and the shares for culture and for welfare, through the rules the client plays by, then
+ * ends the turn. Throws `ReplayError` at the first turn whose seed differs from the recorded one,
+ * which means the rules differ from those it was played by, or whose input the rules forbid.
  */
 export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn, void, void> {
   let state = fromSave(world, part.start);
@@ -237,10 +246,17 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
   if (strange !== undefined) {
     throw new ReplayError(state.turn, `${strange} is not at war with ${state.country}`);
   }
+  const never = entry.joined.find((region) => state.joined[region] === undefined);
+  if (never !== undefined) {
+    throw new ReplayError(state.turn, `"${never}" did not join ${state.country}`);
+  }
   try {
     let played = enemies(state, state.country)
       .filter((country) => !entry.wars.includes(country))
       .reduce((now, country) => makePeace(now, country), state);
+    played = Object.keys(played.joined)
+      .filter((region) => !entry.joined.includes(region))
+      .reduce((now, region) => giveBack(now, world, region), played);
     played = setMission(played, world, entry.mission);
     played = entry.orders.reduce((now, order) => giveOrder(now, world, order), played);
     played = entry.fortifying.reduce((now, region) => fortify(now, region), played);

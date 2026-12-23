@@ -73,7 +73,14 @@ describe('GameStore', () => {
       country: 'FRA',
       wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
       relations: [
-        { sides: ['DEU', 'FRA'], peaceSince: 5, grievance: 45, sharedEnemy: 0, missions: [0, 0] },
+        {
+          sides: ['DEU', 'FRA'],
+          peaceSince: 5,
+          grievance: 45,
+          sharedEnemy: 0,
+          gratitude: 0,
+          missions: [0, 0],
+        },
       ],
       missions: {},
       seed: 9,
@@ -115,6 +122,8 @@ describe('GameStore', () => {
       fortifying: [],
       intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },
       taken: {},
+      rebelling: {},
+      joined: {},
       attitudes: {
         brittany: { FRA: 53 },
         normandy: { FRA: 53, DEU: 2 },
@@ -259,6 +268,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      rebelBattles: [],
       shifts: [],
       rebellions: [],
     });
@@ -415,6 +425,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 329_548,
       risings: [],
+      rebelBattles: [],
       shifts: [],
       rebellions: [],
     });
@@ -439,6 +450,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      rebelBattles: [],
       shifts: [],
       rebellions: [],
     });
@@ -474,6 +486,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      rebelBattles: [],
       shifts: [],
       rebellions: [],
     });
@@ -550,6 +563,7 @@ describe('GameStore', () => {
       peace: [],
       deserters: 0,
       risings: [],
+      rebelBattles: [],
       shifts: [],
       rebellions: [],
     });
@@ -594,6 +608,16 @@ describe('GameStore', () => {
     };
     expect(endTurn(theirs, TEST_WORLD).rebellions).toHaveLength(1);
     expect((await told(theirs)) ?? []).toEqual([]);
+
+    /** The regions whose rebellion the report tells the end of, once one there is fought. */
+    const fought = async (state: GameState) => {
+      TestBed.resetTestingModule();
+      const { game } = await start(toSave({ ...state, rebelling: { bavaria: 'DEU' } }));
+      game.endTurn();
+      return game.report()?.rebelBattles.map(({ region }) => region) ?? [];
+    };
+    expect(await fought(ours)).toEqual(['bavaria']);
+    expect(await fought(theirs)).toEqual([]);
   });
 
   it.each([

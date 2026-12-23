@@ -216,7 +216,9 @@ describe('CountryBar', () => {
       );
     const friends = await render({
       treasury: 0,
-      relations: [{ sides, peaceSince: 2, grievance: 0, sharedEnemy: 40, missions: [0, 0] }],
+      relations: [
+        { sides, peaceSince: 2, grievance: 0, sharedEnemy: 40, gratitude: 0, missions: [0, 0] },
+      ],
     });
     await friends.click(friends.stat('treasury'));
 

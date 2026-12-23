@@ -16,6 +16,7 @@ import {
   fortify,
   fromRecord,
   fromSave,
+  giveBack,
   giveOrder,
   isDefeated,
   isVictorious,
@@ -32,6 +33,7 @@ import {
   toSave,
 } from '@strategist/core';
 import type {
+  Battle,
   CountryId,
   GameRecord,
   GameState,
@@ -61,14 +63,15 @@ export const COMMIT = new InjectionToken<string>('commit', {
 /**
  * What a turn tells the player: the wars declared, the player's battles, the risings against the
  * player's garrisons and those of the player's partisans that won a region, the regions of the
- * player's or next to one, as the turn left them, whose favourite changed, the rebellions for
- * the player or in a region of the player's, the countries destroyed, the wars ended in peace, the
- * soldiers deserted.
+ * player's or next to one, as the turn left them, whose favourite changed, the rebellions for the
+ * player or in a region of the player's as they begin and their battles, the countries destroyed,
+ * the wars ended in peace, the soldiers deserted.
  */
 export type Report = Pick<
   Turn,
   | 'battles'
   | 'risings'
+  | 'rebelBattles'
   | 'shifts'
   | 'rebellions'
   | 'declarations'
@@ -244,6 +247,13 @@ export class GameStore {
     if (state) this.play(makePeace(state, country));
   }
 
+  /** Gives the player's `region` back to the country it has just left, its `formerHolder`. */
+  giveBack(region: RegionId): void {
+    const state = this.game();
+    const loaded = this.world.loaded();
+    if (state && loaded) this.play(giveBack(state, loaded.world, region));
+  }
+
   /**
    * Goes back to choosing a country. The game and its record stay saved until the next one starts.
    * Does nothing before the game has started, so that resuming cannot undo it.
@@ -299,9 +309,9 @@ export class GameStore {
 /** What `turn` tells the player, if anything. */
 function reportOf(turn: Turn, world: World): Report | undefined {
   const { state, declarations, destroyed, peace, deserters } = turn;
-  const battles = turn.battles.filter(({ attacker, defender }) =>
-    [attacker, defender].includes(state.country),
-  );
+  const ofPlayer = ({ attacker, defender }: Battle) => [attacker, defender].includes(state.country);
+  const battles = turn.battles.filter(ofPlayer);
+  const rebelBattles = turn.rebelBattles.filter(ofPlayer);
   const risings = turn.risings.filter(
     ({ attacker, defender, captured }) =>
       defender === state.country || (attacker === state.country && captured),
@@ -313,7 +323,16 @@ function reportOf(turn: Turn, world: World): Report | undefined {
   const rebellions = turn.rebellions.filter(({ country, holder }) =>
     [country, holder].includes(state.country),
   );
-  const parts = { battles, risings, shifts, rebellions, declarations, destroyed, peace };
+  const parts = {
+    battles,
+    risings,
+    rebelBattles,
+    shifts,
+    rebellions,
+    declarations,
+    destroyed,
+    peace,
+  };
   const told = deserters > 0 || Object.values(parts).some((part) => part.length > 0);
   return told ? { ...parts, deserters } : undefined;
 }

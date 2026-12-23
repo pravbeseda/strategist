@@ -1,20 +1,15 @@
 import { attitudeShare, favourite } from './culture.ts';
 import type { GameState } from './game.ts';
-import type { CountryId, RegionId, World } from './model.ts';
-import type { Dice } from './random.ts';
-import { welfareOf } from './welfare.ts';
+import type { CountryId, RegionId } from './model.ts';
 
 /** The share of a region's people that rises for its favourite each turn it rises. */
 export const PARTISAN_RATE = 0.001;
 
-/** The turns a region rises, from the turn it is taken or the first of its rebellion. */
+/** The turns a region rises, from the turn it is taken. */
 export const PARTISAN_TURNS = 4;
 
-/** A partisan's strength: a soldier's, with no fort, no own land and no reputation to it. */
+/** A partisan's or a rebel's strength: a soldier's, with no fort, own land or reputation to it. */
 export const PARTISAN_STRENGTH = 1;
-
-/** The chance a turn that a region that may rebel does. */
-export const REBELLION_CHANCE = 0.1;
 
 /** The rising of a region as a turn ends. */
 export interface Uprising {
@@ -45,46 +40,4 @@ export function uprising(
   const partisans = Math.floor((state.population[region] ?? 0) * share * PARTISAN_RATE);
   const alive = Object.values(state.ownership).includes(country);
   return turns > 0 && partisans > 0 && alive ? { country, partisans, turns } : undefined;
-}
-
-/** A region whose people rebelled as a turn ended. */
-export interface Rebellion {
-  readonly region: RegionId;
-  /** Its favourite, which its partisans fight to join. */
-  readonly country: CountryId;
-  readonly holder: CountryId;
-}
-
-/**
- * The country `region` may rebel to join as `state` stands: its favourite, while it is not the
- * holder, holds a region next to it and promises a better life, its welfare and reputation
- * adding up to more than the holder's; `undefined` for any other region, and for one whose people
- * rise already or would raise no partisan.
- */
-export function rebelsFor(state: GameState, world: World, region: RegionId): CountryId | undefined {
-  if (uprising(state, region)) return undefined;
-  const country = uprising({ ...state, taken: { [region]: state.turn } }, region)?.country;
-  const holder = state.ownership[region];
-  if (country === undefined || holder === undefined) return undefined;
-  const neighbours = [...(world.neighbours.get(region) ?? [])];
-  const appeal = (id: CountryId) => welfareOf(state, id) + (state.countries[id]?.reputation ?? 0);
-  return neighbours.some((neighbour) => state.ownership[neighbour] === country) &&
-    appeal(country) > appeal(holder)
-    ? country
-    : undefined;
-}
-
-/**
- * The regions that rebel as `state` stands: each region `rebelsFor` gives a country rolls, in the
- * order of the map, and rebels when the roll falls below `REBELLION_CHANCE`.
- */
-export function rebellions(state: GameState, world: World, dice: Dice): Rebellion[] {
-  const rebelled: Rebellion[] = [];
-  for (const region of world.regions.keys()) {
-    const country = rebelsFor(state, world, region);
-    const holder = state.ownership[region];
-    if (country === undefined || holder === undefined) continue;
-    if (dice.roll() < REBELLION_CHANCE) rebelled.push({ region, country, holder });
-  }
-  return rebelled;
 }

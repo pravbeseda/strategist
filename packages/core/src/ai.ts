@@ -26,7 +26,8 @@ import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import { between } from './random.ts';
 import type { Dice } from './random.ts';
-import { declarationChance, relationsBetween } from './relations.ts';
+import { rebelsOf } from './rebellions.ts';
+import { declarationChance, FRIENDLY_RELATIONS, relationsBetween } from './relations.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 import { tradePartners } from './trade.ts';
 import { HOLDING_SHARE_MOST, holdingShare, MAX_WELFARE_SHARE, welfareOf } from './welfare.ts';
@@ -81,6 +82,12 @@ export const AI_TRADE_CAUTION = 3;
 
 /** The least its trade with a country leaves of that chance. */
 export const AI_TRADE_FLOOR = 0.05;
+
+/** The least chance that a country the AI plays gives back a region that left another for it. */
+export const AI_GIVE_BACK_LEAST = 0.05;
+
+/** The chance that it does when the two countries are friendly. */
+export const AI_GIVE_BACK_MOST = 0.6;
 
 /** The chance a turn gives a country the AI plays, without a mission, to send one. */
 export const AI_MISSION_SEND = 1 / 120;
@@ -457,6 +464,22 @@ export function aiMissions(state: GameState, world: World, dice: Dice): GameStat
   );
 }
 
+/**
+ * Whether `country` gives back a region that has just left `holder` for it: with a chance that
+ * rises with their relations, from `AI_GIVE_BACK_LEAST` to `AI_GIVE_BACK_MOST` once they are
+ * friendly, and never, without a roll, at war.
+ */
+export function aiGivesBack(
+  state: Pick<GameState, 'turn' | 'wars' | 'relations'>,
+  country: CountryId,
+  holder: CountryId,
+  dice: Dice,
+): boolean {
+  if (warBetween(state, country, holder)) return false;
+  const trust = between(relationsBetween(state, country, holder), 0, FRIENDLY_RELATIONS);
+  return dice.roll() < Math.max(AI_GIVE_BACK_LEAST, AI_GIVE_BACK_MOST * trust);
+}
+
 /** The number a war between two countries rolled to decide whether to end in peace. */
 export interface PeaceRoll {
   readonly sides: War['sides'];
@@ -600,14 +623,15 @@ function sendable(state: GameState, region: RegionId): number {
 }
 
 /**
- * The soldiers the garrison of `region` needs to hold against the partisans `uprising` raises
- * there this turn: what they are worth at its `defenderStrength`, rounded up; 0 where none rise.
+ * The soldiers the garrison of `region` needs to hold against the partisans `uprising` raises there
+ * this turn, or the militia of its rebellion, with no one of its own gone over: what they are worth
+ * at its `defenderStrength`, rounded up; 0 where none rise.
  */
 function guard(state: GameState, region: RegionId): number {
-  const rising = uprising(state, region);
-  if (!rising) return 0;
+  const risen = uprising(state, region)?.partisans ?? rebelsOf(state, region)?.militia;
+  if (risen === undefined) return 0;
   const defence = defenderStrength(state, region).total;
-  return Math.ceil(soldiersWorth(rising.partisans, PARTISAN_STRENGTH, defence));
+  return Math.ceil(soldiersWorth(risen, PARTISAN_STRENGTH, defence));
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   endTurn,
   fortify,
   fromRecord,
+  giveBack,
   giveOrder,
   makePeace,
   newGame,
@@ -78,6 +79,7 @@ describe('the game record', () => {
     expect(part.turns[0]).toEqual({
       seed: turns[0]?.state.seed,
       wars: [],
+      joined: [],
       orders: [{ from: 'alsace', to: 'lorraine', size: 2_000 }],
       recruits: { alsace: 500 },
       fortifying: ['lorraine'],
@@ -171,6 +173,31 @@ describe('replay', () => {
     expect(first?.played.wars).toEqual([]);
   });
 
+  it('gives back the regions the player gave back, and keeps those they kept', () => {
+    const { ownership } = start;
+    const left: GameState = {
+      ...start,
+      ownership: { ...ownership, alsace: 'FRA', baden: 'FRA', basel: 'FRA', saarland: 'DEU' },
+      joined: { baden: 'DEU', basel: 'DEU' },
+      wars: [],
+      missions: {},
+      relations: [],
+      intel: {},
+    };
+    const played = giveBack(left, rhine, 'baden');
+    const { state: ended } = endTurn(played, rhine);
+    const [part] = recordTurn(startRecord(left, 'abc123'), played, ended).parts;
+    if (!part) throw new Error('a record has a part');
+
+    expect(part.turns[0]?.joined).toEqual(['basel']);
+    expect([...replay(rhine, part)].map(({ turn }) => turn.state)).toEqual([ended]);
+    const [turn] = part.turns;
+    if (!turn) throw new Error('a turn was played');
+    expect(() => [...replay(rhine, { ...part, turns: [{ ...turn, joined: ['alsace'] }] })]).toThrow(
+      new ReplayError(10, '"alsace" did not join FRA'),
+    );
+  });
+
   it('stops at the first turn whose seed differs from the recorded one', () => {
     const { part } = play();
     const [first, second] = part.turns;
@@ -250,6 +277,8 @@ describe('fromRecord', () => {
     ).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ recruits: { rome: 500 } }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ recruits: { alsace: 0.5 } }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ joined: undefined }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ joined: ['rome'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ fortifying: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ fortifying: ['rome'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ espionage: undefined }))).toBeUndefined();

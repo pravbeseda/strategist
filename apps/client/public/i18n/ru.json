@@ -40,6 +40,10 @@
     "partisans": "Партизаны: {{partisans}} за ход · ходов: {{turns}}",
     "mayRebelForUs": "Может восстать за нас: {{chance}} за ход",
     "mayRebel": "Может восстать за страну {{country}}: {{chance}} за ход",
+    "rebelsForUs": "Восстание за нас, ополчение: {{militia}}",
+    "rebelsForUsOdds": "Восстание за нас, ополчение: {{militia}}, шанс победы: {{odds}}",
+    "rebels": "Восстание за страну {{country}}, ополчение: {{militia}}",
+    "rebelsOdds": "Восстание за страну {{country}}, ополчение: {{militia}}, шанс победы: {{odds}}",
     "move": "Отправить",
     "recruit": "Набрать",
     "fortify": "Укрепить",
@@ -63,7 +67,8 @@
     "sharedEnemyNamed": "Общий враг: {{enemies}}",
     "ownMission": "Ваша миссия",
     "theirMission": "Их миссия",
-    "grievance": "Обиды за войны"
+    "gratitude": "Благодарность за регионы",
+    "grievance": "Обиды"
   },
   "settings": {
     "title": "Настройки",
@@ -145,6 +150,13 @@
     "confirm": "Начать новую",
     "cancel": "Отмена"
   },
+  "giveBack": {
+    "button": "Вернуть стране {{country}}",
+    "title": "Вернуть регион {{region}} стране {{country}}?",
+    "text": "Регион уйдёт вместе с гарнизоном, ваши приказы там отменятся. Отношения вырастут на {{points}}, а жители станут любить нас вдвое меньше.",
+    "confirm": "Вернуть",
+    "cancel": "Отмена"
+  },
   "peace": {
     "title": "Заключить мир: {{country}}?",
     "text": "Каждая сторона сохранит регионы, которые держит.",
@@ -195,6 +207,19 @@
     "sidesFort": "Наши: {{ours}} · противник: {{enemy}} · укрепление: {{fort}} · уцелело: {{survived}}",
     "sidesPartisans": "Наши: {{ours}} · партизаны: {{enemy}} · уцелело: {{survived}}",
     "sidesPartisansFort": "Наши: {{ours}} · партизаны: {{enemy}} · укрепление: {{fort}} · уцелело: {{survived}}",
+    "sidesRebels": "Наши: {{ours}} · повстанцы: {{enemy}} · уцелело: {{survived}}",
+    "sidesRebelsFort": "Наши: {{ours}} · повстанцы: {{enemy}} · укрепление: {{fort}} · уцелело: {{survived}}",
+    "sidesOurRebels": "Наши повстанцы: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
+    "sidesOurRebelsFort": "Наши повстанцы: {{ours}} · противник: {{enemy}} · укрепление: {{fort}} · уцелело: {{survived}}",
+    "rebels": {
+      "joined": "Регион восстал и присоединился к нам",
+      "crushed": "Восстание за нас подавлено",
+      "held": "Восстание подавлено",
+      "lost": "Регион восстал и ушёл к стране {{country}}",
+      "givenBack": "Регион восстал, но {{country}} возвращает его нам",
+      "gaveBack": "Регион восстал за нас, мы вернули его стране {{country}}"
+    },
+    "wentOver": "Перешли к повстанцам: {{soldiers}}",
     "sidesOurPartisans": "Наши партизаны: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
     "sidesOurPartisansFort": "Наши партизаны: {{ours}} · противник: {{enemy}} · укрепление: {{fort}} · уцелело: {{survived}}",
     "destroyed": "Страна уничтожена: {{country}}",

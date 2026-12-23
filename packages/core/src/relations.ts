@@ -21,6 +21,15 @@ export const WAR_GRIEVANCE = 40;
 /** What a region one country takes from another takes from their relations. */
 export const CAPTURE_GRIEVANCE = 5;
 
+/** What a region that leaves one country for another by a rebellion takes from their relations. */
+export const JOINING_GRIEVANCE = 20;
+
+/** What a region given back adds to the relations of the two countries. */
+export const RETURN_GRATITUDE = 20;
+
+/** The most the regions given back add to the relations of the two countries. */
+export const GRATITUDE_LIMIT = 50;
+
 /** What a turn at peace takes off a grievance. */
 export const GRIEVANCE_HEALING = 1;
 
@@ -52,7 +61,8 @@ export type RelationsLevel = 'hostile' | 'neutral' | 'friendly';
 /** One of the reasons two countries stand as they do, and the points it adds or, below 0, takes. */
 export interface RelationsReason {
   /** `ownMission` is that of the country named first, `theirMission` that of the other. */
-  readonly kind: 'peace' | 'sharedEnemy' | 'ownMission' | 'theirMission' | 'grievance';
+  readonly kind:
+    'peace' | 'sharedEnemy' | 'gratitude' | 'ownMission' | 'theirMission' | 'grievance';
   readonly value: number;
 }
 
@@ -79,8 +89,8 @@ export function peaceTurns(
 /**
  * The reasons for the relations of `one` and `other`, those of no points left out: a point for each
  * whole year since their last war, or since the game began, up to `PEACE_RELATIONS_LIMIT` and none
- * at war; what the enemies they shared gave; what the mission of `one` gave and that of `other`;
- * and what their wars took.
+ * at war; what the enemies they shared gave; what the regions given back gave; what the mission of
+ * `one` gave and that of `other`; and what their wars and the regions that left took.
  */
 export function relationsReasons(
   state: Pick<GameState, 'turn' | 'wars' | 'relations'>,
@@ -94,6 +104,7 @@ export function relationsReasons(
   const reasons: RelationsReason[] = [
     { kind: 'peace', value: Math.min(PEACE_RELATIONS_LIMIT, years) },
     { kind: 'sharedEnemy', value: found?.sharedEnemy ?? 0 },
+    { kind: 'gratitude', value: found?.gratitude ?? 0 },
     { kind: 'ownMission', value: own },
     { kind: 'theirMission', value: their },
     { kind: 'grievance', value: -(found?.grievance ?? 0) },
@@ -146,6 +157,51 @@ export interface TurnEvents {
   readonly declarations: readonly { readonly country: CountryId; readonly enemy: CountryId }[];
 }
 
+/** The regions rebels won in a turn, `returned` those given back to the defender. */
+export interface RebelEvents {
+  readonly rebelBattles: readonly {
+    readonly attacker: CountryId;
+    readonly defender: CountryId;
+    readonly captured: boolean;
+    readonly returned: boolean;
+  }[];
+}
+
+/** What stands between two countries that never met. */
+const unmet = (sides: Relation['sides']): Relation => ({
+  sides,
+  peaceSince: 1,
+  grievance: 0,
+  sharedEnemy: 0,
+  gratitude: 0,
+  missions: [0, 0],
+});
+
+const aggrieved = ({ grievance }: Relation, cost: number) => ({
+  grievance: Math.min(RELATIONS_LIMIT, grievance + cost),
+});
+
+const thankful = ({ gratitude }: Relation) => ({
+  gratitude: Math.min(GRATITUDE_LIMIT, gratitude + RETURN_GRATITUDE),
+});
+
+/**
+ * `relations` once `one` has given `other` back a region that joined it as the last turn ended: the
+ * `JOINING_GRIEVANCE` this left is taken away, and `RETURN_GRATITUDE` added to their gratitude.
+ */
+export function relationsOnReturn(
+  relations: readonly Relation[],
+  one: CountryId,
+  other: CountryId,
+): Relation[] {
+  const pair = relationOf({ relations }, one, other) ?? unmet(sidesOf(one, other));
+  const grievance = Math.max(0, pair.grievance - JOINING_GRIEVANCE);
+  return [
+    ...relations.filter((relation) => relation !== pair),
+    { ...pair, ...thankful(pair), grievance },
+  ];
+}
+
 /**
  * The wars a turn started, each once, with the country that started it: whoever first attacked a
  * country at peace with it as the turn began, then whoever declared a war.
@@ -171,17 +227,20 @@ export function warsStarted(
  * began in, `turn` what it did and `after` the state it ends in, its turn the one that begins. Each
  * region one of a pair took from the other adds `CAPTURE_GRIEVANCE` to their grievance, and a war
  * started, by a declaration or by a battle between two countries at peace as the turn began, adds
- * `WAR_GRIEVANCE`, once, and takes all a shared enemy gave. The peace of a pair at war as the turn
- * began or as it ends counts from the turn that begins. Then, by the wars the turn ends with, a
- * pair at peace loses `GRIEVANCE_HEALING` of its grievance and gains `SHARED_ENEMY_GAIN` while both
- * are at war with one same country, once however many they share, or else a point less of that as
- * each year of the calendar ends; the mission of each with the other adds `MISSION_GAIN`, and what
- * one gave fades by as much without it, all of it at war. A pair as one that never met is left out,
- * and so is a pair of a country that holds no region, save the player's.
+ * `WAR_GRIEVANCE`, once, and takes all a shared enemy and the regions given back gave. The peace of
+ * a pair at war as the turn began or as it ends counts from the turn that begins. Then, by the wars
+ * the turn ends with, a pair at peace loses `GRIEVANCE_HEALING` of its grievance and gains
+ * `SHARED_ENEMY_GAIN` while both are at war with one same country, once however many they share, or
+ * else a point less of that as each year of the calendar ends, and of the gratitude too; the
+ * mission of each with the other adds `MISSION_GAIN`, and what one gave fades by as much without
+ * it, all of it at war. Last, each region rebels won adds `JOINING_GRIEVANCE` to the grievance of
+ * the two, or, given back and the two at peace, `RETURN_GRATITUDE` to their gratitude. A pair as
+ * one that never met is left out, and so is a pair of a country that holds no region, save the
+ * player's.
  */
 export function relationsAfter(
   before: Pick<GameState, 'relations' | 'wars'>,
-  turn: TurnEvents,
+  turn: TurnEvents & RebelEvents,
   after: Pick<GameState, 'turn' | 'country' | 'wars' | 'ownership' | 'missions'>,
 ): Relation[] {
   const pairs = new Map<string, Relation>(
@@ -191,18 +250,9 @@ export function relationsAfter(
     sides: Relation['sides'],
     to: (relation: Relation) => Partial<Omit<Relation, 'sides'>>,
   ) => {
-    const relation = pairs.get(sides.join()) ?? {
-      sides,
-      peaceSince: 1,
-      grievance: 0,
-      sharedEnemy: 0,
-      missions: [0, 0],
-    };
+    const relation = pairs.get(sides.join()) ?? unmet(sides);
     pairs.set(sides.join(), { ...relation, ...to(relation) });
   };
-  const aggrieved = ({ grievance }: Relation, cost: number) => ({
-    grievance: Math.min(RELATIONS_LIMIT, grievance + cost),
-  });
 
   for (const { attacker, defender, captured } of turn.battles) {
     if (!captured) continue;
@@ -212,6 +262,7 @@ export function relationsAfter(
     change(sidesOf(aggressor, target), (pair) => ({
       ...aggrieved(pair, WAR_GRIEVANCE),
       sharedEnemy: 0,
+      gratitude: 0,
     }));
   }
 
@@ -242,9 +293,10 @@ export function relationsAfter(
   for (const [key, { sides }] of pairs) {
     if (atWar.has(key)) continue;
     const [one, other] = sides;
-    change(sides, ({ grievance, sharedEnemy, missions: [ofOne, ofOther] }) => ({
+    change(sides, ({ grievance, sharedEnemy, gratitude, missions: [ofOne, ofOther] }) => ({
       grievance: Math.max(0, grievance - GRIEVANCE_HEALING),
       sharedEnemy: sharing.has(key) ? sharedEnemy : Math.max(0, sharedEnemy - forgotten),
+      gratitude: Math.max(0, gratitude - forgotten),
       missions: [visited(one, other, ofOne), visited(other, one, ofOther)],
     }));
   }
@@ -254,9 +306,20 @@ export function relationsAfter(
     }));
   }
 
+  for (const { attacker, defender, captured, returned } of turn.rebelBattles) {
+    if (!captured) continue;
+    const sides = sidesOf(attacker, defender);
+    if (!returned) change(sides, (pair) => aggrieved(pair, JOINING_GRIEVANCE));
+    else if (!atWar.has(sides.join())) change(sides, thankful);
+  }
+
   const inGame = new Set([after.country, ...Object.values(after.ownership)]);
-  const met = ({ peaceSince, grievance, sharedEnemy, missions }: Relation) =>
-    peaceSince > 1 || grievance > 0 || sharedEnemy > 0 || missions.some((points) => points > 0);
+  const met = ({ peaceSince, grievance, sharedEnemy, gratitude, missions }: Relation) =>
+    peaceSince > 1 ||
+    grievance > 0 ||
+    sharedEnemy > 0 ||
+    gratitude > 0 ||
+    missions.some((points) => points > 0);
   return [...pairs]
     .filter(([, relation]) => met(relation) && relation.sides.every((side) => inGame.has(side)))
     .sort(([one], [other]) => (one < other ? -1 : 1))

@@ -79,6 +79,19 @@ export function isOwnLand(
   return favourite(state, region) === country;
 }
 
+/** `attitudes` with that of the people of `region` towards `country` halved, for giving it back. */
+export function coolTowards(
+  attitudes: GameState['attitudes'],
+  region: RegionId,
+  country: CountryId,
+): Record<RegionId, Attitudes> {
+  const { [country]: attitude, ...others } = attitudes[region] ?? {};
+  return {
+    ...attitudes,
+    [region]: attitude === undefined ? others : { ...others, [country]: attitude / 2 },
+  };
+}
+
 /** The coins spent on culture at `share` percent of `income`: none from an income of 0 or below. */
 export function cultureSpending(income: number, share: number): number {
   return (Math.max(0, income) * share) / MAX_CULTURE_SHARE;

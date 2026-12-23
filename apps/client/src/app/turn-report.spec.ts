@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave } from '@strategist/core';
-import type { Battle } from '@strategist/core';
+import type { Battle, GameState, RebelBattle } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
+import { GameStore } from './game';
 import type { Report } from './game';
 import { ICONS } from './icons';
 import { Preferences } from './preferences';
@@ -11,6 +12,7 @@ import {
   loadTestWorld,
   MemoryGameStorage,
   playTestGame,
+  stubDialogs,
   TEST_DEVICE,
   TEST_SEED,
   TEST_TRANSLOCO,
@@ -45,16 +47,22 @@ const flagOf = (country: string) => `data/scenarios/europe-modern/flags/${countr
 
 /**
  * Shows the player of France `report`, its parts not given empty, or no report at all, in a game
- * whose garrisons are the test world's but for those of `army`, and counts the times the report
+ * whose garrisons are the test world's but for those of `army`, and otherwise its start but for
+ * `changes`, and counts the times the report
  * asks to close.
  */
-async function render(report?: Partial<Report>, army?: Readonly<Record<string, number>>) {
+async function render(
+  report?: Partial<Report>,
+  army?: Readonly<Record<string, number>>,
+  changes: Partial<GameState> = {},
+) {
   TestBed.configureTestingModule({ imports: [TurnReport, TEST_TRANSLOCO], providers: TEST_DEVICE });
   if (army) {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
       army: { ...fresh.army, ...army },
+      ...changes,
     });
     await loadTestWorld();
   } else {
@@ -66,6 +74,7 @@ async function render(report?: Partial<Report>, army?: Readonly<Record<string, n
     report && {
       battles: [],
       risings: [],
+      rebelBattles: [],
       shifts: [],
       rebellions: [],
       declarations: [],
@@ -673,6 +682,72 @@ describe('TurnReport', () => {
       'Нормандия Германия',
       'Бавария Франция',
     ]);
+  });
+
+  /** A rebellion of Bavaria for France that Germany loses, unless `changes` say otherwise. */
+  const rebels = (changes: Partial<RebelBattle> = {}): RebelBattle => ({
+    ...battle({
+      attackers: 31_000,
+      defenders: 9_000,
+      attackersLeft: 17_500,
+      defendersLeft: 0,
+      captured: true,
+      defenderStrength: 1.5,
+    }),
+    wentOver: 1_000,
+    returned: false,
+    ...changes,
+  });
+  const lost = { captured: false, attackersLeft: 0, defendersLeft: 500 };
+  const ofNormandy = { region: 'normandy', attacker: 'DEU', defender: 'FRA' };
+
+  it.each([
+    ['held', { ...ofNormandy, ...lost }, 'Its rebellion was put down'],
+    ['lost', ofNormandy, 'Has risen and left to join Germany'],
+    ['givenBack', { ...ofNormandy, returned: true }, 'Has risen, but Germany gives it back to us'],
+    ['crushed', lost, 'Its rebellion to join us was put down'],
+  ])(
+    'tells a rebellion %s in words, with the soldiers gone over',
+    async (outcome, changes, words) => {
+      const { element, texts } = await render({ rebelBattles: [rebels(changes)] });
+
+      expect(element.querySelector('.region')?.getAttribute('data-outcome')).toBe(outcome);
+      expect(texts('.outcome')).toEqual([`${words} Went over to the rebels: 1,000`]);
+      expect(element.querySelector('app-give-back button')).toBeNull();
+    },
+  );
+
+  it('tells a region its rebels won for the player, and gives it back from the report', async () => {
+    stubDialogs();
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const { fixture, element, texts, sentences, marks, speakRussian } = await render(
+      { rebelBattles: [rebels({ wentOver: 0 })] },
+      { bavaria: 17_500 },
+      {
+        turn: 3,
+        ownership: { ...start.ownership, bavaria: 'FRA', tyrol: 'DEU' },
+        joined: { bavaria: 'DEU' },
+      },
+    );
+    const button = () => element.querySelector<HTMLButtonElement>('app-give-back > button');
+
+    expect(texts('.outcome')).toEqual(['Has risen and joined us']);
+    expect(texts('.where')).toEqual([`Bavaria ${grouped('en', 17_500)}`]);
+    expect(marks('.ours .partisans-mark')).toEqual([ICONS.partisans.path]);
+    expect(sentences()).toEqual([
+      'Bavaria',
+      `Army: ${grouped('en', 17_500)}`,
+      `Our rebels: ${grouped('en', 31_000)} · enemy: ${grouped('en', 9_000)} ×1.5 · survived: ${grouped('en', 17_500)}`,
+    ]);
+
+    button()?.click();
+    element.querySelector<HTMLButtonElement>('app-give-back .confirm')?.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(GameStore).state()?.ownership['bavaria']).toBe('DEU');
+    expect(button()).toBeNull();
+    expect(texts('.outcome')).toEqual(['Has risen to join us, and we gave it back to Germany']);
+    await speakRussian();
+    expect(texts('.outcome')).toEqual(['Регион восстал за нас, мы вернули его стране Германия']);
   });
 
   it("shows each rebellion for the player and in the player's regions under the region's holder, after the wars on the player", async () => {

@@ -32,7 +32,7 @@ Step 2 of plan 0040. A region that likes another country better than its holder 
 - **The AI gives back by relations (Q4),** with a chance of `0.6 × between(relations, 0, FRIENDLY_RELATIONS)` and no less than 5 %, rolled as the region is won; to a country it is at war with, never. The region then never changes hands on the map. Rejected: by fear of a stronger army, a flat 30 %, never.
 - **The AI answers a rebellion by recruits:** its `guard` counts the militia, as it counts partisans, so it recruits there first and marches no soldiers out below that.
 - **The screen (Q5).**
-  - The panel of a region that may rebel shows its chance now, by the line of today. Once it rebels: the militia and the chance that it wins, the player's recruits there counted. In a foreign region that chance shows only while the player's spies see the garrison; otherwise the militia alone.
+  - The panel of a region that may rebel shows its chance now, by the line of today. Once it rebels: the militia and the chance that it wins, the player's recruits, marches and fort ordered there counted. In a foreign region that chance shows only while the player's spies see the garrison; otherwise the militia alone.
   - The report tells every rebellion for the player or in a region of the player's as it begins and as it ends, lost ones too, with the soldiers that went over. Under a win for the player stands the button to give the region back, and the panel of the region has it too. A region of the player's that the AI gave back has its own row.
   - `War grievances` becomes `Grievances`, since a region that left counts among them, and the relations get a line for the gratitude.
 - **The state** gets `rebelling`, the regions whose battle comes as this turn ends with the country each rebels for, and `joined`, the regions that came over to the player as the last turn ended with their former holders. `taken` goes back to captures alone. `Relation` gets `gratitude`. `SAVE_VERSION` 24.
@@ -54,8 +54,9 @@ Scripts on a copy of the core of 8e5bd73, not in the repository. A peaceful Roma
 | Q4: the same, by fear                           |                                   |                                                 | 25.8           | 48              | 82     | 73                | 33         |
 | Q4: the same, by relations                      |                                   |                                                 | 27.5           | 46              | 81     | 62                | 31         |
 | **All of this plan, the AI's recruits as well** | **1.0 of 1.9**                    | **0.5 of 2.5**                                  | **28.8**       | **48**          | **80** | **69**            | **38**     |
+| The same, built                                 | 0.8 of 1.7                        | 0.6 of 2.7                                      | 27.2           | 47              | 85     | 81                | 43         |
 
-Two rules of this plan are not in the scripts: a country at war with the former holder never gives back, and a capture ends a rebellion. What Romania gains by several tenths is noise. Giving back every region in place of keeping it brings its mean relations with its neighbours from 24 to 28 at turn 100, and its friendly neighbours from 0.1 to 0.6.
+Two rules of this plan are not in the scripts: a country at war with the former holder never gives back, and a capture ends a rebellion. The world of the last row is 48 games on two sets of seeds, on the second of which the scripts gave 28.1 countries and 84 wars. What Romania gains by several tenths is noise. Giving back every region in place of keeping it brings its mean relations with its neighbours from 24 to 28 at turn 100, and its friendly neighbours from 0.1 to 0.6.
 
 ## Implementation steps
 
@@ -63,10 +64,9 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 
 ### Step 42.1 — The core
 
-- `partisans.ts`: `rebellionChance`, the militia, the odds of the rebels and the rolls; `uprising` for captures alone.
+- `rebellions.ts`: `mayRebel` with the chance, the militia, the odds of the rebels, the rolls, and `giveBack`, the player's action; `partisans.ts` for captures alone.
 - `turn.ts`: the battle of each rebellion, the AI's choice, the outcome in `Turn` with the soldiers that went over and whether the region was given back.
 - `relations.ts`: the grievance of a region that left and the gratitude for one given back.
-- `giveBack`, the player's action, beside `makePeace`.
 - `ai.ts`: `guard`. `new-game.ts`, `save.ts`, `record.ts`: the fields and their checks.
 - `tools/replay`: the battles of rebellions and the regions given back.
 - Done when the tests pass and the built core gives the last row of the table within the noise.
