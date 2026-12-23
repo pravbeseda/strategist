@@ -6,7 +6,7 @@ import {
   MISSION_COST,
   missionCost,
   setMission,
-  tradeBetween,
+  tradePartners,
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
 import { france as world, frugalGame, funds } from './worlds.ts';
@@ -42,7 +42,7 @@ describe('budget', () => {
     });
   });
 
-  it('counts no trade once the last border is gone', () => {
+  it('counts no trade once no way leads to another country', () => {
     // Corsica, an island with no neighbours, is all that is left of France.
     const ownership = { ...start.ownership, alsace: 'DEU', normandy: 'DEU', brittany: 'DEU' };
 
@@ -129,10 +129,12 @@ describe('budget', () => {
         army: { bavaria: start.army['bavaria'] ?? 0 },
       };
 
+      const trade = tradePartners(unarmed, world, 'FRA')[0]?.coins ?? 0;
+
       expect(budget(unarmed, world, 'FRA')).toEqual({
         taxes: people,
-        trade: tradeBetween(unarmed, 'FRA', 'DEU'),
-        sanctions: people + tradeBetween(unarmed, 'FRA', 'DEU'),
+        trade,
+        sanctions: people + trade,
         mission: 0,
         welfare: 0,
         upkeep: 0,

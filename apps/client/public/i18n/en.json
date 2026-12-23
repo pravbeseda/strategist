@@ -105,6 +105,7 @@
     "trade": "Trade",
     "friendlyTrade": "friendly ×{{times}}",
     "hostileTrade": "hostile",
+    "otherTrade": "Others: {{count}}",
     "sanctions": "Sanctions",
     "sanctionsBase": "Reputation {{reputation}}: {{share}} of the taxes and trade",
     "mission": "Mission",

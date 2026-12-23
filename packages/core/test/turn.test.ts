@@ -33,7 +33,6 @@ import { france as world, frugalGame, funds, rhine, seeing, standing } from './w
 // Trade has tests of its own in `trade.test.ts`; without it the coins here stay round.
 vi.mock('../src/trade.ts', async (original) => ({
   ...(await original<object>()),
-  tradeBetween: () => 0,
   tradePartners: () => [],
 }));
 

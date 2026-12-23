@@ -29,7 +29,7 @@ import type { Dice } from './random.ts';
 import { rebelsOf } from './rebellions.ts';
 import { declarationChance, FRIENDLY_RELATIONS, relationsBetween } from './relations.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
-import { tradePartners } from './trade.ts';
+import { neighbourCountries, tradePartners } from './trade.ts';
 import { HOLDING_SHARE_MOST, holdingShare, MAX_WELFARE_SHARE, welfareOf } from './welfare.ts';
 
 /** The odds of an attack up to which a country the AI plays never makes it. */
@@ -452,7 +452,10 @@ export function aiMissions(state: GameState, world: World, dice: Dice): GameStat
     const roll = dice.roll();
     if (kept !== undefined) return roll < AI_MISSION_RECALL ? undefined : kept;
     if (roll >= AI_MISSION_SEND) return undefined;
-    const partners = tradePartners(state, world, country);
+    const near = neighbourCountries(state, world, country);
+    const partners = tradePartners(state, world, country).filter((other) =>
+      near.has(other.country),
+    );
     let left = dice.roll() * partners.reduce((sum, { coins }) => sum + coins, 0);
     return partners.find(({ coins }) => (left -= coins) < 0)?.country;
   };

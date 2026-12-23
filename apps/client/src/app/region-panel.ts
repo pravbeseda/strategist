@@ -72,7 +72,7 @@ interface Tab {
  * that its people rebel, and four tabs, each a number with its facts above them while it is open.
  * One tab is always open, the country at first, and stays open from region to region. The country's
  * tab has its reputation, its welfare with what a turn does to it, its relations with the player
- * and each reason for them, the trade of a neighbour, the turns to peace and its other wars; the
+ * and each reason for them, their trade, the turns to peace and its other wars; the
  * people's the attitudes towards the countries they like best and towards the player; the army's
  * the garrison with the orders and the recruitment; the defence's the fort and the factors of a
  * defender's strength. Under the tabs come the player's actions: `Move`, `Recruit` and `Fortify`

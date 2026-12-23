@@ -418,14 +418,14 @@ describe('GameStore', () => {
       }),
     );
 
-    // 6,840,528 coins of taxes and trade against 10,136,000 of upkeep: 329,548 soldiers go unpaid.
+    // 6,840,528 coins of taxes and trade against 10,136,000 of upkeep: 327,855 soldiers go unpaid.
     game.endTurn();
     expect(game.report()).toEqual({
       battles: [],
       declarations: [],
       destroyed: [],
       peace: [],
-      deserters: 329_548,
+      deserters: 327_855,
       risings: [],
       rebelBattles: [],
       brokenOff: [],

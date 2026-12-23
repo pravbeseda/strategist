@@ -45,6 +45,7 @@ Scripts on a copy of the core of 574473d, not in the repository. 24 worlds of 40
 | ------------------------------------ | -------------- | --------------- | ----------------------------- | ------------------------------------- |
 | Today                                | 26.9           | 46              | 65 + 24                       | 11 %                                  |
 | Q1: trade with everyone, no treaty   | 28.4           | 46              | 68 + 25                       | 25 %                                  |
+| The same, built (step 43.1)          | 30.1           | 40              | 68 + 22                       | 26 %                                  |
 | Q1: far countries by a trade deal    | 27.5           | 45              | 66 + 26                       | 24 %                                  |
 | Q2: signing by relations alone       | 29.7           | 43              | 67 + 24                       | 28 %                                  |
 | Q2: by relations and reputation      | 28.8           | 42              | 66 + 25                       | 29 %                                  |
@@ -56,7 +57,7 @@ Scripts on a copy of the core of 574473d, not in the repository. 24 worlds of 40
 | Q4: 4 turns of notice                | 34.4           | 34              | 57 + 6                        | 28 %                                  |
 | **All of this plan, 48 worlds**      | **32.8**       | **36**          | **61 + 12**                   | **29 %**                              |
 
-The rows of Q2 to Q4 let the AI draw a far country for its mission, which came to nothing; the last row does not, and is the one to compare the built core with. In it Romania has 3.4 treaties at turn 50 and 5 at turn 100, relations of 30 with its neighbours at turn 100 and 36 at turn 200. A Romania that never signs has 25 and 30, and trades nearly as much, 26 %. Of all neighbours 36 % have open borders at turn 100, 68 % at turn 200 and 87 % at turn 400; 20 % are friends at turn 400, as today.
+The scripted rows of Q1 to Q4 let the AI draw a far country for its mission, which came to nothing; the built row and the last one do not, and the last is the one to compare step 43.2 with. In it Romania has 3.4 treaties at turn 50 and 5 at turn 100, relations of 30 with its neighbours at turn 100 and 36 at turn 200. A Romania that never signs has 25 and 30, and trades nearly as much, 26 %. Of all neighbours 36 % have open borders at turn 100, 68 % at turn 200 and 87 % at turn 400; 20 % are friends at turn 400, as today.
 
 ## Implementation steps
 

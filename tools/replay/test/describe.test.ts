@@ -167,8 +167,8 @@ describe('describeTurn', () => {
       'Deserters: 1,200',
       'Standing:',
       '- FRA: 2 regions, 5,500 soldiers, 5,000 coins, welfare 62 at 12%, spies 50,000 a border, at war with CHE, DEU',
-      '- CHE: 1 region, 18,000 soldiers, 300 coins, welfare 63 at 0%, at war with FRA',
-      '- DEU: 1 region, 8,000 soldiers, 70 coins, welfare 63 at 0%, spies 70,000 a border, at war with FRA',
+      '- CHE: 1 region, 18,000 soldiers, 300 coins, 3,690 a turn from trade, welfare 63 at 0%, at war with FRA',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins, 3,690 a turn from trade, welfare 63 at 0%, spies 70,000 a border, at war with FRA',
       'Sees: CHE',
       'Seen by: DEU',
     ]);
@@ -278,7 +278,7 @@ describe('describeTurn', () => {
         'Reputations: FRA -12',
         'Standing:',
         '- FRA: 2 regions, 13,000 soldiers, 3,902,265 coins, 15,122 a turn from trade, welfare 63 at 0%, reputation -12, at war with DEU',
-        '- DEU: 1 region, 8,000 soldiers, 899,204 coins, welfare 63 at 5%, at war with FRA',
+        '- DEU: 1 region, 8,000 soldiers, 902,390 coins, 3,690 a turn from trade, welfare 63 at 5%, at war with FRA',
       ]);
     });
   });
@@ -447,7 +447,7 @@ describe('describeTurn', () => {
         'Standing:',
         '- FRA: 2 regions, 13,000 soldiers, 3,902,265 coins, 48,937 a turn from trade, welfare 63 at 0%',
         '- CHE: 1 region, 24,000 soldiers, 0 coins, 15,122 a turn from trade, welfare 63 at 5%, at war with DEU',
-        '- DEU: 1 region, 8,000 soldiers, 899,204 coins, 33,815 a turn from trade, welfare 63 at 5%, at war with CHE',
+        '- DEU: 1 region, 8,000 soldiers, 902,390 coins, 33,815 a turn from trade, welfare 63 at 5%, at war with CHE',
       ]);
     });
 
