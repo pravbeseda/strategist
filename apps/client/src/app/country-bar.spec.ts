@@ -530,7 +530,7 @@ describe('CountryBar', () => {
     ]).toEqual(['0', '50', '1', '5']);
     expect(slider('welfare')?.getAttribute('aria-label')).toBe(en.country.welfareShare);
 
-    // A fifth of 6,840,528 coins, and the income without it.
+    // A fifth of 6,857,452 coins, and the income without it.
     await slide(20, false, 'welfare');
     expect(lines()[2]).toEqual(['Welfare 20% of what is collected, holds 90', '-1,371,490']);
     expect(lines().at(-1)).toEqual(['Income per turn', '+5,217,962']);

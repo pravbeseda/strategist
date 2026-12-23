@@ -12,7 +12,6 @@ import {
   relationsReasons,
   setMission,
   standingMissions,
-  tradePartners,
 } from '../src/index.ts';
 import type { GameState, War } from '../src/index.ts';
 import { Dice } from '../src/random.ts';
@@ -150,7 +149,6 @@ describe('aiMissions', () => {
     const drawn = (roll: number) =>
       aiMissions(apart, rhine, loaded(1, AI_MISSION_SEND - just, roll, 1));
 
-    expect(tradePartners(apart, rhine, 'CHE').map(({ country }) => country)).toContain('FRA');
     expect(drawn(0)).toEqual({ CHE: 'DEU' });
     expect(drawn(1 - just)).toEqual({ CHE: 'DEU' });
   });

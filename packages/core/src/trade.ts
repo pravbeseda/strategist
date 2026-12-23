@@ -26,11 +26,10 @@ export const TRADE_BY_LEVEL: Readonly<Record<RelationsLevel, number>> = {
 /** What each border on the way between two countries, beyond the first, leaves of their trade. */
 export const TRADE_BORDER_SHARE = 0.5;
 
-/** What the trade of a country follows. */
-export type TradeState = Pick<
-  GameState,
-  'turn' | 'wars' | 'relations' | 'countries' | 'ownership' | 'population'
->;
+/** What the trade of a country follows beside the ownership. */
+const FOLLOWED = ['turn', 'wars', 'relations', 'countries', 'population'] as const;
+
+export type TradeState = Pick<GameState, 'ownership' | (typeof FOLLOWED)[number]>;
 
 /** The countries that share a border with `country`, over land or a sea crossing. */
 export function neighbourCountries(
@@ -62,11 +61,10 @@ interface Market {
 
 /**
  * The last market of each ownership, since the budget is asked for hundreds of times a turn. A
- * state never changes in place, so a market stands for as long as all it follows is the same.
+ * market stands for as long as all it follows is the same object: `endTurn` changes some of them
+ * in place, and asks for no trade by them after that.
  */
 const markets = new WeakMap<GameState['ownership'], Market>();
-
-const FOLLOWED = ['turn', 'wars', 'relations', 'countries', 'population'] as const;
 
 function marketOf(state: TradeState, world: World): Market {
   const last = markets.get(state.ownership);

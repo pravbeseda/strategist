@@ -65,11 +65,13 @@ describe('the trade of two neighbours', () => {
 
 describe('tradePartners', () => {
   const onTheRhine = frugalGame(rhine, 'FRA', 7);
+  /** What France's 4,200,000 people and Switzerland's 200,000 make of theirs. */
+  const swiss = Math.round(TRADE_RATE * Math.sqrt(4_200_000 * 200_000));
 
   it('lists every country once, from the one that brings the most', () => {
     expect(tradePartners(onTheRhine, rhine, 'FRA')).toEqual([
-      { country: 'DEU', coins: brings(onTheRhine, 'FRA', 'DEU', rhine) },
-      { country: 'CHE', coins: brings(onTheRhine, 'FRA', 'CHE', rhine) },
+      { country: 'DEU', coins: Math.round(TRADE_RATE * Math.sqrt(4_200_000 * 3_800_000)) },
+      { country: 'CHE', coins: swiss },
     ]);
   });
 
@@ -89,7 +91,7 @@ describe('tradePartners', () => {
     const hostile = { ...onTheRhine, relations: [standing('DEU', 'FRA', -50)] };
 
     expect(tradePartners(hostile, rhine, 'FRA')).toEqual([
-      { country: 'CHE', coins: brings(hostile, 'FRA', 'CHE', rhine) },
+      { country: 'CHE', coins: swiss },
       { country: 'DEU', coins: 0 },
     ]);
   });
@@ -118,11 +120,11 @@ describe('tradePartners', () => {
     );
 
   it('halves the trade with each border on the way beyond the first, and leaves out a country no way leads to', () => {
-    const swiss = TRADE_RATE * Math.sqrt(1_900_000 * 2_500_000);
+    const behind = TRADE_RATE * Math.sqrt(1_900_000 * 2_500_000);
 
     expect(all(chain)).toEqual({
       DEU: Math.round(nextDoor(chain, 'baden')),
-      CHE: Math.round(swiss * TRADE_BORDER_SHARE),
+      CHE: Math.round(behind * TRADE_BORDER_SHARE),
       ITA: Math.round(nextDoor(chain, 'franconia') * TRADE_BORDER_SHARE ** 2),
     });
   });

@@ -79,11 +79,11 @@ export function tradeShares(
   world: World,
   country: CountryId,
 ): ReadonlyMap<CountryId, number> {
-  const partners = tradePartners(state, world, country);
-  const trade = partners.reduce((sum, { coins }) => sum + coins, 0);
-  const { population } = countryTotals(state, country);
-  const earned = population * taxPerPerson(welfareOf(state, country)) + trade;
+  const { taxes, trade } = budget(state, world, country);
   return new Map(
-    partners.map((partner) => [partner.country, partner.coins > 0 ? partner.coins / earned : 0]),
+    tradePartners(state, world, country).map((partner) => [
+      partner.country,
+      partner.coins > 0 ? partner.coins / (taxes + trade) : 0,
+    ]),
   );
 }
