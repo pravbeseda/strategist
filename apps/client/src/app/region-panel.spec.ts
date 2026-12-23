@@ -747,7 +747,6 @@ describe('RegionPanel', () => {
     const { fixture, element } = await renderChanged('bavaria', (start) => ({
       ownership: { ...start.ownership, bavaria: 'FRA', tyrol: 'DEU' },
       attitudes: { ...start.attitudes, bavaria: { FRA: 50 } },
-      relations: [{ ...standing('DEU', 'FRA', -20) }],
       joined: { bavaria: 'DEU' },
     }));
     const game = TestBed.inject(GameStore);
@@ -759,7 +758,9 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
     expect(dialog()?.open).toBe(true);
     expect(textOf(dialog()?.querySelector('h2') ?? null)).toBe('Give Bavaria back to Germany?');
-    expect(textOf(dialog()?.querySelector('p') ?? null)).toContain('Relations grow by 40,');
+    expect(textOf(dialog()?.querySelector('p') ?? null)).toBe(
+      'The region goes back with its garrison, and your orders there are dropped. Relations grow by 20, and its people will like us half as well. If we keep it, relations fall by 20 as the turn ends.',
+    );
     expect(game.state()?.ownership['bavaria']).toBe('FRA');
 
     dialog()?.querySelector<HTMLButtonElement>('.confirm')?.click();

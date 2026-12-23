@@ -12,19 +12,19 @@ Step 2 of plan 0040. A region that likes another country better than its holder 
 
 ## Design decisions
 
-- **The chance grows with the gap (Q1).** `rebelsFor` keeps its conditions: the favourite is not the holder, holds a region next to it, and its welfare and reputation add up to more than the holder's. Such a region rebels with a chance of `REBELLION_RATE × gap / 100` a turn, `REBELLION_RATE` = 0.2 and `gap` the attitude to the favourite less the one to the holder: 2 % at 10 points, 10 % at 50. It replaces the flat `REBELLION_CHANCE`. The holder lowers it by culture. Rejected: a flat chance, a garrison that alone holds the region, a countdown.
+- **The chance grows with the gap (Q1).** `mayRebel` keeps the conditions of plan 0039: the favourite is not the holder, holds a region next to it, and its welfare and reputation add up to more than the holder's. Such a region rebels with a chance of `REBELLION_RATE × gap / 100` a turn, `REBELLION_RATE` = 0.2 and `gap` the attitude to the favourite less the one to the holder: 2 % at 10 points, 10 % at 50. It replaces the flat `REBELLION_CHANCE`. The holder lowers it by culture. Rejected: a flat chance, a garrison that alone holds the region, a countdown.
 - **One battle decides (Q2).** A region rebels as a turn ends, its holder has the next turn to answer, and the battle comes as that turn ends, after the turn's own battles:
   - the rebels are a militia of `MILITIA_RATE` = 1 % of the people times the favourite's `attitudeShare`, which leaves the people, and a part of the garrison, rolled evenly from 0 to 100 %, that goes over to them; they fight at `PARTISAN_STRENGTH`;
   - the rest of the garrison fights at its usual `defenderStrength`;
   - by the rule of every battle, the rebels take the region with whoever is left of them as its garrison, or fall, and the rebellion is over. The region may rebel again.
 
-  The size of the garrison against the people counts by itself. For a militia `M`, a garrison `G` and its strength `d` the rebels win with a chance of `1 − (d × G − M) / (G × (1 + d))`, held to 0 and 1. It stays above 0 however large the garrison is. With 2 million people, half of the attitudes for the favourite and a strength of 1.5, that is 90 % against 8,000 soldiers, 65 % against 16,000 and 47 % against 60,000. Rejected: a garrison that only lowers the chance to rebel, where its soldiers never resist.
+  The size of the garrison against the people counts by itself. For a militia `M`, a garrison `G` and its strength `d` the rebels win with a chance of `1 − (d × G − M) / (G × (1 + d))`, held to 1, and exact to the soldier in the panel. It stays above 0 however large the garrison is. With 2 million people, half of the attitudes for the favourite and a strength of 1.5, that is 90 % against 8,000 soldiers, 65 % against 16,000 and 47 % against 60,000. Rejected: a garrison that only lowers the chance to rebel, where its soldiers never resist.
 
 - **When a rebellion ends without its battle:** the region is captured during the turn, its favourite changes, or the favourite's country is destroyed. A change of welfare or reputation does not stop it.
 - **It starts no war and costs no reputation,** as before.
 - **Keep it or give it back (Q3).**
-  - Keeping adds `JOINING_GRIEVANCE` = 20 to the grievance of the two countries, as the region goes over. It heals a point a turn like any other.
-  - Giving back takes that grievance away and adds `RETURN_GRATITUDE` = 20 to a new reason of their relations, `gratitude`, up to `GRATITUDE_LIMIT` = 50. It fades by a point a year and a war takes it all, as with a shared enemy. The region's attitude to the giver is halved, so that it does not rise again at once, and the rebels left there become the former holder's garrison.
+  - Keeping adds `JOINING_GRIEVANCE` = 20 to the grievance of the two countries: at once for a country the AI plays, and for the player as the turn they may give the region back in ends. It heals a point a turn like any other.
+  - Giving back adds `RETURN_GRATITUDE` = 20 to a new reason of their relations, `gratitude`, up to `GRATITUDE_LIMIT` = 50. It fades by a point a year and a war takes it all, as with a shared enemy. The region's attitude to the giver is halved, so that it does not rise again at once, a rebellion it has already begun to rejoin that country is over, and the rebels left there become the former holder's garrison.
   - The player chooses during the turn after the win, by a button that acts at once after a confirmation, as making peace does. Doing nothing keeps the region. The button is there only while the former holder still holds a region, the two are at peace, and it is not the player's last region.
 
   Rejected: a choice before the battle, a dialog that blocks the turn.
@@ -33,10 +33,10 @@ Step 2 of plan 0040. A region that likes another country better than its holder 
 - **The AI answers a rebellion by recruits:** its `guard` counts the militia, as it counts partisans, so it recruits there first and marches no soldiers out below that.
 - **The screen (Q5).**
   - The panel of a region that may rebel shows its chance now, by the line of today. Once it rebels: the militia and the chance that it wins, the player's recruits, marches and fort ordered there counted. In a foreign region that chance shows only while the player's spies see the garrison; otherwise the militia alone.
-  - The report tells every rebellion for the player or in a region of the player's as it begins and as it ends, lost ones too, with the soldiers that went over. Under a win for the player stands the button to give the region back, and the panel of the region has it too. A region of the player's that the AI gave back has its own row.
+  - The report tells every rebellion for the player or in a region of the player's as it begins and as it ends, lost ones too, with the soldiers that went over, and those a capture or the end of the favourite's country broke off. Under a win for the player stands the button to give the region back, and the panel of the region has it too. A region of the player's that the AI gave back has its own row.
   - `War grievances` becomes `Grievances`, since a region that left counts among them, and the relations get a line for the gratitude.
-- **The state** gets `rebelling`, the regions whose battle comes as this turn ends with the country each rebels for, and `joined`, the regions that came over to the player as the last turn ended with their former holders. `taken` goes back to captures alone. `Relation` gets `gratitude`. `SAVE_VERSION` 24.
-- **The record** gets the regions the player gave back in a turn, replayed before the other orders. `RECORD_VERSION` 7.
+- **The state** gets `rebelling`, the regions whose battle comes as this turn ends with the country each rebels for, `joined`, the regions that came over to the player as the last turn ended with their former holders, and `givenBack`, those the player gave back this turn. `taken` goes back to captures alone. `Relation` gets `gratitude`. `SAVE_VERSION` 24.
+- **The record** gets the regions the player gave back in a turn, in their order, since a mission may hang on it, replayed before the other orders. `RECORD_VERSION` 7.
 
 ## Simulation
 

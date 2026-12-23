@@ -95,11 +95,11 @@ export function rebelsOf(
  * which, any from none to all of it, goes over to the militia before they fight.
  */
 export function rebelOdds(militia: number, garrison: number, defence: number): number {
-  if (garrison === 0) return 1;
-  // The rebels win from the part over which they outweigh what the rest of the garrison is worth.
+  // The rebels win once more than `enough` go over, and outweigh what is left of the garrison.
   const worth = soldiersWorth(garrison, defence, PARTISAN_STRENGTH);
-  const needed = (worth - militia) / (garrison * (1 + defence / PARTISAN_STRENGTH));
-  return Math.min(1, 1 - needed);
+  const enough = (worth - militia) / (1 + defence / PARTISAN_STRENGTH);
+  // The part that goes over is rounded to whole soldiers.
+  return enough < 0 ? 1 : 1 - (Math.floor(enough) + 0.5) / garrison;
 }
 
 /**
@@ -123,8 +123,9 @@ export function formerHolder(
 
 /**
  * Gives `region` back to its `formerHolder` with the garrison that stands there: their relations
- * move as `relationsOnReturn` gives, and the region's people `coolTowards` the player. The player's
- * orders, recruitment and fort there are dropped, and so are the missions that lose their border.
+ * move as `relationsOnReturn` gives, and the region's people `coolTowards` the player. A rebellion
+ * to join that country is over. The player's orders, recruitment and fort there are dropped, and so
+ * are the missions that lose their border.
  * The player remembers the garrison as the last turn left it. Throws `RangeError` for a region
  * without a `formerHolder`.
  */
@@ -144,6 +145,8 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     ...state,
     ownership,
     joined: without(state.joined),
+    givenBack: [...state.givenBack, region],
+    rebelling: state.rebelling[region] === former ? without(state.rebelling) : state.rebelling,
     recruits: without(state.recruits),
     missions: standingMissions({ ...state, ownership }, world),
     orders: state.orders.filter(({ from, to }) => from !== region && to !== region),

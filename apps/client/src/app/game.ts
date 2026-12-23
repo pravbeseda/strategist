@@ -61,13 +61,24 @@ export const COMMIT = new InjectionToken<string>('commit', {
 });
 
 /**
+ * A rebellion that ended without its battle: the region, the country it was for, whoever holds the
+ * region now, and whether that country is destroyed.
+ */
+export interface BrokenRebellion {
+  readonly region: RegionId;
+  readonly country: CountryId;
+  readonly holder: CountryId;
+  readonly orphaned: boolean;
+}
+
+/**
  * What a turn tells the player: the wars declared, the player's battles, the risings against the
  * player's garrisons and those of the player's partisans that won a region, the regions of the
  * player's or next to one, as the turn left them, whose favourite changed, the rebellions for the
  * player or in a region of the player's as they begin and their battles, the countries destroyed,
  * the wars ended in peace, the soldiers deserted.
  */
-export type Report = Pick<
+export type Report = { readonly brokenOff: readonly BrokenRebellion[] } & Pick<
   Turn,
   | 'battles'
   | 'risings'
@@ -170,7 +181,7 @@ export class GameStore {
     const record = this.gameRecord();
     const turn = endTurn(state, loaded.world);
     this.play(turn.state, record && recordTurn(record, state, turn.state), state);
-    this.lastReport.set(reportOf(turn, loaded.world));
+    this.lastReport.set(reportOf(state, turn, loaded.world));
     this.readingReport.set(true);
   }
 
@@ -306,8 +317,8 @@ export class GameStore {
   }
 }
 
-/** What `turn` tells the player, if anything. */
-function reportOf(turn: Turn, world: World): Report | undefined {
+/** What `turn`, played from `played`, tells the player, if anything. */
+function reportOf(played: GameState, turn: Turn, world: World): Report | undefined {
   const { state, declarations, destroyed, peace, deserters } = turn;
   const ofPlayer = ({ attacker, defender }: Battle) => [attacker, defender].includes(state.country);
   const battles = turn.battles.filter(ofPlayer);
@@ -327,6 +338,7 @@ function reportOf(turn: Turn, world: World): Report | undefined {
     battles,
     risings,
     rebelBattles,
+    brokenOff: brokenOff(played, turn),
     shifts,
     rebellions,
     declarations,
@@ -335,6 +347,29 @@ function reportOf(turn: Turn, world: World): Report | undefined {
   };
   const told = deserters > 0 || Object.values(parts).some((part) => part.length > 0);
   return told ? { ...parts, deserters } : undefined;
+}
+
+/**
+ * The rebellions for the player or in a region of theirs that `turn`, played from `played`, broke
+ * off: the region was captured, or the country it was for destroyed. One in a region the player
+ * fought for is left out, since that battle tells its end.
+ */
+function brokenOff(played: GameState, { state, battles, rebelBattles }: Turn): BrokenRebellion[] {
+  const player = state.country;
+  const holders = new Set(Object.values(state.ownership));
+  const told = new Set([
+    ...battles.flatMap(({ region, attacker, defender }) =>
+      [attacker, defender].includes(player) ? [region] : [],
+    ),
+    ...rebelBattles.map(({ region }) => region),
+  ]);
+  return Object.entries(played.rebelling).flatMap(([region, country]) => {
+    const holder = state.ownership[region];
+    const ofPlayer = country === player || played.ownership[region] === player;
+    return ofPlayer && !told.has(region) && holder !== undefined
+      ? [{ region, country, holder, orphaned: !holders.has(country) }]
+      : [];
+  });
 }
 
 /**
@@ -352,7 +387,7 @@ function retoldReport(world: World, saved: unknown, state: GameState): Report | 
     turn.state.turn === state.turn &&
     turn.state.seed === state.seed;
   const asItEnded = JSON.stringify(toSave(turn.state)) === JSON.stringify(ended);
-  return ofGame && asItEnded ? reportOf(turn, world) : undefined;
+  return ofGame && asItEnded ? reportOf(before, turn, world) : undefined;
 }
 
 function sameOwners(

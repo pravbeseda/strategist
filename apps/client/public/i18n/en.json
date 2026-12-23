@@ -153,7 +153,7 @@
   "giveBack": {
     "button": "Give back to {{country}}",
     "title": "Give {{region}} back to {{country}}?",
-    "text": "The region goes back with its garrison, and your orders there are dropped. Relations grow by {{points}}, and its people will like us half as well.",
+    "text": "The region goes back with its garrison, and your orders there are dropped. Relations grow by {{points}}, and its people will like us half as well. If we keep it, relations fall by {{cost}} as the turn ends.",
     "confirm": "Give back",
     "cancel": "Cancel"
   },
@@ -223,6 +223,8 @@
     "sidesOurPartisans": "Our partisans: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
     "sidesOurPartisansFort": "Our partisans: {{ours}} · enemy: {{enemy}} · fort {{fort}} · survived: {{survived}}",
     "destroyed": "{{country}} is destroyed",
+    "rebellionTaken": "Its rebellion to join us is over: the region was captured and now belongs to {{country}}",
+    "rebellionOrphaned": "Its rebellion is over: {{country}} is destroyed",
     "rebelledForUs": "Have risen to join us",
     "rebelledAgainstUs": "Have risen to join {{country}}",
     "shift": "{{region}}: now likes {{country}} best",

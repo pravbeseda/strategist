@@ -574,7 +574,7 @@ describe('describeTurn', () => {
 
     it('tells the regions the player gave back', () => {
       const joined = { ...idle, joined: { alsace: 'DEU', lorraine: 'DEU' } };
-      const played = { ...joined, joined: { lorraine: 'DEU' } };
+      const played = { ...joined, joined: { lorraine: 'DEU' }, givenBack: ['alsace'] };
 
       expect(describeTurn(world, joined, { played, turn: quiet({}) })[1]).toBe(
         'Given back: Alsace to DEU',

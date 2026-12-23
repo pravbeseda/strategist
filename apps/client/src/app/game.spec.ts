@@ -124,6 +124,7 @@ describe('GameStore', () => {
       taken: {},
       rebelling: {},
       joined: {},
+      givenBack: [],
       attitudes: {
         brittany: { FRA: 53 },
         normandy: { FRA: 53, DEU: 2 },
@@ -269,6 +270,7 @@ describe('GameStore', () => {
       deserters: 0,
       risings: [],
       rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
     });
@@ -426,6 +428,7 @@ describe('GameStore', () => {
       deserters: 329_548,
       risings: [],
       rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
     });
@@ -451,6 +454,7 @@ describe('GameStore', () => {
       deserters: 0,
       risings: [],
       rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
     });
@@ -487,6 +491,7 @@ describe('GameStore', () => {
       deserters: 0,
       risings: [],
       rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
     });
@@ -564,8 +569,32 @@ describe('GameStore', () => {
       deserters: 0,
       risings: [],
       rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
+    });
+  });
+
+  it('reports a rebellion for the player that a third country broke off by taking the region', async () => {
+    const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    // Austria takes Bavaria, which rebels to join France, and France fights for nothing.
+    const state: GameState = {
+      ...fresh,
+      turn: 2,
+      wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+      army: { ...fresh.army, bavaria: 100, tyrol: 100_000 },
+      attitudes: { ...fresh.attitudes, bavaria: { FRA: 60, DEU: 50 } },
+      rebelling: { bavaria: 'FRA' },
+      intel: { AUT: { bavaria: { turn: 1, soldiers: 100 } } },
+    };
+    const { game } = await start(toSave(state));
+    game.endTurn();
+
+    expect(game.state()?.ownership.bavaria).toBe('AUT');
+    expect(game.report()).toMatchObject({
+      battles: [],
+      rebelBattles: [],
+      brokenOff: [{ region: 'bavaria', country: 'FRA', holder: 'AUT', orphaned: false }],
     });
   });
 

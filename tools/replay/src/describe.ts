@@ -74,9 +74,7 @@ export function describeTurn(
   );
   add(
     'Given back',
-    Object.entries(before.joined)
-      .filter(([id]) => played.joined[id] === undefined)
-      .map(([id, former]) => `${region(id)} to ${former}`),
+    played.givenBack.map((id) => `${region(id)} to ${before.joined[id] ?? '?'}`),
   );
   add(
     'Orders',

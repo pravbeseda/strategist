@@ -123,6 +123,8 @@ export interface GameState {
    * country, to which the player may still give it back.
    */
   readonly joined: Readonly<Record<RegionId, CountryId>>;
+  /** The regions of these the player has given back this turn, in the order given. */
+  readonly givenBack: readonly RegionId[];
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
   /** The attitudes of the people of each region, which culture and a better life raise. */

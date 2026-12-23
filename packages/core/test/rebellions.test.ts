@@ -230,6 +230,32 @@ describe('rebelOdds', () => {
     expect(rebelOdds(1, 1e9, 3)).toBeCloseTo(0.25);
   });
 
+  it('counts every soldier that may go over, down to a garrison of one', () => {
+    // The parts over a garrison of `garrison` rolls, each half a soldier less likely at the ends.
+    const counted = (militia: number, garrison: number, defence: number) => {
+      const rolls = Array.from({ length: 10_000 }, (_, roll) => (roll + 0.5) / 10_000);
+      const wins = rolls.filter((roll) => {
+        const over = Math.round(garrison * roll);
+        return militia + over > (garrison - over) * defence;
+      });
+      return wins.length / rolls.length;
+    };
+
+    expect(rebelOdds(1, 1, 1)).toBe(0.5);
+    for (const [militia, garrison, defence] of [
+      [1, 1, 1],
+      [1, 2, 1.5],
+      [3, 10, 1.5],
+      [5, 7, 3],
+      [2, 100, 1.25],
+    ] as const) {
+      expect(rebelOdds(militia, garrison, defence)).toBeCloseTo(
+        counted(militia, garrison, defence),
+        3,
+      );
+    }
+  });
+
   it('tells how often the rebels win', () => {
     const state = risen(80_000);
     const wins = seeds.filter((seed) => won(endTurn({ ...state, seed }, world))).length;
@@ -410,16 +436,20 @@ describe('a region that joins the player', () => {
     expect(() => giveBack(later, world, 'normandy')).toThrow(RangeError);
   });
 
-  it('goes back with its garrison, which takes the grievance away and leaves gratitude', () => {
+  it('goes back with its garrison, which leaves gratitude in place of a grievance', () => {
     const state = joined();
     const back = giveBack(state, world, 'normandy');
 
-    expect(relationsReasons(state, 'FRA', 'DEU')).toEqual([
-      { kind: 'grievance', value: -JOINING_GRIEVANCE },
-    ]);
+    expect(relationsReasons(state, 'FRA', 'DEU')).toEqual([]);
     expect(relationsReasons(back, 'FRA', 'DEU')).toEqual([
       { kind: 'gratitude', value: RETURN_GRATITUDE },
     ]);
+    // A point of the gratitude has faded with the year, and no grievance has come of the region.
+    expect(relationsReasons(endTurn(back, world).state, 'FRA', 'DEU')).toEqual([
+      { kind: 'peace', value: 1 },
+      { kind: 'gratitude', value: RETURN_GRATITUDE - 1 },
+    ]);
+    expect(back.givenBack).toEqual(['normandy']);
     expect(back.ownership['normandy']).toBe('DEU');
     expect(back.army).toEqual(state.army);
     expect(back.joined).toEqual({});
@@ -427,6 +457,41 @@ describe('a region that joins the player', () => {
       (state.attitudes['normandy']?.['FRA'] ?? 0) / 2,
     );
     expect(formerHolder(back, 'normandy')).toBeUndefined();
+  });
+
+  it('aggrieves its former holder once the player has kept it through the turn', () => {
+    const kept = endTurn(joined(), world).state;
+
+    expect(relationsReasons(kept, 'FRA', 'DEU')).toContainEqual({
+      kind: 'grievance',
+      value: -JOINING_GRIEVANCE,
+    });
+    expect(kept.givenBack).toEqual([]);
+  });
+
+  it('leaves an old grievance near its limit as it was once given back', () => {
+    const state = { ...joined(), relations: [standing('DEU', 'FRA', -94)] };
+    const back = giveBack(state, world, 'normandy');
+
+    expect(relationsReasons(back, 'FRA', 'DEU')).toContainEqual({ kind: 'grievance', value: -94 });
+  });
+
+  it('is calm once given back to the country it has rebelled to rejoin, and no other', () => {
+    const rejoining = { ...joined(), rebelling: { normandy: 'DEU' } };
+    const back = giveBack(rejoining, world, 'normandy');
+
+    expect(back.rebelling).toEqual({});
+    expect(fromSave(world, toSave(back))).toEqual(back);
+    expect(endTurn(back, world).rebelBattles).toEqual([]);
+
+    const elsewhere: GameState = {
+      ...newGame(rhine, 'FRA', 7),
+      turn: 4,
+      ownership: { alsace: 'FRA', lorraine: 'FRA', saarland: 'DEU', baden: 'FRA', basel: 'CHE' },
+      joined: { baden: 'DEU' },
+      rebelling: { baden: 'CHE' },
+    };
+    expect(giveBack(elsewhere, rhine, 'baden').rebelling).toEqual({ baden: 'CHE' });
   });
 
   it('drops what the player ordered there, and remembers the garrison', () => {

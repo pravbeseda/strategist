@@ -75,6 +75,7 @@ async function render(
       battles: [],
       risings: [],
       rebelBattles: [],
+      brokenOff: [],
       shifts: [],
       rebellions: [],
       declarations: [],
@@ -716,6 +717,27 @@ describe('TurnReport', () => {
       expect(element.querySelector('app-give-back button')).toBeNull();
     },
   );
+
+  it('tells the rebellions that ended without a battle, and why', async () => {
+    const { texts, flags, speakRussian } = await render({
+      brokenOff: [
+        { region: 'bavaria', country: 'FRA', holder: 'AUT', orphaned: false },
+        { region: 'normandy', country: 'DEU', holder: 'FRA', orphaned: true },
+      ],
+    });
+
+    expect(texts('.broken')).toEqual([
+      'Bavaria Its rebellion to join us is over: the region was captured and now belongs to Austria',
+      'Normandy Its rebellion is over: Germany is destroyed',
+    ]);
+    expect(flags('.broken')).toEqual(['AUT', 'FRA'].map(flagOf));
+
+    await speakRussian();
+    expect(texts('.broken')).toEqual([
+      'Бавария Восстание за нас прервано: регион захвачен, теперь его страна — Австрия',
+      'Нормандия Восстание прервано: уничтожена страна Германия',
+    ]);
+  });
 
   it('tells a region its rebels won for the player, and gives it back from the report', async () => {
     stubDialogs();

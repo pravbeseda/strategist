@@ -59,6 +59,7 @@ describe('newGame', () => {
       taken: {},
       rebelling: {},
       joined: {},
+      givenBack: [],
       attitudes: {
         brittany: { FRA: 50 },
         normandy: { FRA: 50 },

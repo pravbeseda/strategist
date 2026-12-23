@@ -433,6 +433,7 @@ export function endTurn(state: GameState, world: World): Turn {
     ),
     rebelling: {},
     joined,
+    givenBack: [],
     attitudes,
   };
   const declared = aiDeclarations(ended, world, dice);

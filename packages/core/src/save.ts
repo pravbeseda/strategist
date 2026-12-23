@@ -48,6 +48,7 @@ export interface SavedGame {
   readonly taken: Readonly<Record<RegionId, number>>;
   readonly rebelling: Readonly<Record<RegionId, CountryId>>;
   readonly joined: Readonly<Record<RegionId, CountryId>>;
+  readonly givenBack: readonly RegionId[];
   readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
 }
 
@@ -72,6 +73,7 @@ export function toSave(state: GameState): SavedGame {
     taken: state.taken,
     rebelling: state.rebelling,
     joined: state.joined,
+    givenBack: state.givenBack,
     attitudes: state.attitudes,
   };
 }
@@ -137,7 +139,9 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     saved['joined'],
     (region, from) => ownership[region] === country && from !== country,
   );
-  if (!recruits || !intel || !taken || !rebelling || !joined || !attitudes) return undefined;
+  const givenBack = readGivenBack(world, { country, ownership }, saved['givenBack']);
+  if (!recruits || !intel || !taken || !attitudes) return undefined;
+  if (!rebelling || !joined || !givenBack) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
   const soldiers = [...Object.values(army), ...Object.values(recruits)].reduce(
@@ -164,6 +168,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     taken,
     rebelling,
     joined,
+    givenBack,
     attitudes,
   };
 }
@@ -392,6 +397,23 @@ function readClaims(
     claims[region] = country;
   }
   return claims;
+}
+
+/** Regions of the world the player no longer holds, each once. */
+function readGivenBack(
+  world: World,
+  state: Pick<GameState, 'country' | 'ownership'>,
+  value: unknown,
+): RegionId[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const regions = value as readonly unknown[];
+  const fits = regions.every(
+    (region): region is RegionId =>
+      typeof region === 'string' &&
+      world.regions.has(region) &&
+      state.ownership[region] !== state.country,
+  );
+  return fits && new Set(regions).size === regions.length ? [...regions] : undefined;
 }
 
 /**

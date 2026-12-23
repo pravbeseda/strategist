@@ -25,8 +25,8 @@ export interface RecordedTurn {
   readonly seed: Seed;
   /** The countries still at war with the player. */
   readonly wars: readonly CountryId[];
-  /** The regions that had joined the player as the last turn ended and were not given back. */
-  readonly joined: readonly RegionId[];
+  /** The regions the player gave back, in the order given, on which their missions may hang. */
+  readonly givenBack: readonly RegionId[];
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
   /** The regions whose fort the player ordered to rise, in the order ordered. */
@@ -76,12 +76,12 @@ export function startRecord(state: GameState, commit: string): GameRecord {
 export function recordTurn(record: GameRecord, played: GameState, ended: GameState): GameRecord {
   const last = record.parts.at(-1);
   if (!last) throw new RangeError('A game record has no part');
-  const { orders, recruits, fortifying } = played;
+  const { givenBack, orders, recruits, fortifying } = played;
   const mission = played.missions[played.country];
   const turn = {
     seed: ended.seed,
     wars: enemies(played, played.country),
-    joined: Object.keys(played.joined),
+    givenBack,
     orders,
     recruits,
     fortifying,
@@ -158,7 +158,7 @@ function isStart(world: World, value: unknown): value is RecordPart['start'] {
 
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
-  const { seed, wars, joined, orders, recruits, fortifying } = value;
+  const { seed, wars, givenBack, orders, recruits, fortifying } = value;
   const { espionage, culture, welfare, mission } = value;
   return (
     isSeed(seed) &&
@@ -176,7 +176,7 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     (mission === undefined || (typeof mission === 'string' && world.countries.has(mission))) &&
     Array.isArray(wars) &&
     wars.every((country) => typeof country === 'string' && world.countries.has(country)) &&
-    isRegions(world, joined) &&
+    isRegions(world, givenBack) &&
     Array.isArray(orders) &&
     orders.every(
       (order) =>
@@ -221,7 +221,7 @@ export class ReplayError extends Error {
 
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
- * peace with every country no longer at war, gives back the regions no longer kept, gives the
+ * peace with every country no longer at war, gives back the regions given back in theirs, gives the
  * orders in their order, orders the forts in theirs and sets the mission, the recruits, the sum for
  * the spies and the shares for culture and for welfare, through the rules the client plays by, then
  * ends the turn. Throws `ReplayError` at the first turn whose seed differs from the recorded one,
@@ -246,17 +246,11 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
   if (strange !== undefined) {
     throw new ReplayError(state.turn, `${strange} is not at war with ${state.country}`);
   }
-  const never = entry.joined.find((region) => state.joined[region] === undefined);
-  if (never !== undefined) {
-    throw new ReplayError(state.turn, `"${never}" did not join ${state.country}`);
-  }
   try {
     let played = enemies(state, state.country)
       .filter((country) => !entry.wars.includes(country))
       .reduce((now, country) => makePeace(now, country), state);
-    played = Object.keys(played.joined)
-      .filter((region) => !entry.joined.includes(region))
-      .reduce((now, region) => giveBack(now, world, region), played);
+    played = entry.givenBack.reduce((now, region) => giveBack(now, world, region), played);
     played = setMission(played, world, entry.mission);
     played = entry.orders.reduce((now, order) => giveOrder(now, world, order), played);
     played = entry.fortifying.reduce((now, region) => fortify(now, region), played);

@@ -85,11 +85,11 @@ interface Pair {
 
 /**
  * What the turn just ended tells the player, over the map, in marks, flags and numbers: the
- * soldiers deserted unpaid, the wars declared on the player, the rebellions that began for the
- * player or in a region of the player's, the battles, risings and rebellions fought for each region
- * under a head that tells what they came to and the garrison the turn left there, each a bar of its
- * two sides with their strengths other than 1 and the partisans or rebels marked on theirs, a
- * rebellion with its outcome in words and the button to give the region back, then the other
+ * soldiers deserted unpaid, the wars declared on the player, the rebellions broken off or begun for
+ * the player or in a region of the player's, the battles, risings and rebellions fought for each
+ * region under a head that tells what they came to and the garrison the turn left there, each a bar
+ * of its two sides with their strengths other than 1 and the partisans or rebels marked on theirs,
+ * a rebellion with its outcome in words and the button to give the region back, then the other
  * countries' wars, peace and destruction, and last the regions near the player whose favourite
  * changed. Each row carries its sentence for a screen reader.
  */
@@ -111,7 +111,12 @@ interface Pair {
       </div>
       @if (view(); as view) {
         <div class="parts">
-          @if (view.deserters || view.declared.length > 0 || view.rebellions.length > 0) {
+          @if (
+            view.deserters ||
+            view.declared.length > 0 ||
+            view.brokenOff.length > 0 ||
+            view.rebellions.length > 0
+          ) {
             <ul class="mine">
               @if (view.deserters; as soldiers) {
                 <li class="deserters">
@@ -138,6 +143,21 @@ interface Pair {
                       <app-country-flag [country]="country.id" />{{ country.name }}
                     </span>
                     <span class="tag">{{ 'report.warOnYou' | transloco }}</span>
+                  </span>
+                </li>
+              }
+              @for (rebellion of view.brokenOff; track rebellion.id) {
+                <li class="rebellion hoped broken">
+                  <span class="row">
+                    <span class="disk" aria-hidden="true">
+                      <svg viewBox="0 0 512 512"><path [attr.d]="icons.partisans.path" /></svg>
+                    </span>
+                    <span>
+                      <b class="land">
+                        <app-country-flag [country]="rebellion.holder" />{{ rebellion.region }}
+                      </b>
+                      {{ rebellion.sentence.key | transloco: rebellion.sentence.params }}
+                    </span>
                   </span>
                 </li>
               }
@@ -715,6 +735,14 @@ export class TurnReport {
         .filter(({ enemy }) => enemy === player)
         .map(({ country }) => named(country)),
       regions,
+      brokenOff: report.brokenOff.map(({ region, country, holder, orphaned }) => ({
+        id: region,
+        region: world?.regions.get(region)?.names[language] ?? region,
+        holder,
+        sentence: orphaned
+          ? { key: 'report.rebellionOrphaned', params: { country: named(country).name } }
+          : { key: 'report.rebellionTaken', params: { country: named(holder).name } },
+      })),
       rebellions: report.rebellions.map(({ region, country, holder }) => ({
         id: region,
         region: world?.regions.get(region)?.names[language] ?? region,

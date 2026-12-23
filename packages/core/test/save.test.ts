@@ -102,6 +102,7 @@ const save = {
   taken: {},
   rebelling: {},
   joined: {},
+  givenBack: [],
   attitudes: {
     brittany: { FRA: 52.5 },
     normandy: { FRA: 52.5, DEU: 1.9 },
@@ -311,10 +312,16 @@ describe('toSave and fromSave', () => {
   });
 
   it('load the regions up in rebellion and those that have just joined the player', () => {
-    const told = { ...save, rebelling: { bavaria: 'FRA' }, joined: { normandy: 'DEU' } };
+    const told = {
+      ...save,
+      rebelling: { bavaria: 'FRA' },
+      joined: { normandy: 'DEU' },
+      givenBack: ['bavaria'],
+    };
 
     expect(fromSave(world, told)?.rebelling).toEqual(told.rebelling);
     expect(fromSave(world, told)?.joined).toEqual(told.joined);
+    expect(fromSave(world, told)?.givenBack).toEqual(told.givenBack);
   });
 
   it('load the missions of neighbours at peace', () => {
@@ -593,6 +600,10 @@ describe('toSave and fromSave', () => {
     ['no regions told to have joined', { ...save, joined: undefined }],
     ['a region that joined from the player', { ...save, joined: { normandy: 'FRA' } }],
     ['a region that joined another country', { ...save, joined: { bavaria: 'DEU' } }],
+    ['no regions told to be given back', { ...save, givenBack: undefined }],
+    ['a region given back that is not on the map', { ...save, givenBack: ['atlantis'] }],
+    ['a region given back that the player holds', { ...save, givenBack: ['normandy'] }],
+    ['a region given back twice', { ...save, givenBack: ['bavaria', 'bavaria'] }],
     ['a region that joined from nowhere', { ...save, joined: { normandy: 7 } }],
     ['no attitudes', { ...save, attitudes: undefined }],
     ['attitudes that are not an object', { ...save, attitudes: [] }],

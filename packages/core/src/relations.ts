@@ -185,21 +185,14 @@ const thankful = ({ gratitude }: Relation) => ({
   gratitude: Math.min(GRATITUDE_LIMIT, gratitude + RETURN_GRATITUDE),
 });
 
-/**
- * `relations` once `one` has given `other` back a region that joined it as the last turn ended: the
- * `JOINING_GRIEVANCE` this left is taken away, and `RETURN_GRATITUDE` added to their gratitude.
- */
+/** `relations` with the `RETURN_GRATITUDE` of a region one of the two countries gave the other back. */
 export function relationsOnReturn(
   relations: readonly Relation[],
   one: CountryId,
   other: CountryId,
 ): Relation[] {
   const pair = relationOf({ relations }, one, other) ?? unmet(sidesOf(one, other));
-  const grievance = Math.max(0, pair.grievance - JOINING_GRIEVANCE);
-  return [
-    ...relations.filter((relation) => relation !== pair),
-    { ...pair, ...thankful(pair), grievance },
-  ];
+  return [...relations.filter((relation) => relation !== pair), { ...pair, ...thankful(pair) }];
 }
 
 /**
@@ -233,13 +226,14 @@ export function warsStarted(
  * `SHARED_ENEMY_GAIN` while both are at war with one same country, once however many they share, or
  * else a point less of that as each year of the calendar ends, and of the gratitude too; the
  * mission of each with the other adds `MISSION_GAIN`, and what one gave fades by as much without
- * it, all of it at war. Last, each region rebels won adds `JOINING_GRIEVANCE` to the grievance of
- * the two, or, given back and the two at peace, `RETURN_GRATITUDE` to their gratitude. A pair as
- * one that never met is left out, and so is a pair of a country that holds no region, save the
- * player's.
+ * it, all of it at war. Last, each region rebels won for a country the AI plays, and each that had
+ * joined the player and that they kept through the turn, adds `JOINING_GRIEVANCE` to the grievance
+ * of the two; one the AI gave back, the two at peace, adds `RETURN_GRATITUDE` to their gratitude. A
+ * pair as one that never met is left out, and so is a pair of a country that holds no region, save
+ * the player's.
  */
 export function relationsAfter(
-  before: Pick<GameState, 'relations' | 'wars'>,
+  before: Pick<GameState, 'relations' | 'wars' | 'joined'>,
   turn: TurnEvents & RebelEvents,
   after: Pick<GameState, 'turn' | 'country' | 'wars' | 'ownership' | 'missions'>,
 ): Relation[] {
@@ -306,12 +300,17 @@ export function relationsAfter(
     }));
   }
 
+  const resent = (sides: Relation['sides']) => {
+    change(sides, (pair) => aggrieved(pair, JOINING_GRIEVANCE));
+  };
   for (const { attacker, defender, captured, returned } of turn.rebelBattles) {
     if (!captured) continue;
     const sides = sidesOf(attacker, defender);
-    if (!returned) change(sides, (pair) => aggrieved(pair, JOINING_GRIEVANCE));
-    else if (!atWar.has(sides.join())) change(sides, thankful);
+    // The player has a turn to give the region back before its former holder resents its loss.
+    if (!returned && attacker !== after.country) resent(sides);
+    if (returned && !atWar.has(sides.join())) change(sides, thankful);
   }
+  for (const former of Object.values(before.joined)) resent(sidesOf(after.country, former));
 
   const inGame = new Set([after.country, ...Object.values(after.ownership)]);
   const met = ({ peaceSince, grievance, sharedEnemy, gratitude, missions }: Relation) =>

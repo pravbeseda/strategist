@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { formerHolder, giveBack, relationsBetween } from '@strategist/core';
+import { formerHolder, giveBack, JOINING_GRIEVANCE, relationsBetween } from '@strategist/core';
 import type { RegionId } from '@strategist/core';
 
 import { ConfirmDialog } from './confirm-dialog';
@@ -73,6 +73,7 @@ export class GiveBack {
       region: world.regions.get(region)?.names[language] ?? region,
       country: world.countries.get(former)?.names[language] ?? former,
       points: new Intl.NumberFormat(language).format(gained),
+      cost: JOINING_GRIEVANCE,
     };
   });
 }
