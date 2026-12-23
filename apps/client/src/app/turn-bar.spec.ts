@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { GameStore } from './game';
+import { InfluenceStore } from './influence';
 import {
   loadTestWorld,
   MemoryGameStorage,
@@ -42,6 +43,20 @@ describe('TurnBar', () => {
     await fixture.whenStable();
 
     expect(element.textContent).toContain('Turn 2');
+  });
+
+  it('turns the map to the influence of the player and back', async () => {
+    const fixture = await render();
+    const influence = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button.influence',
+    );
+    expect(influence?.getAttribute('aria-label')).toBe(en.influence.title);
+    expect(influence?.getAttribute('aria-pressed')).toBe('false');
+
+    influence?.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(InfluenceStore).shown()).toBe(true);
+    expect(influence?.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('opens and closes the report of the last turn, once there is one', async () => {

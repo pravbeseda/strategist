@@ -97,6 +97,11 @@
     "number": "Turn {{turn}}",
     "next": "Next turn"
   },
+  "influence": {
+    "title": "Influence map",
+    "legend": "How the people like us",
+    "best": "like us best of all"
+  },
   "country": {
     "stat": "{{name}}: {{value}}",
     "treasury": "Treasury",

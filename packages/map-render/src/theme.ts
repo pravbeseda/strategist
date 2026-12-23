@@ -14,6 +14,8 @@ export interface MapTheme {
   readonly openBorder: string;
   readonly hover: string;
   readonly selection: string;
+  /** Around the regions set apart by `setOutlined`, under the borders between countries. */
+  readonly outline: string;
   /** Laid over the regions outside the focus. */
   readonly dim: string;
   /** Order arrows: their outline, how far their country's colour fades towards white, their labels' text. */
@@ -37,6 +39,7 @@ export const LIGHT_THEME: MapTheme = {
   openBorder: '#00a651',
   hover: '#ffffff',
   selection: '#1a1a1a',
+  outline: '#f59e0b',
   dim: '#e9e6df',
   arrowOutline: '#3a3a3a',
   arrowTint: 0.55,
@@ -57,6 +60,7 @@ export const DARK_THEME: MapTheme = {
   openBorder: '#5fdc8c',
   hover: '#ffffff',
   selection: '#ffffff',
+  outline: '#f59e0b',
   dim: '#0c1117',
   arrowOutline: '#0a0a0a',
   arrowTint: 0.45,

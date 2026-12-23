@@ -5,11 +5,14 @@ import { CountryBar } from './country-bar';
 import { CountryPicker } from './country-picker';
 import { GameStore } from './game';
 import { GameOverDialog } from './game-over-dialog';
+import { InfluenceStore } from './influence';
+import { InfluenceLegend } from './influence-legend';
 import { MapHost } from './map-host';
 import { MoveDialog } from './move-dialog';
 import { Preferences } from './preferences';
 import { RecruitDialog } from './recruit-dialog';
 import { RegionPanel } from './region-panel';
+import { SelectionStore } from './selection';
 import { TurnBar } from './turn-bar';
 import { TurnReport } from './turn-report';
 import { WorldStore } from './world';
@@ -20,6 +23,7 @@ import { WorldStore } from './world';
     CountryBar,
     CountryPicker,
     GameOverDialog,
+    InfluenceLegend,
     MapHost,
     MoveDialog,
     RecruitDialog,
@@ -43,7 +47,12 @@ import { WorldStore } from './world';
           <app-country-picker class="panel" />
         } @else {
           <app-region-panel class="panel" />
-          <app-turn-bar class="turn" />
+          <div class="turn" [class.beside]="selection.selected() !== undefined">
+            @if (influence.shown()) {
+              <app-influence-legend class="legend" />
+            }
+            <app-turn-bar />
+          </div>
         }
       </div>
     </div>
@@ -96,7 +105,16 @@ import { WorldStore } from './world';
     }
     .turn {
       flex: none;
+      display: grid;
+      justify-items: end;
+      gap: 8px;
       margin-left: auto;
+    }
+    /* On a narrow screen the panel of a region needs the room, and tells the attitudes itself. */
+    @media (max-width: 719px) {
+      .beside .legend {
+        display: none;
+      }
     }
     .status {
       margin: 0;
@@ -110,6 +128,8 @@ import { WorldStore } from './world';
 export class App {
   private readonly world = inject(WorldStore);
   protected readonly game = inject(GameStore);
+  protected readonly influence = inject(InfluenceStore);
+  protected readonly selection = inject(SelectionStore);
   protected readonly mapFailed = signal(false);
   /** The translation key of the message shown instead of the region panel, if any. */
   protected readonly status = computed(() => {

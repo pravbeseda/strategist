@@ -35,6 +35,8 @@ const LINE_WIDTH: Record<BorderKind, number> = {
   war: 2.4,
 };
 const SELECTION_WIDTH = 2.5;
+/** Wide enough to show on both sides of a border drawn over it. */
+const OUTLINE_WIDTH = 6;
 /** How far the regions outside the focus fade towards the theme's dim colour. */
 const DIM_ALPHA = 0.6;
 /** How far from a region a tap still selects it, in CSS pixels. */
@@ -87,6 +89,8 @@ export interface MapView {
   setArrows(arrows: readonly MapArrow[]): void;
   setTheme(theme: MapTheme): void;
   setSelection(region: RegionId | undefined): void;
+  /** Draws an outline around each of `regions`, under the borders between countries. */
+  setOutlined(regions: ReadonlySet<RegionId>): void;
   /** Dims every region outside `regions`; `undefined` dims none. */
   setFocus(regions: ReadonlySet<RegionId> | undefined): void;
   /** Centres the view on the regions, zooming out only as far as they need to fit on screen. */
@@ -150,6 +154,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     open: new Graphics(),
     war: new Graphics(),
   };
+  const outlineLayer = new Graphics();
   const hoverLayer = new Graphics();
   const selectionLayer = new Graphics();
   const arrowLayer = new Graphics();
@@ -162,6 +167,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     dimLayer,
     lines.coast,
     lines.region,
+    outlineLayer,
     lines.country,
     lines.open,
     lines.war,
@@ -191,6 +197,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
 
   let hovered: RegionId | undefined;
   let selected: RegionId | undefined;
+  let outlined: ReadonlySet<RegionId> = new Set();
   let focus: ReadonlySet<RegionId> | undefined;
   const hoverListeners = new Set<Listener>();
   const selectListeners = new Set<Listener>();
@@ -231,6 +238,17 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     };
     for (const kind of ['coast', 'region', 'country', 'open', 'war'] as const) {
       strokeLines(lines[kind], borders[kind], LINE_WIDTH[kind] / scale(), colours[kind]);
+    }
+    changed = true;
+  };
+  const drawOutlines = () => {
+    const rings = shapes
+      .filter((shape) => outlined.has(shape.id))
+      .flatMap((shape) => shape.polygons.flat());
+    outlineLayer.clear();
+    for (const ring of rings) outlineLayer.poly(ring);
+    if (rings.length > 0) {
+      outlineLayer.stroke({ width: OUTLINE_WIDTH / scale(), color: theme.outline, join: 'round' });
     }
     changed = true;
   };
@@ -409,6 +427,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   // Everything drawn to a constant on-screen size follows the zoom once it settles.
   const fitToZoom = () => {
     drawLines();
+    drawOutlines();
     drawOverlays();
     drawArrows();
   };
@@ -538,6 +557,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       drawOverlays();
       // The selected region's marker shows at any zoom, and arrows stop at the markers showing.
       drawArrows();
+    },
+    setOutlined(regions) {
+      outlined = regions;
+      drawOutlines();
     },
     setFocus(regions) {
       focus = regions;

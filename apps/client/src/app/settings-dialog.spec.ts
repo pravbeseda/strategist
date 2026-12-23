@@ -44,7 +44,7 @@ describe('SettingsDialog', () => {
     expect(
       [...element.querySelectorAll('.credit')].map((credit) => credit.textContent.trim()),
     ).toEqual([
-      'Icons: Delapouite, Lorc, Sbed (game-icons.net), CC BY 3.0',
+      'Icons: Delapouite, Lorc, Sbed, Skoll (game-icons.net), CC BY 3.0',
       'Flags: Circle Flags (HatScripts), MIT',
       'Income of countries: World Bank, CC BY 4.0',
     ]);

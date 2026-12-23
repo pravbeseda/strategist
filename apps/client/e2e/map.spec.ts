@@ -212,6 +212,24 @@ test('signs a treaty of open borders from the panel, which the report and the pa
   await expect(panel.getByRole('button', { name: 'Close the borders' })).toBeVisible();
 });
 
+test('turns the map to the influence of the player, with its legend, and back', async ({
+  page,
+}) => {
+  const legend = page.locator('app-influence-legend');
+  const button = page.locator('app-turn-bar').getByRole('button', { name: 'Influence map' });
+  // A part of the map clear of the controls, whose looks change under the pointer.
+  const map = () => page.screenshot({ clip: { x: 60, y: 120, width: 200, height: 160 } });
+  const countries = await map();
+
+  await button.click();
+  await expect(legend).toContainText('How the people like us');
+  await expect.poll(async () => (await map()).equals(countries)).toBe(false);
+
+  await button.click();
+  await expect(legend).toHaveCount(0);
+  await expect.poll(async () => (await map()).equals(countries)).toBe(true);
+});
+
 test('draws the map again once the browser restores its lost graphics', async ({ page }) => {
   const before = await page.locator('app-map-host canvas').screenshot();
 

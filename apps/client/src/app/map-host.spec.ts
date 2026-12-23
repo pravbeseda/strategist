@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CountryChoice } from './country-choice';
 import { GameStore } from './game';
 import { ICONS } from './icons';
+import { influenceColour, InfluenceStore } from './influence';
 import { CREATE_MAP_VIEW, MapHost } from './map-host';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
@@ -107,6 +108,7 @@ async function render(saved?: unknown, played = world) {
   let relationsSet = 0;
   let focus: ReadonlySet<string> | undefined;
   let selection: string | undefined;
+  let outlined: ReadonlySet<string> = new Set();
   const shown: ReadonlySet<string>[] = [];
   let arrows: readonly MapArrow[] = [];
   let tapped: (region: string | undefined) => void = () => undefined;
@@ -126,6 +128,9 @@ async function render(saved?: unknown, played = world) {
     setTheme: () => undefined,
     setSelection: (region: string | undefined) => {
       selection = region;
+    },
+    setOutlined: (regions: ReadonlySet<string>) => {
+      outlined = regions;
     },
     setFocus: (regions: ReadonlySet<string> | undefined) => {
       focus = regions;
@@ -178,6 +183,7 @@ async function render(saved?: unknown, played = world) {
     relationsSet: () => relationsSet,
     focus: () => focus,
     selection: () => selection,
+    outlined: () => [...outlined],
     shown: () => shown.at(-1),
     showCount: () => shown.length,
     arrows: () => arrows,
@@ -395,6 +401,51 @@ describe('MapHost', () => {
     const { fills } = await render(undefined, twins);
 
     expect(fills().get('tyrol')).toBe('#7fa8d1');
+  });
+
+  it('colours the influence map by the attitudes to the player, and outlines the foreign regions that like them best', async () => {
+    const start = newGame(twins, 'FRA', 1);
+    const { fixture, fills, outlined } = await render(
+      toSave({
+        ...start,
+        turn: 3,
+        attitudes: {
+          brittany: { FRA: 80 },
+          normandy: { DEU: 50, FRA: 20 },
+          bavaria: { DEU: 40, FRA: 60 },
+          tyrol: { AUT: 50 },
+        },
+      }),
+      twins,
+    );
+    const countries = fills();
+    expect(outlined()).toEqual([]);
+
+    const influence = TestBed.inject(InfluenceStore);
+    influence.toggle();
+    await fixture.whenStable();
+    expect([...fills()]).toEqual([
+      ['brittany', influenceColour(80)],
+      ['normandy', influenceColour(20)],
+      ['bavaria', influenceColour(60)],
+      ['tyrol', influenceColour(0)],
+    ]);
+    expect(outlined()).toEqual(['bavaria']);
+
+    influence.toggle();
+    await fixture.whenStable();
+    expect(fills()).toEqual(countries);
+    expect(outlined()).toEqual([]);
+  });
+
+  it('keeps the colours of the countries while there is no game', async () => {
+    const { fixture, fills, outlined } = await render(undefined, twins);
+    const countries = fills();
+
+    TestBed.inject(InfluenceStore).toggle();
+    await fixture.whenStable();
+    expect(fills()).toEqual(countries);
+    expect(outlined()).toEqual([]);
   });
 
   it('draws the border between two countries as one of war while they are at war', async () => {

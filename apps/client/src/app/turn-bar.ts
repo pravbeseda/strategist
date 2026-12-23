@@ -3,10 +3,12 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { GameStore } from './game';
 import { ICONS } from './icons';
+import { InfluenceStore } from './influence';
 
 /**
- * The button that opens the report of the last turn again, the turn number and, until the game has
- * ended, the button that ends the turn.
+ * The button that opens the report of the last turn again, the one that turns the map to the
+ * influence of the player and back, the turn number and, until the game has ended, the button that
+ * ends the turn.
  */
 @Component({
   selector: 'app-turn-bar',
@@ -23,6 +25,17 @@ import { ICONS } from './icons';
       >
         <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
           <path [attr.d]="reportIcon" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="influence"
+        [attr.aria-label]="'influence.title' | transloco"
+        [attr.aria-pressed]="influence.shown()"
+        (click)="influence.toggle()"
+      >
+        <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
+          <path [attr.d]="influenceIcon" />
         </svg>
       </button>
       <span class="turn" aria-live="polite">{{
@@ -47,7 +60,8 @@ import { ICONS } from './icons';
       color: var(--text);
     }
     .turn {
-      padding: 0 14px;
+      padding: 0 min(14px, 3vw);
+      font-size: min(15px, 4.2vw);
       font-weight: 600;
       white-space: nowrap;
     }
@@ -58,13 +72,15 @@ import { ICONS } from './icons';
       cursor: pointer;
     }
     .next {
-      padding: 0 14px;
+      padding: 0 min(14px, 3vw);
       background: var(--accent);
       color: var(--on-accent);
+      font-size: min(15px, 4.2vw);
       font-weight: 600;
       white-space: nowrap;
     }
-    .report {
+    .report,
+    .influence {
       flex: none;
       display: grid;
       place-items: center;
@@ -74,7 +90,8 @@ import { ICONS } from './icons';
       background: transparent;
       color: inherit;
     }
-    .report[aria-expanded='true'] {
+    .report[aria-expanded='true'],
+    .influence[aria-pressed='true'] {
       background: var(--accent);
       color: var(--on-accent);
     }
@@ -97,5 +114,7 @@ import { ICONS } from './icons';
 })
 export class TurnBar {
   protected readonly game = inject(GameStore);
+  protected readonly influence = inject(InfluenceStore);
   protected readonly reportIcon = ICONS.report.path;
+  protected readonly influenceIcon = ICONS.influence.path;
 }
