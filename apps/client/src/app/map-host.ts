@@ -197,14 +197,16 @@ export class MapHost {
   });
   /**
    * The regions of the country chosen for a new game; in a game, the region a detachment leaves
-   * and the regions it may march to, or the player's own country when the menu highlights it.
-   * The rest of the map dims.
+   * and the regions it may march to, or what is highlighted: the player's own country from the
+   * menu, or a region from the turn report. The rest of the map dims.
    */
   private readonly focus = computed(() => {
     const from = this.move.from();
     if (!this.game.choosing() && from !== undefined) {
       return new Set([from, ...this.move.targets()]);
     }
+    const region = this.selection.regionShown();
+    if (!this.game.choosing() && region !== undefined) return new Set([region]);
     const country = this.game.choosing()
       ? this.choice.country()
       : this.selection.countryShown()
@@ -296,8 +298,8 @@ export class MapHost {
     effect(() => {
       this.view()?.setFocus(this.focus());
     });
-    // Centre the map on a country chosen at random or shown from the menu; a tapped country and
-    // the targets of a move are on screen already.
+    // Centre the map on a country chosen at random or shown from the menu, or on a region shown
+    // from the turn report; a tapped country and the targets of a move are on screen already.
     effect(() => {
       const regions = this.focus();
       const offScreen = this.game.choosing()

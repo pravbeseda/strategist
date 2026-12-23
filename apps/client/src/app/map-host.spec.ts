@@ -337,6 +337,30 @@ describe('MapHost', () => {
     expect(focus()).toBeUndefined();
   });
 
+  it('highlights a region shown from the report, centres on it each time it is shown, and lets a tap end it', async () => {
+    const { fixture, tap, focus, shown, showCount } = await render();
+    const game = TestBed.inject(GameStore);
+    game.start('FRA');
+    const selection = TestBed.inject(SelectionStore);
+
+    selection.showRegion('bavaria');
+    await fixture.whenStable();
+    expect(focus()).toEqual(new Set(['bavaria']));
+    expect(shown()).toEqual(new Set(['bavaria']));
+
+    game.endTurn();
+    await fixture.whenStable();
+    expect(showCount()).toBe(1);
+
+    // The player may have dragged the map away since.
+    selection.showRegion('bavaria');
+    await fixture.whenStable();
+    expect(showCount()).toBe(2);
+
+    await tap('brittany');
+    expect(focus()).toBeUndefined();
+  });
+
   it("marks the game's garrisons and draws its orders as arrows", async () => {
     const { fixture, markers, arrows } = await render();
     const game = TestBed.inject(GameStore);

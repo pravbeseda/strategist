@@ -8,8 +8,10 @@ import type { Report } from './game';
 import { GiveBack } from './give-back';
 import { ICONS } from './icons';
 import type { Icon } from './icons';
+import { MoveStore } from './move';
 import { OpenBorders } from './open-borders';
 import { Preferences } from './preferences';
+import { SelectionStore } from './selection';
 import { WorldStore } from './world';
 
 /** What a screen reader is told in place of a row: a translation key and its values. */
@@ -94,7 +96,8 @@ interface Pair {
  * of its two sides with their strengths other than 1 and the partisans or rebels marked on theirs,
  * a rebellion with its outcome in words and the button to give the region back, then the other
  * countries' wars, peace and destruction, and last the regions near the player whose favourite
- * changed. Each row carries its sentence for a screen reader.
+ * changed. Each row carries its sentence for a screen reader, and a tap on a region closes the card
+ * and shows the region on the map.
  */
 @Component({
   selector: 'app-turn-report',
@@ -179,9 +182,14 @@ interface Pair {
                       <svg viewBox="0 0 512 512"><path [attr.d]="icons.partisans.path" /></svg>
                     </span>
                     <span>
-                      <b class="land">
+                      <button
+                        type="button"
+                        class="land on-map"
+                        [title]="'report.onMap' | transloco: { region: rebellion.region }"
+                        (click)="showRegion(rebellion.id)"
+                      >
                         <app-country-flag [country]="rebellion.holder" />{{ rebellion.region }}
-                      </b>
+                      </button>
                       {{ rebellion.sentence.key | transloco: rebellion.sentence.params }}
                     </span>
                   </span>
@@ -194,10 +202,15 @@ interface Pair {
                       <svg viewBox="0 0 512 512"><path [attr.d]="icons.partisans.path" /></svg>
                     </span>
                     <span>
-                      <b class="land">
+                      <button
+                        type="button"
+                        class="land on-map"
+                        [title]="'report.onMap' | transloco: { region: rebellion.region }"
+                        (click)="showRegion(rebellion.id)"
+                      >
                         <app-country-flag [country]="rebellion.holder.id" />{{ rebellion.region }}
                         <span class="unseen">({{ rebellion.holder.name }})</span>
-                      </b>
+                      </button>
                       <span class="rebels">
                         <app-country-flag [country]="rebellion.country.id" />{{
                           (rebellion.ours ? 'report.rebelledForUs' : 'report.rebelledAgainstUs')
@@ -214,28 +227,35 @@ interface Pair {
             <ul class="battles">
               @for (region of view.regions; track region.id) {
                 <li class="region" [class.won]="region.won" [attr.data-outcome]="region.outcome">
-                  @if (region.rebellion) {
-                    <span class="unseen">{{ region.name }}</span>
-                  } @else {
-                    <span class="unseen">{{
-                      region.sentence.key | transloco: region.sentence.params
-                    }}</span>
-                  }
-                  @if (region.won) {
-                    <span class="unseen">{{
-                      'report.garrison' | transloco: { soldiers: region.garrison }
-                    }}</span>
-                  }
-                  <span class="where" aria-hidden="true">
-                    <svg viewBox="0 0 512 512">
-                      <path [attr.d]="outcomeIcons[region.outcome].path" />
-                    </svg>
-                    <b>{{ region.name }}</b>
-                    <span class="left">
-                      <svg viewBox="0 0 512 512"><path [attr.d]="icons.army.path" /></svg>
-                      {{ region.garrison }}
+                  <button
+                    type="button"
+                    class="on-map"
+                    [title]="'report.onMap' | transloco: { region: region.name }"
+                    (click)="showRegion(region.id)"
+                  >
+                    @if (region.rebellion) {
+                      <span class="unseen">{{ region.name }}</span>
+                    } @else {
+                      <span class="unseen">{{
+                        region.sentence.key | transloco: region.sentence.params
+                      }}</span>
+                    }
+                    @if (region.won) {
+                      <span class="unseen">{{
+                        'report.garrison' | transloco: { soldiers: region.garrison }
+                      }}</span>
+                    }
+                    <span class="where" aria-hidden="true">
+                      <svg viewBox="0 0 512 512">
+                        <path [attr.d]="outcomeIcons[region.outcome].path" />
+                      </svg>
+                      <b>{{ region.name }}</b>
+                      <span class="left">
+                        <svg viewBox="0 0 512 512"><path [attr.d]="icons.army.path" /></svg>
+                        {{ region.garrison }}
+                      </span>
                     </span>
-                  </span>
+                  </button>
                   @if (region.rebellion; as rebellion) {
                     <span class="outcome">
                       {{ region.sentence.key | transloco: region.sentence.params }}
@@ -331,21 +351,28 @@ interface Pair {
                   </span>
                 </li>
               }
-              @for (shift of view.shifts; track shift.region) {
+              @for (shift of view.shifts; track shift.id) {
                 <li class="chip">
-                  <span class="unseen">{{
-                    'report.shift'
-                      | transloco: { region: shift.region, country: shift.country.name }
-                  }}</span>
-                  <span class="row" aria-hidden="true">
-                    <span class="part">
-                      <svg viewBox="0 0 512 512"><path [attr.d]="icons.culture.path" /></svg>
-                      {{ shift.region }}
+                  <button
+                    type="button"
+                    class="on-map"
+                    [title]="'report.onMap' | transloco: { region: shift.region }"
+                    (click)="showRegion(shift.id)"
+                  >
+                    <span class="unseen">{{
+                      'report.shift'
+                        | transloco: { region: shift.region, country: shift.country.name }
+                    }}</span>
+                    <span class="row" aria-hidden="true">
+                      <span class="part">
+                        <svg viewBox="0 0 512 512"><path [attr.d]="icons.culture.path" /></svg>
+                        {{ shift.region }}
+                      </span>
+                      <span class="part">
+                        <app-country-flag [country]="shift.country.id" />{{ shift.country.name }}
+                      </span>
                     </span>
-                    <span class="part">
-                      <app-country-flag [country]="shift.country.id" />{{ shift.country.name }}
-                    </span>
-                  </span>
+                  </button>
                 </li>
               }
             </ul>
@@ -374,9 +401,11 @@ interface Pair {
       flex: none;
       justify-content: space-between;
     }
+    /* The padding leaves room for the edges of the buttons, which reach out of their rows. */
     .parts {
       min-height: 0;
-      margin: 6px 6px 0 0;
+      margin-left: -6px;
+      padding: 6px 6px 0;
       overflow-y: auto;
     }
     ul {
@@ -402,6 +431,31 @@ interface Pair {
     app-country-flag {
       width: 20px;
       height: 20px;
+    }
+
+    /* A region's own row, as it would look without being a button, with some room around to tap. */
+    .on-map {
+      margin: -6px;
+      padding: 6px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .on-map:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .chip .on-map {
+      margin: 0;
+      padding: 0;
+      border-radius: 15px;
+    }
+    .land {
+      font-weight: 700;
     }
 
     .mine {
@@ -622,6 +676,8 @@ export class TurnReport {
   private readonly world = inject(WorldStore);
   private readonly game = inject(GameStore);
   private readonly preferences = inject(Preferences);
+  private readonly selection = inject(SelectionStore);
+  private readonly move = inject(MoveStore);
 
   readonly report = input.required<Report | undefined>();
   readonly closed = output();
@@ -807,11 +863,19 @@ export class TurnReport {
       ],
       destroyed: report.destroyed.map(named),
       shifts: report.shifts.map(({ region, country }) => ({
+        id: region,
         region: world?.regions.get(region)?.names[language] ?? region,
         country: named(country),
       })),
     };
   });
+
+  /** Ends a move in the making too, whose targets the map would highlight instead. */
+  protected showRegion(region: RegionId): void {
+    this.move.cancel();
+    this.selection.showRegion(region);
+    this.closed.emit();
+  }
 }
 
 /** What the battle of a rebellion came to for `player`, who holds the region now when `ours`. */

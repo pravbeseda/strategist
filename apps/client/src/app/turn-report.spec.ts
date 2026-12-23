@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { GameStore } from './game';
 import type { Report } from './game';
 import { ICONS } from './icons';
+import { MoveStore } from './move';
 import { Preferences } from './preferences';
+import { SelectionStore } from './selection';
 import {
   loadTestWorld,
   MemoryGameStorage,
@@ -182,7 +184,10 @@ describe('TurnReport', () => {
     const rows = [...element.querySelectorAll('li')];
     expect(rows).toHaveLength(6);
     for (const row of rows) {
-      const drawn = [...row.children].filter((child) => !child.classList.contains('unseen'));
+      // The button that shows a region holds its sentence and what is drawn of it.
+      const drawn = [...row.querySelectorAll(':scope > *, :scope > button > *')].filter(
+        (child) => !child.matches('.unseen, button'),
+      );
       expect(drawn.length).toBeGreaterThan(0);
       expect(drawn.every((child) => child.getAttribute('aria-hidden') === 'true')).toBe(true);
     }
@@ -673,7 +678,7 @@ describe('TurnReport', () => {
       'Normandy: now likes Germany best',
       'Bavaria: now likes France best',
     ]);
-    expect(texts('.chip > [aria-hidden]').slice(1)).toEqual(['Normandy Germany', 'Bavaria France']);
+    expect(texts('.chip [aria-hidden]').slice(1)).toEqual(['Normandy Germany', 'Bavaria France']);
     expect(flags('.chip').slice(1)).toEqual(['DEU', 'FRA'].map(flagOf));
     expect(marks('.chip').slice(1)).toEqual([ICONS.culture.path, ICONS.culture.path]);
 
@@ -682,7 +687,7 @@ describe('TurnReport', () => {
       'Нормандия: любимая страна теперь Германия',
       'Бавария: любимая страна теперь Франция',
     ]);
-    expect(texts('.chip > [aria-hidden]').slice(1)).toEqual([
+    expect(texts('.chip [aria-hidden]').slice(1)).toEqual([
       'Нормандия Германия',
       'Бавария Франция',
     ]);
@@ -852,6 +857,37 @@ describe('TurnReport', () => {
 
     expect(element.hidden).toBe(false);
     expect(sentences()).toEqual(['Germany declares war']);
+  });
+
+  it('closes on a tap on any region it names, ends a move in the making and shows the region on the map', async () => {
+    const { fixture, element, closed, speakRussian } = await render({
+      brokenOff: [{ region: 'tyrol', country: 'FRA', holder: 'AUT', orphaned: false }],
+      rebellions: [{ region: 'normandy', country: 'DEU', holder: 'FRA' }],
+      battles: [battle({})],
+      shifts: [{ region: 'brittany', country: 'DEU', previous: 'FRA' }],
+    });
+    const selection = TestBed.inject(SelectionStore);
+    const move = TestBed.inject(MoveStore);
+    const buttons = [...element.querySelectorAll<HTMLButtonElement>('button.on-map')];
+
+    expect(buttons.map(({ title }) => title)).toEqual([
+      'Tyrol on the map',
+      'Normandy on the map',
+      'Bavaria on the map',
+      'Brittany on the map',
+    ]);
+    const shown = buttons.map((button) => {
+      move.start('brittany');
+      button.click();
+      expect(move.from()).toBeUndefined();
+      return selection.regionShown();
+    });
+    expect(shown).toEqual(['tyrol', 'normandy', 'bavaria', 'brittany']);
+    expect(closed()).toBe(4);
+
+    await speakRussian();
+    await fixture.whenStable();
+    expect(buttons[2]?.title).toBe('Бавария на карте');
   });
 
   it('closes with its ✕, and with Escape while it holds the focus', async () => {
