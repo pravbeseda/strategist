@@ -337,6 +337,30 @@ describe('MapHost', () => {
     expect(focus()).toBeUndefined();
   });
 
+  it('highlights a region shown from the report, centres on it each time it is shown, and lets a tap end it', async () => {
+    const { fixture, tap, focus, shown, showCount } = await render();
+    const game = TestBed.inject(GameStore);
+    game.start('FRA');
+    const selection = TestBed.inject(SelectionStore);
+
+    selection.showRegion('bavaria');
+    await fixture.whenStable();
+    expect(focus()).toEqual(new Set(['bavaria']));
+    expect(shown()).toEqual(new Set(['bavaria']));
+
+    game.endTurn();
+    await fixture.whenStable();
+    expect(showCount()).toBe(1);
+
+    // The player may have dragged the map away since.
+    selection.showRegion('bavaria');
+    await fixture.whenStable();
+    expect(showCount()).toBe(2);
+
+    await tap('brittany');
+    expect(focus()).toBeUndefined();
+  });
+
   it("marks the game's garrisons and draws its orders as arrows", async () => {
     const { fixture, markers, arrows } = await render();
     const game = TestBed.inject(GameStore);
@@ -524,6 +548,36 @@ describe('MapHost', () => {
     await tap('bavaria');
     expect(moving.from()).toBeUndefined();
     expect(TestBed.inject(SelectionStore).selected()).toBe('bavaria');
+  });
+
+  it.each([
+    [
+      'a region from the report',
+      (selection: SelectionStore) => {
+        selection.showRegion('bavaria');
+      },
+    ],
+    [
+      "the player's country",
+      (selection: SelectionStore) => {
+        selection.toggleCountry();
+      },
+    ],
+  ])('leaves the map where a move ends after %s was highlighted', async (_, highlight) => {
+    const { fixture, tap, focus, showCount } = await render();
+    const moving = TestBed.inject(MoveStore);
+    TestBed.inject(GameStore).start('FRA');
+    highlight(TestBed.inject(SelectionStore));
+    await fixture.whenStable();
+
+    moving.start('brittany');
+    await fixture.whenStable();
+    await tap('normandy');
+    moving.send(5_000);
+    await fixture.whenStable();
+
+    expect(focus()).toBeUndefined();
+    expect(showCount()).toBe(1);
   });
 
   it('drops the focus of an unfinished move once a new game asks for a country', async () => {

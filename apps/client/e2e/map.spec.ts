@@ -351,6 +351,17 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   await expect(report).toBeHidden();
   await page.locator('app-turn-bar').getByRole('button', { name: 'Turn report' }).click();
   await expect(report).toContainText('Upper Austria captured');
+
+  // Its region closes the report and moves to the middle of the map.
+  await report.getByRole('button', { name: 'Upper Austria captured' }).click();
+  await expect(report).toBeHidden();
+  const offCentre = () =>
+    page.evaluate(() => {
+      const point = window.strategistMap?.regionScreenPoint('upper-austria');
+      if (!point) return Infinity;
+      return Math.hypot(point.x - window.innerWidth / 2, point.y - window.innerHeight / 2);
+    });
+  await expect.poll(offCentre).toBeLessThan(20);
 });
 
 test('answers an attack with a war, and reports the battles of each turn', async ({

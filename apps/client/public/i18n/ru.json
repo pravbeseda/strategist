@@ -219,6 +219,7 @@
   "report": {
     "title": "Итоги хода",
     "close": "Закрыть сводку",
+    "onMap": "{{region}} на карте",
     "declared": "{{country}}: мы объявляем вам войну",
     "war": "Война: {{country}} — {{enemy}}",
     "treaties": {

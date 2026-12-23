@@ -8,7 +8,7 @@ Let the player read the turn report at a glance: flags, marks and numbers in fix
 
 **In:** the layout of the report card: the deserters, the wars declared on the player, the battles grouped by region with a bar of forces, the news of the other countries; eight new icons; a colour for what goes the player's way; a card taller than the room over the bottom panels scrolls.
 
-**Out:** new facts in the report (the enemy's survivors, the wars the player starts), a bar that weighs the defence, a tap on a row showing its region on the map, the game-over dialog.
+**Out:** new facts in the report (the enemy's survivors, the wars the player starts), a bar that weighs the defence, the game-over dialog.
 
 ## Design decisions
 
@@ -33,6 +33,7 @@ The owner chose each of these from mock-ups in the browser, three rounds of them
 - **The icons are from game-icons.net.** `crossed-sabres`, `dove`, `flying-flag`, `fragmented-sword`, `stone-tower`, `run` and `cracked-shield` by Lorc, `death-skull` by Sbed; the soldiers left use the army's shield the country bar has. The settings credit Lorc beside the authors they name today.
 - **A colour for what goes the player's way.** `--good` and `--on-good` in both themes, beside `--war`. No outcome is told by colour alone: each has its own drawing, and the winner's part of a bar is filled.
 - **Every row keeps its sentence, out of sight.** The card is a live region, so each row carries the sentence the report shows today for a screen reader, and the flags, marks and bars are hidden from it. A region's head tells the outcome and the garrison, a battle's line tells both sides and the survivors.
+- **A region named in the report is a button that shows it on the map.** The head of a region's battles, the region of a rebellion and the chip of a region whose favourite changed: a tap closes the report, ends a move in the making, and highlights the region and centres the map on it, as `My country on the map` does for the country. A region already selected stays selected, and the next pick on the map, a move's target included, ends the highlight. Added at the owner's word after the first release of the report, which left it out.
 - **A tall card scrolls.** The page itself does not scroll, so the report and the bottom panels stand in one column: the report takes the room they leave it and scrolls inside, and the next turn stays within reach. Rejected: a card down to the screen's bottom edge, as the country card goes (its last rows would lie under the bottom panels).
 
 ## Implementation steps

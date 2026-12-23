@@ -43,4 +43,23 @@ describe('SelectionStore', () => {
     selection.pick('bavaria');
     expect(selection.countryShown()).toBe(false);
   });
+
+  it("highlights a region in place of the player's country until a pick or the country", () => {
+    const selection = store();
+    selection.pick('brittany');
+    selection.toggleCountry();
+
+    selection.showRegion('bavaria');
+    expect(selection.regionShown()).toBe('bavaria');
+    expect(selection.countryShown()).toBe(false);
+    expect(selection.selected()).toBe('brittany');
+
+    selection.toggleCountry();
+    expect(selection.regionShown()).toBeUndefined();
+    expect(selection.countryShown()).toBe(true);
+
+    selection.showRegion('bavaria');
+    selection.pick(undefined);
+    expect(selection.regionShown()).toBeUndefined();
+  });
 });

@@ -219,6 +219,7 @@
   "report": {
     "title": "Turn report",
     "close": "Close the report",
+    "onMap": "{{region}} on the map",
     "declared": "{{country}} declares war",
     "war": "War: {{country}} – {{enemy}}",
     "treaties": {
