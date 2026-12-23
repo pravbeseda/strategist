@@ -82,7 +82,7 @@ By scripts on the core of 4ed9cd8, not in the repository.
 ## Questions left to the plans of the steps
 
 - **Step 1:** how influence grows and fades with distance; whether a holder's culture still changes the nations of its own regions; whether partisans, own land and the reputation a conquest costs go by the nation or by the influence; what the rebellions go by until step 2 replaces them, so that culture abroad is never without effect.
-- **Step 2:** whether a region leaves at once or its holder may answer. Plan 0033 rejected leaving at once for want of an answer; the table above speaks for it.
+- **Step 2:** decided in plan 0042: one battle, a turn after the rebellion begins, so that the holder may answer.
 - **Step 3:** whether trade reaches the neighbours of a partner or every country the treaties link; whether closed borders also sour relations.
 - **Step 4:** what an investor risks: a war, a change of the holder, a fall of welfare.
 - **Step 10:** what a peaceful victory asks for.
