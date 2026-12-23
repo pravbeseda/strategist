@@ -224,6 +224,13 @@ test('turns the map to the influence of the player, with its legend, and back', 
   await button.click();
   await expect(legend).toContainText('How the people like us');
   await expect.poll(async () => (await map()).equals(countries)).toBe(false);
+  // Beside the legend, where the wider bar leaves room, the map is still in reach.
+  const [box, bar] = [await legend.boundingBox(), await page.locator('app-turn-bar').boundingBox()];
+  if (!box || !bar) throw new Error('the legend stands above the turn bar');
+  expect(bar.x).toBeLessThan(box.x - 4);
+  const beside = { x: (bar.x + box.x) / 2, y: box.y + box.height / 2 };
+  const under = ({ x, y }: typeof beside) => document.elementFromPoint(x, y)?.tagName;
+  expect(await page.evaluate(under, beside)).toBe('CANVAS');
 
   await button.click();
   await expect(legend).toHaveCount(0);

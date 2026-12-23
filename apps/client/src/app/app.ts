@@ -110,6 +110,13 @@ import { WorldStore } from './world';
       gap: 8px;
       margin-left: auto;
     }
+    /* The map shows beside the narrower of the two. */
+    .bottom > .turn {
+      pointer-events: none;
+    }
+    .turn > * {
+      pointer-events: auto;
+    }
     /* On a narrow screen the panel of a region needs the room, and tells the attitudes itself. */
     @media (max-width: 719px) {
       .beside .legend {

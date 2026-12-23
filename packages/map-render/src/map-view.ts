@@ -78,6 +78,8 @@ export interface MapArrow {
   readonly from: RegionId;
   readonly to: RegionId;
   readonly label: string;
+  /** The colour of its country, drawn in a light shade. */
+  readonly colour: string;
 }
 
 export interface MapView {
@@ -387,7 +389,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       const fromRegion = shapeOf(arrow.from);
       const toRegion = shapeOf(arrow.to);
       if (!from || !to || !fromRegion || !toRegion) return [];
-      const fill = lighten(fills.get(arrow.from) ?? theme.marker, theme.arrowTint);
+      const fill = lighten(arrow.colour, theme.arrowTint);
       const label = overview
         ? undefined
         : makePlate(arrow.label, { fill, border: theme.arrowOutline, text: theme.arrowText });
@@ -526,7 +528,6 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     setFills(next) {
       fills = next;
       drawFills();
-      drawArrows();
     },
     setOwnership(next) {
       ownership = next;

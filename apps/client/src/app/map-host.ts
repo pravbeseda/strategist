@@ -184,14 +184,17 @@ export class MapHost {
     }
     return markers;
   });
-  /** The detachments on the march, each an arrow labelled with its size. */
-  private readonly arrows = computed(() =>
-    (this.game.state()?.orders ?? []).map(({ from, to, size }) => ({
+  /** The player's detachments on the march, each an arrow labelled with its size. */
+  private readonly arrows = computed(() => {
+    const country = this.game.country();
+    if (!country) return [];
+    return (this.game.state()?.orders ?? []).map(({ from, to, size }) => ({
       from,
       to,
       label: this.compact().format(size),
-    })),
-  );
+      colour: country.color,
+    }));
+  });
   /**
    * The regions of the country chosen for a new game; in a game, the region a detachment leaves
    * and the regions it may march to, or the player's own country when the menu highlights it.

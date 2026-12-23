@@ -347,7 +347,14 @@ describe('MapHost', () => {
 
     // The detachment stays in its garrison until the turn ends.
     expect(markers()).toEqual(new Map([['brittany', compact('en', 13_600)]]));
-    expect(arrows()).toEqual([{ from: 'brittany', to: 'normandy', label: compact('en', 6_800) }]);
+    const march = { from: 'brittany', to: 'normandy', label: compact('en', 6_800) };
+    const colour = world.countries.get('FRA')?.color;
+    expect(arrows()).toEqual([{ ...march, colour }]);
+
+    // An arrow keeps the colour of its country on the influence map.
+    TestBed.inject(InfluenceStore).toggle();
+    await fixture.whenStable();
+    expect(arrows()).toEqual([{ ...march, colour }]);
   });
 
   it("paints a captured region in the player's colour, and the scenario's again for a new game", async () => {
