@@ -172,7 +172,10 @@ function reachOf(
   return reach;
 }
 
-/** The regions of `world` whose favourite differs from `before` to `after`. */
+/**
+ * The regions of `world` that move from one favourite to another from `before` to `after`; one that
+ * loses its favourite, or gains one from none, is left out.
+ */
 export function favouriteShifts(
   before: Pick<GameState, 'attitudes'>,
   after: Pick<GameState, 'attitudes'>,

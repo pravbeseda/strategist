@@ -311,9 +311,9 @@ export function welfareAim(state: GameState, world: World, country: CountryId): 
 /**
  * The percent of its income the situation of `country` calls to spend on culture, the army it needs
  * coming first. The part of `AI_CULTURE_MOST` it is drawn to rises from `AI_CULTURE_CALM` to all of
- * it with the share of its people who like other countries, by the `attitudeShare` of each of its
- * regions, with how bad its reputation is, and half as much with its `surplus`; its army leaves
- * what is `spared` of that.
+ * it with the share of its people it has not won, by what its `attitudeShare` lacks of 1 in each of
+ * its regions, one that holds no attitude at all counting whole, with how bad its reputation is,
+ * and half as much with its `surplus`; its army leaves what is `spared` of that.
  */
 export function cultureAim(state: GameState, world: World, country: CountryId): number {
   let people = 0;
