@@ -13,7 +13,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { fortLevel, knownGarrison } from '@strategist/core';
+import { attitudeOf, favourite, fortLevel, knownGarrison } from '@strategist/core';
 import { createMapView, DARK_THEME, landNeighbours, LIGHT_THEME } from '@strategist/map-render';
 import type { MapMarker, MapView, Point, Relation } from '@strategist/map-render';
 
@@ -21,6 +21,7 @@ import { CountryChoice } from './country-choice';
 import { countryColours } from './country-colours';
 import { GameStore } from './game';
 import { ICONS } from './icons';
+import { influenceColour, InfluenceStore } from './influence';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
@@ -69,6 +70,7 @@ export class MapHost {
   private readonly game = inject(GameStore);
   private readonly choice = inject(CountryChoice);
   private readonly move = inject(MoveStore);
+  private readonly influence = inject(InfluenceStore);
   private readonly preferences = inject(Preferences);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly createMapView = inject(CREATE_MAP_VIEW);
@@ -89,22 +91,50 @@ export class MapHost {
     const loaded = this.world.loaded();
     return loaded && landNeighbours(loaded.topology);
   });
+  /** What the people of each region think, while a game shows its influence map. */
+  private readonly attitudes = computed(() =>
+    this.influence.shown() ? this.game.state()?.attitudes : undefined,
+  );
   /**
    * Every region in its owner's colour, a darker shade of it where the owner borders a country of
-   * the same colour.
+   * the same colour; on the influence map by the attitude of its people towards the player.
    */
   private readonly fills = computed(() => {
+    const attitudes = this.attitudes();
+    const player = this.game.country()?.id;
+    if (attitudes && player !== undefined) {
+      return new Map(
+        Object.keys(attitudes).map((region) => [
+          region,
+          influenceColour(attitudeOf({ attitudes }, region, player)),
+        ]),
+      );
+    }
     const loaded = this.world.loaded();
     const ownership = this.game.ownership();
     const borders = this.borders();
     const fills = new Map<string, string>();
     if (!loaded || !ownership || !borders) return fills;
-    const colours = countryColours(loaded.world, ownership, borders, this.game.country()?.id);
+    const colours = countryColours(loaded.world, ownership, borders, player);
     for (const [region, owner] of ownership) {
       const colour = colours.get(owner);
       if (colour) fills.set(region, colour);
     }
     return fills;
+  });
+  /** On the influence map, the foreign regions whose people like the player best of all. */
+  private readonly outlined = computed((): ReadonlySet<string> => {
+    const attitudes = this.attitudes();
+    const ownership = this.game.ownership();
+    const player = this.game.country()?.id;
+    if (!attitudes || !ownership || player === undefined) return new Set();
+    return new Set(
+      [...ownership]
+        .filter(
+          ([region, owner]) => owner !== player && favourite({ attitudes }, region) === player,
+        )
+        .map(([region]) => region),
+    );
   });
   /**
    * Every war and every treaty of open borders, the player's or not: the border between its two
@@ -154,14 +184,17 @@ export class MapHost {
     }
     return markers;
   });
-  /** The detachments on the march, each an arrow labelled with its size. */
-  private readonly arrows = computed(() =>
-    (this.game.state()?.orders ?? []).map(({ from, to, size }) => ({
+  /** The player's detachments on the march, each an arrow labelled with its size. */
+  private readonly arrows = computed(() => {
+    const country = this.game.country();
+    if (!country) return [];
+    return (this.game.state()?.orders ?? []).map(({ from, to, size }) => ({
       from,
       to,
       label: this.compact().format(size),
-    })),
-  );
+      colour: country.color,
+    }));
+  });
   /**
    * The regions of the country chosen for a new game; in a game, the region a detachment leaves
    * and the regions it may march to, or the player's own country when the menu highlights it.
@@ -240,6 +273,9 @@ export class MapHost {
     });
     effect(() => {
       this.view()?.setFills(this.fills());
+    });
+    effect(() => {
+      this.view()?.setOutlined(this.outlined());
     });
     effect(() => {
       const ownership = this.game.ownership();
