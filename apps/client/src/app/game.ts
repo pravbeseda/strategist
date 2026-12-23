@@ -12,6 +12,7 @@ import {
   borderRegions,
   cancelFortify,
   cancelOrder,
+  closeBorders,
   endTurn,
   fortify,
   fromRecord,
@@ -22,6 +23,7 @@ import {
   isVictorious,
   makePeace,
   newGame,
+  offerBorders,
   recordTurn,
   resumeRecord,
   setCulture,
@@ -31,6 +33,7 @@ import {
   setWelfareShare,
   startRecord,
   toSave,
+  withdrawOffer,
 } from '@strategist/core';
 import type {
   Battle,
@@ -76,9 +79,16 @@ export interface BrokenRebellion {
  * player's garrisons and those of the player's partisans that won a region, the regions of the
  * player's or next to one, as the turn left them, whose favourite changed, the rebellions for the
  * player or in a region of the player's as they begin and their battles, the countries destroyed,
- * the wars ended in peace, the soldiers deserted.
+ * the wars ended in peace, the answers to the player's offers of open borders, the countries that
+ * closed theirs or offer to open them, the soldiers deserted.
  */
-export type Report = { readonly brokenOff: readonly BrokenRebellion[] } & Pick<
+export type Report = {
+  readonly brokenOff: readonly BrokenRebellion[];
+  /** The countries that closed their borders with the player. */
+  readonly closed: readonly CountryId[];
+  /** The countries that offer the player open borders. */
+  readonly offered: readonly CountryId[];
+} & Pick<
   Turn,
   | 'battles'
   | 'risings'
@@ -88,6 +98,7 @@ export type Report = { readonly brokenOff: readonly BrokenRebellion[] } & Pick<
   | 'declarations'
   | 'destroyed'
   | 'peace'
+  | 'answers'
   | 'deserters'
 >;
 
@@ -258,6 +269,25 @@ export class GameStore {
     if (state) this.play(makePeace(state, country));
   }
 
+  /** Offers `country`, with which the player `maySign`, open borders, which it answers as the turn ends. */
+  offerBorders(country: CountryId): void {
+    const state = this.game();
+    const loaded = this.world.loaded();
+    if (state && loaded) this.play(offerBorders(state, loaded.world, country));
+  }
+
+  /** Takes the offer to `country` back. */
+  withdrawOffer(country: CountryId): void {
+    const state = this.game();
+    if (state) this.play(withdrawOffer(state, country));
+  }
+
+  /** Closes the player's borders with `country`, which must be open. */
+  closeBorders(country: CountryId): void {
+    const state = this.game();
+    if (state) this.play(closeBorders(state, country));
+  }
+
   /** Gives the player's `region` back to the country it has just left, its `formerHolder`. */
   giveBack(region: RegionId): void {
     const state = this.game();
@@ -319,7 +349,7 @@ export class GameStore {
 
 /** What `turn`, played from `played`, tells the player, if anything. */
 function reportOf(played: GameState, turn: Turn, world: World): Report | undefined {
-  const { state, declarations, destroyed, peace, deserters } = turn;
+  const { state, declarations, destroyed, peace, answers, deserters } = turn;
   const ofPlayer = ({ attacker, defender }: Battle) => [attacker, defender].includes(state.country);
   const battles = turn.battles.filter(ofPlayer);
   const rebelBattles = turn.rebelBattles.filter(ofPlayer);
@@ -344,6 +374,11 @@ function reportOf(played: GameState, turn: Turn, world: World): Report | undefin
     declarations,
     destroyed,
     peace,
+    answers,
+    closed: turn.closings
+      .filter(({ partner }) => partner === state.country)
+      .map(({ country }) => country),
+    offered: state.offered,
   };
   const told = deserters > 0 || Object.values(parts).some((part) => part.length > 0);
   return told ? { ...parts, deserters } : undefined;

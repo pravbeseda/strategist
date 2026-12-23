@@ -27,7 +27,13 @@ import { layoutArrows } from './arrows.ts';
 import type { MapTheme } from './theme.ts';
 
 /** On-screen widths in CSS pixels, kept constant at every zoom level. */
-const LINE_WIDTH: Record<BorderKind, number> = { coast: 0.8, region: 0.7, country: 1.8, war: 2.4 };
+const LINE_WIDTH: Record<BorderKind, number> = {
+  coast: 0.8,
+  region: 0.7,
+  country: 1.8,
+  open: 2.4,
+  war: 2.4,
+};
 const SELECTION_WIDTH = 2.5;
 /** How far the regions outside the focus fade towards the theme's dim colour. */
 const DIM_ALPHA = 0.6;
@@ -141,6 +147,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     coast: new Graphics(),
     region: new Graphics(),
     country: new Graphics(),
+    open: new Graphics(),
     war: new Graphics(),
   };
   const hoverLayer = new Graphics();
@@ -156,6 +163,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     lines.coast,
     lines.region,
     lines.country,
+    lines.open,
     lines.war,
     hoverLayer,
     selectionLayer,
@@ -219,8 +227,9 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       region: theme.regionBorder,
       country: theme.countryBorder,
       war: theme.warBorder,
+      open: theme.openBorder,
     };
-    for (const kind of ['coast', 'region', 'country', 'war'] as const) {
+    for (const kind of ['coast', 'region', 'country', 'open', 'war'] as const) {
       strokeLines(lines[kind], borders[kind], LINE_WIDTH[kind] / scale(), colours[kind]);
     }
     changed = true;

@@ -8,6 +8,7 @@ import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import type { Dice } from './random.ts';
 import { relationsOnReturn } from './relations.ts';
 import { soldiersWorth } from './strength.ts';
+import { maySign } from './treaties.ts';
 import { welfareOf } from './welfare.ts';
 
 /** The chance a turn that a region rebels when it likes a country `ATTITUDE_LIMIT` points better. */
@@ -125,9 +126,8 @@ export function formerHolder(
  * Gives `region` back to its `formerHolder` with the garrison that stands there: their relations
  * move as `relationsOnReturn` gives, and the region's people `coolTowards` the player. A rebellion
  * to join that country is over. The player's orders, recruitment and fort there are dropped, and so
- * are the missions that lose their border.
- * The player remembers the garrison as the last turn left it. Throws `RangeError` for a region
- * without a `formerHolder`.
+ * are the missions and the offers of open borders that lose their border. The player remembers the
+ * garrison as the last turn left it. Throws `RangeError` for a region without a `formerHolder`.
  */
 export function giveBack(state: GameState, world: World, region: RegionId): GameState {
   const former = formerHolder(state, region);
@@ -137,6 +137,8 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
   const without = <T>(values: Readonly<Record<RegionId, T>>): Record<RegionId, T> =>
     Object.fromEntries(Object.entries(values).filter(([other]) => other !== region));
   const ownership = { ...state.ownership, [region]: former };
+  const signing = (country: CountryId) =>
+    maySign({ ...state, ownership }, world, state.country, country);
   const seen = {
     ...state.intel[state.country],
     [region]: { turn: state.turn, soldiers: state.army[region] ?? 0 },
@@ -149,6 +151,8 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     rebelling: state.rebelling[region] === former ? without(state.rebelling) : state.rebelling,
     recruits: without(state.recruits),
     missions: standingMissions({ ...state, ownership }, world),
+    offers: state.offers.filter(signing),
+    offered: state.offered.filter(signing),
     orders: state.orders.filter(({ from, to }) => from !== region && to !== region),
     fortifying: state.fortifying.filter((other) => other !== region),
     attitudes: coolTowards(state.attitudes, region, state.country),

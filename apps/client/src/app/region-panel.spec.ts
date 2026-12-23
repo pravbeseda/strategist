@@ -1119,6 +1119,31 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.trade')).toBeNull();
   });
 
+  it('tells whether the borders with a neighbour are open, and the turns to a new treaty, in the chosen language', async () => {
+    const treaty = (borders: Relation['borders']) =>
+      renderWars([], [{ ...standing('DEU', 'FRA', 9), borders }], {}, 41);
+    const { element, fixture } = await treaty({ kind: 'open', since: 33 });
+
+    expect(rows(element, '.reason')).toContain('Open borders: +2');
+    expect(rows(element, '.borders, .pause')).toEqual(['Borders: open']);
+    expect(element.querySelector('app-open-borders > button')).not.toBeNull();
+    TestBed.inject(SelectionStore).pick('tyrol');
+    await fixture.whenStable();
+    expect(rows(element, '.borders, .pause')).toEqual([]);
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    expect(rows(element, '.borders, .pause')).toEqual([]);
+    expect(element.querySelector('app-open-borders')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const refused = await treaty({ kind: 'refused', since: 38 });
+    expect(rows(refused.element, '.borders, .pause')).toEqual(['Turns to a new treaty: 5']);
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await refused.fixture.whenStable();
+    expect(rows(refused.element, '.borders, .pause')).toEqual(['Ходов до нового договора: 5']);
+  });
+
   it('sends a mission to a neighbour at peace, recalls it, and tells its cost, in the chosen language', async () => {
     const { element, fixture } = await renderWars([]);
     const mission = () => element.querySelector<HTMLButtonElement>('.mission');

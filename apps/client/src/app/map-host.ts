@@ -106,10 +106,20 @@ export class MapHost {
     }
     return fills;
   });
-  /** Every war, the player's or not: the border between its two countries is drawn as one of war. */
+  /**
+   * Every war and every treaty of open borders, the player's or not: the border between its two
+   * countries is drawn as one of war or as an open one.
+   */
   private readonly relations = computed(
-    (): Relation[] => (this.game.state()?.wars ?? []).map(({ sides }) => ({ sides, kind: 'war' })),
-    // Every turn lists the wars anew; one that changes none keeps the renderer's borders.
+    (): Relation[] => {
+      const state = this.game.state();
+      const open = state?.relations.filter(({ borders }) => borders?.kind === 'open') ?? [];
+      return [
+        ...(state?.wars ?? []).map(({ sides }) => ({ sides, kind: 'war' as const })),
+        ...open.map(({ sides }) => ({ sides, kind: 'open' as const })),
+      ];
+    },
+    // Every turn lists them anew; one that changes none keeps the renderer's borders.
     { equal: sameRelations },
   );
   /**

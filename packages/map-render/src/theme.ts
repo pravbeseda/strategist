@@ -10,6 +10,8 @@ export interface MapTheme {
   readonly countryBorder: string;
   /** The border between two countries at war. */
   readonly warBorder: string;
+  /** The border two countries keep open by a treaty, apart from that of a war in lightness too. */
+  readonly openBorder: string;
   readonly hover: string;
   readonly selection: string;
   /** Laid over the regions outside the focus. */
@@ -32,6 +34,7 @@ export const LIGHT_THEME: MapTheme = {
   regionBorder: '#ffffff',
   countryBorder: '#3a3a3a',
   warBorder: '#c62828',
+  openBorder: '#00a651',
   hover: '#ffffff',
   selection: '#1a1a1a',
   dim: '#e9e6df',
@@ -51,6 +54,7 @@ export const DARK_THEME: MapTheme = {
   regionBorder: '#2b2b2b',
   countryBorder: '#0a0a0a',
   warBorder: '#d32f2f',
+  openBorder: '#5fdc8c',
   hover: '#ffffff',
   selection: '#ffffff',
   dim: '#0c1117',

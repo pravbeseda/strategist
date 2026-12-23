@@ -2,6 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   attitudesIn,
+  BORDERS_PAUSE,
+  bordersOf,
   budget,
   defenderStrength,
   enemies,
@@ -43,6 +45,7 @@ import { GameStore } from './game';
 import { GiveBack } from './give-back';
 import { ICONS } from './icons';
 import { MoveStore } from './move';
+import { OpenBorders } from './open-borders';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
 import { SelectionStore } from './selection';
@@ -72,18 +75,18 @@ interface Tab {
  * that its people rebel, and four tabs, each a number with its facts above them while it is open.
  * One tab is always open, the country at first, and stays open from region to region. The country's
  * tab has its reputation, its welfare with what a turn does to it, its relations with the player
- * and each reason for them, their trade, the turns to peace and its other wars; the
+ * and each reason for them, their open borders or the turns to a new treaty of them, their trade, the turns to peace and its other wars; the
  * people's the attitudes towards the countries they like best and towards the player; the army's
  * the garrison with the orders and the recruitment; the defence's the fort and the factors of a
  * defender's strength. Under the tabs come the player's actions: `Move`, `Recruit` and `Fortify`
  * with the next level's price and strength, disabled while the free treasury does not pay for it,
  * or `Make peace` once the country agrees to it, or what the player's one mission may do there with
- * its cost, or `Give back` for a region that has just joined the player. Hidden while no region is
+ * its cost, what `OpenBorders` gives for a treaty with the country, or `Give back` for a region that has just joined the player. Hidden while no region is
  * selected.
  */
 @Component({
   selector: 'app-region-panel',
-  imports: [ConfirmDialog, CountryFlag, GiveBack, TranslocoPipe],
+  imports: [ConfirmDialog, CountryFlag, GiveBack, OpenBorders, TranslocoPipe],
   template: `
     @if (details(); as details) {
       <div class="card">
@@ -128,6 +131,17 @@ interface Tab {
                       <dd>{{ reason.value }}</dd>
                     </div>
                   }
+                }
+                @if (details.treaty === 'open') {
+                  <div class="borders">
+                    <dt>{{ 'panel.borders' | transloco }}</dt>
+                    <dd>{{ 'panel.bordersOpen' | transloco }}</dd>
+                  </div>
+                } @else if (details.treaty; as turns) {
+                  <div class="pause">
+                    <dt>{{ 'panel.turnsToTreaty' | transloco }}</dt>
+                    <dd>{{ turns }}</dd>
+                  </div>
                 }
                 @if (details.trade; as trade) {
                   <div class="trade">
@@ -348,12 +362,15 @@ interface Tab {
             }
           </div>
         }
-        @if (details.mission; as mission) {
+        @if (details.mission || details.treaty === 'open') {
           <div class="actions">
-            <button type="button" class="mission" (click)="game.setMission(mission.to)">
-              {{ mission.key | transloco }}
-              <small>{{ mission.note.key | transloco: mission.note.params }}</small>
-            </button>
+            @if (details.mission; as mission) {
+              <button type="button" class="mission" (click)="game.setMission(mission.to)">
+                {{ mission.key | transloco }}
+                <small>{{ mission.note.key | transloco: mission.note.params }}</small>
+              </button>
+            }
+            <app-open-borders [country]="details.owner" />
           </div>
         }
         <app-give-back class="give-back" [region]="details.id" />
@@ -628,6 +645,9 @@ interface Tab {
       margin-top: 8px;
     }
     /* Three actions fit a 320 px phone at 13.5 px; in a wider font the last takes a row of its own. */
+    .actions app-open-borders {
+      flex: 1 1 0;
+    }
     .actions button {
       flex: 1 1 0;
       min-height: 44px;
@@ -770,6 +790,7 @@ export class RegionPanel {
               value: signed(relations, language),
               reasons: reasonsOf(state, country.id, name, language),
             },
+      treaty: own ? undefined : treatyWith(state, country.id),
       trade: partner && signed(partner.coins, language),
       mission: mayVisit(state, world, state.country, country.id)
         ? missionAction(recruited, world, country.id, name, grouped)
@@ -916,6 +937,15 @@ function reasonsOf(
     value: signed(value, language),
     against: value < 0,
   }));
+}
+
+/**
+ * What a treaty of open borders with `country` has come to: it is open, or the turns before the two
+ * may sign another after a refusal or a closing; nothing without either.
+ */
+function treatyWith(state: GameState, country: CountryId): 'open' | number | undefined {
+  const borders = bordersOf(state, state.country, country);
+  return borders?.kind === 'open' ? 'open' : borders && borders.since + BORDERS_PAUSE - state.turn;
 }
 
 /**

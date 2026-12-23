@@ -82,7 +82,22 @@ describe('borderLines', () => {
     );
 
     expect(lines.war).toEqual([[0, 0, 0, -1]]);
+    expect(lines.open).toEqual([]);
     expect(lines.country).toEqual([]);
+  });
+
+  it('draws it as an open border while a treaty keeps it so', () => {
+    const lines = borderLines(
+      twoSquares,
+      new Map([
+        ['west', 'FRA'],
+        ['east', 'BEL'],
+      ]),
+      [{ sides: ['BEL', 'FRA'], kind: 'open' }],
+    );
+
+    expect(lines.open).toEqual([[0, 0, 0, -1]]);
+    expect([lines.war, lines.country]).toEqual([[], []]);
   });
 
   it('draws it as a region border once both sides belong to one country', () => {

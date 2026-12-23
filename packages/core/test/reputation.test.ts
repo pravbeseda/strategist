@@ -45,7 +45,7 @@ const after = (
   attitudes: GameState['attitudes'] = start.attitudes,
 ): Record<CountryId, number> =>
   Object.fromEntries(
-    Object.entries(withReputations(countries, { wars, attitudes }, turn)).map(
+    Object.entries(withReputations(countries, { ...start, wars, attitudes }, turn)).map(
       ([country, { reputation }]) => [country, reputation],
     ),
   );

@@ -70,6 +70,17 @@ export interface Relation {
   readonly gratitude: number;
   /** What the mission of each of the two with the other gave, up to `MISSION_LIMIT`. */
   readonly missions: readonly [number, number];
+  /** What stands of a treaty of open borders between them; nothing for most. */
+  readonly borders?: Borders | undefined;
+}
+
+/**
+ * The borders of two countries: open by a treaty since a turn, or closed by one of them or refused
+ * to the player in it, kept for the `BORDERS_PAUSE` in which the two sign no treaty.
+ */
+export interface Borders {
+  readonly kind: 'open' | 'closed' | 'refused';
+  readonly since: number;
 }
 
 /**
@@ -93,6 +104,10 @@ export interface GameState {
   readonly relations: readonly Relation[];
   /** The neighbour each country keeps a mission with, at most one; none for the rest. */
   readonly missions: Readonly<Record<CountryId, CountryId>>;
+  /** The neighbours the player offers open borders, who answer as the turn ends. */
+  readonly offers: readonly CountryId[];
+  /** The neighbours who offer the player open borders for this turn. */
+  readonly offered: readonly CountryId[];
   /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */

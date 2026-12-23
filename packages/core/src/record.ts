@@ -9,12 +9,13 @@ import type { Seed } from './random.ts';
 import { giveBack } from './rebellions.ts';
 import { fromSave, isRecord as isObject, toSave } from './save.ts';
 import type { SavedGame } from './save.ts';
+import { closeBorders, closedThisTurn, offerBorders } from './treaties.ts';
 import { endTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 import { MAX_WELFARE_SHARE, setWelfareShare } from './welfare.ts';
 
 /** Raised whenever the shape of a game record changes; older records are then refused. */
-export const RECORD_VERSION = 7;
+export const RECORD_VERSION = 8;
 
 /** The player's part of a turn as they ended it, and the seed the turn ended with. */
 export interface RecordedTurn {
@@ -27,6 +28,10 @@ export interface RecordedTurn {
   readonly wars: readonly CountryId[];
   /** The regions the player gave back, in the order given, on which their missions may hang. */
   readonly givenBack: readonly RegionId[];
+  /** The neighbours the player closed their borders with. */
+  readonly closed: readonly CountryId[];
+  /** The neighbours the player offered open borders, in the order offered. */
+  readonly offers: readonly CountryId[];
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
   /** The regions whose fort the player ordered to rise, in the order ordered. */
@@ -76,12 +81,14 @@ export function startRecord(state: GameState, commit: string): GameRecord {
 export function recordTurn(record: GameRecord, played: GameState, ended: GameState): GameRecord {
   const last = record.parts.at(-1);
   if (!last) throw new RangeError('A game record has no part');
-  const { givenBack, orders, recruits, fortifying } = played;
+  const { givenBack, offers, orders, recruits, fortifying } = played;
   const mission = played.missions[played.country];
   const turn = {
     seed: ended.seed,
     wars: enemies(played, played.country),
     givenBack,
+    closed: closedThisTurn(played),
+    offers,
     orders,
     recruits,
     fortifying,
@@ -158,7 +165,7 @@ function isStart(world: World, value: unknown): value is RecordPart['start'] {
 
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
-  const { seed, wars, givenBack, orders, recruits, fortifying } = value;
+  const { seed, wars, givenBack, closed, offers, orders, recruits, fortifying } = value;
   const { espionage, culture, welfare, mission } = value;
   return (
     isSeed(seed) &&
@@ -174,9 +181,10 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     welfare >= 0 &&
     welfare <= MAX_WELFARE_SHARE &&
     (mission === undefined || (typeof mission === 'string' && world.countries.has(mission))) &&
-    Array.isArray(wars) &&
-    wars.every((country) => typeof country === 'string' && world.countries.has(country)) &&
-    isRegions(world, givenBack) &&
+    areAmong(world.countries, wars) &&
+    areAmong(world.countries, closed) &&
+    areAmong(world.countries, offers) &&
+    areAmong(world.regions, givenBack) &&
     Array.isArray(orders) &&
     orders.every(
       (order) =>
@@ -191,13 +199,13 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     Object.entries(recruits).every(
       ([region, size]) => world.regions.has(region) && isSoldiers(size),
     ) &&
-    isRegions(world, fortifying)
+    areAmong(world.regions, fortifying)
   );
 }
 
-const isRegions = (world: World, value: unknown): boolean =>
-  Array.isArray(value) &&
-  value.every((region) => typeof region === 'string' && world.regions.has(region));
+/** Whether `value` is a list of the keys of `known`. */
+const areAmong = (known: ReadonlyMap<string, unknown>, value: unknown): boolean =>
+  Array.isArray(value) && value.every((id) => typeof id === 'string' && known.has(id));
 
 const isSoldiers = (value: unknown): boolean =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
@@ -221,8 +229,8 @@ export class ReplayError extends Error {
 
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
- * peace with every country no longer at war, gives back the regions given back in theirs, gives the
- * orders in their order, orders the forts in theirs and sets the mission, the recruits, the sum for
+ * peace with every country no longer at war, gives back the regions given back in theirs, closes
+ * the borders closed and offers open ones in their order, gives the orders in theirs, orders the forts in theirs and sets the mission, the recruits, the sum for
  * the spies and the shares for culture and for welfare, through the rules the client plays by, then
  * ends the turn. Throws `ReplayError` at the first turn whose seed differs from the recorded one,
  * which means the rules differ from those it was played by, or whose input the rules forbid.
@@ -231,7 +239,11 @@ export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn,
   let state = fromSave(world, part.start);
   if (!state) throw new ReplayError(part.start.turn, 'the start does not fit the world');
   for (const entry of part.turns) {
-    const played = playInput({ ...state, orders: [], recruits: {}, fortifying: [] }, world, entry);
+    const played = playInput(
+      { ...state, offers: [], orders: [], recruits: {}, fortifying: [] },
+      world,
+      entry,
+    );
     const turn = endTurn(played, world);
     if (turn.state.seed !== entry.seed) {
       throw new ReplayError(state.turn, 'the seed differs from the recorded one');
@@ -250,10 +262,15 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
     let played = enemies(state, state.country)
       .filter((country) => !entry.wars.includes(country))
       .reduce((now, country) => makePeace(now, country), state);
-    // A part may start within a turn, some of its regions given back already.
+    // A part may start within a turn, some of its regions given back and borders closed already.
     played = entry.givenBack
       .slice(state.givenBack.length)
       .reduce((now, region) => giveBack(now, world, region), played);
+    const closed = closedThisTurn(played);
+    played = entry.closed
+      .filter((country) => !closed.includes(country))
+      .reduce((now, country) => closeBorders(now, country), played);
+    played = entry.offers.reduce((now, country) => offerBorders(now, world, country), played);
     played = setMission(played, world, entry.mission);
     played = entry.orders.reduce((now, order) => giveOrder(now, world, order), played);
     played = entry.fortifying.reduce((now, region) => fortify(now, region), played);

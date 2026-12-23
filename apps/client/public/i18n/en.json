@@ -9,6 +9,9 @@
     "atWar": "At war",
     "country": "Country",
     "relations": "Relations",
+    "borders": "Borders",
+    "bordersOpen": "open",
+    "turnsToTreaty": "Turns to a new treaty",
     "trade": "Trade",
     "reputation": "Reputation",
     "welfare": "Welfare",
@@ -63,6 +66,7 @@
   },
   "reasons": {
     "peace": "Years of peace",
+    "openBorders": "Open borders",
     "sharedEnemy": "Shared enemy",
     "sharedEnemyNamed": "Shared enemy: {{enemies}}",
     "ownMission": "Your mission",
@@ -158,6 +162,19 @@
     "confirm": "Give back",
     "cancel": "Cancel"
   },
+  "borders": {
+    "offer": "Open borders",
+    "chance": "chance: {{chance}}",
+    "theirOffer": "they offer it",
+    "withdraw": "Withdraw the offer",
+    "awaited": "answer as the turn ends",
+    "close": "Close the borders",
+    "closeTitle": "Close the borders with {{country}}?",
+    "closeRelations": "Relations lose {{points}}.",
+    "closeText": "Trade with this country falls by a factor of {{times}}. A new treaty may be signed in {{pause}} turns. A war on them in the next {{betrayal}} turns is still a betrayal.",
+    "closeConfirm": "Close",
+    "cancel": "Cancel"
+  },
   "peace": {
     "title": "Make peace with {{country}}?",
     "text": "Each side keeps the regions it holds.",
@@ -179,6 +196,7 @@
     "defenders": "Defenders: {{soldiers}}",
     "defendersSeen": "Defenders: {{soldiers}} (turn {{turn}})",
     "defendersUnknown": "Defenders: unknown",
+    "betrayal": "War on a partner: reputation {{reputation}}",
     "capture": "Capture: reputation {{reputation}}",
     "captureSupported": "Capture: the people support us, no loss of reputation",
     "captureWelfare": "Capture: welfare {{welfare}}",
@@ -198,6 +216,12 @@
     "close": "Close the report",
     "declared": "{{country}} declares war",
     "war": "War: {{country}} – {{enemy}}",
+    "treaties": {
+      "agreed": "opens its borders with us",
+      "refused": "refuses to open its borders",
+      "closed": "closes its borders with us",
+      "offered": "offers open borders"
+    },
     "captured": "{{region}} captured",
     "repelled": "Attack on {{region}} repelled",
     "lost": "{{region}} lost to {{country}}",

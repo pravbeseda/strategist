@@ -24,17 +24,17 @@ Step 3 of plan 0040. A country trades with the whole map, less with distance, an
 - **How it ends (Q4).**
   - The player closes the borders by a button that acts at once after a confirmation, as making peace does. An AI closes them as a turn ends with a chance of `5 % × (1 − r × between(relations, −40, 0))`, `r` what the partner's reputation leaves, squared: never for a clean partner at relations of 0 or better, 2.5 % at a reputation of −30. The two may sign again after 8 turns.
   - A war ends it, and so does the loss of the last common border, which costs nothing.
-  - **A betrayal:** a war on a partner costs its aggressor 30 of reputation in place of `REPUTATION_WAR_COST`, for 4 turns after the borders closed too, whoever closed them, or closing first would dodge the price. The AI weighs its chance to declare by the reputation it would have left.
+  - **A betrayal:** a war on a partner costs its aggressor 30 of reputation in place of `REPUTATION_WAR_COST`, for 4 turns after the borders closed too, whoever closed them, or closing first would dodge the price. The AI weighs its chance to declare by its reputation less the 20 a betrayal costs above another war, whose own 10 it never weighs; so it was simulated.
 
   Rejected: no special price; no war until the borders have been closed for 4 turns.
 
-- **The screen (Q5).** No diplomacy screen for now. The country's tab has the treaty beside the mission and the peace: whether the borders are open, the reason among those of the relations, and one button to offer with the chance, withdraw, accept or close. The move dialog names the price of an attack on a partner.
+- **The screen (Q5).** No diplomacy screen for now. The country's tab has the treaty beside the mission and the peace: that the borders are open, or the turns to a new treaty, the reason among those of the relations, and one button to offer with the chance, withdraw, accept or close. The move dialog names the price of an attack on a partner.
 - **Every open border is green on the map,** the player's or not, as every war's is red (the owner's addition), and as wide. A war has the border if both could. Neighbours across the sea have no line, so there the tab alone tells.
 - **The report** tells the answer to each offer of the player's, an offer to the player with `Accept`, and a partner that closed its borders. Treaties of other countries stay on the map.
 - **The influence mode of the map:** a button in the turn bar beside the report's colours each region by its people's attitude to the player, from pale to dark in one hue, with a legend, and outlines the foreign regions that like the player best. The armies, the arrows and the borders stay. The app forgets it when it closes.
 - **The treasury card** lists the five partners that bring the most and one row for the rest, since a country now trades with about forty.
 - **AI missions** still go to neighbours alone, drawn by their trade.
-- **The state:** `Relation` gets the turns the borders opened, closed and an offer was refused, each left out where there is none and the last two once they no longer count; `GameState` gets the player's offers of the turn and the offers made to the player. `SAVE_VERSION` 25.
+- **The state:** `Relation` gets `borders`: open since a turn, or closed or refused in one, kept for the 8 turns it counts, and left out for the rest; `GameState` gets the player's offers of the turn and the offers made to the player. `SAVE_VERSION` 25.
 - **The record** gets the player's offers, the offers accepted and the borders closed in a turn. `RECORD_VERSION` 8.
 
 ## Simulation
@@ -57,6 +57,7 @@ Scripts on a copy of the core of 574473d, not in the repository. 24 worlds of 40
 | Q4: a betrayal costs 30                           | 31.3           | 38              | 62 + 11                       | 28 %                                  |
 | Q4: 4 turns of notice                             | 34.4           | 34              | 57 + 6                        | 28 %                                  |
 | **All of this plan, 48 worlds**                   | **32.8**       | **36**          | **61 + 12**                   | **29 %**                              |
+| The same, built (step 43.2), 48 worlds            | 31.7           | 39              | 64 + 13                       | 28 %                                  |
 
 The rows of Q1 to Q4 let the AI draw a far country for its mission, which came to nothing. The rows of 48 worlds do not: the built core of each step is to be compared with them. In it Romania has 3.4 treaties at turn 50 and 5 at turn 100, relations of 30 with its neighbours at turn 100 and 36 at turn 200. A Romania that never signs has 25 and 30, and trades nearly as much, 26 %. Of all neighbours 36 % have open borders at turn 100, 68 % at turn 200 and 87 % at turn 400; 20 % are friends at turn 400, as today.
 

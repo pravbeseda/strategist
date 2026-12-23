@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
 import { fromSave, giveOrder, newGame, PARTISAN_RATE, uprising } from '@strategist/core';
+import type { GameState } from '@strategist/core';
 
 import {
   expectCanvas,
@@ -179,6 +180,36 @@ test('fills the treasury by the income its card showed at the end of the turn', 
   // What the other countries recruit in the turn leaves their taxes, and so a little of the trade.
   const after = coins(await treasury.getAttribute('aria-label'));
   expect(Math.abs(after - before - income)).toBeLessThan(income / 10_000);
+});
+
+test('signs a treaty of open borders from the panel, which the report and the panel then tell', async ({
+  page,
+  isMobile,
+}) => {
+  const start = newGame(world, 'CSK', 175);
+  // Friends agree for certain.
+  const friends: GameState = {
+    ...start,
+    turn: 2,
+    relations: [
+      {
+        ...{ sides: ['CSK', 'DEU'], peaceSince: 1, grievance: 0, gratitude: 0 },
+        ...{ sharedEnemy: 50, missions: [0, 0] },
+      },
+    ],
+  };
+  await openGame(page, friends);
+  const panel = page.locator('app-region-panel');
+  await pick(page, 'saxony', isMobile);
+  await expect(panel.locator('.borders')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Open borders' }).click();
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+
+  const report = page.locator('app-turn-report');
+  await expect(report).toContainText('Germany opens its borders with us');
+  await report.getByRole('button', { name: 'Close the report' }).click();
+  await expect(panel.locator('.borders dd')).toHaveText('open');
+  await expect(panel.getByRole('button', { name: 'Close the borders' })).toBeVisible();
 });
 
 test('draws the map again once the browser restores its lost graphics', async ({ page }) => {
