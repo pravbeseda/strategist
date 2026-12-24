@@ -9,6 +9,7 @@ import {
   GRATITUDE_LIMIT,
   MISSION_LIMIT,
   newGame,
+  NO_SHARES,
   RELATIONS_LIMIT,
   SAVE_VERSION,
   setRecruitment,
@@ -73,21 +74,17 @@ const save = {
   countries: {
     FRA: {
       treasury: 1_234.5,
-      espionage: 500,
+      shares: { welfare: 12, espionage: 5, culture: 35 },
       espionagePaid: 400,
       reputation: -40,
-      culture: 35,
       welfare: 41.5,
-      welfareShare: 12,
     },
     DEU: {
       treasury: 98_765_432.1,
-      espionage: 0,
+      shares: NO_SHARES,
       espionagePaid: 300,
       reputation: 0,
-      culture: 0,
       welfare: 63,
-      welfareShare: 0,
     },
   },
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
@@ -259,27 +256,31 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, { ...save, taken: { brittany: 2 } })?.taken).toEqual({ brittany: 2 });
   });
 
-  it('load the attitudes of every region, none too, and the shares of income spent on culture', () => {
+  it('load the attitudes of every region, none too', () => {
     const loaded = fromSave(world, mixed({ DEU: 0.01, FRA: 100 }));
 
     expect(loaded?.attitudes.normandy).toEqual({ DEU: 0.01, FRA: 100 });
     expect(fromSave(world, mixed({}))?.attitudes.normandy).toEqual({});
-    expect(loaded?.countries.FRA?.culture).toBe(35);
-    expect(fromSave(world, germany({ culture: 100 }))?.countries.DEU?.culture).toBe(100);
   });
 
-  it('load the welfare of each country between its bounds and the share spent on it', () => {
+  it('load the welfare of each country between its bounds', () => {
     expect(fromSave(world, save)?.countries.FRA?.welfare).toBe(41.5);
-    expect(fromSave(world, save)?.countries.FRA?.welfareShare).toBe(12);
-    for (const values of [
-      { welfare: 1, welfareShare: 0 },
-      { welfare: 100, welfareShare: 50 },
-    ]) {
-      expect(fromSave(world, germany(values))?.countries.DEU).toMatchObject(values);
+    for (const welfare of [1, 100]) {
+      expect(fromSave(world, germany({ welfare }))?.countries.DEU?.welfare).toBe(welfare);
     }
   });
 
-  it('load the sums for the spies, set aside and paid', () => {
+  it('load the shares of the budget up to all of it', () => {
+    expect(fromSave(world, save)?.countries.FRA?.shares).toEqual({
+      welfare: 12,
+      espionage: 5,
+      culture: 35,
+    });
+    const shares = { welfare: 50, espionage: 0, culture: 50 };
+    expect(fromSave(world, germany({ shares }))?.countries.DEU?.shares).toEqual(shares);
+  });
+
+  it('load every value of the countries, the sums paid to the spies included', () => {
     expect(fromSave(world, save)?.countries).toEqual(save.countries);
   });
 
@@ -581,11 +582,6 @@ describe('toSave and fromSave', () => {
     ['a treasury of NaN', germany({ treasury: NaN })],
     ['an infinite treasury', germany({ treasury: -Infinity })],
     ['a treasury past the safe integers', germany({ treasury: 2 ** 53 })],
-    ['no sum for the spies', germany({ espionage: undefined })],
-    ['a sum for the spies that is not a number', germany({ espionage: '0' })],
-    ['a sum for the spies below 0', germany({ espionage: -1 })],
-    ['a sum for the spies of a fraction of a coin', germany({ espionage: 0.5 })],
-    ['a sum for the spies past the safe integers', germany({ espionage: 2 ** 53 })],
     ['no sum paid to the spies', germany({ espionagePaid: undefined })],
     ['a sum paid to the spies below 0', germany({ espionagePaid: -1 })],
     ['a sum paid to the spies of a fraction of a coin', germany({ espionagePaid: 0.5 })],
@@ -619,10 +615,11 @@ describe('toSave and fromSave', () => {
         },
       },
     ],
-    ['no welfare share', germany({ welfareShare: undefined })],
-    ['a welfare share above the most', germany({ welfareShare: 51 })],
-    ['a fractional welfare share', germany({ welfareShare: 2.5 })],
-    ['a negative welfare share', germany({ welfareShare: -1 })],
+    ['no shares of the budget', germany({ shares: undefined })],
+    ['a missing share', germany({ shares: { welfare: 5, culture: 5 } })],
+    ['a fractional share', germany({ shares: { ...NO_SHARES, culture: 2.5 } })],
+    ['a negative share', germany({ shares: { ...NO_SHARES, espionage: -1 } })],
+    ['shares above 100 in all', germany({ shares: { welfare: 50, espionage: 1, culture: 50 } })],
     ['no turns taken', { ...save, taken: undefined }],
     ['turns taken that are not an object', { ...save, taken: [] }],
     ['a turn taken of a region not on the map', { ...save, taken: { atlantis: 2 } }],
@@ -659,10 +656,6 @@ describe('toSave and fromSave', () => {
     ['a negative attitude', mixed({ FRA: 40, DEU: -1 })],
     ['an attitude that is not a number', mixed({ FRA: '40' })],
     ['an attitude above 100', mixed({ FRA: 100.5 })],
-    ['no culture share', germany({ culture: undefined })],
-    ['a culture share above all the income', germany({ culture: 101 })],
-    ['a fractional culture share', germany({ culture: 2.5 })],
-    ['a negative culture share', germany({ culture: -1 })],
     ['no seed', { ...save, seed: undefined }],
     ['a negative seed', { ...save, seed: -1 }],
     ['a fractional seed', { ...save, seed: 0.5 }],

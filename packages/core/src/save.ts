@@ -1,4 +1,4 @@
-import { ATTITUDE_LIMIT, MAX_CULTURE_SHARE } from './culture.ts';
+import { ATTITUDE_LIMIT } from './culture.ts';
 import { spiedRegions } from './espionage.ts';
 import {
   freeTreasury,
@@ -32,10 +32,11 @@ import {
   SHARED_ENEMY_LIMIT,
 } from './relations.ts';
 import { BORDERS_PAUSE, maySign } from './treaties.ts';
-import { MAX_WELFARE_SHARE, WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
+import { areShares } from './shares.ts';
+import { WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 25;
+export const SAVE_VERSION = 26;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -97,14 +98,15 @@ export function toSave(state: GameState): SavedGame {
  * a set of countries or regions other than the world's, wars not of two different countries of the
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, a mission to a country its sender may not visit, an offer of
- * open borders to or from a country the player may sign no treaty with, forts of no level there is, orders, forts ordered or recruitment its ownership, forts, people or treasury
- * forbid, a turn taken not yet begun or whose people rise no more, a rebellion for the holder of
- * its region, a region that joined the player and is not theirs or came from them, spies paid or a
- * reputation lost before a turn has ended, a reputation or a welfare out of its bounds, a welfare
- * other than the scenario's before a turn has ended, a share for culture or for welfare that is not
- * a whole percent up to the most there is, a country's sightings of its own regions, of a turn not
- * yet played or of this turn where its spies see nothing, an attitude out of its bounds, or values
- * no game can have or keep. Saves come from outside the code.
+ * open borders to or from a country the player may sign no treaty with, forts of no level there is,
+ * orders, forts ordered or recruitment its ownership, forts, people or treasury forbid, a turn
+ * taken not yet begun or whose people rise no more, a rebellion for the holder of its region, a
+ * region that joined the player and is not theirs or came from them, spies paid or a reputation
+ * lost before a turn has ended, a reputation or a welfare out of its bounds, a welfare other than
+ * the scenario's before a turn has ended, shares of the budget `areShares` refuses, a country's
+ * sightings of its own regions, of a turn not yet played or of this turn where its spies see
+ * nothing, an attitude out of its bounds, or values no game can have or keep. Saves come from
+ * outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -333,7 +335,7 @@ function readSides(world: World, value: unknown): [CountryId, CountryId] | undef
 /**
  * A state for exactly every country of the world, with no spy paid, no reputation lost and the
  * welfare of the scenario at turn 1, since the spies are first paid and the two first move as it
- * ends, and a whole percent for culture and for welfare.
+ * ends, and the shares of its budget.
  */
 function readCountries(
   world: World,
@@ -344,37 +346,30 @@ function readCountries(
   const countries: Record<CountryId, CountryState> = {};
   for (const [country, state] of Object.entries(value)) {
     if (!world.countries.has(country) || !isRecord(state)) return undefined;
-    const { treasury, espionage, espionagePaid, reputation, culture, welfare, welfareShare } =
-      state;
+    const { treasury, shares, espionagePaid, reputation, welfare } = state;
     // Past the safe integers a treasury could no longer count single coins.
     const fits =
       typeof treasury === 'number' &&
       treasury >= 0 &&
       treasury <= Number.MAX_SAFE_INTEGER &&
-      isCount(espionage) &&
       isCount(espionagePaid) &&
       typeof reputation === 'number' &&
       Number.isSafeInteger(reputation) &&
       reputation <= 0 &&
       reputation >= -REPUTATION_LIMIT &&
-      isCount(culture) &&
-      culture <= MAX_CULTURE_SHARE &&
       typeof welfare === 'number' &&
       welfare >= WELFARE_LEAST &&
       welfare <= WELFARE_LIMIT &&
-      isCount(welfareShare) &&
-      welfareShare <= MAX_WELFARE_SHARE &&
+      areShares(shares) &&
       (turn > 1 ||
         (espionagePaid === 0 && reputation === 0 && welfare === world.welfare.get(country)));
     if (!fits) return undefined;
     countries[country] = {
       treasury,
-      espionage,
+      shares,
       espionagePaid,
       reputation,
-      culture,
       welfare,
-      welfareShare,
     };
   }
   return countries;

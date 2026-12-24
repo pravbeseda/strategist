@@ -1,16 +1,23 @@
 export {
-  aiCulture,
   aiDeclarations,
-  aiEspionage,
   aiFortify,
   aiMissions,
   aiOrders,
   aiPeace,
   aiRecruits,
+  aiShares,
   aiWelfare,
 } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
-export { budget, MISSION_COST, missionCost, SOLDIER_UPKEEP, tradeShares } from './budget.ts';
+export {
+  budget,
+  MISSION_COST,
+  missionCost,
+  shareFor,
+  SOLDIER_UPKEEP,
+  tradeShares,
+  welfarePart,
+} from './budget.ts';
 export type { Budget, BudgetState } from './budget.ts';
 export {
   ATTITUDE_WEAR,
@@ -19,22 +26,12 @@ export {
   borderShare,
   BETTER_LIFE_GAIN,
   CULTURE_GAIN,
-  cultureSpending,
   favourite,
   INFLUENCE_FADE,
   INFLUENCE_RINGS,
-  MAX_CULTURE_SHARE,
-  setCulture,
 } from './culture.ts';
 export type { FavouriteShift } from './culture.ts';
-export {
-  assumedGarrison,
-  borderRegions,
-  espionageBudget,
-  outspies,
-  setEspionage,
-} from './espionage.ts';
-export type { EspionageBudget } from './espionage.ts';
+export { assumedGarrison, borderRegions, outspies, paidABorder } from './espionage.ts';
 export {
   AI_PEACE_CHANCE,
   availableSoldiers,
@@ -81,6 +78,7 @@ export type {
   GameState,
   Order,
   Relation,
+  Shares,
   Sighting,
   War,
 } from './game.ts';
@@ -151,6 +149,15 @@ export type { GameRecord, RecordedTurn, RecordPart, ReplayedTurn } from './recor
 export { fromSave, SAVE_VERSION, toSave } from './save.ts';
 export type { SavedGame } from './save.ts';
 export {
+  areShares,
+  NO_SHARES,
+  setShares,
+  SHARED_LINES,
+  SHARES_LIMIT,
+  withShare,
+} from './shares.ts';
+export type { SharedLine } from './shares.ts';
+export {
   attackerStrength,
   defence,
   defenderStrength,
@@ -191,10 +198,8 @@ export {
   AVERAGE_WELFARE,
   captureWelfare,
   heldWelfare,
-  HOLDING_SHARE_MOST,
-  holdingShare,
-  MAX_WELFARE_SHARE,
-  setWelfareShare,
+  HOLDING_PART_MOST,
+  holdingPart,
   taxPerPerson,
   WELFARE_LEAST,
   WELFARE_LIMIT,

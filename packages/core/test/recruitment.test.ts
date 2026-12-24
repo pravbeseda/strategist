@@ -118,9 +118,13 @@ describe('withRecruits', () => {
       taxes: 8_939_000,
       trade: 0,
       sanctions: 0,
+      collected: 8_939_000,
       mission: 0,
-      welfare: 0,
       upkeep: 460_000,
+      disposable: 8_479_000,
+      welfare: 0,
+      espionage: 0,
+      culture: 0,
       income: 8_479_000,
     });
   });

@@ -7,22 +7,23 @@ import {
   endTurn,
   giveOrder,
   heldWelfare,
-  HOLDING_SHARE_MOST,
-  holdingShare,
-  MAX_WELFARE_SHARE,
+  HOLDING_PART_MOST,
+  holdingPart,
   newGame,
-  setMission,
-  setWelfareShare,
+  NO_SHARES,
   taxPerPerson,
   tradePartners,
   TRADE_RATE,
   welfareAfter,
+  welfarePart,
 } from '../src/index.ts';
 import type { CountryId, CountryState, GameState } from '../src/index.ts';
 import { welfareChange } from '../src/welfare.ts';
 import { france as world, funds } from './worlds.ts';
 
 const start = newGame(world, 'FRA', 7);
+/** A share of `welfare` percent for welfare alone. */
+const spends = (welfare: number) => ({ shares: { ...NO_SHARES, welfare } });
 /** The start with the values of France and Germany changed. */
 const valued = (FRA: Partial<CountryState>, DEU: Partial<CountryState> = {}): GameState => ({
   ...start,
@@ -33,12 +34,13 @@ const welfareOf = (state: GameState, country: CountryId) => state.countries[coun
 describe('the welfare of a new game', () => {
   it("is the scenario's, with the share that holds it", () => {
     expect(start.countries.FRA?.welfare).toBe(63);
-    expect(start.countries.FRA?.welfareShare).toBe(5);
+    // 5.4 % of all it collects, of which its army leaves 95 %.
+    expect(start.countries.FRA?.shares).toEqual({ welfare: 6, espionage: 0, culture: 0 });
   });
 });
 
 describe('welfareChange', () => {
-  it('adds less for the same share the higher the welfare, and takes the wear', () => {
+  it('adds less for the same part the higher the welfare, and takes the wear', () => {
     expect(welfareChange(0, 10, 0)).toBeCloseTo(0.4);
     expect(welfareChange(40, 10, 0)).toBeCloseTo(0.2);
     expect(welfareChange(80, 10, 0)).toBeCloseTo(0);
@@ -61,22 +63,22 @@ describe('welfareAfter', () => {
   });
 });
 
-describe('holdingShare and heldWelfare', () => {
-  it('give the share that holds a welfare in peace, and the welfare a share holds', () => {
-    for (const [welfare, share] of [
+describe('holdingPart and heldWelfare', () => {
+  it('give the part that holds a welfare in peace, and the welfare a part holds', () => {
+    for (const [welfare, part] of [
       [60, 5],
       [80, 10],
       [90, 20],
     ] as const) {
-      expect(holdingShare(welfare)).toBeCloseTo(share);
-      expect(heldWelfare(share, 0)).toBeCloseTo(welfare);
+      expect(holdingPart(welfare)).toBeCloseTo(part);
+      expect(heldWelfare(part, 0)).toBeCloseTo(welfare);
     }
   });
 
-  it('hold the share to HOLDING_SHARE_MOST, at the best welfare too', () => {
-    expect(HOLDING_SHARE_MOST).toBe(25);
-    expect(holdingShare(98)).toBe(25);
-    expect(holdingShare(100)).toBe(25);
+  it('hold the part to HOLDING_PART_MOST, at the best welfare too', () => {
+    expect(HOLDING_PART_MOST).toBe(25);
+    expect(holdingPart(98)).toBe(25);
+    expect(holdingPart(100)).toBe(25);
   });
 
   it('hold less at war, and nothing but the least with too little', () => {
@@ -94,21 +96,6 @@ describe('taxPerPerson', () => {
   });
 });
 
-describe('setWelfareShare', () => {
-  it("sets the whole percent of the player's budget spent on welfare", () => {
-    expect(MAX_WELFARE_SHARE).toBe(50);
-    expect(setWelfareShare(start, 20).countries.FRA?.welfareShare).toBe(20);
-    expect(setWelfareShare(start, 50).countries.FRA?.welfareShare).toBe(50);
-    expect(setWelfareShare(start, 5)).toBe(start);
-  });
-
-  it('refuses a share that is not a whole percent up to the most', () => {
-    for (const share of [-1, 51, 2.5, Number.NaN]) {
-      expect(() => setWelfareShare(start, share)).toThrow(RangeError);
-    }
-  });
-});
-
 describe('the budget by welfare', () => {
   it('taxes the people by the welfare of their country', () => {
     expect(budget(valued({ welfare: 31.5 }), world, 'FRA').taxes).toBe(8_940_000 / 4);
@@ -123,41 +110,54 @@ describe('the budget by welfare', () => {
     expect(tradePartners(state, world, 'DEU')).toEqual([{ country: 'FRA', coins }]);
   });
 
-  it('spends the share on what the sanctions leave of the taxes and the trade, before the upkeep', () => {
-    const state = valued({ welfareShare: 20, reputation: -40 });
-    const { taxes, trade, sanctions, welfare, upkeep, income } = budget(state, world, 'FRA');
+  it('spends the share on what the army leaves of what the sanctions leave', () => {
+    const state = valued({ ...spends(20), reputation: -40 });
+    const { taxes, trade, collected, upkeep, welfare, income } = budget(state, world, 'FRA');
 
-    expect(welfare).toBeCloseTo((taxes + trade) * 0.6 * 0.2);
-    expect(income).toBeCloseTo(taxes + trade - sanctions - welfare - upkeep);
+    expect(collected).toBeCloseTo((taxes + trade) * 0.6);
+    expect(welfare).toBeCloseTo((collected - upkeep) * 0.2);
+    expect(income).toBeCloseTo((collected - upkeep) * 0.8);
   });
 
-  it('charges a country whose army eats all it earns', () => {
-    const armed = { ...valued({ welfareShare: 20 }), army: { ...start.army, normandy: 1_000_000 } };
-    const { taxes, trade, welfare, income } = budget(armed, world, 'FRA');
+  it('spends nothing in a country whose army eats all it earns', () => {
+    const armed = { ...valued(spends(20)), army: { ...start.army, normandy: 1_000_000 } };
+    const spent = budget(armed, world, 'FRA');
 
-    expect(welfare).toBeCloseTo((taxes + trade) / 5);
-    expect(income).toBeLessThan(0);
-  });
-
-  it('never takes, with a mission, more than is collected', () => {
-    const state = setMission(valued({ welfareShare: MAX_WELFARE_SHARE }), world, 'DEU');
-
-    expect(budget({ ...state, army: {} }, world, 'FRA').income).toBeGreaterThan(0);
+    expect(spent.welfare).toBe(0);
+    expect(spent.income).toBe(spent.disposable);
+    expect(spent.income).toBeLessThan(0);
   });
 });
 
 describe('welfare as a turn ends', () => {
-  it('moves by the share spent, in a country at peace', () => {
-    const { state } = endTurn(valued({ welfare: 40, welfareShare: 10 }), world);
+  /** The percent of all it collects that `country` spends on welfare in `state`. */
+  const part = (state: GameState, country: CountryId) => welfarePart(budget(state, world, country));
 
-    expect(welfareOf(state, 'FRA')).toBeCloseTo(40.2);
+  it('moves by what is spent of all that is collected, in a country at peace', () => {
+    const state = valued({ welfare: 40, ...spends(10) });
+    const spent = part(state, 'FRA');
+
+    // The army takes an eighth of what so poor a country collects.
+    expect(spent).toBeCloseTo(8.8, 1);
+    expect(welfareOf(endTurn(state, world).state, 'FRA')).toBeCloseTo(
+      40 + welfareChange(40, spent, 0),
+    );
+  });
+
+  it('grows less for the same share the more soldiers there are to pay', () => {
+    const state = valued({ welfare: 40, ...spends(50) });
+    const armed = { ...state, army: { ...state.army, corsica: 200_000 } };
+
+    expect(welfareOf(endTurn(armed, world).state, 'FRA')).toBeLessThan(
+      welfareOf(endTurn(state, world).state, 'FRA'),
+    );
   });
 
   it('falls by the enemies, for both sides of a war', () => {
     const war = { sides: ['DEU', 'FRA'], calmSince: 1 } as const;
     const { state } = endTurn(
       {
-        ...valued({ welfare: 80, welfareShare: 10 }, { welfare: 80, welfareShare: 10 }),
+        ...valued({ welfare: 80, ...spends(10) }, { welfare: 80, ...spends(10) }),
         wars: [war],
       },
       world,
@@ -168,15 +168,15 @@ describe('welfare as a turn ends', () => {
   });
 
   it('stays between 1 and 100', () => {
-    const low = endTurn(valued({ welfare: 1, welfareShare: 0 }), world).state;
-    const high = endTurn(valued({ welfare: 100, welfareShare: 50 }), world).state;
+    const low = endTurn(valued({ welfare: 1, ...spends(0) }), world).state;
+    const high = endTurn(valued({ welfare: 100, ...spends(50) }), world).state;
 
     expect(welfareOf(low, 'FRA')).toBe(1);
     expect(welfareOf(high, 'FRA')).toBeCloseTo(99.9);
   });
 
   it('takes a region in at the welfare of the country it was taken from', () => {
-    const rich = valued({ welfare: 80, welfareShare: 10 }, { welfare: 20 });
+    const rich = valued({ welfare: 80, ...spends(10) }, { welfare: 20 });
     const open = { ...rich, army: { ...rich.army, bavaria: 0 } };
     const { state, battles } = endTurn(
       giveOrder(open, world, { from: 'alsace', to: 'bavaria', size: 30_000 }),
@@ -185,7 +185,8 @@ describe('welfare as a turn ends', () => {
 
     expect(battles.map(({ captured }) => captured)).toEqual([true]);
     const mixed = (80 * 8_940_000 + 20 * 13_100_000) / 22_040_000;
-    expect(welfareOf(state, 'FRA')).toBeCloseTo(mixed + welfareChange(mixed, 10, 1), 6);
+    const spent = part({ ...open, ownership: state.ownership, army: state.army }, 'FRA');
+    expect(welfareOf(state, 'FRA')).toBeCloseTo(mixed + welfareChange(mixed, spent, 1), 6);
     // Germany lost its last region, and its welfare moves no more.
     expect(welfareOf(state, 'DEU')).toBe(20);
   });

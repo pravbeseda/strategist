@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { AI_PEACE_CHANCE, sidesOf, WAR_CHANCE } from '../src/game.ts';
 import {
-  cultureSpending,
   ANNUAL_GROWTH,
   budget,
   CAPTURE_GRIEVANCE,
@@ -15,19 +14,29 @@ import {
   growthPerTurn,
   isDefeated,
   makePeace,
+  NO_SHARES,
   orderTargets,
   relationsBetween,
   REPUTATION_CONQUEST_COST,
   REPUTATION_HEALING,
   REPUTATION_WAR_COST,
-  setEspionage,
   setRecruitment,
+  setShares,
   SHARED_ENEMY_GAIN,
   TURNS_PER_YEAR,
   WAR_GRIEVANCE,
   withRecruits,
 } from '../src/index.ts';
-import type { Battle, CountryId, GameState, RegionId, Relation, Turn, War } from '../src/index.ts';
+import type {
+  Battle,
+  CountryId,
+  GameState,
+  RegionId,
+  Relation,
+  Turn,
+  War,
+  World,
+} from '../src/index.ts';
 import { france as world, frugalGame, funds, rhine, seeing, standing } from './worlds.ts';
 
 // Trade has tests of its own in `trade.test.ts`; without it the coins here stay round.
@@ -41,6 +50,20 @@ const play = (state: GameState): GameState => endTurn(state, world).state;
 
 const turns = (state: GameState, count: number): GameState =>
   Array.from({ length: count }).reduce<GameState>((next) => play(next), state);
+
+/**
+ * What `state` leaves the treasury of a `country` the AI plays by the shares it spent as the turn
+ * ended in `after`, which holds its share for welfare of the next turn already.
+ */
+const incomeOf = (state: GameState, after: GameState, map: World, country: CountryId): number => {
+  const values = state.countries[country] ?? funds(0);
+  const shares = {
+    ...(after.countries[country] ?? values).shares,
+    welfare: values.shares.welfare,
+  };
+  const countries = { ...state.countries, [country]: { ...values, shares } };
+  return budget({ ...state, countries }, map, country).income;
+};
 
 /** A game of France with Normandy holding a third of Bavaria's garrison: Germany stays at peace. */
 const guarded = (): GameState => {
@@ -289,32 +312,25 @@ describe('income in endTurn', () => {
   const start = frugalGame(world, 'FRA', 7);
   const broke = { FRA: funds(0), DEU: funds(0) };
 
-  it("adds every country's income to its treasury, less its spies' and its culture, the countries at peace too", () => {
+  it("adds every country's income to its treasury, less its shares for spies and culture, the countries at peace too", () => {
     const peace = guarded();
     const next = play(peace);
-    // Germany's spies start at 1 % of its income, 62,880 coins for each of its two borders, and
-    // see France, which pays none.
-    const spies = 2 * 62_880;
-    // What it spends on culture is the share its state tells after the turn.
-    const culture = (state: GameState, after: GameState) =>
-      cultureSpending(
-        budget(state, world, 'DEU').income - spies,
-        after.countries.DEU?.culture ?? 0,
-      );
     const last = play(next);
+
+    // Germany's spies start at 1 % of its budget and see France, which pays none.
+    expect(next.countries.DEU?.shares.espionage).toBe(1);
+    expect(last.countries.DEU?.shares.espionage).toBe(1);
 
     expect(next.countries.FRA?.treasury).toBe(
       (peace.countries.FRA?.treasury ?? 0) + budget(peace, world, 'FRA').income,
     );
     expect(next.countries.DEU?.treasury).toBe(
-      2 * budget(peace, world, 'DEU').income - spies - culture(peace, next),
+      budget(peace, world, 'DEU').income + incomeOf(peace, next, world, 'DEU'),
     );
     expect(last.countries.DEU?.treasury).toBe(
-      2 * budget(peace, world, 'DEU').income +
-        budget(next, world, 'DEU').income -
-        2 * spies -
-        culture(peace, next) -
-        culture(next, last),
+      budget(peace, world, 'DEU').income +
+        incomeOf(peace, next, world, 'DEU') +
+        incomeOf(next, last, world, 'DEU'),
     );
   });
 
@@ -340,10 +356,7 @@ describe('desertion in endTurn', () => {
 
     expect(turn.deserters).toBe(151_000);
     expect(turn.state.countries.FRA?.treasury).toBe(0);
-    const left = 12_576_000 - 2 * 62_880;
-    expect(turn.state.countries.DEU?.treasury).toBe(
-      left - cultureSpending(left, turn.state.countries.DEU?.culture ?? 0),
-    );
+    expect(turn.state.countries.DEU?.treasury).toBe(incomeOf(armed, turn.state, world, 'DEU'));
     expect(turn.state.army).toEqual({
       brittany: 13_600 - 1_965,
       normandy: 1_000_000 - 144_498,
@@ -542,11 +555,7 @@ describe('war in endTurn', () => {
 
     expect(turn.battles).toEqual([]);
     expect([turn.state.army.saarland, turn.state.army.baden]).toEqual([8_900, 32_520]);
-    // Its spies start at 1 % of the income the turn began with: 11,400 coins for each border.
-    const left = budget(recruited, rhine, 'DEU').income - 3 * 11_400;
-    expect(turn.state.countries.DEU?.treasury).toBe(
-      left - cultureSpending(left, turn.state.countries.DEU?.culture ?? 0),
-    );
+    expect(turn.state.countries.DEU?.treasury).toBe(incomeOf(recruited, turn.state, rhine, 'DEU'));
     expect(turn.state.recruits).toEqual({});
   });
 
@@ -1160,7 +1169,7 @@ describe('wars between countries in endTurn', () => {
   it('gives both sides of a battle a sighting of its region, the side that lost it too', () => {
     // 20,000 of Alsace's 30,000 take Saarland from its 8,000, worth 15,000, Saarland's 1,000
     // partisans take 666 of the 5,000 left, and France's spies outbid Germany's.
-    const armed = setEspionage(onTheRhine({ alsace: 30_000 }), 100_000);
+    const armed = setShares(onTheRhine({ alsace: 30_000 }), { ...NO_SHARES, espionage: 10 });
 
     const turn = endTurn(order(armed, 'alsace', 'saarland', 20_000), rhine);
 
@@ -1179,12 +1188,12 @@ describe('wars between countries in endTurn', () => {
     // Germany saw 1,000 in Lorraine at turn 2; France's spies outbid Germany's, and 9,000 stand
     // there now. Half of Saarland's 8,000 march in and fall.
     const blind: GameState = {
-      ...setEspionage(onTheRhine({ lorraine: 9_000 }, ['DEU']), 100_000),
+      ...onTheRhine({ lorraine: 9_000 }, ['DEU']),
       turn: 5,
       wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
       countries: {
-        FRA: { ...funds(0), espionage: 100_000, espionagePaid: 100_000 },
-        DEU: { ...funds(0), espionage: 10_000, espionagePaid: 10_000 },
+        FRA: { ...funds(0), shares: { ...NO_SHARES, espionage: 10 }, espionagePaid: 100_000 },
+        DEU: { ...funds(0), shares: { ...NO_SHARES, espionage: 1 }, espionagePaid: 10_000 },
         CHE: funds(0),
       },
       intel: {

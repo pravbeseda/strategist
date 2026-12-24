@@ -2,9 +2,6 @@ import type { Attitudes, GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { welfareOf, WELFARE_LIMIT } from './welfare.ts';
 
-/** The most of its income, in percent, a country may spend on culture. */
-export const MAX_CULTURE_SHARE = 100;
-
 /** The most a region's people can like a country; at the least, 0, they hold no attitude to it. */
 export const ATTITUDE_LIMIT = 100;
 
@@ -89,27 +86,6 @@ export function coolTowards(
   return {
     ...attitudes,
     [region]: attitude === undefined ? others : { ...others, [country]: attitude / 2 },
-  };
-}
-
-/** The coins spent on culture at `share` percent of `income`: none from an income of 0 or below. */
-export function cultureSpending(income: number, share: number): number {
-  return (Math.max(0, income) * share) / MAX_CULTURE_SHARE;
-}
-
-/**
- * Sets the whole percent of their income the player spends on culture as each turn ends. Throws
- * `RangeError` for a share that is not a whole percent from 0 to `MAX_CULTURE_SHARE`.
- */
-export function setCulture(state: GameState, share: number): GameState {
-  if (!Number.isSafeInteger(share) || share < 0 || share > MAX_CULTURE_SHARE) {
-    throw new RangeError(`${String(share)} % is no share of income for culture`);
-  }
-  const own = state.countries[state.country];
-  if (!own || own.culture === share) return state;
-  return {
-    ...state,
-    countries: { ...state.countries, [state.country]: { ...own, culture: share } },
   };
 }
 

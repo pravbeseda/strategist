@@ -1,22 +1,20 @@
 import { AI_ODDS_CERTAIN, AI_ODDS_NEVER } from '../src/ai.ts';
 import { sidesOf } from '../src/game.ts';
-import { AVERAGE_WELFARE, budget, loadWorld, newGame } from '../src/index.ts';
+import { AVERAGE_WELFARE, budget, loadWorld, newGame, NO_SHARES } from '../src/index.ts';
 import type { CountryId, CountryState, GameState, Relation, World } from '../src/index.ts';
 import { between, Dice } from '../src/random.ts';
 import type { Seed } from '../src/random.ts';
 
 /**
- * A country holding `treasury` coins that sets nothing aside for spies, has paid none, has a clean
- * reputation and the average welfare, and spends nothing on it or on culture.
+ * A country holding `treasury` coins that spends no share of its budget, has paid no spies, and has
+ * a clean reputation and the average welfare.
  */
 export const funds = (treasury: number): CountryState => ({
   treasury,
-  espionage: 0,
+  shares: NO_SHARES,
   espionagePaid: 0,
   reputation: 0,
-  culture: 0,
   welfare: AVERAGE_WELFARE,
-  welfareShare: 0,
 });
 
 /** A new game in which no country spends on welfare yet, its first treasury included. */
@@ -25,7 +23,7 @@ export const frugalGame = (world: World, country: CountryId, seed: Seed): GameSt
   const frugal = {
     ...start,
     countries: Object.fromEntries(
-      Object.entries(start.countries).map(([id, values]) => [id, { ...values, welfareShare: 0 }]),
+      Object.entries(start.countries).map(([id, values]) => [id, { ...values, shares: NO_SHARES }]),
     ),
   };
   return {

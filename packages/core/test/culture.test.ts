@@ -10,24 +10,26 @@ import {
   borderShare,
   budget,
   CULTURE_GAIN,
-  cultureSpending,
   endTurn,
   favourite,
   INFLUENCE_FADE,
   INFLUENCE_RINGS,
   loadWorld,
-  MAX_CULTURE_SHARE,
   newGame,
-  setCulture,
+  NO_SHARES,
+  setShares,
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
 import { depth, france as world, funds, rhine } from './worlds.ts';
 
 const start = newGame(world, 'FRA', 7);
-/** The start with Germany having spent `culture` percent of its income on culture the turn before. */
+/** The start with France spending `culture` percent of its budget on culture. */
+const cultured = (culture: number): GameState =>
+  setShares(start, { welfare: 6, espionage: 0, culture });
+/** The start with Germany having spent `culture` percent of its budget on culture the turn before. */
 const spending = (culture: number): GameState => ({
   ...start,
-  countries: { ...start.countries, DEU: { ...funds(0), culture } },
+  countries: { ...start.countries, DEU: { ...funds(0), shares: { ...NO_SHARES, culture } } },
 });
 
 describe('the attitudes of a new game', () => {
@@ -40,7 +42,7 @@ describe('the attitudes of a new game', () => {
       bavaria: { DEU: 50 },
       alsace: { FRA: 50 },
     });
-    expect(start.countries.FRA?.culture).toBe(0);
+    expect(start.countries.FRA?.shares.culture).toBe(0);
   });
 });
 
@@ -261,37 +263,15 @@ describe('spreadCulture', () => {
   });
 });
 
-describe('setCulture', () => {
-  it("sets the whole percent of the player's income spent on culture", () => {
-    expect(MAX_CULTURE_SHARE).toBe(100);
-    expect(setCulture(start, 35).countries.FRA?.culture).toBe(35);
-    expect(setCulture(start, 100).countries.FRA?.culture).toBe(100);
-    expect(setCulture(start, 0)).toBe(start);
-  });
-
-  it('refuses a share that is not a whole percent from 0 to 100', () => {
-    for (const share of [-1, 101, 2.5, Number.NaN]) {
-      expect(() => setCulture(start, share)).toThrow(RangeError);
-    }
-  });
-});
-
-describe('cultureSpending', () => {
-  it('takes the share of an income above 0, and nothing from one of 0 or below', () => {
-    expect(cultureSpending(8_490_000, 50)).toBe(4_245_000);
-    expect(cultureSpending(8_490_000, 0)).toBe(0);
-    expect(cultureSpending(-450_000, 50)).toBe(0);
-  });
-});
-
 describe('culture as a turn ends', () => {
   it('raises the attitude towards the country in its regions and further, less with distance', () => {
-    const income = budget(start, world, 'FRA').income;
-    const turn = endTurn(setCulture(start, 50), world);
-    const flow = (CULTURE_GAIN * cultureSpending(income, 50)) / 8_940_000;
+    const { disposable, culture, income } = budget(cultured(50), world, 'FRA');
+    const turn = endTurn(cultured(50), world);
+    const flow = (CULTURE_GAIN * culture) / 8_940_000;
 
-    expect(turn.state.countries.FRA?.treasury).toBe(income + income - cultureSpending(income, 50));
-    expect(turn.state.countries.FRA?.culture).toBe(50);
+    expect(culture).toBe(disposable / 2);
+    expect(turn.state.countries.FRA?.treasury).toBe((start.countries.FRA?.treasury ?? 0) + income);
+    expect(turn.state.countries.FRA?.shares.culture).toBe(50);
     expect(turn.state.attitudes.brittany?.FRA).toBeCloseTo(50 + flow / 2 - ATTITUDE_WEAR, 12);
     expect(turn.state.attitudes.corsica?.FRA).toBeCloseTo(50 + flow / 2 - ATTITUDE_WEAR, 12);
     // France holds all the regions around Bavaria.
@@ -302,7 +282,7 @@ describe('culture as a turn ends', () => {
     const { attitudes, countries } = endTurn(spending(60), world).state;
     const german = attitudes.normandy?.DEU ?? 0;
 
-    expect(countries.DEU?.culture).toBeGreaterThanOrEqual(40);
+    expect(countries.DEU?.shares.culture).toBeGreaterThanOrEqual(40);
     expect(german).toBeGreaterThan(1);
     // Bavaria is two thirds of the border of Normandy and all that of Alsace.
     expect(attitudes.alsace?.DEU).toBeCloseTo(
@@ -316,9 +296,9 @@ describe('culture as a turn ends', () => {
     expect(attitudes.corsica).toEqual({ FRA: 50 - ATTITUDE_WEAR });
   });
 
-  it('adds nothing from a share of 0, or an income of 0 or below', () => {
+  it('adds nothing from a share of 0, or where the army leaves nothing', () => {
     const broke = {
-      ...setCulture(start, 50),
+      ...cultured(50),
       army: { ...start.army, corsica: 1_000_000 },
     };
     const french = (state: GameState) =>

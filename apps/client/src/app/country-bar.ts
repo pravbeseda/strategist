@@ -10,28 +10,30 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ANNUAL_GROWTH,
+  borderRegions,
   budget,
   countryTotals,
-  cultureSpending,
   enemies,
-  espionageBudget,
   fortifyingCost,
   freeTreasury,
   growthPerTurn,
   heldWelfare,
-  MAX_CULTURE_SHARE,
-  MAX_WELFARE_SHARE,
   MISSION_COST,
+  NO_SHARES,
+  paidABorder,
   RECRUIT_PRICE,
   relationsLevel,
+  setShares,
+  SHARES_LIMIT,
   SOLDIER_UPKEEP,
-  setWelfareShare,
   taxPerPerson,
   TRADE_BY_LEVEL,
   tradePartners,
+  welfarePart,
   withRecruits,
+  withShare,
 } from '@strategist/core';
-import type { CountryId, RelationsLevel } from '@strategist/core';
+import type { CountryId, RelationsLevel, SharedLine } from '@strategist/core';
 
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
@@ -44,12 +46,6 @@ import { WorldStore } from './world';
 type Stat = 'treasury' | 'population' | 'army';
 
 const STATS: readonly Stat[] = ['treasury', 'population', 'army'];
-
-/**
- * What a slider of the treasury card sets: the coins for a border's spies, or the share for welfare
- * or for culture.
- */
-type Setting = 'welfare' | 'espionage' | 'culture';
 
 /** A translation key and its values. */
 interface Note {
@@ -75,34 +71,22 @@ interface Line {
   }[];
   /** What the rest of the partners bring together, in a row under those, if there are any. */
   readonly others?: { readonly count: string; readonly value: string } | undefined;
-  /** The slider that sets the line's value, in the row under it, and the key of its name. */
-  readonly slider?: {
-    readonly setting: Setting;
-    readonly label: string;
-    readonly max: number;
-    readonly step: number;
-    readonly value: number;
-  };
+  /** The slider that sets the line's share of the budget in percent, in the row under it. */
+  readonly slider?: { readonly line: SharedLine; readonly label: string; readonly value: number };
 }
 
 /** How many partners the trade lists, those that bring the most, before it sums up the rest. */
 const PARTNERS_LISTED = 5;
-
-/** A power of ten that takes a slider to `max` in fifty steps or more. */
-function sliderStep(max: number): number {
-  return 10 ** Math.max(0, Math.floor(Math.log10(max / 50)));
-}
 
 /**
  * The bar at the top of the screen: the menu behind the player's country and, during a game, the
  * country's numbers in compact notation, each opening a card of its details, and the statistics.
  * The treasury is what is left once the recruitment and the forts ordered are paid, and the budget
  * counts the recruits, the levels of the forts, the trade with the partners that bring the most and
- * with the rest and, under it, what the country's reputation withholds and its mission costs. The
- * treasury's card sets the share of the taxes and the trade for welfare, with the welfare it holds
- * in the end, the coins for the spies on each border and the share of the income for culture with a
- * slider each: its numbers follow a slider as it moves, and the game takes the value when it is let
- * go.
+ * with the rest and, under it, what the country's reputation withholds and its mission and its army
+ * cost. What they leave the treasury's card shares out between welfare, with the welfare its share
+ * holds in the end, the spies and culture with a slider each: its numbers and the other sliders
+ * follow a slider as it moves, and the game takes the shares when it is let go.
  */
 @Component({
   selector: 'app-country-bar',
@@ -192,17 +176,16 @@ function sliderStep(max: number): number {
                 </tr>
               }
               @if (line.slider; as slider) {
-                <tr class="slider" [attr.data-slider]="slider.setting">
+                <tr class="slider" [attr.data-slider]="slider.line">
                   <td colspan="2">
                     <input
                       type="range"
                       min="0"
-                      [max]="slider.max"
-                      [step]="slider.step"
+                      [max]="sharesLimit"
                       [value]="slider.value"
                       [attr.aria-label]="slider.label | transloco"
-                      (input)="draft(slider.setting, sliderValue($event))"
-                      (change)="set(slider.setting, sliderValue($event))"
+                      (input)="draft.set({ line: slider.line, percent: sliderValue($event) })"
+                      (change)="set(slider.line, sliderValue($event))"
                     />
                   </td>
                 </tr>
@@ -347,6 +330,7 @@ function sliderStep(max: number): number {
       margin: 2px 0 4px;
       accent-color: var(--accent);
     }
+    [data-line='disposable'] td,
     [data-line='income'] td {
       padding-top: 4px;
       border-top: 1px solid var(--border);
@@ -373,13 +357,14 @@ export class CountryBar {
   private readonly statistics = viewChild.required(StatisticsDialog);
   protected readonly shown = signal<Stat | undefined>(undefined);
   /**
-   * The value under each slider while it moves, before the game takes it; a card that closes or
-   * changes drops them.
+   * The slider that moves and its share, before the game takes it; a card that closes or changes
+   * drops it.
    */
-  private readonly drafts = linkedSignal<Stat | undefined, Partial<Record<Setting, number>>>({
-    source: this.shown,
-    computation: () => ({}),
-  });
+  protected readonly draft = linkedSignal<
+    Stat | undefined,
+    { readonly line: SharedLine; readonly percent: number } | undefined
+  >({ source: this.shown, computation: () => undefined });
+  protected readonly sharesLimit = SHARES_LIMIT;
   protected readonly statisticsIcon = ICONS.statistics.path;
 
   protected readonly stats = computed(() => {
@@ -422,14 +407,23 @@ export class CountryBar {
     const percent = new Intl.NumberFormat(language, { style: 'percent' });
     const { world } = loaded;
     const own = state.countries[state.country];
-    const drafts = this.drafts();
-    const welfareShare = drafts.welfare ?? own?.welfareShare ?? 0;
-    const planned = setWelfareShare(recruited, welfareShare);
-    const { taxes, trade, sanctions, mission, welfare, upkeep, income } = budget(
-      planned,
-      world,
-      state.country,
-    );
+    const draft = this.draft();
+    const kept = own?.shares ?? NO_SHARES;
+    const shares = draft ? withShare(kept, draft.line, draft.percent) : kept;
+    const spent = budget(setShares(recruited, shares), world, state.country);
+    const { taxes, trade, sanctions, mission, upkeep, disposable, income } = spent;
+    /** The line of a share: what is spent on it, by the slider, as the note tells. */
+    const shared = (line: SharedLine, params: Record<string, string>): Line => ({
+      key: line,
+      label: `country.${line}`,
+      note: {
+        key: `country.${line}Base`,
+        params: { share: percent.format(shares[line] / SHARES_LIMIT), ...params },
+      },
+      value: amount(-spent[line]),
+      slider: { line, label: `country.${line}Share`, value: shares[line] },
+    });
+    const left = SHARES_LIMIT - shares.welfare - shares.espionage - shares.culture;
     const visited = state.missions[state.country];
     const name = (country: CountryId) => world.countries.get(country)?.names[language] ?? country;
     const notes: Record<RelationsLevel, Note | undefined> = {
@@ -456,14 +450,6 @@ export class CountryBar {
           }
         : undefined;
     const reputation = own?.reputation ?? 0;
-    const spies = espionageBudget(
-      planned,
-      loaded.world,
-      state.country,
-      drafts.espionage ?? own?.espionage ?? 0,
-    );
-    const cultureShare = drafts.culture ?? own?.culture ?? 0;
-    const culture = cultureSpending(income - spies.total, cultureShare);
     const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
     const forts = fortifyingCost(state);
     const lines: Record<Stat, Line[]> = {
@@ -514,27 +500,6 @@ export class CountryBar {
             ]
           : []),
         {
-          key: 'welfare',
-          label: 'country.welfare',
-          note: {
-            key: 'country.welfareBase',
-            params: {
-              share: percent.format(welfareShare / 100),
-              held: whole.format(
-                Math.round(heldWelfare(welfareShare, enemies(state, state.country).length)),
-              ),
-            },
-          },
-          value: amount(-welfare),
-          slider: {
-            setting: 'welfare',
-            label: 'country.welfareShare',
-            max: MAX_WELFARE_SHARE,
-            step: 1,
-            value: welfareShare,
-          },
-        },
-        {
           key: 'upkeep',
           label: 'country.armyUpkeep',
           note: {
@@ -543,47 +508,26 @@ export class CountryBar {
           },
           value: amount(-upkeep),
         },
+        { key: 'disposable', label: 'country.disposable', value: amount(disposable) },
+        shared('welfare', {
+          held: whole.format(
+            Math.round(heldWelfare(welfarePart(spent), enemies(state, state.country).length)),
+          ),
+        }),
+        shared('espionage', {
+          borders: whole.format(borderRegions(state, world, state.country).length),
+          sum: whole.format(paidABorder(state, world, state.country, spent.espionage)),
+        }),
+        shared('culture', {}),
         {
-          key: 'espionage',
-          label: 'country.espionage',
+          key: 'income',
+          label: 'country.income',
           note: {
-            key: 'country.espionageBase',
-            params: {
-              borders: whole.format(spies.borders),
-              sum: whole.format(spies.sum),
-              share: percent.format(income > 0 ? spies.total / income : 0),
-            },
+            key: 'country.incomeBase',
+            params: { share: percent.format(left / SHARES_LIMIT) },
           },
-          value: amount(-spies.total),
-          ...(spies.limit > 0
-            ? {
-                slider: {
-                  setting: 'espionage' as const,
-                  label: 'country.espionageSum',
-                  max: spies.limit,
-                  step: sliderStep(spies.limit),
-                  value: spies.sum,
-                },
-              }
-            : {}),
+          value: amount(income),
         },
-        {
-          key: 'culture',
-          label: 'country.culture',
-          note: {
-            key: 'country.cultureBase',
-            params: { share: percent.format(cultureShare / MAX_CULTURE_SHARE) },
-          },
-          value: amount(-culture),
-          slider: {
-            setting: 'culture',
-            label: 'country.cultureShare',
-            max: MAX_CULTURE_SHARE,
-            step: 1,
-            value: cultureShare,
-          },
-        },
-        { key: 'income', label: 'country.income', value: amount(income - spies.total - culture) },
         ...(recruits > 0
           ? [
               {
@@ -669,15 +613,9 @@ export class CountryBar {
     return Number((event.target as HTMLInputElement).value);
   }
 
-  protected draft(setting: Setting, value: number): void {
-    this.drafts.update((drafts) => ({ ...drafts, [setting]: value }));
-  }
-
-  protected set(setting: Setting, value: number): void {
-    if (setting === 'espionage') this.game.setEspionage(value);
-    else if (setting === 'welfare') this.game.setWelfareShare(value);
-    else this.game.setCulture(value);
-    this.drafts.update((drafts) => ({ ...drafts, [setting]: undefined }));
+  protected set(line: SharedLine, percent: number): void {
+    this.game.setShare(line, percent);
+    this.draft.set(undefined);
   }
 
   protected openStatistics(): void {

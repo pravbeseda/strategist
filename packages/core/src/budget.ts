@@ -1,6 +1,7 @@
 import { countryTotals, REPUTATION_LIMIT } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
+import { NO_SHARES, SHARES_LIMIT } from './shares.ts';
 import { tradePartners } from './trade.ts';
 import type { TradeState } from './trade.ts';
 import { taxPerPerson, welfareOf } from './welfare.ts';
@@ -15,10 +16,7 @@ export type BudgetState = TradeState & Pick<GameState, 'army' | 'missions'>;
 /** What a mission costs in a turn, as a part of the taxes and the trade a country collects. */
 export const MISSION_COST = 0.02;
 
-/**
- * What a country earns, its reputation loses it, and its mission, its welfare and its soldiers cost
- * in a turn.
- */
+/** What a country earns in a turn, and where it goes. */
 export interface Budget {
   /** What its people pay, by its welfare. */
   readonly taxes: number;
@@ -29,32 +27,49 @@ export interface Budget {
    * worst.
    */
   readonly sanctions: number;
+  /** The taxes and the trade less the sanctions. */
+  readonly collected: number;
   /** What its mission costs, 0 without one. */
   readonly mission: number;
-  /** What it spends on welfare: its share of the taxes and the trade less the sanctions. */
-  readonly welfare: number;
   readonly upkeep: number;
   /**
-   * The taxes and the trade less the sanctions, the mission, the welfare and the upkeep, below 0
-   * when the army costs more than is left.
+   * What the mission and the upkeep leave of the collected, which its `Shares` split; below 0 when
+   * the army costs more than is left.
    */
+  readonly disposable: number;
+  /** What it spends on each of its `Shares`: nothing of a disposable budget of 0 or below. */
+  readonly welfare: number;
+  readonly espionage: number;
+  readonly culture: number;
+  /** What the shares leave of the disposable budget for the treasury. */
   readonly income: number;
 }
 
 /** What a mission costs a country of this budget, in whole coins, whether it keeps one or not. */
-export function missionCost({
-  taxes,
-  trade,
-  sanctions,
-}: Pick<Budget, 'taxes' | 'trade' | 'sanctions'>): number {
-  return Math.round(MISSION_COST * (taxes + trade - sanctions));
+export function missionCost({ collected }: Pick<Budget, 'collected'>): number {
+  return Math.round(MISSION_COST * collected);
+}
+
+/** The percent of all it collects a country of this budget spends on welfare. */
+export function welfarePart({ welfare, collected }: Pick<Budget, 'welfare' | 'collected'>): number {
+  return collected > 0 ? (100 * welfare) / collected : 0;
+}
+
+/**
+ * The percent of its disposable budget that comes to `part` percent of all a country of this budget
+ * collects, 100 at most; `part` itself where the army leaves nothing to share out.
+ */
+export function shareFor(
+  { collected, disposable }: Pick<Budget, 'collected' | 'disposable'>,
+  part: number,
+): number {
+  return disposable > 0 ? Math.min(100, (part * collected) / disposable) : part;
 }
 
 /**
  * The budget of `country` over the regions it holds, by its relations with the others, its
- * reputation, its welfare and the share it spends on it as `state` has them; a country `state` does
- * not have is taken for one of a clean reputation and the average welfare that spends nothing on
- * it.
+ * reputation, its welfare and its shares as `state` has them; a country `state` does not have is
+ * taken for one of a clean reputation and the average welfare that spends no share.
  */
 export function budget(state: BudgetState, world: World, country: CountryId): Budget {
   const { population, army } = countryTotals(state, country);
@@ -64,13 +79,31 @@ export function budget(state: BudgetState, world: World, country: CountryId): Bu
   // The share first, so that the worst reputation's share of 1 withholds all of it exactly.
   const sanctions =
     earned * (Math.abs(state.countries[country]?.reputation ?? 0) / REPUTATION_LIMIT);
-  const mission =
-    state.missions[country] === undefined ? 0 : missionCost({ taxes, trade, sanctions });
-  // The share first again, so that it never takes more than its part.
-  const welfare = (earned - sanctions) * ((state.countries[country]?.welfareShare ?? 0) / 100);
+  const collected = earned - sanctions;
+  const mission = state.missions[country] === undefined ? 0 : missionCost({ collected });
   const upkeep = army * SOLDIER_UPKEEP;
-  const income = earned - sanctions - mission - welfare - upkeep;
-  return { taxes, trade, sanctions, mission, welfare, upkeep, income };
+  const disposable = collected - mission - upkeep;
+  const shares = state.countries[country]?.shares ?? NO_SHARES;
+  const spent = (percent: number) => (Math.max(0, disposable) * percent) / SHARES_LIMIT;
+  const welfare = spent(shares.welfare);
+  const espionage = spent(shares.espionage);
+  const culture = spent(shares.culture);
+  // A share too, not what is over: shares of 100 would leave a rounding error, at times below 0.
+  const left = SHARES_LIMIT - shares.welfare - shares.espionage - shares.culture;
+  const income = disposable > 0 ? spent(left) : disposable;
+  return {
+    taxes,
+    trade,
+    sanctions,
+    collected,
+    mission,
+    upkeep,
+    disposable,
+    welfare,
+    espionage,
+    culture,
+    income,
+  };
 }
 
 /** The part of the taxes and the trade of `country` that its trade with each other one brings. */

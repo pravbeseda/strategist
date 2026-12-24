@@ -15,12 +15,26 @@ export interface Order {
 /** A turn stands for a quarter, so that rates can be stated per year, as real statistics are. */
 export const TURNS_PER_YEAR = 4;
 
+/**
+ * What a country spends of its budget each turn, in whole percents of what its army and its mission
+ * leave, `SHARES_LIMIT` in all at most; the rest goes to its treasury.
+ */
+export interface Shares {
+  readonly welfare: number;
+  /** For its spies, split evenly between its borders. */
+  readonly espionage: number;
+  readonly culture: number;
+}
+
 /** The values of a country that change during the game. */
 export interface CountryState {
   /** Coins, unrounded; never below 0, since the soldiers a country cannot pay desert. */
   readonly treasury: number;
-  /** The whole coins it sets aside each turn for its spies on each of its borders. */
-  readonly espionage: number;
+  /**
+   * What it spends as the turn ends: the player's choice, or what the AI spent as the last turn
+   * ended, with the share for welfare it has chosen for this one.
+   */
+  readonly shares: Shares;
   /** The whole coins a border was paid as the last turn ended; the spies work on them this turn. */
   readonly espionagePaid: number;
   /**
@@ -28,18 +42,8 @@ export interface CountryState {
    * withholds its share of the country's taxes and trade.
    */
   readonly reputation: number;
-  /**
-   * The whole percent of its income it spends on culture as a turn ends: the player's choice, or
-   * the share the AI spent as the last turn ended.
-   */
-  readonly culture: number;
   /** How well its people live, from `WELFARE_LEAST` to `WELFARE_LIMIT`, unrounded. */
   readonly welfare: number;
-  /**
-   * The whole percent of its taxes and trade, less the sanctions, it spends on welfare as the turn
-   * ends: the player's choice, or the one the AI made as the last turn ended.
-   */
-  readonly welfareShare: number;
 }
 
 /** The attitude of a region's people towards each country they hold one towards, above 0. */

@@ -1,20 +1,18 @@
-import { budget } from './budget.ts';
-import type { BudgetState } from './budget.ts';
 import { knownGarrison } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 
-/** The share of its income a country the AI plays spends on its spies to begin with. */
-export const AI_ESPIONAGE_START = 0.01;
+/** The percent of its budget a country the AI plays spends on its spies to begin with. */
+export const AI_ESPIONAGE_START = 1;
 
-/** The share by which a country the AI plays raises or lowers its sum for a border in a turn. */
+/** The part by which a country the AI plays raises or lowers its share for its spies in a turn. */
 export const AI_ESPIONAGE_STEP = 0.25;
 
-/** The share of its income a country the AI plays spends on its spies at most. */
-export const AI_ESPIONAGE_PEACE = 0.05;
+/** The percent of its budget a country the AI plays spends on its spies at most. */
+export const AI_ESPIONAGE_PEACE = 5;
 
 /** The same with an enemy next to it. */
-export const AI_ESPIONAGE_WAR = 0.2;
+export const AI_ESPIONAGE_WAR = 20;
 
 /**
  * The share of a region's people a country takes for a garrison it has never seen: the share the
@@ -42,34 +40,18 @@ export function borderRegions(
   );
 }
 
-/** What a country's spies cost it in a turn. */
-export interface EspionageBudget {
-  /** The borders they watch. */
-  readonly borders: number;
-  /** The most the country's income pays for a border, in whole coins. */
-  readonly limit: number;
-  /** What a border is paid: the sum set aside for it, as far as the income pays. */
-  readonly sum: number;
-  /** What all the borders are paid. */
-  readonly total: number;
-}
-
 /**
- * What `country` pays its spies in a turn with `sum` coins set aside for each border: that sum for
- * every border it has, or the same whole coins less for each when the income `budget` gives does not
- * cover them; nothing from an income of 0 or below.
+ * What `country` pays its spies on each of its borders in a turn it spends `coins` on them: an even
+ * part of them in whole coins, nothing without a border.
  */
-export function espionageBudget(
-  state: BudgetState,
+export function paidABorder(
+  state: Pick<GameState, 'ownership'>,
   world: World,
   country: CountryId,
-  sum: number,
-): EspionageBudget {
+  coins: number,
+): number {
   const borders = borderRegions(state, world, country).length;
-  const income = Math.max(0, budget(state, world, country).income);
-  const limit = borders > 0 ? Math.floor(income / borders) : 0;
-  const paid = Math.min(sum, limit);
-  return { borders, limit, sum: paid, total: paid * borders };
+  return borders > 0 ? Math.floor(coins / borders) : 0;
 }
 
 /**
@@ -110,20 +92,4 @@ export function assumedGarrison(
 ): number {
   const known = knownGarrison(state, region, country);
   return known ? known.soldiers : Math.round((state.population[region] ?? 0) * GARRISON_ESTIMATE);
-}
-
-/**
- * Sets the coins the player sets aside each turn for each border. Throws `RangeError` for a sum
- * that is not whole coins from 0.
- */
-export function setEspionage(state: GameState, sum: number): GameState {
-  if (!Number.isSafeInteger(sum) || sum < 0) {
-    throw new RangeError(`${String(sum)} coins a border is no sum for spies`);
-  }
-  const own = state.countries[state.country];
-  if (!own || own.espionage === sum) return state;
-  return {
-    ...state,
-    countries: { ...state.countries, [state.country]: { ...own, espionage: sum } },
-  };
 }

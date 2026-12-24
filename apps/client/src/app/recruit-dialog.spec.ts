@@ -58,10 +58,10 @@ describe('RecruitDialog', () => {
     const title = document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '');
     expect(title?.textContent).toBe('Recruit in Brittany');
     expect(document.activeElement?.textContent.trim()).toBe(en.recruit.confirm);
-    // France's first treasury, 6,246,579 coins, pays for 6,246 soldiers.
-    expect([slider()?.min, slider()?.max, slider()?.value]).toEqual(['0', '6246', '3123']);
+    // France's first treasury, 6,194,085 coins, pays for 6,194 soldiers.
+    expect([slider()?.min, slider()?.max, slider()?.value]).toEqual(['0', '6194', '3097']);
     expect(text('.price')).toBe('Price of a soldier: 1,000');
-    expect(text('.cost')).toBe('Cost: 3,123,000');
+    expect(text('.cost')).toBe('Cost: 3,097,000');
   });
 
   it('reopens at the recruitment ordered', async () => {
@@ -69,7 +69,7 @@ describe('RecruitDialog', () => {
       TestBed.inject(GameStore).recruit('brittany', 1_000);
     });
 
-    expect([slider()?.max, slider()?.value]).toEqual(['6246', '1000']);
+    expect([slider()?.max, slider()?.value]).toEqual(['6194', '1000']);
   });
 
   it('orders the size set on the slider', async () => {
@@ -118,6 +118,6 @@ describe('RecruitDialog', () => {
 
     expect(text('h2')).toBe('Набор: Бретань');
     expect(text('.price')).toMatch(/^Цена солдата: 1\s000$/);
-    expect(text('.cost')).toMatch(/^Стоимость: 3\s123\s000$/);
+    expect(text('.cost')).toMatch(/^Стоимость: 3\s097\s000$/);
   });
 });

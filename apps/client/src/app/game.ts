@@ -26,14 +26,13 @@ import {
   offerBorders,
   recordTurn,
   resumeRecord,
-  setCulture,
-  setEspionage,
   setMission,
   setRecruitment,
-  setWelfareShare,
+  setShares,
   startRecord,
   toSave,
   withdrawOffer,
+  withShare,
 } from '@strategist/core';
 import type {
   Battle,
@@ -43,6 +42,7 @@ import type {
   Order,
   RegionId,
   Seed,
+  SharedLine,
   Turn,
   World,
 } from '@strategist/core';
@@ -236,22 +236,14 @@ export class GameStore {
     if (state) this.play(cancelFortify(state, region));
   }
 
-  /** Sets aside `sum` whole coins each turn for the spies on each border. */
-  setEspionage(sum: number): void {
+  /**
+   * Spends `percent` whole percent of the budget on `line` each turn, the other lines making room
+   * for it as `withShare` gives.
+   */
+  setShare(line: SharedLine, percent: number): void {
     const state = this.game();
-    if (state) this.play(setEspionage(state, sum));
-  }
-
-  /** Spends `share` whole percent of the income on culture as each turn ends. */
-  setCulture(share: number): void {
-    const state = this.game();
-    if (state) this.play(setCulture(state, share));
-  }
-
-  /** Spends `share` whole percent of the taxes and the trade on welfare each turn. */
-  setWelfareShare(share: number): void {
-    const state = this.game();
-    if (state) this.play(setWelfareShare(state, share));
+    const shares = state?.countries[state.country]?.shares;
+    if (state && shares) this.play(setShares(state, withShare(shares, line, percent)));
   }
 
   /**
