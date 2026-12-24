@@ -68,6 +68,7 @@ async function render({
                 shares: NO_SHARES,
                 espionagePaid: 0,
                 reputation,
+                culture: 0,
                 welfare,
               },
             },
@@ -181,7 +182,7 @@ describe('CountryBar', () => {
       ['Budget', '+6,589,452'],
       ['Welfare 0%, holds 1', '0'],
       ['Espionage 0%, borders: 1 × 0', '0'],
-      ['Culture 0%', '0'],
+      ['Culture 0%, holds 0', '0'],
       ['To the treasury per turn the remaining 100%', '+6,589,452'],
     ]);
     expect(rows()).toEqual([]);
@@ -201,7 +202,7 @@ describe('CountryBar', () => {
       ['Budget', '+3,847,416'],
       ['Welfare 0%, holds 1', '0'],
       ['Espionage 0%, borders: 1 × 0', '0'],
-      ['Culture 0%', '0'],
+      ['Culture 0%, holds 0', '0'],
       ['To the treasury per turn the remaining 100%', '+3,847,416'],
     ]);
 
@@ -381,7 +382,7 @@ describe('CountryBar', () => {
       ['Budget', '+6,578,441'],
       ['Welfare 6%, holds 65', '-394,706'],
       ['Espionage 0%, borders: 1 × 0', '0'],
-      ['Culture 0%', '0'],
+      ['Culture 0%, holds 0', '0'],
       ['To the treasury per turn the remaining 94%', '+6,183,735'],
       ['Recruitment Recruits: 1,000 × 1,000', '-1,000,000'],
     ]);
@@ -443,7 +444,7 @@ describe('CountryBar', () => {
       ['Budget', '+6,589,452'],
       ['Welfare 6%, holds 65', '-395,367'],
       ['Espionage 10%, borders: 1 × 658,945', '-658,945'],
-      ['Culture 0%', '0'],
+      ['Culture 0%, holds 0', '0'],
       ['To the treasury per turn the remaining 84%', '+5,535,140'],
     ]);
     expect(game.state()?.countries['FRA']?.shares.espionage).toBe(0);
@@ -452,6 +453,11 @@ describe('CountryBar', () => {
     expect(game.state()?.countries['FRA']?.shares.espionage).toBe(10);
     expect(slider('espionage')?.value).toBe('10');
 
+    // 1,976,836 coins for 6,700,000 people.
+    await slide('culture', 30, false);
+    expect(lines()[6]).toEqual(['Culture 30%, holds 30', '-1,976,836']);
+    await slide('culture', 0, false);
+
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
@@ -459,7 +465,7 @@ describe('CountryBar', () => {
       ['Бюджет', '+6 589 452'],
       ['Благосостояние 6 %, удержит 65', '-395 367'],
       ['Шпионаж 10 %, границ: 1 × 658 945', '-658 945'],
-      ['Культура 0 %', '0'],
+      ['Культура 0 %, удержит 0', '0'],
       ['В казну за ход остаток: 84 %', '+5 535 140'],
     ]);
   });
@@ -505,7 +511,7 @@ describe('CountryBar', () => {
       ['Budget', '-3,278,548'],
       ['Welfare 6%, holds 1', '0'],
       ['Espionage 0%, borders: 1 × 0', '0'],
-      ['Culture 50%', '0'],
+      ['Culture 50%, holds 0', '0'],
       ['To the treasury per turn the remaining 44%', '-3,278,548'],
     ]);
   });
@@ -586,7 +592,7 @@ describe('CountryBar', () => {
       'Бюджет',
       'Благосостояние 6 %, удержит 65',
       'Шпионаж 0 %, границ: 1 × 0',
-      'Культура 0 %',
+      'Культура 0 %, удержит 0',
       'В казну за ход остаток: 94 %',
     ]);
 

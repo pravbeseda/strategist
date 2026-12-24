@@ -1,18 +1,25 @@
-import type { Attitudes, GameState } from './game.ts';
+import type { Attitudes, CountryState, GameState } from './game.ts';
+import { mixed } from './mixing.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { welfareOf, WELFARE_LIMIT } from './welfare.ts';
 
 /** The most a region's people can like a country; at the least, 0, they hold no attitude to it. */
 export const ATTITUDE_LIMIT = 100;
 
-/** What a coin a person spent on culture adds in a turn to an attitude of 0 at full reach. */
-export const CULTURE_GAIN = 6.25;
+/** The part of the way from its culture to the one its spending holds a country goes in a turn. */
+export const CULTURE_PACE = 0.05;
 
 /**
- * What a country that lives 100 points of welfare better than a region's holder adds in a turn to
- * the attitude of its people of 0 at full reach.
+ * What a culture of 100 adds in a turn to an attitude of 0 at full reach, in a country's own
+ * regions.
  */
-export const BETTER_LIFE_GAIN = 3.5;
+export const CULTURE_GAIN = 6.25;
+
+/** The part of that gain a country has abroad where it lives no better than a region's holder. */
+export const CULTURE_ABROAD = 0.5;
+
+/** What living 100 points of welfare better than the holder adds to that part. */
+export const BETTER_LIFE_GAIN = 3;
 
 /** What a turn wears off every attitude. */
 export const ATTITUDE_WEAR = 0.25;
@@ -90,43 +97,87 @@ export function coolTowards(
 }
 
 /**
+ * The culture that `coins` a turn hold in the end in a country of `people`: 100 for a coin a
+ * person.
+ */
+export function heldCulture(coins: number, people: number): number {
+  return people > 0 ? (100 * coins) / people : 0;
+}
+
+/** The culture a turn of `coins` leaves of `culture` in a country of `people`. */
+export function cultureAfter(culture: number, coins: number, people: number): number {
+  return culture + CULTURE_PACE * (heldCulture(coins, people) - culture);
+}
+
+/** The culture of `country`, none for one `state` does not have. */
+export function cultureOf(state: Pick<GameState, 'countries'>, country: CountryId): number {
+  return state.countries[country]?.culture ?? 0;
+}
+
+/** What taking `region` would do to the culture of `country`; 0 for a region it holds. */
+export function captureCulture(
+  state: Pick<GameState, 'countries' | 'ownership' | 'population'>,
+  region: RegionId,
+  country: CountryId,
+): number {
+  const ownership = { ...state.ownership, [region]: country };
+  return mixed(state, { ...state, ownership }, (id) => cultureOf(state, id)).get(country) ?? 0;
+}
+
+/**
+ * `countries` with the culture a turn leaves each: the mean of the regions `after` gives it, by
+ * their people, each at the culture of the country that held it in `before`, then `cultureAfter` a
+ * turn of the coins it `spent`. A country without a region keeps its own.
+ */
+export function withCulture(
+  countries: Readonly<Record<CountryId, CountryState>>,
+  before: Pick<GameState, 'countries' | 'ownership'>,
+  after: Pick<GameState, 'ownership' | 'population'>,
+  spent: ReadonlyMap<CountryId, number>,
+): Record<CountryId, CountryState> {
+  const moved = mixed(before, after, (country) => cultureOf(before, country));
+  const people = new Map<CountryId, number>();
+  for (const [region, holder] of Object.entries(after.ownership)) {
+    people.set(holder, (people.get(holder) ?? 0) + (after.population[region] ?? 0));
+  }
+  return Object.fromEntries(
+    Object.entries(countries).map(([country, state]) => {
+      const taken = moved.get(country);
+      if (taken === undefined) return [country, state];
+      const coins = spent.get(country) ?? 0;
+      const culture = cultureAfter(state.culture + taken, coins, people.get(country) ?? 0);
+      return [country, { ...state, culture }];
+    }),
+  );
+}
+
+/**
  * The attitudes of `state` after a turn. Each country raises the attitude towards it within its
- * reach, as `reachOf` gives it: by the coins it spent on culture over its people, times
- * `CULTURE_GAIN`, and then, in a region whose holder lives worse, by the gap in welfare as the turn
- * began over `WELFARE_LIMIT`, times `BETTER_LIFE_GAIN`. Each gain is times the reach and the part of
- * `ATTITUDE_LIMIT` the attitude still lacks, and stops at it. Then every attitude wears
- * `ATTITUDE_WEAR`, and one this leaves at 0 or below is dropped.
+ * reach, as `reachOf` gives it, by its culture over 100 times `CULTURE_GAIN`. Abroad only a part of
+ * that counts, `CULTURE_ABROAD` and `BETTER_LIFE_GAIN` times what it lives better than the region's
+ * holder, over `WELFARE_LIMIT`: culture carries the word, and the better life convinces. The gain
+ * is times the reach and the part of `ATTITUDE_LIMIT` the attitude still lacks, and stops at it.
+ * Then every attitude wears `ATTITUDE_WEAR`, and one this leaves at 0 or below is dropped.
  */
 export function spreadCulture(
-  state: Pick<GameState, 'ownership' | 'population' | 'attitudes' | 'countries'>,
+  state: Pick<GameState, 'ownership' | 'attitudes' | 'countries'>,
   world: World,
-  spent: ReadonlyMap<CountryId, number>,
 ): Record<RegionId, Attitudes> {
-  const people = new Map<CountryId, number>();
-  for (const [region, holder] of Object.entries(state.ownership)) {
-    people.set(holder, (people.get(holder) ?? 0) + (state.population[region] ?? 0));
-  }
   const attitudes: Record<RegionId, Record<CountryId, number>> = Object.fromEntries(
     Object.entries(state.attitudes).map(([region, values]) => [region, { ...values }]),
   );
-  const raise = (region: RegionId, country: CountryId, gain: number) => {
-    const values = (attitudes[region] ??= {});
-    const attitude = values[country] ?? 0;
-    values[country] = Math.min(ATTITUDE_LIMIT, attitude + gain * (1 - attitude / ATTITUDE_LIMIT));
-  };
-  for (const [country, population] of people) {
-    const reach = reachOf(state, world, country);
-    const coins = spent.get(country) ?? 0;
-    if (coins > 0 && population > 0) {
-      for (const [region, part] of reach) {
-        raise(region, country, (CULTURE_GAIN * part * coins) / population);
-      }
-    }
+  for (const country of new Set(Object.values(state.ownership))) {
+    const gain = (CULTURE_GAIN * cultureOf(state, country)) / 100;
+    if (gain === 0) continue;
     const welfare = welfareOf(state, country);
-    for (const [region, part] of reach) {
-      const holder = state.ownership[region];
-      const gap = holder === undefined ? 0 : welfare - welfareOf(state, holder);
-      if (gap > 0) raise(region, country, (BETTER_LIFE_GAIN * part * gap) / WELFARE_LIMIT);
+    for (const [region, part] of reachOf(state, world, country)) {
+      const holder = state.ownership[region] ?? country;
+      const lead = Math.max(0, welfare - welfareOf(state, holder)) / WELFARE_LIMIT;
+      const heard = holder === country ? 1 : CULTURE_ABROAD + BETTER_LIFE_GAIN * lead;
+      const values = (attitudes[region] ??= {});
+      const attitude = values[country] ?? 0;
+      const lacking = 1 - attitude / ATTITUDE_LIMIT;
+      values[country] = Math.min(ATTITUDE_LIMIT, attitude + gain * part * heard * lacking);
     }
   }
   return Object.fromEntries(

@@ -9,9 +9,15 @@ import {
   BETTER_LIFE_GAIN,
   borderShare,
   budget,
+  captureCulture,
+  CULTURE_ABROAD,
   CULTURE_GAIN,
+  CULTURE_PACE,
+  cultureAfter,
   endTurn,
   favourite,
+  giveOrder,
+  heldCulture,
   INFLUENCE_FADE,
   INFLUENCE_RINGS,
   loadWorld,
@@ -26,10 +32,21 @@ const start = newGame(world, 'FRA', 7);
 /** The start with France spending `culture` percent of its budget on culture. */
 const cultured = (culture: number): GameState =>
   setShares(start, { welfare: 6, espionage: 0, culture });
-/** The start with Germany having spent `culture` percent of its budget on culture the turn before. */
+/** The state with France at a culture of `culture`. */
+const known = (culture: number, state: GameState = start): GameState => ({
+  ...state,
+  countries: {
+    ...state.countries,
+    FRA: { ...(state.countries.FRA ?? funds(0)), culture },
+  },
+});
+/** The start with Germany at a culture of `culture`, having spent as many percent on it. */
 const spending = (culture: number): GameState => ({
   ...start,
-  countries: { ...start.countries, DEU: { ...funds(0), shares: { ...NO_SHARES, culture } } },
+  countries: {
+    ...start.countries,
+    DEU: { ...funds(0), culture, shares: { ...NO_SHARES, culture } },
+  },
 });
 
 describe('the attitudes of a new game', () => {
@@ -43,6 +60,7 @@ describe('the attitudes of a new game', () => {
       alsace: { FRA: 50 },
     });
     expect(start.countries.FRA?.shares.culture).toBe(0);
+    expect(start.countries.FRA?.culture).toBe(0);
   });
 });
 
@@ -114,30 +132,30 @@ describe('borderShare', () => {
 
 describe('spreadCulture', () => {
   const deep = newGame(depth, 'FRA', 7);
-  /** France spends a coin a person of its 1 900 000 in Alsace; Germany nothing. */
-  const coin = new Map([['FRA', 1_900_000]]);
   /** The reach of France in Baden, a third of whose border is with Alsace. */
   const NEXT = Math.sqrt(1 / 3);
-  const welfare = (fra: number, deu: number) => ({
+  /** France in Alsace at a culture of `culture`, Germany with none, each at a welfare of its own. */
+  const cultured = (culture: number, fra = 63, deu = 63) => ({
     ...deep,
     countries: {
       ...deep.countries,
-      FRA: { ...funds(0), welfare: fra },
+      FRA: { ...funds(0), culture, welfare: fra },
       DEU: { ...funds(0), welfare: deu },
     },
   });
+  /** What a culture of 100 adds abroad at full reach, with no better life to show. */
+  const ABROAD = 6.25 * 0.5;
 
-  it('raises the attitude next to a spender by the root of the common border, and less in each ring away', () => {
-    expect([CULTURE_GAIN, ATTITUDE_WEAR, INFLUENCE_FADE, INFLUENCE_RINGS]).toEqual([
-      6.25, 0.25, 0.7, 4,
-    ]);
-    const attitudes = spreadCulture(welfare(63, 63), depth, coin);
+  it('raises the attitude at home by the culture, and abroad by half of that times the reach, less in each ring away', () => {
+    expect([CULTURE_GAIN, CULTURE_ABROAD, ATTITUDE_WEAR]).toEqual([6.25, 0.5, 0.25]);
+    expect([INFLUENCE_FADE, INFLUENCE_RINGS]).toEqual([0.7, 4]);
+    const attitudes = spreadCulture(cultured(100), depth);
 
     expect(attitudes.alsace?.FRA).toBeCloseTo(50 + 6.25 * 0.5 - 0.25, 12);
-    expect(attitudes.baden?.FRA).toBeCloseTo(6.25 * NEXT - 0.25, 12);
-    expect(attitudes.palatinate?.FRA).toBeCloseTo(6.25 * NEXT * 0.7 - 0.25, 12);
-    expect(attitudes.swabia?.FRA).toBeCloseTo(6.25 * NEXT * 0.7 - 0.25, 12);
-    expect(attitudes.franconia?.FRA).toBeCloseTo(6.25 * NEXT * 0.49 - 0.25, 12);
+    expect(attitudes.baden?.FRA).toBeCloseTo(ABROAD * NEXT - 0.25, 12);
+    expect(attitudes.palatinate?.FRA).toBeCloseTo(ABROAD * NEXT * 0.7 - 0.25, 12);
+    expect(attitudes.swabia?.FRA).toBeCloseTo(ABROAD * NEXT * 0.7 - 0.25, 12);
+    expect(attitudes.franconia?.FRA).toBeCloseTo(ABROAD * NEXT * 0.49 - 0.25, 12);
     expect(attitudes.heligoland).toEqual({ DEU: 49.75 });
     expect(attitudes.baden?.DEU).toBe(49.75);
   });
@@ -145,29 +163,21 @@ describe('spreadCulture', () => {
   it('reaches a region a country surrounds as its own, and a further one by the nearest way', () => {
     // France holds all around Swabia, and Palatinate borders its Baden and Franconia.
     const around = {
-      ...welfare(63, 63),
+      ...cultured(100),
       ownership: { ...deep.ownership, baden: 'FRA', franconia: 'FRA' },
       attitudes: {},
     };
-    const people = 1_900_000 + 2_800_000 + 1_700_000;
-    expect(spreadCulture(around, depth, new Map([['FRA', people]])).swabia?.FRA).toBeCloseTo(
-      6.25 - 0.25,
-      12,
-    );
+    expect(spreadCulture(around, depth).swabia?.FRA).toBeCloseTo(ABROAD - 0.25, 12);
 
     // Switzerland's Basel has a quarter of the border of Alsace and a third of that of Baden, so
     // its influence reaches Saarland, next to both, through Baden.
     const swiss = { ...newGame(rhine, 'CHE', 7), attitudes: {} };
-    const even = { FRA: funds(0), DEU: funds(0), CHE: funds(0) };
-    const reached = spreadCulture(
-      { ...swiss, countries: even },
-      rhine,
-      new Map([['CHE', 200_000]]),
-    );
-    expect(reached.alsace?.CHE).toBeCloseTo(6.25 * 0.5 - 0.25, 12);
-    expect(reached.baden?.CHE).toBeCloseTo(6.25 * NEXT - 0.25, 12);
-    expect(reached.saarland?.CHE).toBeCloseTo(6.25 * NEXT * 0.7 - 0.25, 12);
-    expect(reached.lorraine?.CHE).toBeCloseTo(6.25 * 0.5 * 0.7 - 0.25, 12);
+    const even = { FRA: funds(0), DEU: funds(0), CHE: { ...funds(0), culture: 100 } };
+    const reached = spreadCulture({ ...swiss, countries: even }, rhine);
+    expect(reached.alsace?.CHE).toBeCloseTo(ABROAD * 0.5 - 0.25, 12);
+    expect(reached.baden?.CHE).toBeCloseTo(ABROAD * NEXT - 0.25, 12);
+    expect(reached.saarland?.CHE).toBeCloseTo(ABROAD * NEXT * 0.7 - 0.25, 12);
+    expect(reached.lorraine?.CHE).toBeCloseTo(ABROAD * 0.5 * 0.7 - 0.25, 12);
   });
 
   it('reaches a region that barely touches a country as if it did not, through its neighbours', () => {
@@ -186,17 +196,13 @@ describe('spreadCulture', () => {
       ]),
     };
     const start = newGame(rhine, 'CHE', 7);
-    const even = { FRA: funds(0), DEU: funds(0), CHE: funds(0) };
-    const reached = spreadCulture(
-      { ...start, attitudes: {}, countries: even },
-      narrow,
-      new Map([['CHE', 200_000]]),
-    );
+    const even = { FRA: funds(0), DEU: funds(0), CHE: { ...funds(0), culture: 100 } };
+    const reached = spreadCulture({ ...start, attitudes: {}, countries: even }, narrow);
 
-    expect(reached.baden?.CHE).toBeCloseTo(6.25 * NEXT - 0.25, 12);
-    expect(reached.alsace?.CHE).toBeCloseTo(6.25 * NEXT * 0.7 - 0.25, 12);
+    expect(reached.baden?.CHE).toBeCloseTo(ABROAD * NEXT - 0.25, 12);
+    expect(reached.alsace?.CHE).toBeCloseTo(ABROAD * NEXT * 0.7 - 0.25, 12);
     // Behind Alsace and Saarland, as far from Baden by either.
-    expect(reached.lorraine?.CHE).toBeCloseTo(6.25 * NEXT * 0.49 - 0.25, 12);
+    expect(reached.lorraine?.CHE).toBeCloseTo(ABROAD * NEXT * 0.49 - 0.25, 12);
   });
 
   it('reaches every region up to four away by the best way there, however long, and none further', () => {
@@ -228,54 +234,128 @@ describe('spreadCulture', () => {
       },
     );
     const state = { ...newGame(round, 'FRA', 7), attitudes: {} };
-    const reached = spreadCulture(
-      { ...state, countries: { FRA: funds(0), DEU: funds(0) } },
-      round,
-      new Map([['FRA', 1_000_000]]),
-    );
+    const countries = { FRA: { ...funds(0), culture: 200 }, DEU: funds(0) };
+    const reached = spreadCulture({ ...state, countries }, round);
 
     // Half the border of the last is with France; from it the influence goes all the way round.
     ['r8', 'r7', 'r6', 'r5', 'r4', 'r3', 'r2', 'r1'].forEach((id, steps) => {
-      expect(reached[id]?.FRA).toBeCloseTo(6.25 * Math.sqrt(1 / 2) * 0.7 ** steps - 0.25, 12);
+      expect(reached[id]?.FRA).toBeCloseTo(2 * ABROAD * Math.sqrt(1 / 2) * 0.7 ** steps - 0.25, 12);
     });
     expect(reached[beyond]?.FRA).toBeUndefined();
   });
 
   it('raises an attitude by what it lacks of 100, and never past it', () => {
-    const fond = { ...deep, attitudes: { ...deep.attitudes, baden: { DEU: 50, FRA: 90 } } };
+    const fond = {
+      ...cultured(100),
+      attitudes: { ...deep.attitudes, baden: { DEU: 50, FRA: 90 } },
+    };
 
-    expect(spreadCulture(fond, depth, coin).baden?.FRA).toBeCloseTo(
-      90 + 6.25 * NEXT * 0.1 - 0.25,
-      12,
-    );
-    expect(spreadCulture(deep, depth, new Map([['FRA', 1_900_000_000]])).alsace?.FRA).toBe(99.75);
+    expect(spreadCulture(fond, depth).baden?.FRA).toBeCloseTo(90 + ABROAD * NEXT * 0.1 - 0.25, 12);
+    expect(spreadCulture(cultured(100_000), depth).alsace?.FRA).toBe(99.75);
   });
 
-  it('draws the people of a poorer holder to a country by the gap in welfare, and drops an attitude at 0', () => {
-    expect(BETTER_LIFE_GAIN).toBe(3.5);
-    const attitudes = spreadCulture(welfare(83, 63), depth, new Map());
+  it('is heard abroad the more the better a country lives than the holder, and no less if worse', () => {
+    expect(BETTER_LIFE_GAIN).toBe(3);
+    // 20 points better: half and three fifths of the gain at home.
+    const attitudes = spreadCulture(cultured(50, 83, 63), depth);
 
-    expect(attitudes.alsace).toEqual({ FRA: 49.75 });
-    expect(attitudes.baden?.FRA).toBeCloseTo(3.5 * NEXT * 0.2 - 0.25, 12);
-    expect(attitudes.palatinate?.FRA).toBeCloseTo(3.5 * NEXT * 0.7 * 0.2 - 0.25, 12);
-    expect(attitudes.franconia).toEqual({ DEU: 49.75 });
-    expect(spreadCulture(welfare(43, 63), depth, new Map()).baden).toEqual({ DEU: 49.75 });
+    expect(attitudes.alsace?.FRA).toBeCloseTo(50 + 3.125 * 0.5 - 0.25, 12);
+    expect(attitudes.baden?.FRA).toBeCloseTo(3.125 * 1.1 * NEXT - 0.25, 12);
+    expect(attitudes.palatinate?.FRA).toBeCloseTo(3.125 * 1.1 * NEXT * 0.7 - 0.25, 12);
+    expect(spreadCulture(cultured(50, 43, 63), depth).baden?.FRA).toBeCloseTo(
+      3.125 * 0.5 * NEXT - 0.25,
+      12,
+    );
+  });
+
+  it('carries no better life without a culture, and drops an attitude at 0', () => {
+    expect(spreadCulture(cultured(0, 100, 1), depth)).toEqual({
+      alsace: { FRA: 49.75 },
+      baden: { DEU: 49.75 },
+      palatinate: { DEU: 49.75 },
+      swabia: { DEU: 49.75 },
+      franconia: { DEU: 49.75 },
+      heligoland: { DEU: 49.75 },
+    });
+    const faint = {
+      ...cultured(0),
+      attitudes: { ...deep.attitudes, baden: { DEU: 50, FRA: 0.2 } },
+    };
+    expect(spreadCulture(faint, depth).baden).toEqual({ DEU: 49.75 });
+  });
+});
+
+describe('the level of culture', () => {
+  it('goes a twentieth of the way a turn to a hundred for each coin a person', () => {
+    expect(CULTURE_PACE).toBe(0.05);
+    expect(heldCulture(300_000, 1_000_000)).toBe(30);
+    expect(heldCulture(300_000, 0)).toBe(0);
+    expect(cultureAfter(10, 300_000, 1_000_000)).toBeCloseTo(11, 12);
+    expect(cultureAfter(30, 300_000, 1_000_000)).toBe(30);
+    expect(cultureAfter(200, 2_000_000, 1_000_000)).toBe(200);
+  });
+
+  it('halves in 14 turns without a coin', () => {
+    const left = Array.from({ length: 14 }).reduce<number>(
+      (level) => cultureAfter(level, 0, 1),
+      60,
+    );
+
+    expect(left).toBeCloseTo(29.3, 1);
+  });
+
+  it('mixes a captured region in by its people, up or down, and nothing for a region held', () => {
+    const state = {
+      ...start,
+      countries: { FRA: { ...funds(0), culture: 60 }, DEU: { ...funds(0), culture: 10 } },
+    };
+    const mixed = (60 * 8_940_000 + 10 * 13_100_000) / 22_040_000;
+
+    expect(captureCulture(state, 'bavaria', 'FRA')).toBeCloseTo(mixed - 60, 12);
+    expect(captureCulture(state, 'alsace', 'DEU')).toBeGreaterThan(0);
+    expect(captureCulture(state, 'normandy', 'FRA')).toBe(0);
   });
 });
 
 describe('culture as a turn ends', () => {
-  it('raises the attitude towards the country in its regions and further, less with distance', () => {
-    const { disposable, culture, income } = budget(cultured(50), world, 'FRA');
-    const turn = endTurn(cultured(50), world);
-    const flow = (CULTURE_GAIN * culture) / 8_940_000;
+  it('moves the culture by what was spent, and the attitudes by the culture the turn began with', () => {
+    const state = known(40, cultured(50));
+    const { disposable, culture, income } = budget(state, world, 'FRA');
+    const turn = endTurn(state, world);
+    const flow = CULTURE_GAIN * 0.4;
 
     expect(culture).toBe(disposable / 2);
     expect(turn.state.countries.FRA?.treasury).toBe((start.countries.FRA?.treasury ?? 0) + income);
     expect(turn.state.countries.FRA?.shares.culture).toBe(50);
+    expect(turn.state.countries.FRA?.culture).toBeCloseTo(
+      40 + 0.05 * ((100 * culture) / 8_940_000 - 40),
+      12,
+    );
     expect(turn.state.attitudes.brittany?.FRA).toBeCloseTo(50 + flow / 2 - ATTITUDE_WEAR, 12);
     expect(turn.state.attitudes.corsica?.FRA).toBeCloseTo(50 + flow / 2 - ATTITUDE_WEAR, 12);
     // France holds all the regions around Bavaria.
-    expect(turn.state.attitudes.bavaria?.FRA).toBeCloseTo(flow - ATTITUDE_WEAR, 12);
+    expect(turn.state.attitudes.bavaria?.FRA).toBeCloseTo(
+      flow * CULTURE_ABROAD - ATTITUDE_WEAR,
+      12,
+    );
+  });
+
+  it('takes a region in at the culture of the country it was taken from', () => {
+    const open = {
+      ...start,
+      countries: { FRA: { ...funds(0), culture: 60 }, DEU: { ...funds(0), culture: 10 } },
+      army: { ...start.army, bavaria: 0 },
+    };
+    const { state } = endTurn(
+      giveOrder(open, world, { from: 'alsace', to: 'bavaria', size: 30_000 }),
+      world,
+    );
+
+    expect(state.ownership.bavaria).toBe('FRA');
+    const mixed = (60 * 8_940_000 + 10 * 13_100_000) / 22_040_000;
+    expect(state.countries.FRA?.culture).toBeCloseTo(mixed * 0.95, 9);
+    // Germany lost its last region, and its culture moves no more.
+    expect(state.countries.DEU?.culture).toBe(10);
   });
 
   it('lets the AI spend on its regions and further, as far as they reach', () => {
@@ -293,21 +373,14 @@ describe('culture as a turn ends', () => {
       (german + ATTITUDE_WEAR) * INFLUENCE_FADE - ATTITUDE_WEAR,
       12,
     );
-    expect(attitudes.corsica).toEqual({ FRA: 50 - ATTITUDE_WEAR });
+    expect(Object.keys(attitudes.corsica ?? {})).toEqual(['FRA']);
   });
 
-  it('adds nothing from a share of 0, or where the army leaves nothing', () => {
-    const broke = {
-      ...cultured(50),
-      army: { ...start.army, corsica: 1_000_000 },
-    };
-    const french = (state: GameState) =>
-      Object.values(endTurn(state, world).state.attitudes).map((attitudes) => attitudes.FRA ?? 0);
+  it('wears where nothing is spent, or the army leaves nothing to spend', () => {
+    const broke = { ...cultured(50), army: { ...start.army, corsica: 1_000_000 } };
 
-    expect(french(broke)).toEqual(
-      [50, 50, 50, 0, 50].map((value) => value && value - ATTITUDE_WEAR),
-    );
-    expect(french(start)).toEqual(french(broke));
+    expect(endTurn(known(40), world).state.countries.FRA?.culture).toBeCloseTo(38, 12);
+    expect(endTurn(known(40, broke), world).state.countries.FRA?.culture).toBeCloseTo(38, 12);
   });
 
   it("lists each region whose favourite the turn's culture changed", () => {

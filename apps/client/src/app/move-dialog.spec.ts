@@ -60,6 +60,7 @@ async function render(
     betrayal: () => element.querySelector('.betrayal')?.textContent.trim(),
     capture: () => element.querySelector('.capture')?.textContent.trim(),
     welfare: () => element.querySelector('.capture-welfare')?.textContent.trim(),
+    culture: () => element.querySelector('.capture-culture')?.textContent.trim(),
     slider: () => element.querySelector<HTMLInputElement>('input[type="range"]'),
   };
 }
@@ -145,30 +146,33 @@ describe('MoveDialog', () => {
     expect(capture()).toBe('Захват: народ нас поддерживает, репутация не пострадает');
   });
 
-  it('tells what the capture of a region does to the welfare, unless it moves none of it', async () => {
+  it('tells what the capture of a region does to the welfare and the culture, unless it moves none of them', async () => {
     const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    const lived = (welfare: number) => ({
+    const lived = (welfare: number, culture: number) => ({
       ...start,
       turn: 2,
       countries: Object.fromEntries(
         Object.entries(start.countries).map(([country, values]) => [
           country,
-          country === 'DEU' ? { ...values, welfare } : values,
+          country === 'DEU' ? { ...values, welfare, culture } : values,
         ]),
       ),
     });
     const route = { from: 'normandy', to: 'bavaria' };
-    const poor = await render(undefined, route, lived(33));
+    const poor = await render(undefined, route, lived(33, 30));
 
     // 13,100,000 people 30 points worse off among 19,800,000.
     expect(poor.welfare()).toBe('Capture: welfare −19.8');
+    expect(poor.culture()).toBe('Capture: culture +19.8');
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await poor.fixture.whenStable();
     expect(poor.welfare()).toBe('Захват: благосостояние −19,8');
+    expect(poor.culture()).toBe('Захват: культура +19,8');
 
     TestBed.resetTestingModule();
-    expect((await render(undefined, route, lived(63))).welfare()).toBeUndefined();
+    const same = await render(undefined, route, lived(63, 0));
+    expect([same.welfare(), same.culture()]).toEqual([undefined, undefined]);
   });
 
   it('shows the defenders a repelled attack sighted, with its turn', async () => {

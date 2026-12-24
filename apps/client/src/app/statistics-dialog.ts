@@ -174,7 +174,10 @@ export class StatisticsDialog {
     }));
   });
 
-  /** Whether the ranking shown gives values: the population, the welfare and the reputation do. */
+  /**
+   * Whether the ranking shown gives values: the population, the welfare, the culture and the
+   * reputation do.
+   */
   protected readonly valued = computed(() => this.rows().some((row) => row.value !== undefined));
 
   protected show(event: Event): void {

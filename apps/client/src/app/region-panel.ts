@@ -6,6 +6,8 @@ import {
   BORDERS_PAUSE,
   bordersOf,
   budget,
+  countryTotals,
+  cultureAfter,
   defenderStrength,
   enemies,
   fortLevel,
@@ -76,15 +78,16 @@ interface Tab {
  * with the player, the partisans that rise there, the rebels with their chance to win or the chance
  * that its people rebel, and four tabs, each a number with its facts above them while it is open.
  * One tab is always open, the country at first, and stays open from region to region. The country's
- * tab has its reputation, its welfare with what a turn does to it, its relations with the player
- * and each reason for them, their open borders or the turns to a new treaty of them, their trade, the turns to peace and its other wars; the
- * people's the part of a foreign region's border that is with the player, and the attitudes towards
- * the countries they like best and towards the player; the army's
- * the garrison with the orders and the recruitment; the defence's the fort and the factors of a
- * defender's strength. Under the tabs come the player's actions: `Move`, `Recruit` and `Fortify`
- * with the next level's price and strength, disabled while the free treasury does not pay for it,
- * or `Make peace` once the country agrees to it, or what the player's one mission may do there with
- * its cost, what `OpenBorders` gives for a treaty with the country, or `Give back` for a region that has just joined the player. Hidden while no region is
+ * tab has its reputation, its welfare and its culture with what a turn does to each, its relations
+ * with the player and each reason for them, their open borders or the turns to a new treaty of
+ * them, their trade, the turns to peace and its other wars; the people's the part of a foreign
+ * region's border that is with the player, and the attitudes towards the countries they like best
+ * and towards the player; the army's the garrison with the orders and the recruitment; the
+ * defence's the fort and the factors of a defender's strength. Under the tabs come the player's
+ * actions: `Move`, `Recruit` and `Fortify` with the next level's price and strength, disabled while
+ * the free treasury does not pay for it, or `Make peace` once the country agrees to it, or what the
+ * player's one mission may do there with its cost, what `OpenBorders` gives for a treaty with the
+ * country, or `Give back` for a region that has just joined the player. Hidden while no region is
  * selected.
  */
 @Component({
@@ -122,6 +125,10 @@ interface Tab {
                 <div class="welfare">
                   <dt>{{ 'panel.welfare' | transloco }}</dt>
                   <dd>{{ details.welfare.key | transloco: details.welfare.params }}</dd>
+                </div>
+                <div class="culture">
+                  <dt>{{ 'panel.culture' | transloco }}</dt>
+                  <dd>{{ details.culture.key | transloco: details.culture.params }}</dd>
                 </div>
                 @if (details.relations; as relations) {
                   <div class="relations">
@@ -805,7 +812,7 @@ export class RegionPanel {
         ? missionAction(recruited, world, country.id, name, grouped)
         : undefined,
       reputation,
-      welfare: welfareLine(state, world, country.id, whole, language),
+      ...levelLines(state, world, country.id, whole, language),
       wars: own
         ? []
         : enemies(state, country.id)
@@ -1026,22 +1033,37 @@ function partisansLine(
   );
 }
 
-/** The welfare of `country`, and what a turn of its share and its wars does to it, if anything. */
-function welfareLine(
+/**
+ * The welfare and the culture of `country`, and what a turn of its shares, and for the welfare of
+ * its wars, does to each, if anything. Of the culture of another country only the level: it sets
+ * its share for culture as the turn ends.
+ */
+function levelLines(
   state: GameState,
   world: World,
   country: CountryId,
   whole: Intl.NumberFormat,
   language: string,
-): { key: string; params: Record<string, unknown> } {
-  const { welfare = 0 } = state.countries[country] ?? {};
-  const foes = enemies(state, country).length;
+): Record<'welfare' | 'culture', { key: string; params: Record<string, unknown> }> {
+  const { welfare = 0, culture = 0 } = state.countries[country] ?? {};
   // The player's recruits are soldiers to pay by the time the turn ends.
-  const part = welfarePart(budget(withRecruits(state, state.recruits), world, country));
-  const change = tenths(welfareAfter(welfare, part, foes) - welfare);
+  const recruited = withRecruits(state, state.recruits);
+  const spent = budget(recruited, world, country);
+  const foes = enemies(state, country).length;
+  const { population } = countryTotals(recruited, country);
+  const line = (level: number, next: number) => {
+    const change = tenths(next - level);
+    return {
+      key: change === 0 ? 'panel.levelStill' : 'panel.levelMoving',
+      params: { level: whole.format(Math.round(level)), change: signed(change, language) },
+    };
+  };
   return {
-    key: change === 0 ? 'panel.welfareStill' : 'panel.welfareMoving',
-    params: { welfare: whole.format(Math.round(welfare)), change: signed(change, language) },
+    welfare: line(welfare, welfareAfter(welfare, welfarePart(spent), foes)),
+    culture: line(
+      culture,
+      country === state.country ? cultureAfter(culture, spent.culture, population) : culture,
+    ),
   };
 }
 

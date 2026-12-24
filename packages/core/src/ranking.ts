@@ -9,12 +9,18 @@ export const RANKED_STATS = [
   'population',
   'army',
   'welfare',
+  'culture',
   'espionage',
   'reputation',
 ] as const;
 
 /** The rankings that come with their values: what is for everyone to see. */
-const PUBLIC_STATS: ReadonlySet<RankedStat> = new Set(['population', 'welfare', 'reputation']);
+const PUBLIC_STATS: ReadonlySet<RankedStat> = new Set([
+  'population',
+  'welfare',
+  'culture',
+  'reputation',
+]);
 
 export type RankedStat = (typeof RANKED_STATS)[number];
 
@@ -26,14 +32,14 @@ export interface RankingEntry {
 
 /**
  * The countries that hold a region, from the most of `stat`, equal values in the order of the ids.
- * The population, the welfare and the reputation, for everyone to see, come with values. An army
- * gives away the garrison of a country of one region, a treasury gives away the army, which its
- * income and the recruits it pays for follow, and so does the espionage of a country that spends a
- * set share of its budget: those three rankings give the order alone. A treasury is the one the
- * turn began with, the player's too: placed by what the recruitment ordered leaves, the player
- * would move their own place with every order and read a neighbour's coins from the order of the
- * countries. The espionage is what all of a country's borders were paid as the last turn ended, for
- * the same reason.
+ * The population, the welfare, the culture and the reputation, for everyone to see, come with
+ * values. An army gives away the garrison of a country of one region, a treasury gives away the
+ * army, which its income and the recruits it pays for follow, and so does the espionage of a
+ * country that spends a set share of its budget: those three rankings give the order alone. A
+ * treasury is the one the turn began with, the player's too: placed by what the recruitment ordered
+ * leaves, the player would move their own place with every order and read a neighbour's coins from
+ * the order of the countries. The espionage is what all of a country's borders were paid as the
+ * last turn ended, for the same reason.
  */
 export function ranking(
   state: Pick<GameState, 'countries' | 'ownership' | 'population' | 'army'>,
@@ -45,6 +51,7 @@ export function ranking(
     if (stat === 'treasury') return values?.treasury ?? 0;
     if (stat === 'reputation') return values?.reputation ?? 0;
     if (stat === 'welfare') return values?.welfare ?? 0;
+    if (stat === 'culture') return values?.culture ?? 0;
     if (stat === 'espionage') {
       // No region changes hands during a turn, so the borders are those the spies were paid for.
       return (values?.espionagePaid ?? 0) * borderRegions(state, world, country).length;

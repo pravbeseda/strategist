@@ -95,6 +95,23 @@ describe('ranking', () => {
     ]);
   });
 
+  it('orders the countries by culture from the most, each with its culture', () => {
+    const cultured = {
+      ...start,
+      countries: {
+        FRA: { ...funds(0), culture: 20 },
+        DEU: { ...funds(0), culture: 20 },
+        CHE: { ...funds(0), culture: 120.5 },
+      },
+    };
+
+    expect(ranking(cultured, world, 'culture')).toEqual([
+      { country: 'CHE', value: 120.5 },
+      { country: 'DEU', value: 20 },
+      { country: 'FRA', value: 20 },
+    ]);
+  });
+
   it('orders the countries by reputation from the cleanest, each with its reputation', () => {
     const reputations = { FRA: -40, DEU: 0, CHE: -40 };
     const reputed = {

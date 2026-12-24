@@ -259,6 +259,7 @@ describe('MapHost', () => {
             shares: NO_SHARES,
             espionagePaid: 2,
             reputation: 0,
+            culture: 0,
             welfare: 63,
           },
           DEU: {
@@ -266,6 +267,7 @@ describe('MapHost', () => {
             shares: NO_SHARES,
             espionagePaid: 1,
             reputation: 0,
+            culture: 0,
             welfare: 63,
           },
         },
@@ -384,6 +386,7 @@ describe('MapHost', () => {
       shares: NO_SHARES,
       espionagePaid: 0,
       reputation: 0,
+      culture: 0,
       welfare: 63,
     };
     // Germany has no coins to man Bavaria with.

@@ -25,7 +25,7 @@ This is the first of three plans agreed on 2026-12-24: the budget, then an accum
 
 ## Simulation
 
-48 worlds of 400 turns a column, Romania, Hungary, Czechoslovakia and Austria in turn played by a peaceful script that spends 20 % of what it collects on welfare and 40 % of the rest on culture. The scripts are not in the repository.
+48 worlds of 400 turns a column, Romania, Hungary, Czechoslovakia and Austria in turn played by a peaceful script that spends 20 % of what it collects on welfare and 40 % of the rest on culture. (Corrected with plan 0046: the script named Czechoslovakia by an id the scenario does not have, so every fourth world had no player. The figures of the player are means that count those worlds as nothing joined; those of the world stand.) The scripts are not in the repository.
 
 | Over 48 worlds                    | Today      | This plan, `AI_CULTURE_RESTRAINT` 1.5 | **This plan, built, 2** |
 | --------------------------------- | ---------- | ------------------------------------- | ----------------------- |

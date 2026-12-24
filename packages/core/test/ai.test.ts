@@ -662,6 +662,26 @@ describe('cultureAim', () => {
     expect(germany({ reputation: -80 }, mixed)).toBe(50);
   });
 
+  it('rises with a better life than the neighbours lead, twice as much, and not with a worse one', () => {
+    const { countries } = warring([]);
+    const lives = (deu: number, che: number) => {
+      const state = {
+        ...warring([]),
+        countries: {
+          ...countries,
+          DEU: { ...funds(0), welfare: deu },
+          CHE: { ...funds(0), welfare: che },
+        },
+      };
+      return cultureAim(state, rhine, 'DEU');
+    };
+
+    // France lives at 63: a lead of 17 over it and of 37 over Switzerland, 27 on average.
+    expect(lives(80, 43)).toBeCloseTo(50 * (0.2 + 0.8 * 0.54));
+    expect(lives(63, 43)).toBeCloseTo(50 * (0.2 + 0.8 * 0.2));
+    expect(lives(50, 90)).toBeCloseTo(10);
+  });
+
   it('rises with a treasury of 5 to 30 turns of its budget, half as much', () => {
     // 3,800,000 of taxes less the upkeep of 38,000 soldiers.
     const income = 3_420_000;

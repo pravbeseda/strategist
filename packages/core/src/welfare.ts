@@ -1,5 +1,6 @@
 import { enemies } from './game.ts';
 import type { CountryState, GameState } from './game.ts';
+import { mixed } from './mixing.ts';
 import type { CountryId, RegionId } from './model.ts';
 
 /** The best welfare a country can have; the worst is `WELFARE_LEAST`. */
@@ -71,7 +72,7 @@ export function captureWelfare(
   country: CountryId,
 ): number {
   const ownership = { ...state.ownership, [region]: country };
-  return mixed(state, { ...state, ownership }).get(country) ?? 0;
+  return mixed(state, { ...state, ownership }, (id) => welfareOf(state, id)).get(country) ?? 0;
 }
 
 /**
@@ -85,7 +86,7 @@ export function withWelfare(
   after: Pick<GameState, 'ownership' | 'population' | 'wars'>,
   parts: ReadonlyMap<CountryId, number>,
 ): Record<CountryId, CountryState> {
-  const moved = mixed(before, after);
+  const moved = mixed(before, after, (country) => welfareOf(before, country));
   return Object.fromEntries(
     Object.entries(countries).map(([country, state]) => {
       const taken = moved.get(country);
@@ -94,31 +95,6 @@ export function withWelfare(
       const welfare = welfareAfter(state.welfare + taken, parts.get(country) ?? 0, foes);
       return [country, { ...state, welfare }];
     }),
-  );
-}
-
-/**
- * What the regions that changed hands from `before` to `after` do to the welfare of each country
- * that holds a region with people; exactly 0 for one that took none.
- */
-function mixed(
-  before: Pick<GameState, 'countries' | 'ownership'>,
-  after: Pick<GameState, 'ownership' | 'population'>,
-): ReadonlyMap<CountryId, number> {
-  const people = new Map<CountryId, number>();
-  const brought = new Map<CountryId, number>();
-  for (const [region, holder] of Object.entries(after.ownership)) {
-    const count = after.population[region] ?? 0;
-    const from = before.ownership[region] ?? holder;
-    const apart = from === holder ? 0 : welfareOf(before, from) - welfareOf(before, holder);
-    people.set(holder, (people.get(holder) ?? 0) + count);
-    brought.set(holder, (brought.get(holder) ?? 0) + count * apart);
-  }
-  return new Map(
-    [...people].map(([country, count]) => [
-      country,
-      count > 0 ? (brought.get(country) ?? 0) / count : 0,
-    ]),
   );
 }
 

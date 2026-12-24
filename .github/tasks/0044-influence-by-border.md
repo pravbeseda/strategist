@@ -25,7 +25,7 @@ The regions that join a country by a rebellion should round off its land. Today 
 
 ## Simulation
 
-Scripts on a copy of the core of a9b6984, not in the repository. 48 worlds of 400 turns a row. A peaceful player, Romania, Hungary, Czechoslovakia or Austria in turn, spends 40 % of its income on culture and 20 % of its budget on welfare. A narrow border is a share below 25 % as the region joins.
+Scripts on a copy of the core of a9b6984, not in the repository. 48 worlds of 400 turns a row. A peaceful player, Romania, Hungary, Czechoslovakia or Austria in turn, spends 40 % of its income on culture and 20 % of its budget on welfare. (Corrected with plan 0046: the script named Czechoslovakia by an id the scenario does not have, so every fourth world had no player. The figures of the player are means that count those worlds as nothing joined; those of the world stand.) A narrow border is a share below 25 % as the region joins.
 
 | Rule                               | Joined the player by turn 200 | Over a narrow border | The same in the world | Countries left | Largest country | Wars, turns 1–200 and 201–400 |
 | ---------------------------------- | ----------------------------- | -------------------- | --------------------- | -------------- | --------------- | ----------------------------- |

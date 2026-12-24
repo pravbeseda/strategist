@@ -86,6 +86,7 @@ describe('StatisticsDialog', () => {
       en.country.population,
       en.country.army,
       en.country.welfare,
+      en.country.culture,
       en.country.espionage,
       en.country.reputation,
     ]);
@@ -165,6 +166,18 @@ describe('StatisticsDialog', () => {
         .slice(1)
         .map(([, , value]) => value),
     ).toEqual(['63', '63']);
+  });
+
+  it('ranks the countries by culture from the most, each with its culture', async () => {
+    const { open, pick, rows } = await render();
+    const game = TestBed.inject(GameStore);
+    game.setShare('culture', 100);
+    game.endTurn();
+
+    await open();
+    await pick('culture');
+
+    expect(rows()[0]).toEqual(['1', 'France', '4.9']);
   });
 
   it('ranks the countries by reputation from the cleanest, each with its reputation', async () => {
