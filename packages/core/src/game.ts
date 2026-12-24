@@ -42,6 +42,11 @@ export interface CountryState {
    * withholds its share of the country's taxes and trade.
    */
   readonly reputation: number;
+  /**
+   * What it has built up by spending on culture: 100 for each coin a person it spent every turn for
+   * long, unrounded, with no upper bound.
+   */
+  readonly culture: number;
   /** How well its people live, from `WELFARE_LEAST` to `WELFARE_LIMIT`, unrounded. */
   readonly welfare: number;
 }

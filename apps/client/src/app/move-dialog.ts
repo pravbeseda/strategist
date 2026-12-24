@@ -11,6 +11,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   availableSoldiers,
+  captureCulture,
   captureWelfare,
   conquestCost,
   isBetrayal,
@@ -29,8 +30,8 @@ import { WorldStore } from './world';
  * Sizes the detachment of a move order with a slider, up to the soldiers not yet ordered out and
  * half of them at first, and sends it; into a foreign region, as an attack, with the defenders last
  * sighted there, if any, what it costs the player's reputation to betray an open border, and what
- * its capture costs the player's reputation and does to the welfare
- * of their country.
+ * its capture costs the player's reputation and does to the welfare and the culture of their
+ * country.
  */
 @Component({
   selector: 'app-move-dialog',
@@ -50,6 +51,9 @@ import { WorldStore } from './world';
         }
         @if (details.welfare; as welfare) {
           <p class="capture-welfare">{{ 'move.captureWelfare' | transloco: { welfare } }}</p>
+        }
+        @if (details.culture; as culture) {
+          <p class="capture-culture">{{ 'move.captureCulture' | transloco: { culture } }}</p>
         }
         <label class="size">
           <input
@@ -80,7 +84,8 @@ import { WorldStore } from './world';
     .defenders,
     .betrayal,
     .capture,
-    .capture-welfare {
+    .capture-welfare,
+    .capture-culture {
       margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
     }
@@ -110,7 +115,8 @@ export class MoveDialog {
     const foreign = holder !== state.country;
     const language = this.preferences.language();
     // Nothing for a region of the player's own.
-    const moved = tenths(captureWelfare(state, target.id, state.country));
+    const moved = (change: number) =>
+      tenths(change) === 0 ? undefined : signed(tenths(change), language);
     return {
       title: foreign ? 'move.attack' : 'move.title',
       target: target.names[language],
@@ -125,7 +131,8 @@ export class MoveDialog {
       capture: foreign
         ? captureLine(conquestCost(state, target.id, state.country), language)
         : undefined,
-      welfare: moved === 0 ? undefined : signed(moved, language),
+      welfare: moved(captureWelfare(state, target.id, state.country)),
+      culture: moved(captureCulture(state, target.id, state.country)),
     };
   });
 

@@ -333,11 +333,11 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   expect(await garrison(page)).toBe(
     half - Math.ceil(1.875 * defenders) - Math.floor(partisans / 1.5),
   );
-  // Next turn's rise for Austria, whose share of the attitudes the neighbours' culture has thinned.
+  // Next turn's rise for Austria, the only country liked there while none has any culture yet.
   const saved = await page.evaluate(() => localStorage.getItem('strategist.game'));
   const next = saved ? fromSave(world, JSON.parse(saved)) : undefined;
   const rising = next && uprising(next, 'upper-austria');
-  expect(rising?.partisans).toBeLessThan(partisans);
+  expect(rising?.partisans).toBeGreaterThan(0);
   await expect(panel.locator('.unrest')).toHaveText(
     `Partisans: ${(rising?.partisans ?? 0).toLocaleString('en')} a turn · turns left: 3`,
   );
@@ -517,6 +517,25 @@ test('raises the welfare of the country by the share of the budget the slider se
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
   await expect(welfare).toHaveText('69 (+0.7 a turn)');
+});
+
+test('builds up the culture of the country by the share of the budget the slider sets', async ({
+  page,
+  isMobile,
+}) => {
+  const culture = page.locator('app-region-panel .culture dd');
+  const bar = page.locator('app-country-bar');
+  await pick(page, 'bohemia', isMobile);
+  await expect(culture).toHaveText('0');
+
+  await bar.getByRole('button', { name: /^Treasury: / }).click();
+  await bar.getByRole('slider', { name: 'Culture: share of the budget' }).fill('60');
+  await expect(bar.locator('[data-line="culture"]')).toContainText(/60%, holds \d+/);
+  await expect(culture).toHaveText(/^0 \(\+\d(\.\d)? a turn\)$/);
+
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
+  await expect(culture).toHaveText(/^[1-9] \(\+\d(\.\d)? a turn\)$/);
 });
 
 test('sends a mission to a neighbour, which the next turn counts in the relations and the treasury card', async ({

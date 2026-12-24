@@ -197,7 +197,12 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
     expect(textOf(element.querySelector('.region'))).toBe('Brittany');
-    expect(rows(element, 'dl > div')).toEqual(['Country: France', 'Reputation: 0', 'Welfare: 63']);
+    expect(rows(element, 'dl > div')).toEqual([
+      'Country: France',
+      'Reputation: 0',
+      'Welfare: 63',
+      'Culture: 0',
+    ]);
 
     // Without the app shell, the language and the translations switch separately.
     TestBed.inject(Preferences).setLanguage('ru');
@@ -208,7 +213,23 @@ describe('RegionPanel', () => {
       'Страна: Франция',
       'Репутация: 0',
       'Благосостояние: 63',
+      'Культура: 0',
     ]);
+  });
+
+  it('tells what a turn does to the culture of a country, by its share', async () => {
+    const { element, fixture } = await renderWars([], [], {}, 2, { culture: 40 });
+    const game = TestBed.inject(GameStore);
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    // Without a coin a twentieth of it goes.
+    expect(rows(element, '.culture')).toEqual(['Culture: 40 (−2 a turn)']);
+
+    game.setShare('culture', 80);
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(rows(element, '.culture')).toEqual(['Культура: 40 (+1,9 за ход)']);
   });
 
   it('tells what a turn does to the welfare of a country, by its share and its wars', async () => {

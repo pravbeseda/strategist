@@ -32,7 +32,7 @@ import { REPUTATION_WAR_COST, warCost } from './reputation.ts';
 import { SHARES_LIMIT } from './shares.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 import { neighbourCountries, tradePartners } from './trade.ts';
-import { HOLDING_PART_MOST, holdingPart, welfareOf } from './welfare.ts';
+import { HOLDING_PART_MOST, holdingPart, WELFARE_LIMIT, welfareOf } from './welfare.ts';
 
 /** The odds of an attack up to which a country the AI plays never makes it. */
 export const AI_ODDS_NEVER = 0.8;
@@ -51,6 +51,9 @@ export const AI_CULTURE_MOST = 50;
 
 /** The part of `AI_CULTURE_MOST` it aims at with no reason for culture. */
 export const AI_CULTURE_CALM = 0.2;
+
+/** What living 100 points of welfare better than its neighbours adds to its reasons for culture. */
+export const AI_CULTURE_LEAD = 2;
 
 /**
  * The power to which the share of its budget left from culture gives a country's will to conquer.
@@ -343,8 +346,9 @@ export function welfareAim(state: GameState, world: World, country: CountryId): 
  * calls to spend on culture, the army it needs coming first. The part of `AI_CULTURE_MOST` it is
  * drawn to rises from `AI_CULTURE_CALM` to all of it with the share of its people it has not won,
  * by what its `attitudeShare` lacks of 1 in each of its regions, one that holds no attitude at all
- * counting whole, with how bad its reputation is, and half as much with its `surplus`; its army
- * leaves what is `spared` of that.
+ * counting whole, with how bad its reputation is, half as much with its `surplus`, and, times
+ * `AI_CULTURE_LEAD`, with its `welfareLead`, since abroad culture is heard by the better life; its
+ * army leaves what is `spared` of that.
  */
 export function cultureAim(state: GameState, world: World, country: CountryId): number {
   let people = 0;
@@ -356,9 +360,25 @@ export function cultureAim(state: GameState, world: World, country: CountryId): 
   }
   const disrepute = Math.abs(state.countries[country]?.reputation ?? 0) / REPUTATION_LIMIT;
   const reasons =
-    (people > 0 ? foreign / people : 0) + disrepute + surplus(state, world, country) / 2;
+    (people > 0 ? foreign / people : 0) +
+    disrepute +
+    surplus(state, world, country) / 2 +
+    AI_CULTURE_LEAD * welfareLead(state, world, country);
   const drawn = AI_CULTURE_CALM + (1 - AI_CULTURE_CALM) * Math.min(1, reasons);
   return AI_CULTURE_MOST * drawn * spared(state, world, country);
+}
+
+/**
+ * How much better `country` lives than its neighbours, over `WELFARE_LIMIT`: the mean of its leads
+ * over each, 0 over one that lives no worse; 0 without a neighbour.
+ */
+function welfareLead(state: GameState, world: World, country: CountryId): number {
+  const neighbours = [...neighbourCountries(state, world, country)];
+  const welfare = welfareOf(state, country);
+  const leads = neighbours.map((other) => Math.max(0, welfare - welfareOf(state, other)));
+  return leads.length > 0
+    ? leads.reduce((sum, lead) => sum + lead, 0) / leads.length / WELFARE_LIMIT
+    : 0;
 }
 
 /**

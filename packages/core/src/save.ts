@@ -36,7 +36,7 @@ import { areShares } from './shares.ts';
 import { WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 26;
+export const SAVE_VERSION = 27;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -102,11 +102,11 @@ export function toSave(state: GameState): SavedGame {
  * orders, forts ordered or recruitment its ownership, forts, people or treasury forbid, a turn
  * taken not yet begun or whose people rise no more, a rebellion for the holder of its region, a
  * region that joined the player and is not theirs or came from them, spies paid or a reputation
- * lost before a turn has ended, a reputation or a welfare out of its bounds, a welfare other than
- * the scenario's before a turn has ended, shares of the budget `areShares` refuses, a country's
- * sightings of its own regions, of a turn not yet played or of this turn where its spies see
- * nothing, an attitude out of its bounds, or values no game can have or keep. Saves come from
- * outside the code.
+ * lost before a turn has ended, a reputation, a culture or a welfare out of its bounds, a culture
+ * or a welfare other than the start's before a turn has ended, shares of the budget `areShares`
+ * refuses, a country's sightings of its own regions, of a turn not yet played or of this turn where
+ * its spies see nothing, an attitude out of its bounds, or values no game can have or keep. Saves
+ * come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -333,9 +333,9 @@ function readSides(world: World, value: unknown): [CountryId, CountryId] | undef
 }
 
 /**
- * A state for exactly every country of the world, with no spy paid, no reputation lost and the
- * welfare of the scenario at turn 1, since the spies are first paid and the two first move as it
- * ends, and the shares of its budget.
+ * A state for exactly every country of the world, with no spy paid, no reputation lost, no
+ * culture and the welfare of the scenario at turn 1, since the spies are first paid and
+ * the three first move as it ends, and the shares of its budget.
  */
 function readCountries(
   world: World,
@@ -346,7 +346,7 @@ function readCountries(
   const countries: Record<CountryId, CountryState> = {};
   for (const [country, state] of Object.entries(value)) {
     if (!world.countries.has(country) || !isRecord(state)) return undefined;
-    const { treasury, shares, espionagePaid, reputation, welfare } = state;
+    const { treasury, shares, espionagePaid, reputation, culture, welfare } = state;
     // Past the safe integers a treasury could no longer count single coins.
     const fits =
       typeof treasury === 'number' &&
@@ -357,18 +357,25 @@ function readCountries(
       Number.isSafeInteger(reputation) &&
       reputation <= 0 &&
       reputation >= -REPUTATION_LIMIT &&
+      typeof culture === 'number' &&
+      culture >= 0 &&
+      culture <= Number.MAX_SAFE_INTEGER &&
       typeof welfare === 'number' &&
       welfare >= WELFARE_LEAST &&
       welfare <= WELFARE_LIMIT &&
       areShares(shares) &&
       (turn > 1 ||
-        (espionagePaid === 0 && reputation === 0 && welfare === world.welfare.get(country)));
+        (espionagePaid === 0 &&
+          reputation === 0 &&
+          culture === 0 &&
+          welfare === world.welfare.get(country)));
     if (!fits) return undefined;
     countries[country] = {
       treasury,
       shares,
       espionagePaid,
       reputation,
+      culture,
       welfare,
     };
   }

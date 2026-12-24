@@ -7,13 +7,14 @@ import type { Seed } from '../src/random.ts';
 
 /**
  * A country holding `treasury` coins that spends no share of its budget, has paid no spies, and has
- * a clean reputation and the average welfare.
+ * a clean reputation, no culture and the average welfare.
  */
 export const funds = (treasury: number): CountryState => ({
   treasury,
   shares: NO_SHARES,
   espionagePaid: 0,
   reputation: 0,
+  culture: 0,
   welfare: AVERAGE_WELFARE,
 });
 

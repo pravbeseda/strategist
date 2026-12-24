@@ -8,7 +8,6 @@ import {
   giveOrder,
   HOME_STRENGTH,
   newGame,
-  NO_SHARES,
   REPUTATION_STRENGTH,
   reputationStrength,
 } from '../src/index.ts';
@@ -97,7 +96,7 @@ describe('motivation in battles', () => {
     const state: GameState = {
       ...occupied(1_000),
       countries: {
-        FRA: { ...funds(1_000_000), shares: { ...NO_SHARES, culture: 100 } },
+        FRA: { ...funds(1_000_000), culture: 100 },
         DEU: funds(0),
       },
       attitudes: { ...start.attitudes, normandy: { FRA: 50, DEU: 50.000001 } },

@@ -77,6 +77,7 @@ const save = {
       shares: { welfare: 12, espionage: 5, culture: 35 },
       espionagePaid: 400,
       reputation: -40,
+      culture: 30.25,
       welfare: 41.5,
     },
     DEU: {
@@ -84,6 +85,7 @@ const save = {
       shares: NO_SHARES,
       espionagePaid: 300,
       reputation: 0,
+      culture: 0,
       welfare: 63,
     },
   },
@@ -172,7 +174,7 @@ const germany = (values: Record<string, unknown>) => ({
 const unpaidFirstTurn = {
   ...firstTurn,
   countries: {
-    FRA: { ...firstTurn.countries.FRA, welfare: 63, espionagePaid: 0 },
+    FRA: { ...firstTurn.countries.FRA, culture: 0, welfare: 63, espionagePaid: 0 },
     DEU: { ...firstTurn.countries.DEU, espionagePaid: 0 },
   },
 };
@@ -267,6 +269,13 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, save)?.countries.FRA?.welfare).toBe(41.5);
     for (const welfare of [1, 100]) {
       expect(fromSave(world, germany({ welfare }))?.countries.DEU?.welfare).toBe(welfare);
+    }
+  });
+
+  it('load a culture from none to far past a hundred', () => {
+    expect(fromSave(world, save)?.countries.FRA?.culture).toBe(30.25);
+    for (const culture of [0, 250.5]) {
+      expect(fromSave(world, germany({ culture }))?.countries.DEU?.culture).toBe(culture);
     }
   });
 
@@ -612,6 +621,20 @@ describe('toSave and fromSave', () => {
         countries: {
           ...unpaidFirstTurn.countries,
           DEU: { ...unpaidFirstTurn.countries.DEU, welfare: 62 },
+        },
+      },
+    ],
+    ['no culture', germany({ culture: undefined })],
+    ['a culture below 0', germany({ culture: -0.1 })],
+    ['an infinite culture', germany({ culture: Infinity })],
+    ['a culture that is no number', germany({ culture: Number.NaN })],
+    [
+      'a culture before any turn has ended',
+      {
+        ...unpaidFirstTurn,
+        countries: {
+          ...unpaidFirstTurn.countries,
+          DEU: { ...unpaidFirstTurn.countries.DEU, culture: 1 },
         },
       },
     ],

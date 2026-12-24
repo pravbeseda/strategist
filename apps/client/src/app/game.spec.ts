@@ -92,6 +92,7 @@ describe('GameStore', () => {
           shares: { welfare: 12, espionage: 0, culture: 15 },
           espionagePaid: 600,
           reputation: -12,
+          culture: 0,
           welfare: 41.5,
         },
         DEU: {
@@ -99,6 +100,7 @@ describe('GameStore', () => {
           shares: NO_SHARES,
           espionagePaid: 0,
           reputation: 0,
+          culture: 0,
           welfare: 63,
         },
         AUT: {
@@ -106,6 +108,7 @@ describe('GameStore', () => {
           shares: NO_SHARES,
           espionagePaid: 0,
           reputation: 0,
+          culture: 0,
           welfare: 63,
         },
       },
@@ -374,11 +377,13 @@ describe('GameStore', () => {
       shares: { welfare: 0, espionage: 0, culture: 50 },
       espionagePaid: 0,
       reputation: 0,
+      culture: 100,
       welfare: 63,
     };
     const { game } = await start(
       toSave({
         ...fresh,
+        turn: 2,
         countries: { ...fresh.countries, DEU: cultured },
         attitudes: { ...fresh.attitudes, normandy: close, tyrol: { AUT: 50, DEU: 49.9 } },
       }),
@@ -404,6 +409,7 @@ describe('GameStore', () => {
             shares: NO_SHARES,
             espionagePaid: 0,
             reputation: 0,
+            culture: 0,
             welfare: 63,
           },
         },
@@ -467,6 +473,7 @@ describe('GameStore', () => {
       shares: NO_SHARES,
       espionagePaid: 0,
       reputation: 0,
+      culture: 0,
       welfare: 63,
     };
     // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000, which Austria has no coins to raise, and
@@ -525,6 +532,7 @@ describe('GameStore', () => {
       shares: NO_SHARES,
       espionagePaid: 0,
       reputation: 0,
+      culture: 0,
       welfare: 63,
     };
     // Austria holds Normandy with 1,000 soldiers, worth 1,500 against France's 3,300 partisans, and
@@ -610,6 +618,7 @@ describe('GameStore', () => {
       shares: NO_SHARES,
       espionagePaid: 0,
       reputation: 0,
+      culture: 0,
       welfare: 63,
     };
     /** The rebellions the report tells after a turn. */

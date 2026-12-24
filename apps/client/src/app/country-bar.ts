@@ -17,6 +17,7 @@ import {
   fortifyingCost,
   freeTreasury,
   growthPerTurn,
+  heldCulture,
   heldWelfare,
   MISSION_COST,
   NO_SHARES,
@@ -84,9 +85,9 @@ const PARTNERS_LISTED = 5;
  * The treasury is what is left once the recruitment and the forts ordered are paid, and the budget
  * counts the recruits, the levels of the forts, the trade with the partners that bring the most and
  * with the rest and, under it, what the country's reputation withholds and its mission and its army
- * cost. What they leave the treasury's card shares out between welfare, with the welfare its share
- * holds in the end, the spies and culture with a slider each: its numbers and the other sliders
- * follow a slider as it moves, and the game takes the shares when it is let go.
+ * cost. What they leave the treasury's card shares out between welfare and culture, each with the
+ * level its share holds in the end, and the spies, with a slider each: its numbers and the other
+ * sliders follow a slider as it moves, and the game takes the shares when it is let go.
  */
 @Component({
   selector: 'app-country-bar',
@@ -518,7 +519,9 @@ export class CountryBar {
           borders: whole.format(borderRegions(state, world, state.country).length),
           sum: whole.format(paidABorder(state, world, state.country, spent.espionage)),
         }),
-        shared('culture', {}),
+        shared('culture', {
+          held: whole.format(Math.round(heldCulture(spent.culture, next.population))),
+        }),
         {
           key: 'income',
           label: 'country.income',

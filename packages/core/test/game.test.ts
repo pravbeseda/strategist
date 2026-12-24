@@ -24,7 +24,7 @@ import type { GameState, Order, RegionId } from '../src/index.ts';
 import { france as world, funds, rhine } from './worlds.ts';
 
 describe('newGame', () => {
-  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no relations moved, no mission, no sightings, every treasury holding a turn's income, no spy paid, nothing spent on culture, what holds its welfare spent on it, the people of every region liking its first owner alone", () => {
+  it("starts at turn 1 with the player's country, the scenario's map, people and armies, at peace, no relations moved, no mission, no sightings, every treasury holding a turn's income, no spy paid, no culture and nothing spent on it, what holds its welfare spent on it, the people of every region liking its first owner alone", () => {
     expect(newGame(world, 'DEU', 7)).toEqual({
       turn: 1,
       country: 'DEU',
@@ -36,7 +36,10 @@ describe('newGame', () => {
       seed: 7,
       // Each with the 162,329 coins their trade brings both, less the army and 6 % of the rest.
       countries: {
-        FRA: { ...funds(8_652_329 - (8_652_329 * 6) / 100), shares: { ...NO_SHARES, welfare: 6 } },
+        FRA: {
+          ...funds(8_652_329 - (8_652_329 * 6) / 100),
+          shares: { ...NO_SHARES, welfare: 6 },
+        },
         DEU: {
           ...funds(12_738_329 - (12_738_329 * 6) / 100),
           shares: { ...NO_SHARES, welfare: 6 },

@@ -11,7 +11,7 @@ import {
 } from './ai.ts';
 import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 import { budget, SOLDIER_UPKEEP, welfarePart } from './budget.ts';
-import { coolTowards, favouriteShifts, spreadCulture } from './culture.ts';
+import { coolTowards, favouriteShifts, spreadCulture, withCulture } from './culture.ts';
 import type { FavouriteShift } from './culture.ts';
 import { paidABorder, spiedRegions } from './espionage.ts';
 import { countriesAtWar, sidesOf, TURNS_PER_YEAR, withForts, withRecruits } from './game.ts';
@@ -143,18 +143,19 @@ interface CountryOrder extends Order {
  * with, and by its shares: those the player set, or those `aiShares` plans from the state as the
  * turn began. Its spies are paid what `paidABorder` gives. A treasury this leaves below 0 is
  * cleared by the soldiers it cannot pay, who desert to the people of their regions before the
- * people grow. Then the coins spent on culture and the welfare the turn began with move the
- * attitudes as `spreadCulture` gives, by the people the deserters leave, and `Turn.shifts` lists
- * the regions whose favourite they changed; own land this turn goes by the attitudes it began with.
- * `withWelfare` gives the welfare the regions taken, what was spent on it and the wars fought leave
- * each country. Then the spies report: each country gets a sighting of the garrison of each of its
- * border regions whose holder paid less for a border, dated by the turn that begins. Last, from the
- * state the turn ended in, the countries `aiDeclarations` picks declare war, by the relations the
- * turn began with and the peace up to its end, calm from the next turn, and then the wars `aiPeace`
- * picks end; `relationsAfter` gives the relations all of this leaves, and `withReputations` every
- * country's reputation. From the state this gives, `rebellions` picks the regions that rebel, to be
- * fought for as the next turn ends. A mission is paid for from the income and adds to the relations
- * unless a war or the loss of a border has ended it, and the very last rolls are those by which
+ * people grow. Then the culture and the welfare the turn began with move the attitudes as
+ * `spreadCulture` gives, and `Turn.shifts` lists the regions whose favourite they changed; own land
+ * this turn goes by the attitudes it began with. `withWelfare` gives the welfare the regions taken,
+ * what was spent on it and the wars fought leave each country, and `withCulture` the culture the
+ * regions taken and what was spent on it leave, by the people the deserters leave. Then the spies
+ * report: each country gets a sighting of the garrison of each of its border regions whose holder
+ * paid less for a border, dated by the turn that begins. Last, from the state the turn ended in,
+ * the countries `aiDeclarations` picks declare war, by the relations the turn began with and the
+ * peace up to its end, calm from the next turn, and then the wars `aiPeace` picks end;
+ * `relationsAfter` gives the relations all of this leaves, and `withReputations` every country's
+ * reputation. From the state this gives, `rebellions` picks the regions that rebel, to be fought
+ * for as the next turn ends. A mission is paid for from the income and adds to the relations unless
+ * a war or the loss of a border has ended it, and the very last rolls are those by which
  * `aiMissions` sends and recalls missions for the turn that begins, then those by which `aiWelfare`
  * sets the share every other country spends on welfare in it, its other shares making room as
  * `withShare` gives, in the order of the map, and then those of `treatiesAfter`, by which borders
@@ -360,7 +361,7 @@ export function endTurn(state: GameState, world: World): Turn {
   };
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
-  const spent = new Map<CountryId, number>();
+  const onCulture = new Map<CountryId, number>();
   const onWelfare = new Map<CountryId, number>();
   for (const [country, values] of Object.entries(recruited.countries)) {
     const shares = country === player ? values.shares : aiShares(state, world, country, dice);
@@ -372,7 +373,7 @@ export function endTurn(state: GameState, world: World): Turn {
       world,
       country,
     );
-    spent.set(country, paid.culture);
+    onCulture.set(country, paid.culture);
     onWelfare.set(country, welfarePart(paid));
     const treasury = values.treasury + paid.income;
     countries[country] = {
@@ -391,11 +392,7 @@ export function endTurn(state: GameState, world: World): Turn {
     .filter(({ returned }) => returned)
     .reduce(
       (all, { region, attacker }) => coolTowards(all, region, attacker),
-      spreadCulture(
-        { ownership, population, attitudes: state.attitudes, countries: state.countries },
-        world,
-        spent,
-      ),
+      spreadCulture({ ownership, attitudes: state.attitudes, countries: state.countries }, world),
     );
   for (const country of holders) {
     for (const region of spiedRegions({ countries, ownership }, world, country)) {
@@ -425,11 +422,11 @@ export function endTurn(state: GameState, world: World): Turn {
     missions: afterFighting.missions,
     offers: [],
     offered: [],
-    countries: withWelfare(
-      countries,
+    countries: withCulture(
+      withWelfare(countries, state, { ownership, population, wars: warsFought }, onWelfare),
       state,
-      { ownership, population, wars: warsFought },
-      onWelfare,
+      { ownership, population },
+      onCulture,
     ),
     ownership,
     population: Object.fromEntries(
