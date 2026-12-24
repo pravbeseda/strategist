@@ -87,7 +87,10 @@ export const evenOdds = (): Dice => loaded(between(1, AI_ODDS_NEVER, AI_ODDS_CER
 /** Dice that go against every chance short of a certainty. */
 export const against = (): Dice => loaded(1 - 2 ** -32);
 
-/** France and Germany: Brittany and Normandy are neighbours, Corsica an island. */
+/**
+ * France and Germany: Brittany and Normandy are neighbours, Corsica an island. A third of the border
+ * of Normandy is with Brittany.
+ */
 export const france = loadWorld(
   {
     regions: [
@@ -98,11 +101,11 @@ export const france = loadWorld(
       { id: 'alsace', names: { en: 'Alsace', ru: 'Эльзас' } },
     ],
     neighbours: {
-      brittany: ['normandy'],
-      normandy: ['brittany', 'bavaria'],
-      corsica: [],
-      bavaria: ['normandy', 'alsace'],
-      alsace: ['bavaria'],
+      brittany: { normandy: 100 },
+      normandy: { brittany: 100, bavaria: 200 },
+      corsica: {},
+      bavaria: { normandy: 200, alsace: 100 },
+      alsace: { bavaria: 100 },
     },
   },
   {
@@ -153,11 +156,11 @@ export const rhine = loadWorld(
       { id: 'basel', names: { en: 'Basel', ru: 'Базель' } },
     ],
     neighbours: {
-      alsace: ['lorraine', 'saarland', 'baden', 'basel'],
-      lorraine: ['alsace', 'saarland'],
-      saarland: ['lorraine', 'alsace', 'baden'],
-      baden: ['alsace', 'saarland', 'basel'],
-      basel: ['alsace', 'baden'],
+      alsace: { lorraine: 100, saarland: 100, baden: 100, basel: 100 },
+      lorraine: { alsace: 100, saarland: 100 },
+      saarland: { lorraine: 100, alsace: 100, baden: 100 },
+      baden: { alsace: 100, saarland: 100, basel: 100 },
+      basel: { alsace: 100, baden: 100 },
     },
   },
   {
@@ -209,13 +212,13 @@ export const depth = loadWorld(
       { id: 'heligoland', names: { en: 'Heligoland', ru: 'Гельголанд' } },
     ],
     neighbours: {
-      alsace: ['baden'],
-      baden: ['alsace', 'palatinate', 'swabia'],
-      palatinate: ['baden', 'franconia'],
-      swabia: ['baden', 'franconia'],
+      alsace: { baden: 100 },
+      baden: { alsace: 100, palatinate: 100, swabia: 100 },
+      palatinate: { baden: 100, franconia: 100 },
+      swabia: { baden: 100, franconia: 100 },
       // Swabia first, so that the map's order, not this list's, picks between equals.
-      franconia: ['swabia', 'palatinate'],
-      heligoland: [],
+      franconia: { swabia: 100, palatinate: 100 },
+      heligoland: {},
     },
   },
   {

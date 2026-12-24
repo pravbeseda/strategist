@@ -27,8 +27,11 @@ export interface Country {
 /** The content of a map's `map.json`. */
 export interface MapData {
   readonly regions: readonly Region[];
-  /** The regions each region shares a land border or a sea crossing with. */
-  readonly neighbours: Readonly<Record<RegionId, readonly RegionId[]>>;
+  /**
+   * The regions each region shares a land border or a sea crossing with, and the length of that
+   * border, in kilometres.
+   */
+  readonly neighbours: Readonly<Record<RegionId, Readonly<Record<RegionId, number>>>>;
 }
 
 /** The content of a scenario's `scenario.json`. */
@@ -51,4 +54,6 @@ export interface World {
   readonly army: ReadonlyMap<RegionId, number>;
   readonly welfare: ReadonlyMap<CountryId, number>;
   readonly neighbours: ReadonlyMap<RegionId, ReadonlySet<RegionId>>;
+  /** The part each neighbour of a region has in its border with all of them, the coast left out. */
+  readonly borderShares: ReadonlyMap<RegionId, ReadonlyMap<RegionId, number>>;
 }

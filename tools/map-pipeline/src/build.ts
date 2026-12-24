@@ -14,7 +14,7 @@ import { OWNERSHIP } from '../maps/europe/ownership.ts';
 import { PATCHES } from '../maps/europe/patches.ts';
 import { REGIONS } from '../maps/europe/regions/index.ts';
 import { GDP_PER_PERSON, startWelfare } from '../maps/europe/welfare.ts';
-import { colourCountries, countryNeighbours, regionNeighbours } from './colours.ts';
+import { arcLengths, colourCountries, countryNeighbours, regionNeighbours } from './colours.ts';
 import type { TopoRegion } from './colours.ts';
 import { addCrossings } from './crossings.ts';
 import type { Feature, FeatureCollection } from './geojson.ts';
@@ -49,6 +49,8 @@ const PALETTE = [
 type Properties = Readonly<Record<string, unknown>>;
 type Topology = {
   bbox?: number[];
+  transform: { scale: number[] };
+  arcs: number[][][];
   objects: Record<string, { geometries: (TopoRegion & { properties?: unknown })[] }>;
 };
 
@@ -202,7 +204,10 @@ for (const object of Object.values(topology.objects)) {
   for (const geometry of object.geometries) delete geometry.properties;
 }
 
-const regionAdjacency = regionNeighbours(topology.objects.regions?.geometries ?? []);
+const regionAdjacency = regionNeighbours(
+  topology.objects.regions?.geometries ?? [],
+  arcLengths(topology),
+);
 const { colours, issues: colourIssues } = colourCountries(
   [...countryIds],
   countryNeighbours(regionAdjacency, ownership),
@@ -216,7 +221,10 @@ failOn(crossingIssues);
 const map: MapData = {
   regions: REGIONS.map(({ id, names }) => ({ id, names })),
   neighbours: Object.fromEntries(
-    REGIONS.map(({ id }) => [id, [...(neighbours.get(id) ?? [])].sort()]),
+    REGIONS.map(({ id }) => [
+      id,
+      Object.fromEntries([...(neighbours.get(id) ?? [])].sort(([a], [b]) => (a < b ? -1 : 1))),
+    ]),
   ),
 };
 const population = Object.fromEntries(

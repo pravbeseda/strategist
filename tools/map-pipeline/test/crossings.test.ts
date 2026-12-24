@@ -1,26 +1,31 @@
 import { describe, expect, it } from 'vitest';
 
-import { addCrossings } from '../src/crossings.ts';
+import { addCrossings, CROSSING_LENGTH } from '../src/crossings.ts';
 
 const land = () =>
   new Map([
-    ['kent', new Set(['sussex'])],
-    ['sussex', new Set(['kent'])],
-    ['picardy', new Set<string>()],
-    ['corsica', new Set<string>()],
+    ['kent', new Map([['sussex', 60]])],
+    ['sussex', new Map([['kent', 60]])],
+    ['picardy', new Map<string, number>()],
+    ['corsica', new Map<string, number>()],
   ]);
 
 describe('addCrossings', () => {
-  it('links the regions of each crossing both ways and leaves the land borders alone', () => {
+  it('links the regions of each crossing both ways by one length and leaves the land borders alone', () => {
     const borders = land();
 
     const { neighbours, issues } = addCrossings(borders, [['kent', 'picardy']]);
 
     expect(issues).toEqual([]);
-    expect(neighbours.get('kent')).toEqual(new Set(['sussex', 'picardy']));
-    expect(neighbours.get('picardy')).toEqual(new Set(['kent']));
-    expect(neighbours.get('corsica')).toEqual(new Set());
-    expect(borders.get('kent')).toEqual(new Set(['sussex']));
+    expect(neighbours.get('kent')).toEqual(
+      new Map([
+        ['sussex', 60],
+        ['picardy', CROSSING_LENGTH],
+      ]),
+    );
+    expect(neighbours.get('picardy')).toEqual(new Map([['kent', CROSSING_LENGTH]]));
+    expect(neighbours.get('corsica')).toEqual(new Map());
+    expect(borders.get('kent')).toEqual(new Map([['sussex', 60]]));
   });
 
   it('rejects a crossing of a region not on the map', () => {

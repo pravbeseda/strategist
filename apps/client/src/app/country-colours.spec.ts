@@ -23,12 +23,12 @@ const world = loadWorld(
       names: names(id),
     })),
     neighbours: {
-      brittany: ['normandy'],
-      normandy: ['brittany', 'bavaria'],
-      bavaria: ['normandy', 'tyrol'],
-      tyrol: ['bavaria'],
-      bohemia: [],
-      grisons: [],
+      brittany: { normandy: 100 },
+      normandy: { brittany: 100, bavaria: 100 },
+      bavaria: { normandy: 100, tyrol: 100 },
+      tyrol: { bavaria: 100 },
+      bohemia: {},
+      grisons: {},
     },
   },
   {

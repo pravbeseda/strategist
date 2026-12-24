@@ -35,6 +35,7 @@ Scripts on a copy of the core of a9b6984, not in the repository. 48 worlds of 40
 | The same, a crossing as 250 km     | 4.8                           | 31 %                 | 26 %                  | 33.1           | 40              | 62 + 10                       |
 | The chance by 3 × the share        | 4.7                           | 24 %                 | 27 %                  | 32.6           | 39              | 60 + 11                       |
 | **Both, this plan**                | **4.7**                       | **22 %**             | **18 %**              | **32.3**       | **37**          | **65 + 10**                   |
+| The same, built                    | 3.9                           | 20 %                 | 17 %                  | 33.0           | 37              | 60 + 9                        |
 | Both, the chance by 2 × the share  | 4.4                           | 19 %                 | 17 %                  | 32.2           | 40              | 62 + 11                       |
 | No rebellion over a narrow border  | 1.8                           | 0 %                  | 1 %                   | 32.8           | 39              | 58 + 11                       |
 | The reach equal to the share       | 1.9                           | 29 %                 | 23 %                  | 32.6           | 43              | 72 + 10                       |

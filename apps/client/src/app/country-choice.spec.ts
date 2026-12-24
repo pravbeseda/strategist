@@ -45,7 +45,7 @@ describe('CountryChoice', () => {
     const landless = loadWorld(
       {
         regions: [{ id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } }],
-        neighbours: { brittany: [] },
+        neighbours: { brittany: {} },
       },
       {
         countries: [

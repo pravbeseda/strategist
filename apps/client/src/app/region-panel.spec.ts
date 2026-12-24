@@ -625,7 +625,7 @@ describe('RegionPanel', () => {
       return textOf(element.querySelector('.unrest'));
     };
 
-    expect(await line('normandy')).toBe('May rebel to join us: 10% a turn');
+    expect(await line('normandy')).toBe('May rebel to join us: 15% a turn');
     expect(element.querySelector('.threat')).toBeNull();
     expect(await line('brittany')).toBe('Partisans: 3,400 a turn · turns left: 4');
     // Austria's reputation is no better than France's.
@@ -634,7 +634,7 @@ describe('RegionPanel', () => {
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
-    expect(await line('normandy')).toBe('Может восстать за нас: 10 % за ход');
+    expect(await line('normandy')).toBe('Может восстать за нас: 15 % за ход');
   });
 
   it('names the country a region may rebel to join', async () => {
@@ -658,12 +658,12 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('normandy');
     await fixture.whenStable();
 
-    expect(line()).toBe('May rebel to join Germany: 2% a turn');
+    expect(line()).toBe('May rebel to join Germany: 3% a turn');
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(line()).toBe('Может восстать за страну Германия: 2 % за ход');
+    expect(line()).toBe('Может восстать за страну Германия: 3 % за ход');
   });
 
   /** The panel over `region` in France's game on turn 3, changed by `changes`. */
@@ -810,6 +810,31 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('tyrol');
     await fixture.whenStable();
     expect(rows(element, '.attitude')).toEqual(['Австрия: 50', 'Франция: 0']);
+  });
+
+  it('shows the part of the border of a foreign region that is with the player, in either language', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    await loadTestWorld();
+    TestBed.inject(GameStore).start('FRA');
+    const fixture = TestBed.createComponent(RegionPanel);
+    const border = async (region: string) => {
+      TestBed.inject(SelectionStore).pick(region);
+      await fixture.whenStable();
+      await open(fixture, 'people');
+      return rows(fixture.nativeElement as HTMLElement, '.border');
+    };
+
+    // Bavaria borders the player's Normandy and Austria's Tyrol, which borders Bavaria alone.
+    expect(await border('bavaria')).toEqual(['Border with us: 25%']);
+    expect(await border('tyrol')).toEqual([]);
+    expect(await border('normandy')).toEqual([]);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    expect(await border('bavaria')).toEqual(['Граница с нами: 25 %']);
   });
 
   it("counts own land among a defender's factors by the country the region likes best", async () => {

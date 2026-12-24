@@ -1,4 +1,11 @@
-import { ATTITUDE_LIMIT, attitudeOf, attitudeShare, coolTowards, favourite } from './culture.ts';
+import {
+  ATTITUDE_LIMIT,
+  attitudeOf,
+  attitudeShare,
+  borderShare,
+  coolTowards,
+  favourite,
+} from './culture.ts';
 import { spiedRegions } from './espionage.ts';
 import { warBetween } from './game.ts';
 import type { GameState, Sighting } from './game.ts';
@@ -11,8 +18,11 @@ import { soldiersWorth } from './strength.ts';
 import { maySign } from './treaties.ts';
 import { welfareOf } from './welfare.ts';
 
-/** The chance a turn that a region rebels when it likes a country `ATTITUDE_LIMIT` points better. */
-export const REBELLION_RATE = 0.2;
+/**
+ * The chance a turn that a region rebels to join a country that surrounds it and that it likes
+ * `ATTITUDE_LIMIT` points better than its holder.
+ */
+export const REBELLION_RATE = 0.6;
 
 /** The share of a region's people that takes up arms in its rebellion, all of them for one country. */
 export const MILITIA_RATE = 0.01;
@@ -29,7 +39,8 @@ export interface Rebellion {
  * The country `region` may rebel to join as `state` stands, and the chance that it does as a turn
  * ends: its favourite, while its people like it better than the holder, it holds a region next to
  * it and promises a better life, its welfare and reputation adding up to more than the holder's.
- * The chance is `REBELLION_RATE` times the gap between the two attitudes over `ATTITUDE_LIMIT`.
+ * The chance is `REBELLION_RATE` times the `borderShare` of the favourite and the gap between the
+ * two attitudes over `ATTITUDE_LIMIT`.
  * `undefined` for any other region, and for one whose people are up in arms already or would raise
  * no militia.
  */
@@ -43,13 +54,13 @@ export function mayRebel(
   const holder = state.ownership[region];
   if (country === undefined || holder === undefined) return undefined;
   const gap = attitudeOf(state, region, country) - attitudeOf(state, region, holder);
-  const neighbours = [...(world.neighbours.get(region) ?? [])];
+  const share = borderShare(state, world, region, country);
   const appeal = (id: CountryId) => welfareOf(state, id) + (state.countries[id]?.reputation ?? 0);
   return gap > 0 &&
     militiaOf(state, region, country) > 0 &&
-    neighbours.some((neighbour) => state.ownership[neighbour] === country) &&
+    share > 0 &&
     appeal(country) > appeal(holder)
-    ? { country, chance: (REBELLION_RATE * gap) / ATTITUDE_LIMIT }
+    ? { country, chance: (REBELLION_RATE * share * gap) / ATTITUDE_LIMIT }
     : undefined;
 }
 

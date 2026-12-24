@@ -28,10 +28,10 @@ export const TEST_WORLD = loadWorld(
       { id: 'tyrol', names: { en: 'Tyrol', ru: 'Тироль' } },
     ],
     neighbours: {
-      brittany: ['normandy'],
-      normandy: ['brittany', 'bavaria'],
-      bavaria: ['normandy', 'tyrol'],
-      tyrol: ['bavaria'],
+      brittany: { normandy: 100 },
+      normandy: { brittany: 100, bavaria: 100 },
+      bavaria: { normandy: 100, tyrol: 300 },
+      tyrol: { bavaria: 300 },
     },
   },
   {
