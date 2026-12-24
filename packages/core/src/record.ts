@@ -1,7 +1,5 @@
-import { MAX_CULTURE_SHARE, setCulture } from './culture.ts';
-import { setEspionage } from './espionage.ts';
 import { enemies, fortify, giveOrder, makePeace, setRecruitment, warBetween } from './game.ts';
-import type { GameState, Order } from './game.ts';
+import type { GameState, Order, Shares } from './game.ts';
 import { setMission } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { isSeed } from './random.ts';
@@ -9,13 +7,13 @@ import type { Seed } from './random.ts';
 import { giveBack } from './rebellions.ts';
 import { fromSave, isRecord as isObject, toSave } from './save.ts';
 import type { SavedGame } from './save.ts';
+import { areShares, NO_SHARES, setShares } from './shares.ts';
 import { closeBorders, closedThisTurn, offerBorders } from './treaties.ts';
 import { endTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
-import { MAX_WELFARE_SHARE, setWelfareShare } from './welfare.ts';
 
 /** Raised whenever the shape of a game record changes; older records are then refused. */
-export const RECORD_VERSION = 8;
+export const RECORD_VERSION = 9;
 
 /** The player's part of a turn as they ended it, and the seed the turn ended with. */
 export interface RecordedTurn {
@@ -36,12 +34,8 @@ export interface RecordedTurn {
   readonly recruits: Readonly<Record<RegionId, number>>;
   /** The regions whose fort the player ordered to rise, in the order ordered. */
   readonly fortifying: readonly RegionId[];
-  /** The coins set aside for the spies on each border. */
-  readonly espionage: number;
-  /** The whole percent of income spent on culture. */
-  readonly culture: number;
-  /** The whole percent of the taxes and the trade spent on welfare. */
-  readonly welfare: number;
+  /** What the player spent of their budget. */
+  readonly shares: Shares;
   /** The neighbour the player's mission is with; left out without one. */
   readonly mission?: CountryId;
 }
@@ -92,9 +86,7 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     orders,
     recruits,
     fortifying,
-    espionage: played.countries[played.country]?.espionage ?? 0,
-    culture: played.countries[played.country]?.culture ?? 0,
-    welfare: played.countries[played.country]?.welfareShare ?? 0,
+    shares: played.countries[played.country]?.shares ?? NO_SHARES,
     ...(mission !== undefined && { mission }),
   };
   return {
@@ -166,20 +158,10 @@ function isStart(world: World, value: unknown): value is RecordPart['start'] {
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
   const { seed, wars, givenBack, closed, offers, orders, recruits, fortifying } = value;
-  const { espionage, culture, welfare, mission } = value;
+  const { shares, mission } = value;
   return (
     isSeed(seed) &&
-    typeof espionage === 'number' &&
-    Number.isSafeInteger(espionage) &&
-    espionage >= 0 &&
-    typeof culture === 'number' &&
-    Number.isSafeInteger(culture) &&
-    culture >= 0 &&
-    culture <= MAX_CULTURE_SHARE &&
-    typeof welfare === 'number' &&
-    Number.isSafeInteger(welfare) &&
-    welfare >= 0 &&
-    welfare <= MAX_WELFARE_SHARE &&
+    areShares(shares) &&
     (mission === undefined || (typeof mission === 'string' && world.countries.has(mission))) &&
     areAmong(world.countries, wars) &&
     areAmong(world.countries, closed) &&
@@ -230,10 +212,11 @@ export class ReplayError extends Error {
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
  * peace with every country no longer at war, gives back the regions given back in theirs, closes
- * the borders closed and offers open ones in their order, gives the orders in theirs, orders the forts in theirs and sets the mission, the recruits, the sum for
- * the spies and the shares for culture and for welfare, through the rules the client plays by, then
- * ends the turn. Throws `ReplayError` at the first turn whose seed differs from the recorded one,
- * which means the rules differ from those it was played by, or whose input the rules forbid.
+ * the borders closed and offers open ones in their order, gives the orders in theirs, orders the
+ * forts in theirs and sets the mission, the recruits and the shares of the budget, through the
+ * rules the client plays by, then ends the turn. Throws `ReplayError` at the first turn whose seed
+ * differs from the recorded one, which means the rules differ from those it was played by, or whose
+ * input the rules forbid.
  */
 export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn, void, void> {
   let state = fromSave(world, part.start);
@@ -278,8 +261,7 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
       (now, [region, size]) => setRecruitment(now, region, size),
       played,
     );
-    played = setCulture(setEspionage(played, entry.espionage), entry.culture);
-    return setWelfareShare(played, entry.welfare);
+    return setShares(played, entry.shares);
   } catch (error) {
     if (error instanceof RangeError) throw new ReplayError(state.turn, error.message);
     throw error;

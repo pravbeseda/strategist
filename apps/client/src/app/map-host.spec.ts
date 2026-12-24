@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { loadWorld, newGame, toSave } from '@strategist/core';
+import { loadWorld, newGame, NO_SHARES, toSave } from '@strategist/core';
 import type { MapArrow, MapMarker, MapView, MapViewInput, Relation } from '@strategist/map-render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -256,21 +256,17 @@ describe('MapHost', () => {
         countries: {
           FRA: {
             treasury: 0,
-            espionage: 2,
+            shares: NO_SHARES,
             espionagePaid: 2,
             reputation: 0,
-            culture: 0,
             welfare: 63,
-            welfareShare: 0,
           },
           DEU: {
             treasury: 0,
-            espionage: 1,
+            shares: NO_SHARES,
             espionagePaid: 1,
             reputation: 0,
-            culture: 0,
             welfare: 63,
-            welfareShare: 0,
           },
         },
         army: { ...start.army, bavaria: soldiers },
@@ -385,12 +381,10 @@ describe('MapHost', () => {
     const start = newGame(world, 'FRA', 1);
     const germany = {
       treasury: 0,
-      espionage: 0,
+      shares: NO_SHARES,
       espionagePaid: 0,
       reputation: 0,
-      culture: 0,
       welfare: 63,
-      welfareShare: 0,
     };
     // Germany has no coins to man Bavaria with.
     const { fixture, fills, ownership, focus } = await render(

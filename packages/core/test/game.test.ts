@@ -12,6 +12,7 @@ import {
   knownGarrison,
   makePeace,
   newGame,
+  NO_SHARES,
   orderedOut,
   orderTargets,
   ordersAgainst,
@@ -33,10 +34,13 @@ describe('newGame', () => {
       offers: [],
       offered: [],
       seed: 7,
-      // Each with the 162,329 coins their trade brings both, less 5 % for welfare.
+      // Each with the 162,329 coins their trade brings both, less the army and 6 % of the rest.
       countries: {
-        FRA: { ...funds(9_102_329 - 9_102_329 * 0.05 - 450_000), welfareShare: 5 },
-        DEU: { ...funds(13_262_329 - 13_262_329 * 0.05 - 524_000), welfareShare: 5 },
+        FRA: { ...funds(8_652_329 - (8_652_329 * 6) / 100), shares: { ...NO_SHARES, welfare: 6 } },
+        DEU: {
+          ...funds(12_738_329 - (12_738_329 * 6) / 100),
+          shares: { ...NO_SHARES, welfare: 6 },
+        },
       },
       ownership: {
         brittany: 'FRA',

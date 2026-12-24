@@ -1,20 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AI_GARRISON_SHARE, AI_RESTRAINT_FLOOR, cultureAim, welfareAim } from '../src/ai.ts';
+import {
+  AI_GARRISON_SHARE,
+  AI_RESTRAINT_FLOOR,
+  aiCulture,
+  aiEspionage,
+  cultureAim,
+  welfareAim,
+} from '../src/ai.ts';
 import { AI_PEACE_CHANCE, WAR_CHANCE } from '../src/game.ts';
 import {
-  aiCulture,
   aiDeclarations,
-  aiEspionage,
   aiFortify,
   aiOrders,
   aiPeace,
   aiRecruits,
+  aiShares,
   aiWelfare,
+  budget,
   declarationChance,
   endTurn,
   giveOrder,
   newGame,
+  NO_SHARES,
 } from '../src/index.ts';
 import type {
   CountryId,
@@ -22,6 +30,7 @@ import type {
   GameState,
   RegionId,
   Relation,
+  Shares,
   War,
   World,
 } from '../src/index.ts';
@@ -211,15 +220,18 @@ describe('aiOrders of a country given to culture', () => {
     return {
       ...state,
       attitudes: { ...state.attitudes, ...attitudes },
-      countries: { ...state.countries, DEU: { ...funds(0), culture: 50 } },
+      countries: {
+        ...state.countries,
+        DEU: { ...funds(0), shares: { ...NO_SHARES, culture: 50 } },
+      },
     };
   };
   const attack = [{ from: 'saarland', to: 'lorraine', size: 10_000 }];
 
   it('attacks land not its own with what the share leaves of the chance', () => {
-    // Half of its income left to the power of 1.5 is 0.354.
-    expect(plan(given(), rhine, 'DEU', loaded(0.35))).toEqual(attack);
-    expect(plan(given(), rhine, 'DEU', loaded(0.36))).toEqual([]);
+    // The square of the half of its budget left.
+    expect(plan(given(), rhine, 'DEU', loaded(0.24))).toEqual(attack);
+    expect(plan(given(), rhine, 'DEU', loaded(0.26))).toEqual([]);
   });
 
   it('attacks its own land as ever', () => {
@@ -516,101 +528,103 @@ describe('aiFortify', () => {
 
 describe('aiEspionage', () => {
   /**
-   * France on the Rhine with Germany's sum for a border at `sum`, already paid, and what France and
-   * Switzerland paid for one; Germany's 3,420,000 coins of income are spread over three borders.
+   * France on the Rhine with Germany spending `share` percent of its budget on spies, and what each
+   * country paid for a border.
    */
   const spying = (
-    sum: number,
-    paid: { FRA: number; CHE: number },
+    share: number,
+    paid: Readonly<Record<'DEU' | 'FRA' | 'CHE', number>>,
     wars: readonly War[] = [],
     treasury = 3_420_000,
-  ): GameState => {
-    const start = frugalGame(rhine, 'FRA', 7);
-    return {
-      ...start,
-      wars,
-      countries: {
-        FRA: { ...funds(0), espionage: paid.FRA, espionagePaid: paid.FRA },
-        DEU: { ...funds(treasury), espionage: sum, espionagePaid: sum },
-        CHE: { ...funds(0), espionage: paid.CHE, espionagePaid: paid.CHE },
+  ): GameState => ({
+    ...frugalGame(rhine, 'FRA', 7),
+    wars,
+    countries: {
+      FRA: { ...funds(0), espionagePaid: paid.FRA },
+      DEU: {
+        ...funds(treasury),
+        shares: { ...NO_SHARES, espionage: share },
+        espionagePaid: paid.DEU,
       },
-    };
-  };
+      CHE: { ...funds(0), espionagePaid: paid.CHE },
+    },
+  });
+  const seesAll = { DEU: 2, FRA: 1, CHE: 0 };
+  const blindToFrance = { DEU: 1, FRA: 2, CHE: 0 };
+  const blindToSwitzerland = { DEU: 1, FRA: 0, CHE: 1 };
   const withSwitzerland: readonly War[] = [{ sides: ['CHE', 'DEU'], calmSince: 1 }];
 
-  it('starts from AI_ESPIONAGE_START of its income spread over its borders', () => {
-    expect(aiEspionage(frugalGame(rhine, 'FRA', 7), rhine, 'DEU')).toBe(11_400);
+  it('starts from AI_ESPIONAGE_START', () => {
+    expect(aiEspionage(frugalGame(rhine, 'FRA', 7), rhine, 'DEU')).toBe(1);
   });
 
-  it('raises its sum by AI_ESPIONAGE_STEP while a neighbour pays as much or more', () => {
-    expect(aiEspionage(spying(20_000, { FRA: 30_000, CHE: 0 }), rhine, 'DEU')).toBe(25_000);
-    expect(aiEspionage(spying(20_000, { FRA: 0, CHE: 20_000 }), rhine, 'DEU')).toBe(25_000);
+  it('raises its share by AI_ESPIONAGE_STEP, rounded up, while a neighbour pays as much or more', () => {
+    expect(aiEspionage(spying(1, blindToFrance), rhine, 'DEU')).toBe(2);
+    expect(aiEspionage(spying(4, blindToSwitzerland), rhine, 'DEU')).toBe(5);
   });
 
-  it('rounds a raised sum up, so that a single coin grows', () => {
-    expect(aiEspionage(spying(1, { FRA: 5, CHE: 0 }), rhine, 'DEU')).toBe(2);
+  it('keeps its share while it sees every neighbour at peace', () => {
+    expect(aiEspionage(spying(3, seesAll), rhine, 'DEU')).toBe(3);
   });
 
-  it('keeps its sum while it sees every neighbour at peace', () => {
-    expect(aiEspionage(spying(20_000, { FRA: 10_000, CHE: 0 }), rhine, 'DEU')).toBe(20_000);
-  });
-
-  it('stays within AI_ESPIONAGE_PEACE of its income with no enemy next to it', () => {
-    expect(aiEspionage(spying(50_000, { FRA: 90_000, CHE: 0 }), rhine, 'DEU')).toBe(57_000);
-    expect(aiEspionage(spying(200_000, { FRA: 0, CHE: 0 }), rhine, 'DEU')).toBe(57_000);
+  it('stays within AI_ESPIONAGE_PEACE with no enemy next to it', () => {
+    expect(aiEspionage(spying(5, blindToFrance), rhine, 'DEU')).toBe(5);
+    expect(aiEspionage(spying(20, seesAll), rhine, 'DEU')).toBe(5);
   });
 
   it('needs to see only its enemies next to it once it has one', () => {
-    const state = spying(20_000, { FRA: 30_000, CHE: 0 }, withSwitzerland, 1e9);
-
-    expect(aiEspionage(state, rhine, 'DEU')).toBe(20_000);
+    expect(aiEspionage(spying(8, blindToFrance, withSwitzerland, 1e9), rhine, 'DEU')).toBe(8);
   });
 
-  it('lowers its sum by the step while it sees its enemies and cannot pay the recruits of its front', () => {
+  it('lowers its share by the step while it sees its enemies and cannot pay the recruits of its front', () => {
     // Baden, the front against Switzerland, may recruit 28,000; the treasury pays for 3,420.
-    const state = spying(20_000, { FRA: 30_000, CHE: 0 }, withSwitzerland);
-
-    expect(aiEspionage(state, rhine, 'DEU')).toBe(15_000);
+    expect(aiEspionage(spying(8, seesAll, withSwitzerland), rhine, 'DEU')).toBe(6);
   });
 
-  it('raises its sum against an enemy it does not see, up to AI_ESPIONAGE_WAR of its income', () => {
-    expect(
-      aiEspionage(spying(20_000, { FRA: 0, CHE: 20_000 }, withSwitzerland), rhine, 'DEU'),
-    ).toBe(25_000);
-    expect(
-      aiEspionage(spying(200_000, { FRA: 0, CHE: 300_000 }, withSwitzerland), rhine, 'DEU'),
-    ).toBe(228_000);
+  it('raises its share against an enemy it does not see, up to AI_ESPIONAGE_WAR', () => {
+    expect(aiEspionage(spying(8, blindToSwitzerland, withSwitzerland), rhine, 'DEU')).toBe(10);
+    expect(aiEspionage(spying(18, blindToSwitzerland, withSwitzerland), rhine, 'DEU')).toBe(20);
   });
 
   it('counts an enemy away from its borders as peace', () => {
     // Switzerland borders Alsace and Baden; at war with a France that lost Alsace, it has no front.
-    const state = spying(0, { FRA: 0, CHE: 0 }, [{ sides: ['CHE', 'FRA'], calmSince: 1 }]);
-    const cutOff = { ...state, ownership: { ...state.ownership, alsace: 'DEU', basel: 'CHE' } };
-    const armed = { ...cutOff, army: { ...cutOff.army, basel: 0 } };
+    const state = spying(0, { DEU: 0, FRA: 0, CHE: 0 }, [{ sides: ['CHE', 'FRA'], calmSince: 1 }]);
+    const cutOff = { ...state, ownership: { ...state.ownership, alsace: 'DEU' } };
+    const swiss = { ...funds(0), shares: { ...NO_SHARES, espionage: 9 } };
+    const paying = { ...cutOff, countries: { ...cutOff.countries, CHE: swiss } };
 
-    // Basel's 200,000 coins of income over two borders, Alsace and Baden.
-    expect(aiEspionage(armed, rhine, 'CHE')).toBe(1_000);
-    expect(
-      aiEspionage(
-        {
-          ...armed,
-          countries: {
-            ...armed.countries,
-            CHE: { ...funds(0), espionage: 9_000 },
-          },
-        },
-        rhine,
-        'CHE',
-      ),
-    ).toBe(5_000);
+    expect(aiEspionage(cutOff, rhine, 'CHE')).toBe(1);
+    expect(aiEspionage(paying, rhine, 'CHE')).toBe(5);
   });
 
-  it('sets nothing aside without an income or without borders', () => {
+  it('spends nothing without borders', () => {
     const start = frugalGame(rhine, 'FRA', 7);
     const conquered = { ...start, ownership: { ...start.ownership, basel: 'DEU' } };
 
-    expect(aiEspionage(start, rhine, 'CHE')).toBe(0);
     expect(aiEspionage(conquered, rhine, 'CHE')).toBe(0);
+  });
+});
+
+describe('aiShares', () => {
+  /** What Germany, blind and at war with Switzerland, spends after `shares`, by a roll of `value`. */
+  const spends = (shares: Shares, value = 0.5): Shares => {
+    const state = { ...warring([['CHE', 'DEU']]) };
+    const countries = { ...state.countries, DEU: { ...funds(0), shares } };
+    return aiShares({ ...state, countries }, rhine, 'DEU', loaded(value));
+  };
+
+  it('keeps the share for welfare, and plans the spies and then culture in the room left', () => {
+    expect(spends({ welfare: 10, espionage: 8, culture: 40 })).toEqual({
+      welfare: 10,
+      espionage: 10,
+      // An aim of six tenths of 10 % at war, of the 80 % left.
+      culture: Math.round(40 + 0.2 * (6 * 0.8 - 40)),
+    });
+    expect(spends({ welfare: 95, espionage: 5, culture: 0 }, 1 - 2 ** -32)).toEqual({
+      welfare: 95,
+      espionage: 5,
+      culture: 0,
+    });
   });
 });
 
@@ -648,7 +662,7 @@ describe('cultureAim', () => {
     expect(germany({ reputation: -80 }, mixed)).toBe(50);
   });
 
-  it('rises with a treasury of 5 to 30 turns of income, half as much', () => {
+  it('rises with a treasury of 5 to 30 turns of its budget, half as much', () => {
     // 3,800,000 of taxes less the upkeep of 38,000 soldiers.
     const income = 3_420_000;
 
@@ -666,23 +680,32 @@ describe('cultureAim', () => {
     const share = 1 - 15.2 / (15.2 + 38);
 
     expect(germany({}, {}, { saarland: 0, baden: 0 })).toBeCloseTo(10 * share);
-    // With an income of nothing, and nothing in the treasury, no coin is left for culture.
+    // With nothing left by the army, and nothing in the treasury, no coin is left for culture.
     expect(germany({}, {}, { saarland: 0, baden: 380_000 })).toBe(0);
   });
 });
 
 describe('aiCulture', () => {
   /** What Germany, whose aim is 10 %, spends after `culture` percent, by a roll of `value`. */
-  const spends = (culture: number, value: number): number => {
+  const spends = (culture: number, value: number, room = 100): number => {
     const state = warring([]);
-    const countries = { ...state.countries, DEU: { ...funds(0), culture } };
-    return aiCulture({ ...state, countries }, rhine, 'DEU', loaded(value));
+    const countries = {
+      ...state.countries,
+      DEU: { ...funds(0), shares: { ...NO_SHARES, culture } },
+    };
+    return aiCulture({ ...state, countries }, rhine, 'DEU', room, loaded(value));
   };
 
   it('goes a fifth of the way to its aim in whole percents', () => {
     expect(spends(0, 0.5)).toBe(2);
     expect(spends(10, 0.5)).toBe(10);
     expect(spends(40, 0.5)).toBe(34);
+  });
+
+  it('aims at its part of the room the other shares leave, and never takes more', () => {
+    expect(spends(5, 0.5, 50)).toBe(5);
+    expect(spends(30, 0.5, 50)).toBe(25);
+    expect(spends(40, 1 - 2 ** -32, 20)).toBe(20);
   });
 
   it('strays by up to 10 either way, and never below nothing', () => {
@@ -696,13 +719,16 @@ describe('aiCulture', () => {
     const dice = new Dice(7);
     const fallen = { ...state, ownership: { ...state.ownership, basel: 'DEU' } };
 
-    expect(aiCulture(fallen, rhine, 'CHE', dice)).toBe(0);
+    expect(aiCulture(fallen, rhine, 'CHE', 100, dice)).toBe(0);
     expect(dice.seed).toBe(7);
   });
 });
 
 describe('welfareAim', () => {
-  /** Germany on the Rhine with both its regions manned, changed by `values`, `state` and `army`. */
+  /**
+   * What the aim of Germany on the Rhine, both its regions manned, changed by `values`, `state` and
+   * `army`, comes to in percent of all it collects.
+   */
   const germany = (
     values: Partial<CountryState> = {},
     state: Partial<GameState> = {},
@@ -710,18 +736,20 @@ describe('welfareAim', () => {
   ): number => {
     const start = warring([], army);
     const countries = { ...start.countries, DEU: { ...funds(0), ...values } };
-    return welfareAim({ ...start, ...state, countries }, rhine, 'DEU');
+    const changed = { ...start, ...state, countries };
+    const { collected, disposable } = budget(changed, rhine, 'DEU');
+    return (welfareAim(changed, rhine, 'DEU') * disposable) / collected;
   };
 
-  it('is what holds the welfare of a country, and 5 % for its growth', () => {
-    expect(germany({ welfare: 20 })).toBeCloseTo(2.5 + 5);
+  it('is what holds the welfare of a country, and 5 % for its growth, of all it collects', () => {
+    expect(germany({ welfare: 40 })).toBeCloseTo(10 / 3 + 5);
     expect(germany({ welfare: 60 })).toBeCloseTo(5 + 5);
     expect(germany({ welfare: 80 })).toBeCloseTo(10 + 5);
   });
 
-  it('is 25 % at most', () => {
-    expect(germany({ welfare: 91 })).toBe(25);
-    expect(germany({ welfare: 100 })).toBe(25);
+  it('is 25 % of it at most', () => {
+    expect(germany({ welfare: 91 })).toBeCloseTo(25);
+    expect(germany({ welfare: 100 })).toBeCloseTo(25);
   });
 
   it('leaves six tenths for the growth at war, and all that holds the welfare', () => {
@@ -731,18 +759,31 @@ describe('welfareAim', () => {
   });
 
   it('gives the growth up to the soldiers the borders lack, and never what holds the welfare', () => {
-    const least = germany({ welfare: 60 }, {}, { saarland: 0, baden: 380_000 });
+    const open = germany({ welfare: 60 }, {}, { saarland: 0, baden: 0 });
+    // An army that eats nine tenths of the 3,446,712 coins of taxes.
+    const poor = germany({ welfare: 60 }, {}, { saarland: 0, baden: 310_000 });
 
-    expect(germany({ welfare: 60 }, {}, { saarland: 0, baden: 0 })).toBeLessThan(10);
-    expect(least).toBeCloseTo(5);
+    expect(open).toBeLessThan(10);
+    expect(poor).toBeLessThan(open);
+    expect(poor).toBeGreaterThan(5);
+  });
+
+  it('is all of what is left where the army leaves less than that', () => {
+    // 120,000 coins of 3,800,000.
+    const start = warring([], { baden: 360_000 });
+
+    expect(welfareAim(start, rhine, 'DEU')).toBe(100);
   });
 });
 
 describe('aiWelfare', () => {
-  /** What Germany, whose aim is 15 %, spends after `welfareShare` percent, by a roll of `value`. */
-  const spends = (welfareShare: number, value: number): number => {
+  /** What Germany, whose aim is 16 %, spends after `welfare` percent, by a roll of `value`. */
+  const spends = (welfare: number, value: number): number => {
     const state = warring([]);
-    const countries = { ...state.countries, DEU: { ...funds(0), welfare: 80, welfareShare } };
+    const countries = {
+      ...state.countries,
+      DEU: { ...funds(0), welfare: 80, shares: { ...NO_SHARES, welfare } },
+    };
     return aiWelfare({ ...state, countries }, rhine, 'DEU', loaded(value));
   };
 
@@ -773,10 +814,10 @@ describe('aiWelfare', () => {
   it("sets every other country's share as the turn ends, and leaves the player's", () => {
     const { state } = endTurn(newGame(rhine, 'FRA', 7), rhine);
 
-    expect(state.countries.FRA?.welfareShare).toBe(5);
-    // An aim of up to 10.4 % from 5 %, a fifth of the way, within 3 of it either way.
-    expect(state.countries.DEU?.welfareShare).toBeGreaterThanOrEqual(2);
-    expect(state.countries.DEU?.welfareShare).toBeLessThanOrEqual(9);
+    expect(state.countries.FRA?.shares.welfare).toBe(6);
+    // An aim of up to 11.6 % from 6 %, a fifth of the way, within 3 of it either way.
+    expect(state.countries.DEU?.shares.welfare).toBeGreaterThanOrEqual(3);
+    expect(state.countries.DEU?.shares.welfare).toBeLessThanOrEqual(10);
   });
 });
 
@@ -863,9 +904,10 @@ describe('aiDeclarations', () => {
       return aiDeclarations({ ...open, countries }, rhine, loaded(1)).rolls[0]?.chance;
     };
 
-    expect(chance({ culture: 40 })).toBeCloseTo(WAR_CHANCE * 0.6 ** 1.5);
-    expect(chance({ culture: 40, reputation: -50 })).toBeCloseTo((WAR_CHANCE / 4) * 0.6 ** 1.5);
-    expect(chance({ culture: 100 })).toBe(0);
+    const shares = { ...NO_SHARES, culture: 40 };
+    expect(chance({ shares })).toBeCloseTo(WAR_CHANCE * 0.6 ** 2);
+    expect(chance({ shares, reputation: -50 })).toBeCloseTo((WAR_CHANCE / 4) * 0.6 ** 2);
+    expect(chance({ shares: { ...NO_SHARES, culture: 100 } })).toBe(0);
   });
 
   it('declares war on another neighbour when its draw falls below WAR_CHANCE, as on the player', () => {

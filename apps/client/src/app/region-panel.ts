@@ -29,6 +29,7 @@ import {
   turnsToPeace,
   uprising,
   welfareAfter,
+  welfarePart,
   withRecruits,
 } from '@strategist/core';
 import type {
@@ -804,7 +805,7 @@ export class RegionPanel {
         ? missionAction(recruited, world, country.id, name, grouped)
         : undefined,
       reputation,
-      welfare: welfareLine(state, country.id, whole, language),
+      welfare: welfareLine(state, world, country.id, whole, language),
       wars: own
         ? []
         : enemies(state, country.id)
@@ -1028,13 +1029,16 @@ function partisansLine(
 /** The welfare of `country`, and what a turn of its share and its wars does to it, if anything. */
 function welfareLine(
   state: GameState,
+  world: World,
   country: CountryId,
   whole: Intl.NumberFormat,
   language: string,
 ): { key: string; params: Record<string, unknown> } {
-  const { welfare = 0, welfareShare = 0 } = state.countries[country] ?? {};
+  const { welfare = 0 } = state.countries[country] ?? {};
   const foes = enemies(state, country).length;
-  const change = tenths(welfareAfter(welfare, welfareShare, foes) - welfare);
+  // The player's recruits are soldiers to pay by the time the turn ends.
+  const part = welfarePart(budget(withRecruits(state, state.recruits), world, country));
+  const change = tenths(welfareAfter(welfare, part, foes) - welfare);
   return {
     key: change === 0 ? 'panel.welfareStill' : 'panel.welfareMoving',
     params: { welfare: whole.format(Math.round(welfare)), change: signed(change, language) },

@@ -484,11 +484,10 @@ test('pays spies more for a border than a neighbour and sees its garrison', asyn
   await openTab(page, 'army');
   await expect(panel.locator('.garrison dd')).toHaveText('unknown');
 
-  // Czechoslovakia has nine borders; Germany starts at a hundredth of its income over its fifteen.
+  // Czechoslovakia has nine borders; Germany starts at a hundredth of its budget over its fifteen.
   await bar.getByRole('button', { name: /^Treasury: / }).click();
-  await bar.getByRole('slider', { name: 'Espionage: coins for a border' }).fill('500000');
-  await expect(bar.locator('[data-line="espionage"]')).toContainText('Borders: 9 × 500,000');
-  await expect(bar.locator('[data-line="espionage"] .number')).toHaveText('-4,500,000');
+  await bar.getByRole('slider', { name: 'Espionage: share of the budget' }).fill('30');
+  await expect(bar.locator('[data-line="espionage"]')).toContainText(/30%, borders: 9 × [\d,]+/);
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
@@ -496,7 +495,7 @@ test('pays spies more for a border than a neighbour and sees its garrison', asyn
   await expect(panel.locator('.sighted')).toHaveCount(0);
 });
 
-test('raises the welfare of the country by the share of the budget the slider sets', async ({
+test('raises the welfare of the country by the share of the budget the slider sets, the others making room', async ({
   page,
   isMobile,
 }) => {
@@ -507,9 +506,12 @@ test('raises the welfare of the country by the share of the budget the slider se
   await expect(welfare).toHaveText('68');
 
   await bar.getByRole('button', { name: /^Treasury: / }).click();
-  await bar.getByRole('slider', { name: 'Welfare: share of what is collected' }).fill('50');
-  await expect(bar.locator('[data-line="welfare"]')).toContainText('50% of what is collected');
-  await expect(bar.locator('[data-line="welfare"]')).toContainText('holds 96');
+  const slider = (line: string) =>
+    bar.getByRole('slider', { name: `${line}: share of the budget` });
+  await slider('Culture').fill('94');
+  await slider('Welfare').fill('50');
+  await expect(slider('Culture')).toHaveValue('50');
+  await expect(bar.locator('[data-line="welfare"]')).toContainText('50%, holds 96');
   await expect(welfare).toHaveText('68 (+0.7 a turn)');
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();

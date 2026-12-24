@@ -17,6 +17,7 @@ import {
   mayRebel,
   MILITIA_RATE,
   newGame,
+  NO_SHARES,
   REBELLION_RATE,
   rebelOdds,
   rebelsOf,
@@ -551,8 +552,11 @@ describe('a region that joins the player', () => {
     const state = risen(1_000, 'FRA');
     const spying = {
       ...state,
-      // Every coin the income pays, against the little Germany's spies get.
-      countries: { ...state.countries, FRA: { ...reputed(0), espionage: 1e9 } },
+      // All that the army leaves, against the little Germany's spies get.
+      countries: {
+        ...state.countries,
+        FRA: { ...reputed(0), shares: { ...NO_SHARES, espionage: 100 } },
+      },
       // With Normandy France borders Bavaria, and without it Bavaria is next to Alsace alone.
       ownership: { ...state.ownership, alsace: 'DEU' },
     };

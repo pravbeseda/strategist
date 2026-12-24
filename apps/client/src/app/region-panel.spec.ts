@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
-import { newGame, toSave, TURNS_PER_YEAR } from '@strategist/core';
+import { newGame, NO_SHARES, toSave, TURNS_PER_YEAR } from '@strategist/core';
 import type { CountryState, GameState, Order, Relation, War } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
@@ -219,19 +219,19 @@ describe('RegionPanel', () => {
       return rows(element, '.welfare');
     };
 
-    // 5 % holds 60, and an enemy takes a quarter of a point.
-    expect(await welfare()).toEqual(['Welfare: 63 (−0.3 a turn)']);
+    // 6 % holds 65, and an enemy takes a quarter of a point.
+    expect(await welfare()).toEqual(['Welfare: 63 (−0.2 a turn)']);
     TestBed.inject(SelectionStore).pick('brittany');
-    game.setWelfareShare(50);
-    expect(await welfare()).toEqual(['Welfare: 63 (+0.6 a turn)']);
+    game.setShare('welfare', 50);
+    expect(await welfare()).toEqual(['Welfare: 63 (+0.5 a turn)']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
-    expect(await welfare()).toEqual(['Благосостояние: 63 (+0,6 за ход)']);
+    expect(await welfare()).toEqual(['Благосостояние: 63 (+0,5 за ход)']);
   });
 
   it('tells no loss of a welfare that is at its least', async () => {
-    const { element } = await renderWars([], [], {}, 2, { welfare: 1, welfareShare: 0 });
+    const { element } = await renderWars([], [], {}, 2, { welfare: 1, shares: NO_SHARES });
 
     expect(rows(element, '.welfare')).toEqual(['Welfare: 1']);
   });
@@ -324,8 +324,8 @@ describe('RegionPanel', () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
     const game = TestBed.inject(GameStore);
-    // France pays a million coins for its border, and Germany starts at 62,880.
-    game.setEspionage(1_000_000);
+    // France spends a fifth of its budget on its one border, and Germany starts at a hundredth.
+    game.setShare('espionage', 20);
     game.endTurn();
 
     TestBed.inject(SelectionStore).pick('bavaria');
@@ -334,7 +334,7 @@ describe('RegionPanel', () => {
     expect(rows(element, 'dl > div')).toEqual([`Army: ${grouped('en', 52_400)}`]);
 
     // Outbid from the next turn, France keeps what its spies saw, dated.
-    game.setEspionage(0);
+    game.setShare('espionage', 0);
     game.endTurn();
     await fixture.whenStable();
     expect(rows(element, 'dl > div')).toEqual([
@@ -501,7 +501,7 @@ describe('RegionPanel', () => {
     expect(button(element, en.panel.recruit)).toBeUndefined();
 
     // Brittany's recruitment takes the whole treasury, so Normandy has none left to recruit with.
-    TestBed.inject(GameStore).recruit('brittany', 6_246);
+    TestBed.inject(GameStore).recruit('brittany', 6_194);
     selection.pick('normandy');
     await fixture.whenStable();
     expect(button(element, en.panel.recruit)).toBeUndefined();
@@ -961,7 +961,7 @@ describe('RegionPanel', () => {
     const { fixture, element } = await renderForts({}, 'normandy');
 
     // Brittany's recruitment takes the whole treasury.
-    TestBed.inject(GameStore).recruit('brittany', 6_246);
+    TestBed.inject(GameStore).recruit('brittany', 6_194);
     await fixture.whenStable();
 
     expect(element.querySelector<HTMLButtonElement>('.fortify')?.disabled).toBe(true);

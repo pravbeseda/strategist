@@ -1,14 +1,15 @@
-import { budget } from './budget.ts';
+import { budget, shareFor } from './budget.ts';
 import { ATTITUDE_START } from './game.ts';
 import type { CountryState, GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
 import type { Seed } from './random.ts';
-import { AVERAGE_WELFARE, holdingShare } from './welfare.ts';
+import { NO_SHARES } from './shares.ts';
+import { AVERAGE_WELFARE, holdingPart } from './welfare.ts';
 
 /**
  * A game at its first turn, every treasury already holding that turn's income, if any, no spy paid
- * yet, no mission sent, every reputation clean, nothing spent on culture, every country spending on
- * welfare what holds its own, and the people of each region liking its first owner alone.
+ * yet, no mission sent, every reputation clean, nothing spent but on welfare, and on it what holds
+ * its own, and the people of each region liking its first owner alone.
  */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
   const regions = {
@@ -24,12 +25,10 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
         id,
         {
           treasury: 0,
-          espionage: 0,
+          shares: NO_SHARES,
           espionagePaid: 0,
           reputation: 0,
-          culture: 0,
           welfare,
-          welfareShare: Math.round(holdingShare(welfare)),
         },
       ];
     }),
@@ -42,8 +41,12 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     seed,
     countries: Object.fromEntries(
       Object.entries(poor).map(([id, values]) => {
-        const { income } = budget({ ...peace, ...regions, countries: poor }, world, id);
-        return [id, { ...values, treasury: Math.max(0, income) }];
+        const start = { ...peace, ...regions, countries: poor };
+        const share = shareFor(budget(start, world, id), holdingPart(values.welfare));
+        const shares = { ...values.shares, welfare: Math.round(share) };
+        const spending = { ...start, countries: { ...poor, [id]: { ...values, shares } } };
+        const { income } = budget(spending, world, id);
+        return [id, { ...values, shares, treasury: Math.max(0, income) }];
       }),
     ),
     ...regions,

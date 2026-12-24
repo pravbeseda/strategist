@@ -21,9 +21,13 @@ describe('budget', () => {
       taxes: 8_940_000,
       trade: TRADE,
       sanctions: 0,
+      collected: 8_940_000 + TRADE,
       mission: 0,
-      welfare: 0,
       upkeep: 450_000,
+      disposable: 8_490_000 + TRADE,
+      welfare: 0,
+      espionage: 0,
+      culture: 0,
       income: 8_490_000 + TRADE,
     });
   });
@@ -35,9 +39,13 @@ describe('budget', () => {
       taxes: 15_000_000,
       trade: 154_143,
       sanctions: 0,
+      collected: 15_000_000 + 154_143,
       mission: 0,
-      welfare: 0,
       upkeep: 824_000,
+      disposable: 14_176_000 + 154_143,
+      welfare: 0,
+      espionage: 0,
+      culture: 0,
       income: 14_176_000 + 154_143,
     });
   });
@@ -73,9 +81,13 @@ describe('budget', () => {
       taxes: 0,
       trade: 0,
       sanctions: 0,
+      collected: 0,
       mission: 0,
-      welfare: 0,
       upkeep: 0,
+      disposable: 0,
+      welfare: 0,
+      espionage: 0,
+      culture: 0,
       income: 0,
     });
   });
@@ -93,9 +105,13 @@ describe('budget', () => {
         taxes: 8_940_000,
         trade: TRADE,
         sanctions,
+        collected: 8_940_000 + TRADE - sanctions,
         mission: 0,
-        welfare: 0,
         upkeep: 450_000,
+        disposable: 8_940_000 + TRADE - sanctions - 450_000,
+        welfare: 0,
+        espionage: 0,
+        culture: 0,
         income: 8_940_000 + TRADE - sanctions - 450_000,
       });
     });
@@ -105,9 +121,13 @@ describe('budget', () => {
         taxes: 8_940_000,
         trade: TRADE,
         sanctions: 8_940_000 + TRADE,
+        collected: 0,
         mission: 0,
-        welfare: 0,
         upkeep: 450_000,
+        disposable: -450_000,
+        welfare: 0,
+        espionage: 0,
+        culture: 0,
         income: -450_000,
       });
     });
@@ -135,9 +155,13 @@ describe('budget', () => {
         taxes: people,
         trade,
         sanctions: people + trade,
+        collected: 0,
         mission: 0,
-        welfare: 0,
         upkeep: 0,
+        disposable: 0,
+        welfare: 0,
+        espionage: 0,
+        culture: 0,
         income: 0,
       });
     });

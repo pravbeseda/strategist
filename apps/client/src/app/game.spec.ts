@@ -5,10 +5,10 @@ import {
   favourite,
   giveOrder,
   newGame,
+  NO_SHARES,
   recordTurn,
   SAVE_VERSION,
-  setCulture,
-  setEspionage,
+  setShares,
   startRecord,
   toSave,
 } from '@strategist/core';
@@ -89,30 +89,24 @@ describe('GameStore', () => {
       countries: {
         FRA: {
           treasury: 12_345.6,
-          espionage: 700,
+          shares: { welfare: 12, espionage: 0, culture: 15 },
           espionagePaid: 600,
           reputation: -12,
-          culture: 15,
           welfare: 41.5,
-          welfareShare: 12,
         },
         DEU: {
           treasury: 78.9,
-          espionage: 0,
+          shares: NO_SHARES,
           espionagePaid: 0,
           reputation: 0,
-          culture: 0,
           welfare: 63,
-          welfareShare: 0,
         },
         AUT: {
           treasury: 0,
-          espionage: 0,
+          shares: NO_SHARES,
           espionagePaid: 0,
           reputation: 0,
-          culture: 0,
           welfare: 63,
-          welfareShare: 0,
         },
       },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
@@ -220,28 +214,23 @@ describe('GameStore', () => {
     expect((storage.saved as { orders: unknown }).orders).toEqual([]);
   });
 
-  it('saves the sum set aside for the spies', async () => {
+  it('saves a share of the budget, the others making room for it', async () => {
     const { game, storage } = await start();
     game.start('FRA');
 
-    game.setEspionage(50_000);
+    game.setShare('culture', 60);
+    game.setShare('espionage', 34);
+    expect(game.state()?.countries['FRA']?.shares).toEqual({
+      welfare: 6,
+      espionage: 34,
+      culture: 60,
+    });
+    game.setShare('welfare', 53);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    expect(game.state()?.countries['FRA']?.espionage).toBe(50_000);
-    expect(storage.saved).toEqual(
-      toSave(setEspionage(newGame(TEST_WORLD, 'FRA', TEST_SEED), 50_000)),
-    );
-  });
-
-  it('saves the share of the income for culture', async () => {
-    const { game, storage } = await start();
-    game.start('FRA');
-
-    game.setCulture(30);
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    expect(game.state()?.countries['FRA']?.culture).toBe(30);
-    expect(storage.saved).toEqual(toSave(setCulture(newGame(TEST_WORLD, 'FRA', TEST_SEED), 30)));
+    const shares = { welfare: 53, espionage: 17, culture: 30 };
+    expect(game.state()?.countries['FRA']?.shares).toEqual(shares);
+    expect(storage.saved).toEqual(toSave(setShares(newGame(TEST_WORLD, 'FRA', TEST_SEED), shares)));
   });
 
   it('reports the battles of the turn just ended, until closed or a new game asks for a country', async () => {
@@ -321,11 +310,15 @@ describe('GameStore', () => {
     });
     const { state, battles } = endTurn(played, TEST_WORLD);
     // What the player has ordered since does not make it another turn.
-    const since = giveOrder(setCulture(state, 30), TEST_WORLD, {
-      from: 'brittany',
-      to: 'normandy',
-      size: 100,
-    });
+    const since = giveOrder(
+      setShares(state, { welfare: 6, espionage: 0, culture: 30 }),
+      TEST_WORLD,
+      {
+        from: 'brittany',
+        to: 'normandy',
+        size: 100,
+      },
+    );
 
     const { game } = await start(toSave(since), undefined, lastTurn(played));
 
@@ -342,7 +335,7 @@ describe('GameStore', () => {
     game.order({ from: 'normandy', to: 'bavaria', size: 13_200 });
     const played = game.state();
     game.endTurn();
-    game.setCulture(30);
+    game.setShare('culture', 30);
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(lastTurnStorage.saved).toEqual(played && lastTurn(played));
@@ -378,12 +371,10 @@ describe('GameStore', () => {
     const close = { FRA: 50, DEU: 49.9 };
     const cultured = {
       treasury: 0,
-      espionage: 0,
+      shares: { welfare: 0, espionage: 0, culture: 50 },
       espionagePaid: 0,
       reputation: 0,
-      culture: 50,
       welfare: 63,
-      welfareShare: 0,
     };
     const { game } = await start(
       toSave({
@@ -410,12 +401,10 @@ describe('GameStore', () => {
           ...fresh.countries,
           FRA: {
             treasury: 0,
-            espionage: 0,
+            shares: NO_SHARES,
             espionagePaid: 0,
             reputation: 0,
-            culture: 0,
             welfare: 63,
-            welfareShare: 0,
           },
         },
         // On the border, so that what desertion leaves there still gives Germany no target.
@@ -475,12 +464,10 @@ describe('GameStore', () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const poor = {
       treasury: 0,
-      espionage: 0,
+      shares: NO_SHARES,
       espionagePaid: 0,
       reputation: 0,
-      culture: 0,
       welfare: 63,
-      welfareShare: 0,
     };
     // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000, which Austria has no coins to raise, and
     // seed 26 rolls a war.
@@ -535,12 +522,10 @@ describe('GameStore', () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const poor = {
       treasury: 0,
-      espionage: 0,
+      shares: NO_SHARES,
       espionagePaid: 0,
       reputation: 0,
-      culture: 0,
       welfare: 63,
-      welfareShare: 0,
     };
     // Austria holds Normandy with 1,000 soldiers, worth 1,500 against France's 3,300 partisans, and
     // Brittany with 100,000.
@@ -622,12 +607,10 @@ describe('GameStore', () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const poor = {
       treasury: 0,
-      espionage: 0,
+      shares: NO_SHARES,
       espionagePaid: 0,
       reputation: 0,
-      culture: 0,
       welfare: 63,
-      welfareShare: 0,
     };
     /** The rebellions the report tells after a turn. */
     const told = async (state: GameState) => {

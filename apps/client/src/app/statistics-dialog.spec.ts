@@ -135,9 +135,9 @@ describe('StatisticsDialog', () => {
   it('ranks the countries by what their spies were paid as the last turn ended, without the coins', async () => {
     const { open, pick, rows } = await render();
     const game = TestBed.inject(GameStore);
-    // France pays 200,000 coins for its one border; Germany starts at 62,880 for each of its two,
-    // Austria at 4,600 for its one.
-    game.setEspionage(200_000);
+    // France spends a tenth of its 6,589,452 coins; Germany and Austria start at a hundredth of
+    // theirs, and Germany's are more.
+    game.setShare('espionage', 10);
     game.endTurn();
 
     await open();
@@ -153,7 +153,7 @@ describe('StatisticsDialog', () => {
   it('ranks the countries by welfare from the best off, each with its welfare', async () => {
     const { open, pick, rows } = await render();
     const game = TestBed.inject(GameStore);
-    game.setWelfareShare(50);
+    game.setShare('welfare', 50);
     game.endTurn();
 
     await open();

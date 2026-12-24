@@ -7,9 +7,11 @@ import {
   countriesAtWar,
   countryTotals,
   enemies,
+  NO_SHARES,
   outspies,
   relationsBetween,
   relationsReasons,
+  SHARED_LINES,
 } from '@strategist/core';
 import type {
   Battle,
@@ -49,7 +51,7 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * battles of the rebels, with the soldiers that went over to them, the regions whose favourite the
  * turn changed, the war rolls of every pair, each with the chance it was rolled against, the
  * relations of the pair as it was rolled, a reputation below 0 of the country that rolled as the
- * turn began, and the share of its income that country spent on culture, if any, the declarations,
+ * turn began, and the share of its budget that country spent on culture, if any, the declarations,
  * the peace rolls of every war between two other countries, the wars they ended, the answers to the
  * player's offers of open borders, the borders opened and closed, the offers to the player, the
  * countries destroyed, the deserters, the player's relations that more than the years of peace moved, each
@@ -89,12 +91,13 @@ export function describeTurn(
     Object.entries(played.recruits).map(([id, size]) => `${region(id)} ${count(size)}`),
   );
   add('Fortifying', played.fortifying.map(region));
-  const espionage = played.countries[played.country]?.espionage ?? 0;
-  if (espionage > 0) lines.push(`Espionage: ${count(espionage)} a border`);
-  const culture = played.countries[played.country]?.culture ?? 0;
-  if (culture > 0) lines.push(`Culture: ${String(culture)} % of income`);
-  const welfare = played.countries[played.country]?.welfareShare ?? 0;
-  if (welfare > 0) lines.push(`Welfare: ${String(welfare)} % of what is collected`);
+  const shares = played.countries[played.country]?.shares ?? NO_SHARES;
+  add(
+    'Shares of the budget',
+    SHARED_LINES.filter((line) => shares[line] > 0).map(
+      (line) => `${line} ${String(shares[line])}%`,
+    ),
+  );
   const mission = played.missions[played.country];
   if (mission !== undefined) lines.push(`Mission: ${mission}`);
   const fought = (battle: Battle, attacking: string, note: string): string => {
@@ -147,7 +150,7 @@ export function describeTurn(
       const named = declaration(roll);
       const relations = relationsBetween(rolled, roll.country, roll.enemy);
       const reputation = played.countries[roll.country]?.reputation ?? 0;
-      const culture = turn.state.countries[roll.country]?.culture ?? 0;
+      const culture = turn.state.countries[roll.country]?.shares.culture ?? 0;
       return (
         `${named} ${roll.roll.toFixed(3)} of ${roll.chance.toFixed(3)} at ${signed(relations)}` +
         (reputation < 0 ? `, reputation ${signed(reputation)}` : '') +
@@ -210,7 +213,7 @@ export function describeTurn(
       treasury = 0,
       espionagePaid = 0,
       welfare = 0,
-      welfareShare = 0,
+      shares = NO_SHARES,
     } = state.countries[country] ?? {};
     const { trade } = budget(state, world, country);
     const visited = state.missions[country];
@@ -219,7 +222,7 @@ export function describeTurn(
       `- ${country}: ${String(regions)} ${regions === 1 ? 'region' : 'regions'}, ` +
         `${count(army)} soldiers, ${count(treasury)} coins` +
         (trade > 0 ? `, ${count(trade)} a turn from trade` : '') +
-        `, welfare ${count(welfare)} at ${String(welfareShare)}%` +
+        `, welfare ${count(welfare)} at ${String(shares.welfare)}%` +
         (espionagePaid > 0 ? `, spies ${count(espionagePaid)} a border` : '') +
         (reputation(state, country) < 0
           ? `, reputation ${signed(reputation(state, country))}`

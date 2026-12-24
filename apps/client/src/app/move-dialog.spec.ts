@@ -187,11 +187,11 @@ describe('MoveDialog', () => {
   });
 
   it("shows the defenders the player's spies see this turn, without a turn", async () => {
-    // France pays a million coins for its border, and Germany starts at 62,880.
+    // France spends a fifth of its budget on its one border, and Germany starts at a hundredth.
     const { defenders } = await render(
       () => {
         const game = TestBed.inject(GameStore);
-        game.setEspionage(1_000_000);
+        game.setShare('espionage', 20);
         game.endTurn();
       },
       { from: 'normandy', to: 'bavaria' },
