@@ -14,6 +14,12 @@
   --shadow: 0 2px 8px rgb(0 0 0 / 12%);
   --hover: rgb(0 0 0 / 8%);
   --page: #e9e6df;
+  --solid: #ffffff;
+  --line-own: #2f6fb0;
+  --line-1: #f47230;
+  --line-2: #00b894;
+  --line-3: #f2a600;
+  --line-rest: rgb(29 35 42 / 16%);
 }
 
 :root[data-theme='dark'] {
@@ -31,6 +37,12 @@
   --shadow: 0 2px 8px rgb(0 0 0 / 45%);
   --hover: rgb(255 255 255 / 12%);
   --page: #0c1117;
+  --solid: #161d25;
+  --line-own: #338ced;
+  --line-1: #e76624;
+  --line-2: #00a888;
+  --line-3: #d28e05;
+  --line-rest: rgb(230 237 243 / 18%);
 }
 
 html,

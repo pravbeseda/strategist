@@ -87,6 +87,17 @@ export type {
   Sighting,
   War,
 } from './game.ts';
+export {
+  frameOf,
+  fromHistory,
+  HISTORY_VERSION,
+  placeIn,
+  recordFrame,
+  resumeHistory,
+  startHistory,
+  valueIn,
+} from './history.ts';
+export type { GameHistory, HistoryFrame } from './history.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
 export { mayVisit, setMission, standingMissions } from './missions.ts';
 export { newGame } from './new-game.ts';
@@ -94,7 +105,7 @@ export { PARTISAN_RATE, PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './pa
 export type { Uprising } from './partisans.ts';
 export { Dice } from './random.ts';
 export type { Seed } from './random.ts';
-export { RANKED_STATS, ranking } from './ranking.ts';
+export { isPublicStat, RANKED_STATS, rankedValue, ranking } from './ranking.ts';
 export type { RankedStat, RankingEntry } from './ranking.ts';
 export {
   formerHolder,

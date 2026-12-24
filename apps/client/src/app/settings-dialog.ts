@@ -2,6 +2,7 @@ import { Component, ElementRef, inject, InjectionToken, viewChild } from '@angul
 import { TranslocoPipe } from '@jsverse/transloco';
 import { SUPPORTED_LOCALES } from '@strategist/core';
 
+import { ClosesOutside } from './dialog';
 import { ICON_AUTHORS } from './icons';
 import { Preferences } from './preferences';
 import type { Theme } from './preferences';
@@ -16,14 +17,26 @@ export const VERSION = new InjectionToken<string>('version', {
 
 /**
  * The settings, opened from the menu: the language and the theme switchers, the credits the icons'
- * and the flags' licenses ask for, and the version of the client; Esc closes it.
+ * and the flags' licenses ask for, and the version of the client. Its ✕, a
+ * press beside it or Esc closes it.
  */
 @Component({
   selector: 'app-settings-dialog',
-  imports: [TranslocoPipe],
+  imports: [ClosesOutside, TranslocoPipe],
   template: `
-    <dialog #dialog aria-labelledby="settings-title">
-      <h2 id="settings-title">{{ 'settings.title' | transloco }}</h2>
+    <dialog #dialog appClosesOutside aria-labelledby="settings-title">
+      <div class="head">
+        <h2 id="settings-title">{{ 'settings.title' | transloco }}</h2>
+        <button
+          type="button"
+          class="close"
+          autofocus
+          [attr.aria-label]="'settings.close' | transloco"
+          (click)="dialog.close()"
+        >
+          ✕
+        </button>
+      </div>
       <div class="setting">
         <span id="settings-language">{{ 'settings.language' | transloco }}</span>
         <div class="group" role="group" aria-labelledby="settings-language">
@@ -60,18 +73,10 @@ export const VERSION = new InjectionToken<string>('version', {
       <p class="credit">{{ 'settings.flagCredit' | transloco }}</p>
       <p class="credit">{{ 'settings.dataCredit' | transloco }}</p>
       <p class="version">{{ 'settings.version' | transloco: { version } }}</p>
-      <div class="actions">
-        <button type="button" autofocus (click)="dialog.close()">
-          {{ 'settings.close' | transloco }}
-        </button>
-      </div>
     </dialog>
   `,
   styleUrl: './dialog.css',
   styles: `
-    dialog h2 {
-      margin-bottom: 12px;
-    }
     .setting {
       display: flex;
       align-items: center;
@@ -90,9 +95,6 @@ export const VERSION = new InjectionToken<string>('version', {
     }
     .version {
       margin-top: 4px;
-    }
-    .actions {
-      margin-top: 16px;
     }
   `,
 })

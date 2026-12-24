@@ -447,31 +447,78 @@ test('switches the language and the theme in the settings', async ({ page, isMob
   await expect(settings).toBeHidden();
 });
 
-test('ranks the countries in the statistics, with values for the population only', async ({
+test('charts the countries in the statistics, and ranks them with values where they are public', async ({
   page,
 }) => {
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
   await page.getByRole('button', { name: 'Statistics' }).click();
   const statistics = page.locator('app-statistics-dialog dialog');
-  const rows = statistics.locator('tbody tr');
+  const rows = statistics.locator('ol .row');
+  const lines = statistics.locator('app-statistics-chart .line');
 
   await expect(rows).toHaveCount(51);
-  await expect(statistics.locator('tr.player')).toContainText('Czechoslovakia');
-
-  await expect(statistics.locator('.value')).toHaveCount(0);
-
-  const indicator = statistics.getByRole('combobox', { name: 'Indicator' });
-  await indicator.selectOption('population');
+  await expect(statistics.locator('.player')).toContainText('Czechoslovakia');
   await expect(statistics.locator('.value')).toHaveCount(51);
-  await expect(statistics.locator('tr.player .value')).toHaveText(/\d/);
+  await expect(statistics.locator('.player .value')).toHaveText(/\d/);
+  // The player's line and the leader's; a country pressed gets one too.
+  await expect(lines).toHaveCount(2);
+  await rows.getByText('Poland').click();
+  await expect(lines).toHaveCount(3);
 
-  for (const placesOnly of ['army', 'espionage']) {
-    await indicator.selectOption(placesOnly);
+  for (const placesOnly of ['Army', 'Espionage']) {
+    await statistics.getByRole('button', { name: new RegExp(`^${placesOnly}`) }).click();
     await expect(rows).toHaveCount(51);
     await expect(statistics.locator('.value')).toHaveCount(0);
   }
 
   await statistics.getByRole('button', { name: 'Close' }).click();
   await expect(statistics).toBeHidden();
+});
+
+test('closes the statistics and the settings on a press beside them', async ({ page }) => {
+  await page.getByRole('button', { name: 'Statistics' }).click();
+  const statistics = page.locator('app-statistics-dialog dialog');
+  // On its edge first, where the window has nothing to press.
+  const box = await statistics.boundingBox();
+  if (!box) throw new Error('the statistics are not on screen');
+  await page.mouse.click(box.x + 5, box.y + 5);
+  await expect(statistics).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(statistics).toBeHidden();
+
+  const settings = await openSettings(page);
+  await expect(settings).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(settings).toBeHidden();
+});
+
+test('scrolls the tabs of the statistics sideways once there are more than seven', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Statistics' }).click();
+  const tabs = page.locator('app-statistics-dialog .tabs');
+  await expect(tabs.getByRole('button')).toHaveCount(7);
+  expect(await tabs.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(true);
+  await expect(tabs).not.toHaveClass(/after/);
+
+  // Three indicators the game does not have yet.
+  await tabs.evaluate((row) => {
+    for (let more = 0; more < 3; more++) row.append(row.lastElementChild?.cloneNode(true) ?? '');
+    row.dispatchEvent(new Event('scroll'));
+  });
+  await expect(tabs).toHaveClass(/after/);
+  // Half of the eighth is in sight.
+  const seen = await tabs.evaluate((row) => {
+    const eighth = row.children[7]?.getBoundingClientRect();
+    const right = row.getBoundingClientRect().right;
+    return eighth ? (right - eighth.left) / eighth.width : 0;
+  });
+  expect(seen).toBeGreaterThan(0.3);
+  expect(seen).toBeLessThan(0.7);
+
+  await tabs.getByRole('button').nth(6).click();
+  await expect(tabs).toHaveClass(/before/);
 });
 
 test('pays spies more for a border than a neighbour and sees its garrison', async ({
@@ -688,7 +735,7 @@ test.describe('on a narrow phone', () => {
     expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   });
 
-  test('fits the statistics on the screen, the list scrolling under the select', async ({
+  test('fits the statistics on the screen, the list scrolling under the chart', async ({
     page,
   }) => {
     const settings = await openSettings(page);
@@ -696,20 +743,27 @@ test.describe('on a narrow phone', () => {
     await settings.getByRole('button', { name: 'Закрыть' }).click();
     await page.getByRole('button', { name: 'Статистика' }).click();
     const statistics = page.locator('app-statistics-dialog dialog');
-    await expect(statistics.locator('tbody tr')).toHaveCount(51);
+    // The longest name an indicator has.
+    await statistics.getByRole('button', { name: /^Благосостояние/ }).click();
+    await expect(statistics.locator('ol .row')).toHaveCount(51);
 
+    // Nothing sticks out of the window, its tabs or its list, and only the list scrolls.
+    for (const part of ['.tabs', '.caption', 'ol']) {
+      expect(
+        await statistics
+          .locator(part)
+          .evaluate((element) => element.scrollWidth <= element.clientWidth),
+      ).toBe(true);
+    }
     expect(
-      await statistics
-        .locator('.list')
-        .evaluate((element) => element.scrollWidth <= element.clientWidth),
+      await statistics.evaluate(
+        (element) =>
+          element.scrollWidth <= element.clientWidth &&
+          element.scrollHeight <= element.clientHeight,
+      ),
     ).toBe(true);
-    const [box, select] = await Promise.all([
-      statistics.boundingBox(),
-      statistics.getByRole('combobox').boundingBox(),
-    ]);
-    if (!box || !select) throw new Error('the statistics are not on screen');
-    expect(select.x).toBeGreaterThanOrEqual(box.x);
-    expect(select.x + select.width).toBeLessThanOrEqual(box.x + box.width);
+    const box = await statistics.boundingBox();
+    if (!box) throw new Error('the statistics are not on screen');
     expect(box.y + box.height).toBeLessThanOrEqual(640);
     await expect(statistics.getByRole('button', { name: 'Закрыть' })).toBeInViewport();
   });
