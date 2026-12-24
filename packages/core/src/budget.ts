@@ -1,6 +1,7 @@
 import { countryTotals, REPUTATION_LIMIT } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
+import { NO_SHARES, SHARES_LIMIT } from './shares.ts';
 import { tradePartners } from './trade.ts';
 import type { TradeState } from './trade.ts';
 import { taxPerPerson, welfareOf } from './welfare.ts';
@@ -82,12 +83,14 @@ export function budget(state: BudgetState, world: World, country: CountryId): Bu
   const mission = state.missions[country] === undefined ? 0 : missionCost({ collected });
   const upkeep = army * SOLDIER_UPKEEP;
   const disposable = collected - mission - upkeep;
-  const shares = state.countries[country]?.shares;
-  const spent = (percent = 0) => (Math.max(0, disposable) * percent) / 100;
-  const welfare = spent(shares?.welfare);
-  const espionage = spent(shares?.espionage);
-  const culture = spent(shares?.culture);
-  const income = disposable - welfare - espionage - culture;
+  const shares = state.countries[country]?.shares ?? NO_SHARES;
+  const spent = (percent: number) => (Math.max(0, disposable) * percent) / SHARES_LIMIT;
+  const welfare = spent(shares.welfare);
+  const espionage = spent(shares.espionage);
+  const culture = spent(shares.culture);
+  // A share too, not what is over: shares of 100 would leave a rounding error, at times below 0.
+  const left = SHARES_LIMIT - shares.welfare - shares.espionage - shares.culture;
+  const income = disposable > 0 ? spent(left) : disposable;
   return {
     taxes,
     trade,

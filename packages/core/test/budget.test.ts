@@ -6,6 +6,7 @@ import {
   MISSION_COST,
   missionCost,
   setMission,
+  setShares,
   tradePartners,
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
@@ -74,6 +75,21 @@ describe('budget', () => {
       income: 8_490_000 + TRADE - cost,
     });
     expect(budget(sent, world, 'DEU').mission).toBe(0);
+  });
+
+  it('leaves exactly nothing once the shares come to 100, and no soldier deserts of a broke country', () => {
+    // People that pay parts of a coin, as they do once they have grown.
+    const grown = { ...start, population: { ...start.population, brittany: 3_404_242.3718 } };
+    const broke = { ...grown, countries: { ...grown.countries, FRA: funds(0) } };
+
+    for (let welfare = 0; welfare <= 100; welfare += 3) {
+      for (let espionage = 0; welfare + espionage <= 100; espionage += 7) {
+        const shares = { welfare, espionage, culture: 100 - welfare - espionage };
+        expect(budget(setShares(broke, shares), world, 'FRA').income).toBe(0);
+      }
+    }
+    const spent = endTurn(setShares(broke, { welfare: 6, espionage: 5, culture: 89 }), world);
+    expect(spent.deserters).toBe(0);
   });
 
   it('counts nothing for a country without regions', () => {
