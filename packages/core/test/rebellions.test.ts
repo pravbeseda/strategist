@@ -88,10 +88,22 @@ describe('mayRebel', () => {
   };
 
   it('gives the favourite, next to the region and with a better life, and the chance by the gap', () => {
-    expect(REBELLION_RATE).toBe(0.2);
-    expect(mayRebel(held(), world, 'normandy')).toEqual({ country: 'FRA', chance: 0.1 });
+    expect(REBELLION_RATE).toBe(0.6);
+    // A third of the border of Normandy is with France.
+    expect(mayRebel(held(), world, 'normandy')?.country).toBe('FRA');
+    expect(mayRebel(held(), world, 'normandy')?.chance).toBeCloseTo(0.1);
     expect(mayRebel(liking({ FRA: 60, DEU: 50 }), world, 'normandy')?.chance).toBeCloseTo(0.02);
     expect(mayRebel(liking({ FRA: 100 }), world, 'normandy')?.chance).toBeCloseTo(0.2);
+  });
+
+  it('gives a chance by the part of the border with the favourite, the most when surrounded', () => {
+    const state = held();
+    const surrounded = {
+      ...state,
+      ownership: { ...state.ownership, bavaria: 'FRA', alsace: 'DEU' },
+    };
+
+    expect(mayRebel(surrounded, world, 'normandy')?.chance).toBeCloseTo(0.3);
   });
 
   it('gives none where the people like the holder best, or no less than the other', () => {
@@ -156,11 +168,12 @@ describe('rebellions', () => {
       attitudes: { ...start.attitudes, baden: { CHE: 40 }, basel: { CHE: 100 } },
     };
 
-    // The chances are 0.1 in Alsace and 0.2 in Basel.
-    expect(rebellions(state, rhine, loaded(0.09, 0.2))).toEqual([
+    // A quarter of the border of Alsace is with France, a half of that of Basel with Switzerland:
+    // the chances are 0.075 and 0.3.
+    expect(rebellions(state, rhine, loaded(0.07, 0.3))).toEqual([
       { region: 'alsace', country: 'FRA', holder: 'DEU' },
     ]);
-    expect(rebellions(state, rhine, loaded(0.1, 0.19))).toEqual([
+    expect(rebellions(state, rhine, loaded(0.08, 0.29))).toEqual([
       { region: 'basel', country: 'CHE', holder: 'DEU' },
     ]);
     const [dice, two] = [new Dice(7), new Dice(7)];

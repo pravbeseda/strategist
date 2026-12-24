@@ -22,9 +22,9 @@ const world = loadWorld(
       { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
     ],
     neighbours: {
-      brittany: ['normandy'],
-      normandy: ['brittany', 'bavaria'],
-      bavaria: ['normandy'],
+      brittany: { normandy: 100 },
+      normandy: { brittany: 100, bavaria: 100 },
+      bavaria: { normandy: 100 },
     },
   },
   {
@@ -62,10 +62,10 @@ const twins = loadWorld(
       { id: 'tyrol', names: { en: 'Tyrol', ru: 'Тироль' } },
     ],
     neighbours: {
-      brittany: ['normandy'],
-      normandy: ['brittany', 'bavaria', 'tyrol'],
-      bavaria: ['normandy', 'tyrol'],
-      tyrol: ['bavaria', 'normandy'],
+      brittany: { normandy: 100 },
+      normandy: { brittany: 100, bavaria: 100, tyrol: 100 },
+      bavaria: { normandy: 100, tyrol: 100 },
+      tyrol: { bavaria: 100, normandy: 100 },
     },
   },
   {

@@ -14,10 +14,10 @@ const world = loadWorld(
       { id: 'basel', names: { en: 'Basel', ru: 'Базель' } },
     ],
     neighbours: {
-      alsace: ['lorraine', 'saarland', 'basel'],
-      lorraine: ['alsace', 'saarland'],
-      saarland: ['alsace', 'lorraine'],
-      basel: ['alsace'],
+      alsace: { lorraine: 100, saarland: 100, basel: 100 },
+      lorraine: { alsace: 100, saarland: 100 },
+      saarland: { alsace: 100, lorraine: 100 },
+      basel: { alsace: 100 },
     },
   },
   {

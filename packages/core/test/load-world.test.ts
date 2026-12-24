@@ -2,13 +2,14 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { loadWorld, SUPPORTED_LOCALES, WorldValidationError } from '../src/index.ts';
 import type { MapData, Region, Scenario } from '../src/index.ts';
+import { france } from './worlds.ts';
 
 const map: MapData = {
   regions: [
     { id: 'brittany', names: { en: 'Brittany', ru: 'Бретань' } },
     { id: 'bavaria', names: { en: 'Bavaria', ru: 'Бавария' } },
   ],
-  neighbours: { brittany: ['bavaria'], bavaria: ['brittany'] },
+  neighbours: { brittany: { bavaria: 100 }, bavaria: { brittany: 100 } },
 };
 
 const scenario: Scenario = {
@@ -54,6 +55,7 @@ describe('loadWorld', () => {
     expect(world.army.get('bavaria')).toBe(52_400);
     expect(world.welfare.get('DEU')).toBe(63);
     expect(world.neighbours.get('bavaria')).toEqual(new Set(['brittany']));
+    expect(world.borderShares.get('bavaria')).toEqual(new Map([['brittany', 1]]));
     expect([world.regions.size, world.countries.size, world.ownership.size]).toEqual([2, 2, 2]);
   });
 
@@ -193,7 +195,7 @@ describe('loadWorld', () => {
   it('rejects malformed ids and colours', () => {
     const badMap = {
       regions: [{ ...map.regions[0], id: 'Brittany' }, map.regions[1]],
-      neighbours: { Brittany: ['bavaria'], bavaria: ['Brittany'] },
+      neighbours: { Brittany: { bavaria: 100 }, bavaria: { Brittany: 100 } },
     };
     const badScenario = {
       ...scenario,
@@ -241,7 +243,7 @@ describe('loadWorld', () => {
   });
 
   it('rejects a region without neighbours and neighbours of a region not on the map', () => {
-    const neighbours = { brittany: ['bavaria'], atlantis: [] };
+    const neighbours = { brittany: { bavaria: 100 }, atlantis: {} };
 
     expect(issuesOf({ ...map, neighbours }, scenario)).toEqual([
       'map.neighbours.atlantis: region is not on the map',
@@ -249,24 +251,63 @@ describe('loadWorld', () => {
     ]);
   });
 
-  it('rejects a neighbour that is not on the map, the region itself, or one listed twice', () => {
+  it('gives each neighbour the part it has in the border of a region', () => {
+    const { borderShares } = france;
+
+    expect(borderShares.get('normandy')).toEqual(
+      new Map([
+        ['brittany', 1 / 3],
+        ['bavaria', 2 / 3],
+      ]),
+    );
+    expect(borderShares.get('brittany')).toEqual(new Map([['normandy', 1]]));
+    expect(borderShares.get('corsica')).toEqual(new Map());
+  });
+
+  it('rejects a neighbour that is not on the map, and the region itself', () => {
     const neighbours = {
-      brittany: ['bavaria', 'atlantis', 'brittany', 'bavaria'],
-      bavaria: ['brittany'],
+      brittany: { bavaria: 100, atlantis: 100, brittany: 100 },
+      bavaria: { brittany: 100 },
     };
 
     expect(issuesOf({ ...map, neighbours }, scenario)).toEqual([
       'map.neighbours.brittany: "atlantis" is not a region on the map',
       'map.neighbours.brittany: a region is not its own neighbour',
-      'map.neighbours.brittany: "bavaria" is listed twice',
     ]);
   });
 
   it('rejects a neighbour that does not list the region back', () => {
-    const neighbours = { brittany: ['bavaria'], bavaria: [] };
+    const neighbours = { brittany: { bavaria: 100 }, bavaria: {} };
 
     expect(issuesOf({ ...map, neighbours }, scenario)).toEqual([
       'map.neighbours.bavaria: "brittany" lists it as a neighbour, but it does not list "brittany"',
+    ]);
+  });
+
+  it('rejects a border whose length is no positive number, or differs from its other side', () => {
+    const between = (brittany: unknown, bavaria: unknown) =>
+      issuesOf(
+        { ...map, neighbours: { brittany: { bavaria: brittany }, bavaria: { brittany: bavaria } } },
+        scenario,
+      );
+
+    expect(between(0, 100)).toEqual([
+      'map.neighbours.brittany.bavaria: expected a finite positive number, got 0',
+    ]);
+    expect(between('100', Infinity)).toEqual([
+      'map.neighbours.brittany.bavaria: expected a finite positive number, got "100"',
+      'map.neighbours.bavaria.brittany: expected a finite positive number, got Infinity',
+    ]);
+    expect(between(100, 120)).toEqual([
+      'map.neighbours.bavaria.brittany: the border is 120 long, but 100 from its other side',
+    ]);
+  });
+
+  it('rejects a list of neighbours without the lengths of their borders', () => {
+    const neighbours = { brittany: ['bavaria'], bavaria: { brittany: 100 } };
+
+    expect(issuesOf({ ...map, neighbours }, scenario)).toEqual([
+      'map.neighbours.brittany: expected an object',
     ]);
   });
 });

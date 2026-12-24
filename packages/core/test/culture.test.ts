@@ -7,6 +7,7 @@ import {
   attitudeOf,
   attitudesIn,
   BETTER_LIFE_GAIN,
+  borderShare,
   budget,
   CULTURE_GAIN,
   cultureSpending,
@@ -14,12 +15,13 @@ import {
   favourite,
   INFLUENCE_FADE,
   INFLUENCE_RINGS,
+  loadWorld,
   MAX_CULTURE_SHARE,
   newGame,
   setCulture,
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
-import { depth, france as world, funds } from './worlds.ts';
+import { depth, france as world, funds, rhine } from './worlds.ts';
 
 const start = newGame(world, 'FRA', 7);
 /** The start with Germany having spent `culture` percent of its income on culture the turn before. */
@@ -91,10 +93,29 @@ describe('isOwnLand', () => {
   });
 });
 
+describe('borderShare', () => {
+  it('gives the part of the border of a region that lies with the regions of a country', () => {
+    const { ownership } = start;
+    const surrounding = { ...ownership, brittany: 'DEU' };
+
+    expect(borderShare({ ownership }, world, 'normandy', 'DEU')).toBeCloseTo(2 / 3, 12);
+    expect(borderShare({ ownership }, world, 'normandy', 'FRA')).toBeCloseTo(1 / 3, 12);
+    expect(borderShare({ ownership }, world, 'bavaria', 'FRA')).toBeCloseTo(1, 12);
+    expect(borderShare({ ownership: surrounding }, world, 'normandy', 'DEU')).toBeCloseTo(1, 12);
+  });
+
+  it('is 0 without a common border, and for an island', () => {
+    expect(borderShare(start, world, 'brittany', 'DEU')).toBe(0);
+    expect(borderShare(start, world, 'corsica', 'FRA')).toBe(0);
+  });
+});
+
 describe('spreadCulture', () => {
   const deep = newGame(depth, 'FRA', 7);
   /** France spends a coin a person of its 1 900 000 in Alsace; Germany nothing. */
   const coin = new Map([['FRA', 1_900_000]]);
+  /** The reach of France in Baden, a third of whose border is with Alsace. */
+  const NEXT = Math.sqrt(1 / 3);
   const welfare = (fra: number, deu: number) => ({
     ...deep,
     countries: {
@@ -104,26 +125,125 @@ describe('spreadCulture', () => {
     },
   });
 
-  it('raises the attitude towards a spender less in each ring away, and wears every attitude', () => {
+  it('raises the attitude next to a spender by the root of the common border, and less in each ring away', () => {
     expect([CULTURE_GAIN, ATTITUDE_WEAR, INFLUENCE_FADE, INFLUENCE_RINGS]).toEqual([
       6.25, 0.25, 0.7, 4,
     ]);
     const attitudes = spreadCulture(welfare(63, 63), depth, coin);
 
     expect(attitudes.alsace?.FRA).toBeCloseTo(50 + 6.25 * 0.5 - 0.25, 12);
-    expect(attitudes.baden?.FRA).toBeCloseTo(6.25 * 0.7 - 0.25, 12);
-    expect(attitudes.palatinate?.FRA).toBeCloseTo(6.25 * 0.49 - 0.25, 12);
-    expect(attitudes.swabia?.FRA).toBeCloseTo(6.25 * 0.49 - 0.25, 12);
-    expect(attitudes.franconia?.FRA).toBeCloseTo(6.25 * 0.343 - 0.25, 12);
+    expect(attitudes.baden?.FRA).toBeCloseTo(6.25 * NEXT - 0.25, 12);
+    expect(attitudes.palatinate?.FRA).toBeCloseTo(6.25 * NEXT * 0.7 - 0.25, 12);
+    expect(attitudes.swabia?.FRA).toBeCloseTo(6.25 * NEXT * 0.7 - 0.25, 12);
+    expect(attitudes.franconia?.FRA).toBeCloseTo(6.25 * NEXT * 0.49 - 0.25, 12);
     expect(attitudes.heligoland).toEqual({ DEU: 49.75 });
     expect(attitudes.baden?.DEU).toBe(49.75);
+  });
+
+  it('reaches a region a country surrounds as its own, and a further one by the nearest way', () => {
+    // France holds all around Swabia, and Palatinate borders its Baden and Franconia.
+    const around = {
+      ...welfare(63, 63),
+      ownership: { ...deep.ownership, baden: 'FRA', franconia: 'FRA' },
+      attitudes: {},
+    };
+    const people = 1_900_000 + 2_800_000 + 1_700_000;
+    expect(spreadCulture(around, depth, new Map([['FRA', people]])).swabia?.FRA).toBeCloseTo(
+      6.25 - 0.25,
+      12,
+    );
+
+    // Switzerland's Basel has a quarter of the border of Alsace and a third of that of Baden, so
+    // its influence reaches Saarland, next to both, through Baden.
+    const swiss = { ...newGame(rhine, 'CHE', 7), attitudes: {} };
+    const even = { FRA: funds(0), DEU: funds(0), CHE: funds(0) };
+    const reached = spreadCulture(
+      { ...swiss, countries: even },
+      rhine,
+      new Map([['CHE', 200_000]]),
+    );
+    expect(reached.alsace?.CHE).toBeCloseTo(6.25 * 0.5 - 0.25, 12);
+    expect(reached.baden?.CHE).toBeCloseTo(6.25 * NEXT - 0.25, 12);
+    expect(reached.saarland?.CHE).toBeCloseTo(6.25 * NEXT * 0.7 - 0.25, 12);
+    expect(reached.lorraine?.CHE).toBeCloseTo(6.25 * 0.5 * 0.7 - 0.25, 12);
+  });
+
+  it('reaches a region that barely touches a country as if it did not, through its neighbours', () => {
+    // A hundredth of the border of Alsace is with Switzerland's Basel, a third of that of Baden.
+    const narrow = {
+      ...rhine,
+      borderShares: new Map([
+        ...rhine.borderShares,
+        [
+          'alsace',
+          new Map([
+            ['basel', 0.01],
+            ['baden', 0.99],
+          ]),
+        ],
+      ]),
+    };
+    const start = newGame(rhine, 'CHE', 7);
+    const even = { FRA: funds(0), DEU: funds(0), CHE: funds(0) };
+    const reached = spreadCulture(
+      { ...start, attitudes: {}, countries: even },
+      narrow,
+      new Map([['CHE', 200_000]]),
+    );
+
+    expect(reached.baden?.CHE).toBeCloseTo(6.25 * NEXT - 0.25, 12);
+    expect(reached.alsace?.CHE).toBeCloseTo(6.25 * NEXT * 0.7 - 0.25, 12);
+    // Behind Alsace and Saarland, as far from Baden by either.
+    expect(reached.lorraine?.CHE).toBeCloseTo(6.25 * NEXT * 0.49 - 0.25, 12);
+  });
+
+  it('reaches every region up to four away by the best way there, however long, and none further', () => {
+    // Nine regions in a circle and France's the first, which its next one barely touches; one more
+    // lies behind the fifth, five away.
+    const circle = Array.from({ length: 9 }, (_, place) => `r${String(place)}`);
+    const beyond = 'beyond';
+    const ids = [...circle, beyond];
+    const neighbours: Record<string, Record<string, number>> = Object.fromEntries(
+      ids.map((id) => [id, {}]),
+    );
+    const link = (one: string, other: string, length: number) => {
+      neighbours[one] = { ...neighbours[one], [other]: length };
+      neighbours[other] = { ...neighbours[other], [one]: length };
+    };
+    circle.forEach((id, place) => {
+      link(id, circle[(place + 1) % circle.length] ?? '', place === 0 ? 0.01 : 100);
+    });
+    link('r4', beyond, 100);
+    const every = <T>(value: T) => Object.fromEntries(ids.map((id) => [id, value]));
+    const round = loadWorld(
+      { regions: ids.map((id) => ({ id, names: { en: id, ru: id } })), neighbours },
+      {
+        countries: [...world.countries.values()],
+        welfare: { FRA: 63, DEU: 63 },
+        ownership: { ...every('DEU'), r0: 'FRA' },
+        population: every(1_000_000),
+        army: every(0),
+      },
+    );
+    const state = { ...newGame(round, 'FRA', 7), attitudes: {} };
+    const reached = spreadCulture(
+      { ...state, countries: { FRA: funds(0), DEU: funds(0) } },
+      round,
+      new Map([['FRA', 1_000_000]]),
+    );
+
+    // Half the border of the last is with France; from it the influence goes all the way round.
+    ['r8', 'r7', 'r6', 'r5', 'r4', 'r3', 'r2', 'r1'].forEach((id, steps) => {
+      expect(reached[id]?.FRA).toBeCloseTo(6.25 * Math.sqrt(1 / 2) * 0.7 ** steps - 0.25, 12);
+    });
+    expect(reached[beyond]?.FRA).toBeUndefined();
   });
 
   it('raises an attitude by what it lacks of 100, and never past it', () => {
     const fond = { ...deep, attitudes: { ...deep.attitudes, baden: { DEU: 50, FRA: 90 } } };
 
     expect(spreadCulture(fond, depth, coin).baden?.FRA).toBeCloseTo(
-      90 + 6.25 * 0.7 * 0.1 - 0.25,
+      90 + 6.25 * NEXT * 0.1 - 0.25,
       12,
     );
     expect(spreadCulture(deep, depth, new Map([['FRA', 1_900_000_000]])).alsace?.FRA).toBe(99.75);
@@ -134,8 +254,8 @@ describe('spreadCulture', () => {
     const attitudes = spreadCulture(welfare(83, 63), depth, new Map());
 
     expect(attitudes.alsace).toEqual({ FRA: 49.75 });
-    expect(attitudes.baden?.FRA).toBeCloseTo(3.5 * 0.7 * 0.2 - 0.25, 12);
-    expect(attitudes.palatinate?.FRA).toBeCloseTo(3.5 * 0.49 * 0.2 - 0.25, 12);
+    expect(attitudes.baden?.FRA).toBeCloseTo(3.5 * NEXT * 0.2 - 0.25, 12);
+    expect(attitudes.palatinate?.FRA).toBeCloseTo(3.5 * NEXT * 0.7 * 0.2 - 0.25, 12);
     expect(attitudes.franconia).toEqual({ DEU: 49.75 });
     expect(spreadCulture(welfare(43, 63), depth, new Map()).baden).toEqual({ DEU: 49.75 });
   });
@@ -174,10 +294,8 @@ describe('culture as a turn ends', () => {
     expect(turn.state.countries.FRA?.culture).toBe(50);
     expect(turn.state.attitudes.brittany?.FRA).toBeCloseTo(50 + flow / 2 - ATTITUDE_WEAR, 12);
     expect(turn.state.attitudes.corsica?.FRA).toBeCloseTo(50 + flow / 2 - ATTITUDE_WEAR, 12);
-    expect(turn.state.attitudes.bavaria?.FRA).toBeCloseTo(
-      flow * INFLUENCE_FADE - ATTITUDE_WEAR,
-      12,
-    );
+    // France holds all the regions around Bavaria.
+    expect(turn.state.attitudes.bavaria?.FRA).toBeCloseTo(flow - ATTITUDE_WEAR, 12);
   });
 
   it('lets the AI spend on its regions and further, as far as they reach', () => {
@@ -186,7 +304,11 @@ describe('culture as a turn ends', () => {
 
     expect(countries.DEU?.culture).toBeGreaterThanOrEqual(40);
     expect(german).toBeGreaterThan(1);
-    expect(attitudes.alsace).toEqual({ FRA: 50 - ATTITUDE_WEAR, DEU: german });
+    // Bavaria is two thirds of the border of Normandy and all that of Alsace.
+    expect(attitudes.alsace?.DEU).toBeCloseTo(
+      (german + ATTITUDE_WEAR) / Math.sqrt(2 / 3) - ATTITUDE_WEAR,
+      12,
+    );
     expect(attitudes.brittany?.DEU).toBeCloseTo(
       (german + ATTITUDE_WEAR) * INFLUENCE_FADE - ATTITUDE_WEAR,
       12,

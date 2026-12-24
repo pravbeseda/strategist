@@ -2,9 +2,11 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { loadWorld, taxPerPerson } from '@strategist/core';
+import type { MapData } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { ARMY_SHARE } from '../maps/europe/army.ts';
+import { CROSSING_LENGTH } from '../src/crossings.ts';
 
 // Contract tests on the committed output of `pnpm --filter @strategist/map-pipeline build`; no network.
 const DATA = join(import.meta.dirname, '..', '..', '..', 'data');
@@ -76,6 +78,14 @@ describe('the committed Europe map and modern scenario', () => {
     expect(world.neighbours.get('bohemia')).toContain('moravia');
     expect(world.neighbours.get('bohemia')).toContain('bavaria');
     expect(world.neighbours.get('sicily')).toEqual(new Set(['calabria']));
+  });
+
+  it('give the length of every border, that of a crossing the same for all', async () => {
+    const { neighbours } = (await readJson('maps', 'europe', 'map.json')) as MapData;
+
+    expect(neighbours.sicily).toEqual({ calabria: CROSSING_LENGTH });
+    const lengths = Object.values(neighbours).flatMap((borders) => Object.values(borders));
+    expect(lengths.filter((length) => !Number.isInteger(length) || length < 1)).toEqual([]);
   });
 
   it('let every region reach every other', async () => {

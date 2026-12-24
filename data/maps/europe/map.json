@@ -1941,772 +1941,1861 @@
     }
   ],
   "neighbours": {
-    "south-east-england": ["east-anglia", "midlands", "picardy", "west-country"],
-    "east-anglia": ["midlands", "south-east-england"],
-    "west-country": ["midlands", "south-east-england", "wales"],
-    "midlands": [
-      "east-anglia",
-      "north-west-england",
-      "south-east-england",
-      "wales",
-      "west-country",
-      "yorkshire"
-    ],
-    "yorkshire": ["midlands", "north-west-england", "northumbria"],
-    "north-west-england": ["midlands", "northumbria", "scottish-lowlands", "wales", "yorkshire"],
-    "northumbria": ["north-west-england", "scottish-lowlands", "yorkshire"],
-    "wales": ["leinster", "midlands", "north-west-england", "west-country"],
-    "scottish-lowlands": [
-      "north-west-england",
-      "northern-ireland",
-      "northumbria",
-      "scottish-highlands"
-    ],
-    "scottish-highlands": ["faroe-islands", "scottish-lowlands"],
-    "northern-ireland": ["connacht", "donegal", "leinster", "scottish-lowlands"],
-    "leinster": ["connacht", "donegal", "munster", "northern-ireland", "wales"],
-    "munster": ["connacht", "leinster"],
-    "connacht": ["donegal", "leinster", "munster", "northern-ireland"],
-    "donegal": ["connacht", "leinster", "northern-ireland"],
-    "holland": ["brabant", "frisia", "guelders"],
-    "brabant": ["flanders", "guelders", "holland", "wallonia", "westphalia"],
-    "guelders": ["brabant", "frisia", "holland", "lower-saxony", "westphalia"],
-    "frisia": ["guelders", "holland", "lower-saxony"],
-    "flanders": ["brabant", "picardy", "wallonia"],
-    "wallonia": [
-      "brabant",
-      "champagne",
-      "flanders",
-      "lorraine",
-      "palatinate",
-      "picardy",
-      "westphalia"
-    ],
-    "ile-de-france": ["burgundy", "champagne", "normandy", "orleanais", "picardy"],
-    "normandy": ["anjou", "brittany", "ile-de-france", "orleanais", "picardy"],
-    "brittany": ["anjou", "normandy"],
-    "picardy": [
-      "champagne",
-      "flanders",
-      "ile-de-france",
-      "normandy",
-      "south-east-england",
-      "wallonia"
-    ],
-    "champagne": ["burgundy", "franche-comte", "ile-de-france", "lorraine", "picardy", "wallonia"],
-    "lorraine": ["alsace", "champagne", "franche-comte", "palatinate", "wallonia"],
-    "alsace": [
-      "central-switzerland",
-      "franche-comte",
-      "lorraine",
-      "palatinate",
-      "romandy",
-      "swabia"
-    ],
-    "burgundy": [
-      "auvergne",
-      "champagne",
-      "franche-comte",
-      "ile-de-france",
-      "lyonnais",
-      "orleanais"
-    ],
-    "franche-comte": ["alsace", "burgundy", "champagne", "lorraine", "lyonnais", "romandy"],
-    "orleanais": ["anjou", "auvergne", "burgundy", "ile-de-france", "normandy", "poitou"],
-    "anjou": ["brittany", "normandy", "orleanais", "poitou"],
-    "poitou": ["anjou", "aquitaine", "auvergne", "orleanais"],
-    "auvergne": [
-      "aquitaine",
-      "burgundy",
-      "dauphine",
-      "languedoc",
-      "lyonnais",
-      "orleanais",
-      "poitou",
-      "toulousain"
-    ],
-    "aquitaine": ["aragon", "auvergne", "basque-country", "poitou", "toulousain"],
-    "toulousain": ["aquitaine", "aragon", "auvergne", "catalonia", "languedoc"],
-    "languedoc": ["auvergne", "catalonia", "dauphine", "provence", "toulousain"],
-    "lyonnais": ["auvergne", "burgundy", "dauphine", "franche-comte", "romandy", "savoy"],
-    "dauphine": ["auvergne", "languedoc", "lyonnais", "piedmont", "provence", "savoy"],
-    "savoy": ["dauphine", "lyonnais", "piedmont", "romandy"],
-    "provence": ["corsica", "dauphine", "languedoc", "piedmont"],
-    "corsica": ["provence", "sardinia", "tuscany"],
-    "iceland": ["faroe-islands"],
-    "galicia": ["asturias", "leon", "northern-portugal"],
-    "asturias": ["basque-country", "galicia", "leon", "old-castile"],
-    "basque-country": ["aquitaine", "aragon", "asturias", "old-castile"],
-    "aragon": [
-      "aquitaine",
-      "basque-country",
-      "catalonia",
-      "new-castile",
-      "old-castile",
-      "toulousain",
-      "valencia"
-    ],
-    "catalonia": ["aragon", "languedoc", "toulousain", "valencia"],
-    "valencia": ["aragon", "balearic-islands", "catalonia", "granada", "new-castile"],
-    "balearic-islands": ["valencia"],
-    "leon": ["asturias", "beira", "extremadura", "galicia", "northern-portugal", "old-castile"],
-    "old-castile": ["aragon", "asturias", "basque-country", "extremadura", "leon", "new-castile"],
-    "new-castile": ["aragon", "extremadura", "granada", "old-castile", "seville", "valencia"],
-    "extremadura": ["alentejo", "beira", "leon", "new-castile", "old-castile", "seville"],
-    "seville": ["alentejo", "extremadura", "granada", "new-castile", "rif"],
-    "granada": ["new-castile", "rif", "seville", "valencia"],
-    "northern-portugal": ["beira", "galicia", "leon"],
-    "beira": ["alentejo", "extremadura", "leon", "lisbon", "northern-portugal"],
-    "lisbon": ["alentejo", "beira"],
-    "alentejo": ["beira", "extremadura", "lisbon", "seville"],
-    "piedmont": [
-      "dauphine",
-      "eastern-switzerland",
-      "emilia",
-      "lombardy",
-      "provence",
-      "romandy",
-      "savoy",
-      "tuscany"
-    ],
-    "lombardy": ["eastern-switzerland", "emilia", "piedmont", "south-tyrol", "venetia"],
-    "south-tyrol": ["eastern-switzerland", "lombardy", "tyrol", "upper-austria", "venetia"],
-    "venetia": ["carniola", "emilia", "inner-austria", "lombardy", "south-tyrol", "tyrol"],
-    "emilia": ["lombardy", "marche", "piedmont", "tuscany", "venetia"],
-    "tuscany": ["corsica", "emilia", "latium", "marche", "piedmont"],
-    "latium": ["abruzzo", "campania", "marche", "tuscany"],
-    "marche": ["abruzzo", "emilia", "latium", "tuscany"],
-    "abruzzo": ["apulia", "campania", "latium", "marche"],
-    "campania": ["abruzzo", "apulia", "calabria", "latium"],
-    "apulia": ["abruzzo", "calabria", "campania"],
-    "calabria": ["apulia", "campania", "sicily"],
-    "sicily": ["calabria"],
-    "sardinia": ["corsica"],
-    "greek-macedonia": [
-      "epirus",
-      "sofia",
-      "southern-albania",
-      "thessaly",
-      "vardar-macedonia",
-      "western-thrace"
-    ],
-    "western-thrace": ["eastern-thrace", "greek-macedonia", "sofia", "upper-thrace"],
-    "epirus": ["greek-macedonia", "peloponnese", "southern-albania", "thessaly"],
-    "thessaly": ["central-greece", "epirus", "greek-macedonia"],
-    "central-greece": ["aegean-islands", "peloponnese", "thessaly"],
-    "peloponnese": ["central-greece", "crete", "epirus"],
-    "aegean-islands": ["central-greece", "ionia"],
-    "crete": ["peloponnese"],
-    "northern-albania": ["kosovo", "montenegro", "southern-albania", "vardar-macedonia"],
-    "southern-albania": ["epirus", "greek-macedonia", "northern-albania", "vardar-macedonia"],
-    "carniola": ["croatia-proper", "inner-austria", "istria", "lower-styria", "venetia"],
-    "lower-styria": [
-      "carniola",
-      "croatia-proper",
-      "inner-austria",
-      "lower-austria",
-      "transdanubia"
-    ],
-    "croatia-proper": [
-      "bosnia",
-      "carniola",
-      "dalmatia",
-      "istria",
-      "lower-styria",
-      "slavonia",
-      "transdanubia"
-    ],
-    "slavonia": ["bosnia", "croatia-proper", "great-plain", "transdanubia", "vojvodina"],
-    "istria": ["carniola", "croatia-proper", "dalmatia"],
-    "dalmatia": ["bosnia", "croatia-proper", "herzegovina", "istria", "montenegro"],
-    "bosnia": [
-      "croatia-proper",
-      "dalmatia",
-      "herzegovina",
-      "montenegro",
-      "slavonia",
-      "sumadija",
-      "vojvodina"
-    ],
-    "herzegovina": ["bosnia", "dalmatia", "montenegro"],
-    "vojvodina": ["banat", "bosnia", "great-plain", "slavonia", "sumadija"],
-    "sumadija": [
-      "banat",
-      "bosnia",
-      "kosovo",
-      "moesia",
-      "montenegro",
-      "oltenia",
-      "southern-serbia",
-      "vojvodina"
-    ],
-    "southern-serbia": ["kosovo", "moesia", "sofia", "sumadija", "vardar-macedonia"],
-    "kosovo": ["montenegro", "northern-albania", "southern-serbia", "sumadija", "vardar-macedonia"],
-    "montenegro": ["bosnia", "dalmatia", "herzegovina", "kosovo", "northern-albania", "sumadija"],
-    "vardar-macedonia": [
-      "greek-macedonia",
-      "kosovo",
-      "northern-albania",
-      "sofia",
-      "southern-albania",
-      "southern-serbia"
-    ],
-    "moesia": [
-      "muntenia",
-      "oltenia",
-      "sofia",
-      "southern-dobruja",
-      "southern-serbia",
-      "sumadija",
-      "upper-thrace"
-    ],
-    "southern-dobruja": ["moesia", "muntenia", "northern-dobruja", "upper-thrace"],
-    "upper-thrace": ["eastern-thrace", "moesia", "sofia", "southern-dobruja", "western-thrace"],
-    "sofia": [
-      "greek-macedonia",
-      "moesia",
-      "southern-serbia",
-      "upper-thrace",
-      "vardar-macedonia",
-      "western-thrace"
-    ],
-    "oltenia": ["banat", "moesia", "muntenia", "sumadija", "transylvania"],
-    "muntenia": [
-      "moesia",
-      "moldavia",
-      "northern-dobruja",
-      "oltenia",
-      "southern-dobruja",
-      "transylvania"
-    ],
-    "moldavia": [
-      "banat",
-      "moldova",
-      "muntenia",
-      "northern-dobruja",
-      "podolia",
-      "southern-ukraine",
-      "transylvania"
-    ],
-    "northern-dobruja": ["moldavia", "muntenia", "southern-dobruja", "southern-ukraine"],
-    "transylvania": ["banat", "moldavia", "muntenia", "oltenia"],
-    "banat": [
-      "eastern-galicia",
-      "great-plain",
-      "moldavia",
-      "oltenia",
-      "podolia",
-      "sumadija",
-      "transylvania",
-      "vojvodina"
-    ],
-    "moldova": ["moldavia", "podolia", "southern-ukraine"],
-    "schleswig-holstein": ["jutland", "lower-saxony", "mecklenburg"],
-    "mecklenburg": ["brandenburg", "lower-saxony", "pomerania", "schleswig-holstein"],
-    "lower-saxony": [
-      "anhalt",
-      "brandenburg",
-      "frisia",
-      "guelders",
-      "hesse",
-      "mecklenburg",
-      "schleswig-holstein",
-      "thuringia",
-      "westphalia"
-    ],
-    "brandenburg": [
-      "anhalt",
-      "greater-poland",
-      "lower-saxony",
-      "mecklenburg",
-      "pomerania",
-      "saxony"
-    ],
-    "westphalia": ["brabant", "guelders", "hesse", "lower-saxony", "palatinate", "wallonia"],
-    "hesse": ["bavaria", "lower-saxony", "palatinate", "swabia", "thuringia", "westphalia"],
-    "palatinate": ["alsace", "hesse", "lorraine", "swabia", "wallonia", "westphalia"],
-    "saxony": [
-      "anhalt",
-      "bavaria",
-      "bohemia",
-      "brandenburg",
-      "greater-poland",
-      "silesia",
-      "thuringia"
-    ],
-    "anhalt": ["brandenburg", "lower-saxony", "saxony", "thuringia"],
-    "thuringia": ["anhalt", "bavaria", "hesse", "lower-saxony", "saxony"],
-    "bavaria": ["bohemia", "hesse", "saxony", "swabia", "thuringia", "tyrol", "upper-austria"],
-    "swabia": [
-      "alsace",
-      "bavaria",
-      "central-switzerland",
-      "eastern-switzerland",
-      "hesse",
-      "palatinate",
-      "tyrol"
-    ],
-    "romandy": [
-      "alsace",
-      "central-switzerland",
-      "eastern-switzerland",
-      "franche-comte",
-      "lyonnais",
-      "piedmont",
-      "savoy"
-    ],
-    "central-switzerland": ["alsace", "eastern-switzerland", "romandy", "swabia"],
-    "eastern-switzerland": [
-      "central-switzerland",
-      "lombardy",
-      "piedmont",
-      "romandy",
-      "south-tyrol",
-      "swabia",
-      "tyrol"
-    ],
-    "lower-austria": [
-      "bohemia",
-      "inner-austria",
-      "lower-styria",
-      "moravia",
-      "transdanubia",
-      "upper-austria",
-      "western-slovakia"
-    ],
-    "upper-austria": [
-      "bavaria",
-      "bohemia",
-      "inner-austria",
-      "lower-austria",
-      "south-tyrol",
-      "tyrol"
-    ],
-    "inner-austria": [
-      "carniola",
-      "lower-austria",
-      "lower-styria",
-      "tyrol",
-      "upper-austria",
-      "venetia"
-    ],
-    "tyrol": [
-      "bavaria",
-      "eastern-switzerland",
-      "inner-austria",
-      "south-tyrol",
-      "swabia",
-      "upper-austria",
-      "venetia"
-    ],
-    "bohemia": ["bavaria", "lower-austria", "moravia", "saxony", "silesia", "upper-austria"],
-    "moravia": ["bohemia", "czech-silesia", "lower-austria", "silesia", "western-slovakia"],
-    "czech-silesia": ["moravia", "silesia", "western-slovakia"],
-    "western-slovakia": [
-      "central-hungary",
-      "czech-silesia",
-      "eastern-slovakia",
-      "lesser-poland",
-      "lower-austria",
-      "moravia",
-      "silesia",
-      "transdanubia"
-    ],
-    "eastern-slovakia": ["central-hungary", "eastern-galicia", "lesser-poland", "western-slovakia"],
-    "greater-poland": ["brandenburg", "lesser-poland", "masovia", "pomerania", "saxony", "silesia"],
-    "pomerania": [
-      "brandenburg",
-      "greater-poland",
-      "kaliningrad",
-      "masovia",
-      "mecklenburg",
-      "warmia-masuria"
-    ],
-    "warmia-masuria": ["kaliningrad", "masovia", "pomerania", "vilnius-region"],
-    "masovia": [
-      "black-ruthenia",
-      "greater-poland",
-      "lesser-poland",
-      "lublin",
-      "polesia",
-      "pomerania",
-      "vilnius-region",
-      "warmia-masuria"
-    ],
-    "silesia": [
-      "bohemia",
-      "czech-silesia",
-      "greater-poland",
-      "lesser-poland",
-      "moravia",
-      "saxony",
-      "western-slovakia"
-    ],
-    "lesser-poland": [
-      "eastern-galicia",
-      "eastern-slovakia",
-      "greater-poland",
-      "lublin",
-      "masovia",
-      "silesia",
-      "western-slovakia"
-    ],
-    "lublin": ["eastern-galicia", "lesser-poland", "masovia", "polesia", "volhynia"],
-    "transdanubia": [
-      "central-hungary",
-      "croatia-proper",
-      "great-plain",
-      "lower-austria",
-      "lower-styria",
-      "slavonia",
-      "western-slovakia"
-    ],
-    "central-hungary": [
-      "eastern-galicia",
-      "eastern-slovakia",
-      "great-plain",
-      "transdanubia",
-      "western-slovakia"
-    ],
-    "great-plain": [
-      "banat",
-      "central-hungary",
-      "eastern-galicia",
-      "slavonia",
-      "transdanubia",
-      "vojvodina"
-    ],
-    "jutland": ["schleswig-holstein", "zealand"],
-    "zealand": ["jutland", "scania"],
-    "faroe-islands": ["iceland", "scottish-highlands"],
-    "eastern-norway": ["gotaland", "norrland", "svealand", "trondelag", "western-norway"],
-    "western-norway": ["eastern-norway", "trondelag"],
-    "trondelag": ["eastern-norway", "norrland", "northern-norway", "western-norway"],
-    "northern-norway": ["karelia", "lapland", "norrland", "trondelag", "upper-norrland"],
-    "scania": ["gotaland", "zealand"],
-    "gotaland": ["eastern-norway", "scania", "svealand"],
-    "svealand": ["eastern-norway", "gotaland", "norrland"],
-    "norrland": ["eastern-norway", "northern-norway", "svealand", "trondelag", "upper-norrland"],
-    "upper-norrland": ["lapland", "norrland", "northern-norway"],
-    "finland-proper": ["ostrobothnia", "tavastia", "uusimaa"],
-    "uusimaa": ["finland-proper", "petersburg", "savonia", "tavastia"],
-    "tavastia": ["finland-proper", "ostrobothnia", "savonia", "uusimaa"],
-    "savonia": ["karelia", "ostrobothnia", "petersburg", "tavastia", "uusimaa"],
-    "ostrobothnia": ["finland-proper", "karelia", "lapland", "savonia", "tavastia"],
-    "lapland": ["karelia", "northern-norway", "ostrobothnia", "upper-norrland"],
-    "estland": ["novgorod", "petersburg", "south-estonia"],
-    "south-estonia": ["estland", "novgorod", "vidzeme"],
-    "courland": ["samogitia", "semigallia", "vidzeme"],
-    "semigallia": ["aukstaitija", "courland", "latgale", "samogitia", "vidzeme"],
-    "vidzeme": ["courland", "latgale", "novgorod", "semigallia", "south-estonia"],
-    "latgale": ["aukstaitija", "novgorod", "semigallia", "vidzeme", "vitebsk"],
-    "samogitia": ["aukstaitija", "courland", "kaliningrad", "semigallia", "vilnius-region"],
-    "aukstaitija": ["latgale", "samogitia", "semigallia", "vilnius-region", "vitebsk"],
-    "vilnius-region": [
-      "aukstaitija",
-      "black-ruthenia",
-      "kaliningrad",
-      "masovia",
-      "samogitia",
-      "vitebsk",
-      "warmia-masuria"
-    ],
-    "moscow": ["chernozemye", "middle-volga", "nizhny-novgorod", "smolensk", "upper-volga"],
-    "upper-volga": ["moscow", "nizhny-novgorod", "novgorod", "pomorye", "smolensk", "vyatka"],
-    "smolensk": [
-      "chernozemye",
-      "mogilev",
-      "moscow",
-      "novgorod",
-      "polesia",
-      "siveria",
-      "upper-volga",
-      "vitebsk"
-    ],
-    "chernozemye": [
-      "don",
-      "donbas",
-      "lower-volga",
-      "middle-volga",
-      "moscow",
-      "siveria",
-      "sloboda-ukraine",
-      "smolensk"
-    ],
-    "novgorod": [
-      "estland",
-      "latgale",
-      "petersburg",
-      "pomorye",
-      "smolensk",
-      "south-estonia",
-      "upper-volga",
-      "vidzeme",
-      "vitebsk"
-    ],
-    "petersburg": ["estland", "karelia", "novgorod", "pomorye", "savonia", "uusimaa"],
-    "karelia": ["lapland", "northern-norway", "ostrobothnia", "petersburg", "pomorye", "savonia"],
-    "pomorye": ["karelia", "komi", "novgorod", "petersburg", "upper-volga", "vyatka"],
-    "komi": ["perm", "pomorye", "urals", "vyatka", "yugra"],
-    "kaliningrad": ["pomerania", "samogitia", "vilnius-region", "warmia-masuria"],
-    "nizhny-novgorod": ["middle-volga", "moscow", "upper-volga", "vyatka"],
-    "vyatka": [
-      "komi",
-      "middle-volga",
-      "nizhny-novgorod",
-      "perm",
-      "pomorye",
-      "southern-urals",
-      "upper-volga"
-    ],
-    "middle-volga": [
-      "chernozemye",
-      "lower-volga",
-      "moscow",
-      "nizhny-novgorod",
-      "southern-urals",
-      "vyatka"
-    ],
-    "lower-volga": ["chernozemye", "don", "middle-volga", "north-caucasus", "west-kazakhstan"],
-    "don": ["chernozemye", "donbas", "kuban", "lower-volga", "north-caucasus"],
-    "kuban": ["abkhazia", "don", "north-caucasus"],
-    "north-caucasus": [
-      "abkhazia",
-      "don",
-      "ganja",
-      "kakheti",
-      "kartli",
-      "kuban",
-      "lower-volga",
-      "shirvan",
-      "western-georgia"
-    ],
-    "perm": ["komi", "southern-urals", "urals", "vyatka"],
-    "southern-urals": ["aktobe", "middle-volga", "perm", "urals", "vyatka", "west-kazakhstan"],
-    "urals": ["komi", "perm", "southern-urals", "yugra"],
-    "yugra": ["komi", "urals"],
-    "black-ruthenia": ["masovia", "minsk", "polesia", "vilnius-region", "vitebsk"],
-    "polesia": [
-      "black-ruthenia",
-      "kyiv",
-      "lublin",
-      "masovia",
-      "minsk",
-      "mogilev",
-      "siveria",
-      "smolensk",
-      "volhynia"
-    ],
-    "minsk": ["black-ruthenia", "mogilev", "polesia", "vitebsk"],
-    "vitebsk": [
-      "aukstaitija",
-      "black-ruthenia",
-      "latgale",
-      "minsk",
-      "mogilev",
-      "novgorod",
-      "smolensk",
-      "vilnius-region"
-    ],
-    "mogilev": ["minsk", "polesia", "smolensk", "vitebsk"],
-    "eastern-galicia": [
-      "banat",
-      "central-hungary",
-      "eastern-slovakia",
-      "great-plain",
-      "lesser-poland",
-      "lublin",
-      "podolia",
-      "volhynia"
-    ],
-    "volhynia": ["eastern-galicia", "kyiv", "lublin", "podolia", "polesia"],
-    "podolia": [
-      "banat",
-      "eastern-galicia",
-      "kyiv",
-      "moldavia",
-      "moldova",
-      "southern-ukraine",
-      "volhynia"
-    ],
-    "kyiv": ["podolia", "polesia", "poltava", "siveria", "southern-ukraine", "volhynia"],
-    "siveria": ["chernozemye", "kyiv", "polesia", "poltava", "sloboda-ukraine", "smolensk"],
-    "poltava": ["kyiv", "siveria", "sloboda-ukraine", "southern-ukraine", "zaporizhzhia"],
-    "sloboda-ukraine": ["chernozemye", "donbas", "poltava", "siveria", "zaporizhzhia"],
-    "zaporizhzhia": ["donbas", "poltava", "sloboda-ukraine", "southern-ukraine"],
-    "donbas": ["chernozemye", "don", "sloboda-ukraine", "zaporizhzhia"],
-    "southern-ukraine": [
-      "crimea",
-      "kyiv",
-      "moldavia",
-      "moldova",
-      "northern-dobruja",
-      "podolia",
-      "poltava",
-      "zaporizhzhia"
-    ],
-    "crimea": ["southern-ukraine"],
-    "west-kazakhstan": ["aktobe", "lower-volga", "mangyshlak", "southern-urals"],
-    "aktobe": ["southern-urals", "west-kazakhstan"],
-    "mangyshlak": ["west-kazakhstan"],
-    "eastern-thrace": ["bithynia", "upper-thrace", "western-thrace"],
-    "bithynia": ["eastern-thrace", "galatia", "ionia", "paphlagonia"],
-    "ionia": ["aegean-islands", "bithynia", "galatia", "lycaonia", "pamphylia"],
-    "pamphylia": ["cilicia", "ionia", "lycaonia"],
-    "lycaonia": ["cappadocia", "cilicia", "galatia", "ionia", "pamphylia"],
-    "galatia": ["bithynia", "cappadocia", "ionia", "lycaonia", "paphlagonia", "pontus"],
-    "cappadocia": ["cilicia", "galatia", "lycaonia", "pontus", "upper-euphrates"],
-    "paphlagonia": ["bithynia", "galatia", "pontus"],
-    "pontus": [
-      "cappadocia",
-      "erzurum",
-      "galatia",
-      "paphlagonia",
-      "upper-euphrates",
-      "western-georgia"
-    ],
-    "cilicia": [
-      "aleppo",
-      "cappadocia",
-      "cyprus",
-      "lycaonia",
-      "orontes",
-      "pamphylia",
-      "upper-euphrates",
-      "upper-mesopotamia"
-    ],
-    "upper-euphrates": ["cappadocia", "cilicia", "erzurum", "pontus", "upper-mesopotamia", "van"],
-    "erzurum": [
-      "armenia",
-      "iranian-azerbaijan",
-      "kartli",
-      "nakhchivan",
-      "pontus",
-      "upper-euphrates",
-      "van",
-      "western-georgia"
-    ],
-    "van": [
-      "erzurum",
-      "iranian-azerbaijan",
-      "iraqi-kurdistan",
-      "upper-euphrates",
-      "upper-mesopotamia"
-    ],
-    "upper-mesopotamia": [
-      "aleppo",
-      "cilicia",
-      "iraqi-kurdistan",
-      "jazira",
-      "upper-euphrates",
-      "van"
-    ],
-    "cyprus": ["cilicia"],
-    "abkhazia": ["kuban", "north-caucasus", "western-georgia"],
-    "western-georgia": ["abkhazia", "erzurum", "kartli", "north-caucasus", "pontus"],
-    "kartli": ["armenia", "erzurum", "ganja", "kakheti", "north-caucasus", "western-georgia"],
-    "kakheti": ["ganja", "kartli", "north-caucasus"],
-    "armenia": ["erzurum", "ganja", "iranian-azerbaijan", "kartli", "nakhchivan"],
-    "shirvan": ["arran", "ganja", "north-caucasus"],
-    "arran": ["ganja", "iranian-azerbaijan", "shirvan"],
-    "ganja": [
-      "armenia",
-      "arran",
-      "iranian-azerbaijan",
-      "kakheti",
-      "kartli",
-      "north-caucasus",
-      "shirvan"
-    ],
-    "nakhchivan": ["armenia", "erzurum", "iranian-azerbaijan"],
-    "aleppo": ["cilicia", "jazira", "orontes", "upper-mesopotamia"],
-    "jazira": ["aleppo", "anbar", "iraqi-kurdistan", "mosul", "orontes", "upper-mesopotamia"],
-    "orontes": ["aleppo", "anbar", "cilicia", "damascus", "jazira", "lebanon", "northern-jordan"],
-    "damascus": ["israel", "lebanon", "northern-jordan", "orontes"],
-    "lebanon": ["damascus", "israel", "orontes"],
-    "israel": ["damascus", "lebanon", "northern-jordan", "palestine", "sinai", "southern-jordan"],
-    "palestine": ["israel", "northern-jordan", "sinai"],
-    "northern-jordan": [
-      "anbar",
-      "damascus",
-      "israel",
-      "jawf",
-      "orontes",
-      "palestine",
-      "southern-jordan"
-    ],
-    "southern-jordan": ["israel", "jawf", "northern-jordan"],
-    "iraqi-kurdistan": [
-      "iranian-azerbaijan",
-      "jazira",
-      "mosul",
-      "upper-mesopotamia",
-      "van",
-      "zagros"
-    ],
-    "mosul": ["anbar", "baghdad", "iraqi-kurdistan", "jazira", "zagros"],
-    "anbar": ["baghdad", "jawf", "jazira", "mosul", "northern-jordan", "orontes"],
-    "baghdad": ["anbar", "basra", "jawf", "mosul", "zagros"],
-    "basra": ["baghdad", "jawf", "zagros"],
-    "iranian-azerbaijan": [
-      "armenia",
-      "arran",
-      "erzurum",
-      "ganja",
-      "iraqi-kurdistan",
-      "nakhchivan",
-      "van",
-      "zagros"
-    ],
-    "zagros": ["baghdad", "basra", "iranian-azerbaijan", "iraqi-kurdistan", "mosul"],
-    "northern-hejaz": ["jawf", "nejd"],
-    "jawf": [
-      "anbar",
-      "baghdad",
-      "basra",
-      "nejd",
-      "northern-hejaz",
-      "northern-jordan",
-      "southern-jordan"
-    ],
-    "nejd": ["jawf", "northern-hejaz"],
-    "nile-delta": ["middle-egypt", "sinai", "western-desert"],
-    "middle-egypt": ["eastern-desert", "nile-delta", "sinai", "western-desert"],
-    "sinai": ["eastern-desert", "israel", "middle-egypt", "nile-delta", "palestine"],
-    "western-desert": ["cyrenaica", "middle-egypt", "nile-delta"],
-    "eastern-desert": ["middle-egypt", "sinai"],
-    "tripolitania": ["fezzan", "grand-erg", "sirtica", "southern-tunisia"],
-    "sirtica": ["cyrenaica", "fezzan", "tripolitania"],
-    "fezzan": ["grand-erg", "sirtica", "tripolitania"],
-    "cyrenaica": ["sirtica", "western-desert"],
-    "northern-tunisia": ["constantine", "sahel"],
-    "sahel": ["constantine", "northern-tunisia", "southern-tunisia"],
-    "southern-tunisia": ["constantine", "grand-erg", "sahel", "tripolitania"],
-    "oranie": ["algiers", "high-plateaus", "rif"],
-    "algiers": ["high-plateaus", "kabylia", "oranie"],
-    "kabylia": ["algiers", "constantine", "high-plateaus"],
-    "constantine": [
-      "grand-erg",
-      "high-plateaus",
-      "kabylia",
-      "northern-tunisia",
-      "sahel",
-      "southern-tunisia"
-    ],
-    "high-plateaus": ["algiers", "constantine", "grand-erg", "kabylia", "oranie", "rif", "saoura"],
-    "saoura": ["fes", "grand-erg", "high-plateaus", "marrakesh", "northern-mauritania", "rif"],
-    "grand-erg": [
-      "constantine",
-      "fezzan",
-      "high-plateaus",
-      "saoura",
-      "southern-tunisia",
-      "tripolitania"
-    ],
-    "rif": ["fes", "granada", "high-plateaus", "oranie", "saoura", "seville"],
-    "fes": ["atlantic-morocco", "marrakesh", "rif", "saoura"],
-    "atlantic-morocco": ["fes", "marrakesh"],
-    "marrakesh": ["atlantic-morocco", "fes", "northern-mauritania", "saoura"],
-    "northern-mauritania": ["marrakesh", "saoura"]
+    "south-east-england": {
+      "east-anglia": 199,
+      "midlands": 127,
+      "picardy": 100,
+      "west-country": 204
+    },
+    "east-anglia": {
+      "midlands": 137,
+      "south-east-england": 199
+    },
+    "west-country": {
+      "midlands": 107,
+      "south-east-england": 204,
+      "wales": 24
+    },
+    "midlands": {
+      "east-anglia": 137,
+      "north-west-england": 107,
+      "south-east-england": 127,
+      "wales": 223,
+      "west-country": 107,
+      "yorkshire": 206
+    },
+    "yorkshire": {
+      "midlands": 206,
+      "north-west-england": 158,
+      "northumbria": 104
+    },
+    "north-west-england": {
+      "midlands": 107,
+      "northumbria": 118,
+      "scottish-lowlands": 37,
+      "wales": 46,
+      "yorkshire": 158
+    },
+    "northumbria": {
+      "north-west-england": 118,
+      "scottish-lowlands": 98,
+      "yorkshire": 104
+    },
+    "wales": {
+      "leinster": 100,
+      "midlands": 223,
+      "north-west-england": 46,
+      "west-country": 24
+    },
+    "scottish-lowlands": {
+      "north-west-england": 37,
+      "northern-ireland": 100,
+      "northumbria": 98,
+      "scottish-highlands": 298
+    },
+    "scottish-highlands": {
+      "faroe-islands": 100,
+      "scottish-lowlands": 298
+    },
+    "northern-ireland": {
+      "connacht": 24,
+      "donegal": 282,
+      "leinster": 26,
+      "scottish-lowlands": 100
+    },
+    "leinster": {
+      "connacht": 113,
+      "donegal": 108,
+      "munster": 180,
+      "northern-ireland": 26,
+      "wales": 100
+    },
+    "munster": {
+      "connacht": 93,
+      "leinster": 180
+    },
+    "connacht": {
+      "donegal": 69,
+      "leinster": 113,
+      "munster": 93,
+      "northern-ireland": 24
+    },
+    "donegal": {
+      "connacht": 69,
+      "leinster": 108,
+      "northern-ireland": 282
+    },
+    "holland": {
+      "brabant": 72,
+      "frisia": 59,
+      "guelders": 195
+    },
+    "brabant": {
+      "flanders": 313,
+      "guelders": 81,
+      "holland": 72,
+      "wallonia": 18,
+      "westphalia": 154
+    },
+    "guelders": {
+      "brabant": 81,
+      "frisia": 96,
+      "holland": 195,
+      "lower-saxony": 66,
+      "westphalia": 133
+    },
+    "frisia": {
+      "guelders": 96,
+      "holland": 59,
+      "lower-saxony": 91
+    },
+    "flanders": {
+      "brabant": 313,
+      "picardy": 67,
+      "wallonia": 264
+    },
+    "wallonia": {
+      "brabant": 18,
+      "champagne": 152,
+      "flanders": 264,
+      "lorraine": 89,
+      "palatinate": 128,
+      "picardy": 180,
+      "westphalia": 71
+    },
+    "ile-de-france": {
+      "burgundy": 55,
+      "champagne": 60,
+      "normandy": 44,
+      "orleanais": 186,
+      "picardy": 158
+    },
+    "normandy": {
+      "anjou": 187,
+      "brittany": 54,
+      "ile-de-france": 44,
+      "orleanais": 132,
+      "picardy": 120
+    },
+    "brittany": {
+      "anjou": 204,
+      "normandy": 54
+    },
+    "picardy": {
+      "champagne": 177,
+      "flanders": 67,
+      "ile-de-france": 158,
+      "normandy": 120,
+      "south-east-england": 100,
+      "wallonia": 180
+    },
+    "champagne": {
+      "burgundy": 236,
+      "franche-comte": 63,
+      "ile-de-france": 60,
+      "lorraine": 264,
+      "picardy": 177,
+      "wallonia": 152
+    },
+    "lorraine": {
+      "alsace": 241,
+      "champagne": 264,
+      "franche-comte": 91,
+      "palatinate": 142,
+      "wallonia": 89
+    },
+    "alsace": {
+      "central-switzerland": 28,
+      "franche-comte": 49,
+      "lorraine": 241,
+      "palatinate": 43,
+      "romandy": 21,
+      "swabia": 174
+    },
+    "burgundy": {
+      "auvergne": 130,
+      "champagne": 236,
+      "franche-comte": 176,
+      "ile-de-france": 55,
+      "lyonnais": 168,
+      "orleanais": 190
+    },
+    "franche-comte": {
+      "alsace": 49,
+      "burgundy": 176,
+      "champagne": 63,
+      "lorraine": 91,
+      "lyonnais": 87,
+      "romandy": 184
+    },
+    "orleanais": {
+      "anjou": 161,
+      "auvergne": 180,
+      "burgundy": 190,
+      "ile-de-france": 186,
+      "normandy": 132,
+      "poitou": 153
+    },
+    "anjou": {
+      "brittany": 204,
+      "normandy": 187,
+      "orleanais": 161,
+      "poitou": 228
+    },
+    "poitou": {
+      "anjou": 228,
+      "aquitaine": 161,
+      "auvergne": 114,
+      "orleanais": 153
+    },
+    "auvergne": {
+      "aquitaine": 138,
+      "burgundy": 130,
+      "dauphine": 83,
+      "languedoc": 111,
+      "lyonnais": 184,
+      "orleanais": 180,
+      "poitou": 114,
+      "toulousain": 201
+    },
+    "aquitaine": {
+      "aragon": 125,
+      "auvergne": 138,
+      "basque-country": 143,
+      "poitou": 161,
+      "toulousain": 401
+    },
+    "toulousain": {
+      "aquitaine": 401,
+      "aragon": 16,
+      "auvergne": 201,
+      "catalonia": 128,
+      "languedoc": 455
+    },
+    "languedoc": {
+      "auvergne": 111,
+      "catalonia": 158,
+      "dauphine": 111,
+      "provence": 131,
+      "toulousain": 455
+    },
+    "lyonnais": {
+      "auvergne": 184,
+      "burgundy": 168,
+      "dauphine": 169,
+      "franche-comte": 87,
+      "romandy": 43,
+      "savoy": 70
+    },
+    "dauphine": {
+      "auvergne": 83,
+      "languedoc": 111,
+      "lyonnais": 169,
+      "piedmont": 77,
+      "provence": 315,
+      "savoy": 146
+    },
+    "savoy": {
+      "dauphine": 146,
+      "lyonnais": 70,
+      "piedmont": 147,
+      "romandy": 161
+    },
+    "provence": {
+      "corsica": 100,
+      "dauphine": 315,
+      "languedoc": 131,
+      "piedmont": 163
+    },
+    "corsica": {
+      "provence": 100,
+      "sardinia": 100,
+      "tuscany": 100
+    },
+    "iceland": {
+      "faroe-islands": 100
+    },
+    "galicia": {
+      "asturias": 106,
+      "leon": 153,
+      "northern-portugal": 229
+    },
+    "asturias": {
+      "basque-country": 42,
+      "galicia": 106,
+      "leon": 222,
+      "old-castile": 200
+    },
+    "basque-country": {
+      "aquitaine": 143,
+      "aragon": 190,
+      "asturias": 42,
+      "old-castile": 468
+    },
+    "aragon": {
+      "aquitaine": 125,
+      "basque-country": 190,
+      "catalonia": 261,
+      "new-castile": 175,
+      "old-castile": 130,
+      "toulousain": 16,
+      "valencia": 278
+    },
+    "catalonia": {
+      "aragon": 261,
+      "languedoc": 158,
+      "toulousain": 128,
+      "valencia": 41
+    },
+    "valencia": {
+      "aragon": 278,
+      "balearic-islands": 100,
+      "catalonia": 41,
+      "granada": 109,
+      "new-castile": 425
+    },
+    "balearic-islands": {
+      "valencia": 100
+    },
+    "leon": {
+      "asturias": 222,
+      "beira": 95,
+      "extremadura": 128,
+      "galicia": 153,
+      "northern-portugal": 199,
+      "old-castile": 473
+    },
+    "old-castile": {
+      "aragon": 130,
+      "asturias": 200,
+      "basque-country": 468,
+      "extremadura": 53,
+      "leon": 473,
+      "new-castile": 409
+    },
+    "new-castile": {
+      "aragon": 175,
+      "extremadura": 268,
+      "granada": 250,
+      "old-castile": 409,
+      "seville": 84,
+      "valencia": 425
+    },
+    "extremadura": {
+      "alentejo": 235,
+      "beira": 129,
+      "leon": 128,
+      "new-castile": 268,
+      "old-castile": 53,
+      "seville": 265
+    },
+    "seville": {
+      "alentejo": 142,
+      "extremadura": 265,
+      "granada": 423,
+      "new-castile": 84,
+      "rif": 10
+    },
+    "granada": {
+      "new-castile": 250,
+      "rif": 11,
+      "seville": 423,
+      "valencia": 109
+    },
+    "northern-portugal": {
+      "beira": 314,
+      "galicia": 229,
+      "leon": 199
+    },
+    "beira": {
+      "alentejo": 224,
+      "extremadura": 129,
+      "leon": 95,
+      "lisbon": 42,
+      "northern-portugal": 314
+    },
+    "lisbon": {
+      "alentejo": 346,
+      "beira": 42
+    },
+    "alentejo": {
+      "beira": 224,
+      "extremadura": 235,
+      "lisbon": 346,
+      "seville": 142
+    },
+    "piedmont": {
+      "dauphine": 77,
+      "eastern-switzerland": 56,
+      "emilia": 73,
+      "lombardy": 234,
+      "provence": 163,
+      "romandy": 155,
+      "savoy": 147,
+      "tuscany": 52
+    },
+    "lombardy": {
+      "eastern-switzerland": 327,
+      "emilia": 256,
+      "piedmont": 234,
+      "south-tyrol": 128,
+      "venetia": 147
+    },
+    "south-tyrol": {
+      "eastern-switzerland": 42,
+      "lombardy": 128,
+      "tyrol": 213,
+      "upper-austria": 6,
+      "venetia": 253
+    },
+    "venetia": {
+      "carniola": 176,
+      "emilia": 93,
+      "inner-austria": 82,
+      "lombardy": 147,
+      "south-tyrol": 253,
+      "tyrol": 16
+    },
+    "emilia": {
+      "lombardy": 256,
+      "marche": 63,
+      "piedmont": 73,
+      "tuscany": 297,
+      "venetia": 93
+    },
+    "tuscany": {
+      "corsica": 100,
+      "emilia": 297,
+      "latium": 208,
+      "marche": 29,
+      "piedmont": 52
+    },
+    "latium": {
+      "abruzzo": 251,
+      "campania": 37,
+      "marche": 188,
+      "tuscany": 208
+    },
+    "marche": {
+      "abruzzo": 57,
+      "emilia": 63,
+      "latium": 188,
+      "tuscany": 29
+    },
+    "abruzzo": {
+      "apulia": 68,
+      "campania": 111,
+      "latium": 251,
+      "marche": 57
+    },
+    "campania": {
+      "abruzzo": 111,
+      "apulia": 88,
+      "calabria": 148,
+      "latium": 37
+    },
+    "apulia": {
+      "abruzzo": 68,
+      "calabria": 181,
+      "campania": 88
+    },
+    "calabria": {
+      "apulia": 181,
+      "campania": 148,
+      "sicily": 100
+    },
+    "sicily": {
+      "calabria": 100
+    },
+    "sardinia": {
+      "corsica": 100
+    },
+    "greek-macedonia": {
+      "epirus": 97,
+      "sofia": 67,
+      "southern-albania": 77,
+      "thessaly": 179,
+      "vardar-macedonia": 206,
+      "western-thrace": 103
+    },
+    "western-thrace": {
+      "eastern-thrace": 162,
+      "greek-macedonia": 103,
+      "sofia": 63,
+      "upper-thrace": 264
+    },
+    "epirus": {
+      "greek-macedonia": 97,
+      "peloponnese": 32,
+      "southern-albania": 134,
+      "thessaly": 101
+    },
+    "thessaly": {
+      "central-greece": 195,
+      "epirus": 101,
+      "greek-macedonia": 179
+    },
+    "central-greece": {
+      "aegean-islands": 100,
+      "peloponnese": 214,
+      "thessaly": 195
+    },
+    "peloponnese": {
+      "central-greece": 214,
+      "crete": 100,
+      "epirus": 32
+    },
+    "aegean-islands": {
+      "central-greece": 100,
+      "ionia": 100
+    },
+    "crete": {
+      "peloponnese": 100
+    },
+    "northern-albania": {
+      "kosovo": 96,
+      "montenegro": 155,
+      "southern-albania": 164,
+      "vardar-macedonia": 102
+    },
+    "southern-albania": {
+      "epirus": 134,
+      "greek-macedonia": 77,
+      "northern-albania": 164,
+      "vardar-macedonia": 51
+    },
+    "carniola": {
+      "croatia-proper": 111,
+      "inner-austria": 70,
+      "istria": 168,
+      "lower-styria": 141,
+      "venetia": 176
+    },
+    "lower-styria": {
+      "carniola": 141,
+      "croatia-proper": 121,
+      "inner-austria": 156,
+      "lower-austria": 6,
+      "transdanubia": 64
+    },
+    "croatia-proper": {
+      "bosnia": 171,
+      "carniola": 111,
+      "dalmatia": 24,
+      "istria": 110,
+      "lower-styria": 121,
+      "slavonia": 176,
+      "transdanubia": 90
+    },
+    "slavonia": {
+      "bosnia": 197,
+      "croatia-proper": 176,
+      "great-plain": 7,
+      "transdanubia": 140,
+      "vojvodina": 207
+    },
+    "istria": {
+      "carniola": 168,
+      "croatia-proper": 110,
+      "dalmatia": 109
+    },
+    "dalmatia": {
+      "bosnia": 95,
+      "croatia-proper": 24,
+      "herzegovina": 296,
+      "istria": 109,
+      "montenegro": 18
+    },
+    "bosnia": {
+      "croatia-proper": 171,
+      "dalmatia": 95,
+      "herzegovina": 294,
+      "montenegro": 98,
+      "slavonia": 197,
+      "sumadija": 248,
+      "vojvodina": 30
+    },
+    "herzegovina": {
+      "bosnia": 294,
+      "dalmatia": 296,
+      "montenegro": 99
+    },
+    "vojvodina": {
+      "banat": 229,
+      "bosnia": 30,
+      "great-plain": 126,
+      "slavonia": 207,
+      "sumadija": 268
+    },
+    "sumadija": {
+      "banat": 67,
+      "bosnia": 248,
+      "kosovo": 100,
+      "moesia": 116,
+      "montenegro": 138,
+      "oltenia": 151,
+      "southern-serbia": 261,
+      "vojvodina": 268
+    },
+    "southern-serbia": {
+      "kosovo": 161,
+      "moesia": 37,
+      "sofia": 139,
+      "sumadija": 261,
+      "vardar-macedonia": 73
+    },
+    "kosovo": {
+      "montenegro": 57,
+      "northern-albania": 96,
+      "southern-serbia": 161,
+      "sumadija": 100,
+      "vardar-macedonia": 126
+    },
+    "montenegro": {
+      "bosnia": 98,
+      "dalmatia": 18,
+      "herzegovina": 99,
+      "kosovo": 57,
+      "northern-albania": 155,
+      "sumadija": 138
+    },
+    "vardar-macedonia": {
+      "greek-macedonia": 206,
+      "kosovo": 126,
+      "northern-albania": 102,
+      "sofia": 138,
+      "southern-albania": 51,
+      "southern-serbia": 73
+    },
+    "moesia": {
+      "muntenia": 154,
+      "oltenia": 217,
+      "sofia": 166,
+      "southern-dobruja": 175,
+      "southern-serbia": 37,
+      "sumadija": 116,
+      "upper-thrace": 169
+    },
+    "southern-dobruja": {
+      "moesia": 175,
+      "muntenia": 77,
+      "northern-dobruja": 132,
+      "upper-thrace": 173
+    },
+    "upper-thrace": {
+      "eastern-thrace": 185,
+      "moesia": 169,
+      "sofia": 243,
+      "southern-dobruja": 173,
+      "western-thrace": 264
+    },
+    "sofia": {
+      "greek-macedonia": 67,
+      "moesia": 166,
+      "southern-serbia": 139,
+      "upper-thrace": 243,
+      "vardar-macedonia": 138,
+      "western-thrace": 63
+    },
+    "oltenia": {
+      "banat": 118,
+      "moesia": 217,
+      "muntenia": 251,
+      "sumadija": 151,
+      "transylvania": 165
+    },
+    "muntenia": {
+      "moesia": 154,
+      "moldavia": 166,
+      "northern-dobruja": 228,
+      "oltenia": 251,
+      "southern-dobruja": 77,
+      "transylvania": 195
+    },
+    "moldavia": {
+      "banat": 20,
+      "moldova": 390,
+      "muntenia": 166,
+      "northern-dobruja": 18,
+      "podolia": 153,
+      "southern-ukraine": 2,
+      "transylvania": 321
+    },
+    "northern-dobruja": {
+      "moldavia": 18,
+      "muntenia": 228,
+      "southern-dobruja": 132,
+      "southern-ukraine": 159
+    },
+    "transylvania": {
+      "banat": 505,
+      "moldavia": 321,
+      "muntenia": 195,
+      "oltenia": 165
+    },
+    "banat": {
+      "eastern-galicia": 189,
+      "great-plain": 350,
+      "moldavia": 20,
+      "oltenia": 118,
+      "podolia": 1,
+      "sumadija": 67,
+      "transylvania": 505,
+      "vojvodina": 229
+    },
+    "moldova": {
+      "moldavia": 390,
+      "podolia": 258,
+      "southern-ukraine": 602
+    },
+    "schleswig-holstein": {
+      "jutland": 55,
+      "lower-saxony": 70,
+      "mecklenburg": 93
+    },
+    "mecklenburg": {
+      "brandenburg": 306,
+      "lower-saxony": 61,
+      "pomerania": 49,
+      "schleswig-holstein": 93
+    },
+    "lower-saxony": {
+      "anhalt": 254,
+      "brandenburg": 25,
+      "frisia": 91,
+      "guelders": 66,
+      "hesse": 96,
+      "mecklenburg": 61,
+      "schleswig-holstein": 70,
+      "thuringia": 72,
+      "westphalia": 429
+    },
+    "brandenburg": {
+      "anhalt": 266,
+      "greater-poland": 137,
+      "lower-saxony": 25,
+      "mecklenburg": 306,
+      "pomerania": 108,
+      "saxony": 148
+    },
+    "westphalia": {
+      "brabant": 154,
+      "guelders": 133,
+      "hesse": 204,
+      "lower-saxony": 429,
+      "palatinate": 198,
+      "wallonia": 71
+    },
+    "hesse": {
+      "bavaria": 184,
+      "lower-saxony": 96,
+      "palatinate": 202,
+      "swabia": 102,
+      "thuringia": 157,
+      "westphalia": 204
+    },
+    "palatinate": {
+      "alsace": 43,
+      "hesse": 202,
+      "lorraine": 142,
+      "swabia": 78,
+      "wallonia": 128,
+      "westphalia": 198
+    },
+    "saxony": {
+      "anhalt": 126,
+      "bavaria": 20,
+      "bohemia": 305,
+      "brandenburg": 148,
+      "greater-poland": 26,
+      "silesia": 64,
+      "thuringia": 137
+    },
+    "anhalt": {
+      "brandenburg": 266,
+      "lower-saxony": 254,
+      "saxony": 126,
+      "thuringia": 190
+    },
+    "thuringia": {
+      "anhalt": 190,
+      "bavaria": 232,
+      "hesse": 157,
+      "lower-saxony": 72,
+      "saxony": 137
+    },
+    "bavaria": {
+      "bohemia": 253,
+      "hesse": 184,
+      "saxony": 20,
+      "swabia": 455,
+      "thuringia": 232,
+      "tyrol": 324,
+      "upper-austria": 273
+    },
+    "swabia": {
+      "alsace": 174,
+      "bavaria": 455,
+      "central-switzerland": 77,
+      "eastern-switzerland": 151,
+      "hesse": 102,
+      "palatinate": 78,
+      "tyrol": 1
+    },
+    "romandy": {
+      "alsace": 21,
+      "central-switzerland": 366,
+      "eastern-switzerland": 13,
+      "franche-comte": 184,
+      "lyonnais": 43,
+      "piedmont": 155,
+      "savoy": 161
+    },
+    "central-switzerland": {
+      "alsace": 28,
+      "eastern-switzerland": 197,
+      "romandy": 366,
+      "swabia": 77
+    },
+    "eastern-switzerland": {
+      "central-switzerland": 197,
+      "lombardy": 327,
+      "piedmont": 56,
+      "romandy": 13,
+      "south-tyrol": 42,
+      "swabia": 151,
+      "tyrol": 160
+    },
+    "lower-austria": {
+      "bohemia": 112,
+      "inner-austria": 216,
+      "lower-styria": 6,
+      "moravia": 127,
+      "transdanubia": 246,
+      "upper-austria": 156,
+      "western-slovakia": 79
+    },
+    "upper-austria": {
+      "bavaria": 273,
+      "bohemia": 83,
+      "inner-austria": 299,
+      "lower-austria": 156,
+      "south-tyrol": 6,
+      "tyrol": 134
+    },
+    "inner-austria": {
+      "carniola": 70,
+      "lower-austria": 216,
+      "lower-styria": 156,
+      "tyrol": 77,
+      "upper-austria": 299,
+      "venetia": 82
+    },
+    "tyrol": {
+      "bavaria": 324,
+      "eastern-switzerland": 160,
+      "inner-austria": 77,
+      "south-tyrol": 213,
+      "swabia": 1,
+      "upper-austria": 134,
+      "venetia": 16
+    },
+    "bohemia": {
+      "bavaria": 253,
+      "lower-austria": 112,
+      "moravia": 371,
+      "saxony": 305,
+      "silesia": 268,
+      "upper-austria": 83
+    },
+    "moravia": {
+      "bohemia": 371,
+      "czech-silesia": 176,
+      "lower-austria": 127,
+      "silesia": 84,
+      "western-slovakia": 162
+    },
+    "czech-silesia": {
+      "moravia": 176,
+      "silesia": 203,
+      "western-slovakia": 40
+    },
+    "western-slovakia": {
+      "central-hungary": 42,
+      "czech-silesia": 40,
+      "eastern-slovakia": 298,
+      "lesser-poland": 72,
+      "lower-austria": 79,
+      "moravia": 162,
+      "silesia": 68,
+      "transdanubia": 140
+    },
+    "eastern-slovakia": {
+      "central-hungary": 295,
+      "eastern-galicia": 86,
+      "lesser-poland": 254,
+      "western-slovakia": 298
+    },
+    "greater-poland": {
+      "brandenburg": 137,
+      "lesser-poland": 101,
+      "masovia": 211,
+      "pomerania": 561,
+      "saxony": 26,
+      "silesia": 463
+    },
+    "pomerania": {
+      "brandenburg": 108,
+      "greater-poland": 561,
+      "kaliningrad": 10,
+      "masovia": 106,
+      "mecklenburg": 49,
+      "warmia-masuria": 226
+    },
+    "warmia-masuria": {
+      "kaliningrad": 196,
+      "masovia": 311,
+      "pomerania": 226,
+      "vilnius-region": 5
+    },
+    "masovia": {
+      "black-ruthenia": 136,
+      "greater-poland": 211,
+      "lesser-poland": 116,
+      "lublin": 247,
+      "polesia": 79,
+      "pomerania": 106,
+      "vilnius-region": 80,
+      "warmia-masuria": 311
+    },
+    "silesia": {
+      "bohemia": 268,
+      "czech-silesia": 203,
+      "greater-poland": 463,
+      "lesser-poland": 220,
+      "moravia": 84,
+      "saxony": 64,
+      "western-slovakia": 68
+    },
+    "lesser-poland": {
+      "eastern-galicia": 210,
+      "eastern-slovakia": 254,
+      "greater-poland": 101,
+      "lublin": 223,
+      "masovia": 116,
+      "silesia": 220,
+      "western-slovakia": 72
+    },
+    "lublin": {
+      "eastern-galicia": 57,
+      "lesser-poland": 223,
+      "masovia": 247,
+      "polesia": 110,
+      "volhynia": 134
+    },
+    "transdanubia": {
+      "central-hungary": 115,
+      "croatia-proper": 90,
+      "great-plain": 144,
+      "lower-austria": 246,
+      "lower-styria": 64,
+      "slavonia": 140,
+      "western-slovakia": 140
+    },
+    "central-hungary": {
+      "eastern-galicia": 2,
+      "eastern-slovakia": 295,
+      "great-plain": 496,
+      "transdanubia": 115,
+      "western-slovakia": 42
+    },
+    "great-plain": {
+      "banat": 350,
+      "central-hungary": 496,
+      "eastern-galicia": 93,
+      "slavonia": 7,
+      "transdanubia": 144,
+      "vojvodina": 126
+    },
+    "jutland": {
+      "schleswig-holstein": 55,
+      "zealand": 100
+    },
+    "zealand": {
+      "jutland": 100,
+      "scania": 100
+    },
+    "faroe-islands": {
+      "iceland": 100,
+      "scottish-highlands": 100
+    },
+    "eastern-norway": {
+      "gotaland": 62,
+      "norrland": 8,
+      "svealand": 411,
+      "trondelag": 223,
+      "western-norway": 675
+    },
+    "western-norway": {
+      "eastern-norway": 675,
+      "trondelag": 193
+    },
+    "trondelag": {
+      "eastern-norway": 223,
+      "norrland": 411,
+      "northern-norway": 123,
+      "western-norway": 193
+    },
+    "northern-norway": {
+      "karelia": 154,
+      "lapland": 669,
+      "norrland": 1,
+      "trondelag": 123,
+      "upper-norrland": 695
+    },
+    "scania": {
+      "gotaland": 511,
+      "zealand": 100
+    },
+    "gotaland": {
+      "eastern-norway": 62,
+      "scania": 511,
+      "svealand": 428
+    },
+    "svealand": {
+      "eastern-norway": 411,
+      "gotaland": 428,
+      "norrland": 462
+    },
+    "norrland": {
+      "eastern-norway": 8,
+      "northern-norway": 1,
+      "svealand": 462,
+      "trondelag": 411,
+      "upper-norrland": 358
+    },
+    "upper-norrland": {
+      "lapland": 471,
+      "norrland": 358,
+      "northern-norway": 695
+    },
+    "finland-proper": {
+      "ostrobothnia": 102,
+      "tavastia": 279,
+      "uusimaa": 105
+    },
+    "uusimaa": {
+      "finland-proper": 105,
+      "petersburg": 16,
+      "savonia": 150,
+      "tavastia": 261
+    },
+    "tavastia": {
+      "finland-proper": 279,
+      "ostrobothnia": 335,
+      "savonia": 334,
+      "uusimaa": 261
+    },
+    "savonia": {
+      "karelia": 345,
+      "ostrobothnia": 280,
+      "petersburg": 101,
+      "tavastia": 334,
+      "uusimaa": 150
+    },
+    "ostrobothnia": {
+      "finland-proper": 102,
+      "karelia": 394,
+      "lapland": 341,
+      "savonia": 280,
+      "tavastia": 335
+    },
+    "lapland": {
+      "karelia": 358,
+      "northern-norway": 669,
+      "ostrobothnia": 341,
+      "upper-norrland": 471
+    },
+    "estland": {
+      "novgorod": 23,
+      "petersburg": 77,
+      "south-estonia": 286
+    },
+    "south-estonia": {
+      "estland": 286,
+      "novgorod": 171,
+      "vidzeme": 238
+    },
+    "courland": {
+      "samogitia": 130,
+      "semigallia": 49,
+      "vidzeme": 116
+    },
+    "semigallia": {
+      "aukstaitija": 139,
+      "courland": 49,
+      "latgale": 137,
+      "samogitia": 95,
+      "vidzeme": 351
+    },
+    "vidzeme": {
+      "courland": 116,
+      "latgale": 139,
+      "novgorod": 35,
+      "semigallia": 351,
+      "south-estonia": 238
+    },
+    "latgale": {
+      "aukstaitija": 68,
+      "novgorod": 174,
+      "semigallia": 137,
+      "vidzeme": 139,
+      "vitebsk": 134
+    },
+    "samogitia": {
+      "aukstaitija": 281,
+      "courland": 130,
+      "kaliningrad": 105,
+      "semigallia": 95,
+      "vilnius-region": 55
+    },
+    "aukstaitija": {
+      "latgale": 68,
+      "samogitia": 281,
+      "semigallia": 139,
+      "vilnius-region": 533,
+      "vitebsk": 70
+    },
+    "vilnius-region": {
+      "aukstaitija": 533,
+      "black-ruthenia": 339,
+      "kaliningrad": 92,
+      "masovia": 80,
+      "samogitia": 55,
+      "vitebsk": 58,
+      "warmia-masuria": 5
+    },
+    "moscow": {
+      "chernozemye": 731,
+      "middle-volga": 12,
+      "nizhny-novgorod": 304,
+      "smolensk": 529,
+      "upper-volga": 721
+    },
+    "upper-volga": {
+      "moscow": 721,
+      "nizhny-novgorod": 643,
+      "novgorod": 673,
+      "pomorye": 974,
+      "smolensk": 298,
+      "vyatka": 255
+    },
+    "smolensk": {
+      "chernozemye": 267,
+      "mogilev": 326,
+      "moscow": 529,
+      "novgorod": 51,
+      "polesia": 140,
+      "siveria": 261,
+      "upper-volga": 298,
+      "vitebsk": 166
+    },
+    "chernozemye": {
+      "don": 138,
+      "donbas": 206,
+      "lower-volga": 397,
+      "middle-volga": 212,
+      "moscow": 731,
+      "siveria": 298,
+      "sloboda-ukraine": 227,
+      "smolensk": 267
+    },
+    "novgorod": {
+      "estland": 23,
+      "latgale": 174,
+      "petersburg": 628,
+      "pomorye": 158,
+      "smolensk": 51,
+      "south-estonia": 171,
+      "upper-volga": 673,
+      "vidzeme": 35,
+      "vitebsk": 253
+    },
+    "petersburg": {
+      "estland": 77,
+      "karelia": 310,
+      "novgorod": 628,
+      "pomorye": 336,
+      "savonia": 101,
+      "uusimaa": 16
+    },
+    "karelia": {
+      "lapland": 358,
+      "northern-norway": 154,
+      "ostrobothnia": 394,
+      "petersburg": 310,
+      "pomorye": 519,
+      "savonia": 345
+    },
+    "pomorye": {
+      "karelia": 519,
+      "komi": 1866,
+      "novgorod": 158,
+      "petersburg": 336,
+      "upper-volga": 974,
+      "vyatka": 327
+    },
+    "komi": {
+      "perm": 613,
+      "pomorye": 1866,
+      "urals": 38,
+      "vyatka": 514,
+      "yugra": 689
+    },
+    "kaliningrad": {
+      "pomerania": 10,
+      "samogitia": 105,
+      "vilnius-region": 92,
+      "warmia-masuria": 196
+    },
+    "nizhny-novgorod": {
+      "middle-volga": 1028,
+      "moscow": 304,
+      "upper-volga": 643,
+      "vyatka": 630
+    },
+    "vyatka": {
+      "komi": 514,
+      "middle-volga": 625,
+      "nizhny-novgorod": 630,
+      "perm": 687,
+      "pomorye": 327,
+      "southern-urals": 80,
+      "upper-volga": 255
+    },
+    "middle-volga": {
+      "chernozemye": 212,
+      "lower-volga": 790,
+      "moscow": 12,
+      "nizhny-novgorod": 1028,
+      "southern-urals": 879,
+      "vyatka": 625
+    },
+    "lower-volga": {
+      "chernozemye": 397,
+      "don": 1082,
+      "middle-volga": 790,
+      "north-caucasus": 518,
+      "west-kazakhstan": 1228
+    },
+    "don": {
+      "chernozemye": 138,
+      "donbas": 502,
+      "kuban": 336,
+      "lower-volga": 1082,
+      "north-caucasus": 46
+    },
+    "kuban": {
+      "abkhazia": 72,
+      "don": 336,
+      "north-caucasus": 489
+    },
+    "north-caucasus": {
+      "abkhazia": 132,
+      "don": 46,
+      "ganja": 167,
+      "kakheti": 153,
+      "kartli": 150,
+      "kuban": 489,
+      "lower-volga": 518,
+      "shirvan": 106,
+      "western-georgia": 190
+    },
+    "perm": {
+      "komi": 613,
+      "southern-urals": 274,
+      "urals": 859,
+      "vyatka": 687
+    },
+    "southern-urals": {
+      "aktobe": 472,
+      "middle-volga": 879,
+      "perm": 274,
+      "urals": 1413,
+      "vyatka": 80,
+      "west-kazakhstan": 443
+    },
+    "urals": {
+      "komi": 38,
+      "perm": 859,
+      "southern-urals": 1413,
+      "yugra": 897
+    },
+    "yugra": {
+      "komi": 689,
+      "urals": 897
+    },
+    "black-ruthenia": {
+      "masovia": 136,
+      "minsk": 268,
+      "polesia": 257,
+      "vilnius-region": 339,
+      "vitebsk": 15
+    },
+    "polesia": {
+      "black-ruthenia": 257,
+      "kyiv": 110,
+      "lublin": 110,
+      "masovia": 79,
+      "minsk": 321,
+      "mogilev": 295,
+      "siveria": 175,
+      "smolensk": 140,
+      "volhynia": 544
+    },
+    "minsk": {
+      "black-ruthenia": 268,
+      "mogilev": 321,
+      "polesia": 321,
+      "vitebsk": 316
+    },
+    "vitebsk": {
+      "aukstaitija": 70,
+      "black-ruthenia": 15,
+      "latgale": 134,
+      "minsk": 316,
+      "mogilev": 157,
+      "novgorod": 253,
+      "smolensk": 166,
+      "vilnius-region": 58
+    },
+    "mogilev": {
+      "minsk": 321,
+      "polesia": 295,
+      "smolensk": 326,
+      "vitebsk": 157
+    },
+    "eastern-galicia": {
+      "banat": 189,
+      "central-hungary": 2,
+      "eastern-slovakia": 86,
+      "great-plain": 93,
+      "lesser-poland": 210,
+      "lublin": 57,
+      "podolia": 427,
+      "volhynia": 245
+    },
+    "volhynia": {
+      "eastern-galicia": 245,
+      "kyiv": 250,
+      "lublin": 134,
+      "podolia": 377,
+      "polesia": 544
+    },
+    "podolia": {
+      "banat": 1,
+      "eastern-galicia": 427,
+      "kyiv": 182,
+      "moldavia": 153,
+      "moldova": 258,
+      "southern-ukraine": 144,
+      "volhynia": 377
+    },
+    "kyiv": {
+      "podolia": 182,
+      "polesia": 110,
+      "poltava": 157,
+      "siveria": 223,
+      "southern-ukraine": 314,
+      "volhynia": 250
+    },
+    "siveria": {
+      "chernozemye": 298,
+      "kyiv": 223,
+      "polesia": 175,
+      "poltava": 268,
+      "sloboda-ukraine": 70,
+      "smolensk": 261
+    },
+    "poltava": {
+      "kyiv": 157,
+      "siveria": 268,
+      "sloboda-ukraine": 181,
+      "southern-ukraine": 107,
+      "zaporizhzhia": 119
+    },
+    "sloboda-ukraine": {
+      "chernozemye": 227,
+      "donbas": 244,
+      "poltava": 181,
+      "siveria": 70,
+      "zaporizhzhia": 184
+    },
+    "zaporizhzhia": {
+      "donbas": 329,
+      "poltava": 119,
+      "sloboda-ukraine": 184,
+      "southern-ukraine": 528
+    },
+    "donbas": {
+      "chernozemye": 206,
+      "don": 502,
+      "sloboda-ukraine": 244,
+      "zaporizhzhia": 329
+    },
+    "southern-ukraine": {
+      "crimea": 144,
+      "kyiv": 314,
+      "moldavia": 2,
+      "moldova": 602,
+      "northern-dobruja": 159,
+      "podolia": 144,
+      "poltava": 107,
+      "zaporizhzhia": 528
+    },
+    "crimea": {
+      "southern-ukraine": 144
+    },
+    "west-kazakhstan": {
+      "aktobe": 535,
+      "lower-volga": 1228,
+      "mangyshlak": 153,
+      "southern-urals": 443
+    },
+    "aktobe": {
+      "southern-urals": 472,
+      "west-kazakhstan": 535
+    },
+    "mangyshlak": {
+      "west-kazakhstan": 153
+    },
+    "eastern-thrace": {
+      "bithynia": 119,
+      "upper-thrace": 185,
+      "western-thrace": 162
+    },
+    "bithynia": {
+      "eastern-thrace": 119,
+      "galatia": 299,
+      "ionia": 424,
+      "paphlagonia": 118
+    },
+    "ionia": {
+      "aegean-islands": 100,
+      "bithynia": 424,
+      "galatia": 192,
+      "lycaonia": 93,
+      "pamphylia": 397
+    },
+    "pamphylia": {
+      "cilicia": 39,
+      "ionia": 397,
+      "lycaonia": 320
+    },
+    "lycaonia": {
+      "cappadocia": 239,
+      "cilicia": 261,
+      "galatia": 232,
+      "ionia": 93,
+      "pamphylia": 320
+    },
+    "galatia": {
+      "bithynia": 299,
+      "cappadocia": 421,
+      "ionia": 192,
+      "lycaonia": 232,
+      "paphlagonia": 426,
+      "pontus": 89
+    },
+    "cappadocia": {
+      "cilicia": 361,
+      "galatia": 421,
+      "lycaonia": 239,
+      "pontus": 308,
+      "upper-euphrates": 293
+    },
+    "paphlagonia": {
+      "bithynia": 118,
+      "galatia": 426,
+      "pontus": 258
+    },
+    "pontus": {
+      "cappadocia": 308,
+      "erzurum": 385,
+      "galatia": 89,
+      "paphlagonia": 258,
+      "upper-euphrates": 143,
+      "western-georgia": 87
+    },
+    "cilicia": {
+      "aleppo": 300,
+      "cappadocia": 361,
+      "cyprus": 100,
+      "lycaonia": 261,
+      "orontes": 28,
+      "pamphylia": 39,
+      "upper-euphrates": 127,
+      "upper-mesopotamia": 177
+    },
+    "upper-euphrates": {
+      "cappadocia": 293,
+      "cilicia": 127,
+      "erzurum": 145,
+      "pontus": 143,
+      "upper-mesopotamia": 406,
+      "van": 78
+    },
+    "erzurum": {
+      "armenia": 250,
+      "iranian-azerbaijan": 110,
+      "kartli": 114,
+      "nakhchivan": 7,
+      "pontus": 385,
+      "upper-euphrates": 145,
+      "van": 357,
+      "western-georgia": 21
+    },
+    "van": {
+      "erzurum": 357,
+      "iranian-azerbaijan": 321,
+      "iraqi-kurdistan": 179,
+      "upper-euphrates": 78,
+      "upper-mesopotamia": 370
+    },
+    "upper-mesopotamia": {
+      "aleppo": 62,
+      "cilicia": 177,
+      "iraqi-kurdistan": 109,
+      "jazira": 371,
+      "upper-euphrates": 406,
+      "van": 370
+    },
+    "cyprus": {
+      "cilicia": 100
+    },
+    "abkhazia": {
+      "kuban": 72,
+      "north-caucasus": 132,
+      "western-georgia": 121
+    },
+    "western-georgia": {
+      "abkhazia": 121,
+      "erzurum": 21,
+      "kartli": 229,
+      "north-caucasus": 190,
+      "pontus": 87
+    },
+    "kartli": {
+      "armenia": 155,
+      "erzurum": 114,
+      "ganja": 34,
+      "kakheti": 169,
+      "north-caucasus": 150,
+      "western-georgia": 229
+    },
+    "kakheti": {
+      "ganja": 259,
+      "kartli": 169,
+      "north-caucasus": 153
+    },
+    "armenia": {
+      "erzurum": 250,
+      "ganja": 523,
+      "iranian-azerbaijan": 35,
+      "kartli": 155,
+      "nakhchivan": 204
+    },
+    "shirvan": {
+      "arran": 241,
+      "ganja": 82,
+      "north-caucasus": 106
+    },
+    "arran": {
+      "ganja": 344,
+      "iranian-azerbaijan": 283,
+      "shirvan": 241
+    },
+    "ganja": {
+      "armenia": 523,
+      "arran": 344,
+      "iranian-azerbaijan": 131,
+      "kakheti": 259,
+      "kartli": 34,
+      "north-caucasus": 167,
+      "shirvan": 82
+    },
+    "nakhchivan": {
+      "armenia": 204,
+      "erzurum": 7,
+      "iranian-azerbaijan": 160
+    },
+    "aleppo": {
+      "cilicia": 300,
+      "jazira": 206,
+      "orontes": 279,
+      "upper-mesopotamia": 62
+    },
+    "jazira": {
+      "aleppo": 206,
+      "anbar": 173,
+      "iraqi-kurdistan": 6,
+      "mosul": 272,
+      "orontes": 252,
+      "upper-mesopotamia": 371
+    },
+    "orontes": {
+      "aleppo": 279,
+      "anbar": 154,
+      "cilicia": 28,
+      "damascus": 209,
+      "jazira": 252,
+      "lebanon": 121,
+      "northern-jordan": 51
+    },
+    "damascus": {
+      "israel": 86,
+      "lebanon": 180,
+      "northern-jordan": 307,
+      "orontes": 209
+    },
+    "lebanon": {
+      "damascus": 180,
+      "israel": 78,
+      "orontes": 121
+    },
+    "israel": {
+      "damascus": 86,
+      "lebanon": 78,
+      "northern-jordan": 43,
+      "palestine": 345,
+      "sinai": 200,
+      "southern-jordan": 220
+    },
+    "palestine": {
+      "israel": 345,
+      "northern-jordan": 104,
+      "sinai": 12
+    },
+    "northern-jordan": {
+      "anbar": 179,
+      "damascus": 307,
+      "israel": 43,
+      "jawf": 260,
+      "orontes": 51,
+      "palestine": 104,
+      "southern-jordan": 185
+    },
+    "southern-jordan": {
+      "israel": 220,
+      "jawf": 473,
+      "northern-jordan": 185
+    },
+    "iraqi-kurdistan": {
+      "iranian-azerbaijan": 185,
+      "jazira": 6,
+      "mosul": 927,
+      "upper-mesopotamia": 109,
+      "van": 179,
+      "zagros": 255
+    },
+    "mosul": {
+      "anbar": 402,
+      "baghdad": 252,
+      "iraqi-kurdistan": 927,
+      "jazira": 272,
+      "zagros": 262
+    },
+    "anbar": {
+      "baghdad": 514,
+      "jawf": 391,
+      "jazira": 173,
+      "mosul": 402,
+      "northern-jordan": 179,
+      "orontes": 154
+    },
+    "baghdad": {
+      "anbar": 514,
+      "basra": 581,
+      "jawf": 126,
+      "mosul": 252,
+      "zagros": 131
+    },
+    "basra": {
+      "baghdad": 581,
+      "jawf": 262,
+      "zagros": 93
+    },
+    "iranian-azerbaijan": {
+      "armenia": 35,
+      "arran": 283,
+      "erzurum": 110,
+      "ganja": 131,
+      "iraqi-kurdistan": 185,
+      "nakhchivan": 160,
+      "van": 321,
+      "zagros": 397
+    },
+    "zagros": {
+      "baghdad": 131,
+      "basra": 93,
+      "iranian-azerbaijan": 397,
+      "iraqi-kurdistan": 255,
+      "mosul": 262
+    },
+    "northern-hejaz": {
+      "jawf": 511,
+      "nejd": 323
+    },
+    "jawf": {
+      "anbar": 391,
+      "baghdad": 126,
+      "basra": 262,
+      "nejd": 928,
+      "northern-hejaz": 511,
+      "northern-jordan": 260,
+      "southern-jordan": 473
+    },
+    "nejd": {
+      "jawf": 928,
+      "northern-hejaz": 323
+    },
+    "nile-delta": {
+      "middle-egypt": 190,
+      "sinai": 134,
+      "western-desert": 158
+    },
+    "middle-egypt": {
+      "eastern-desert": 270,
+      "nile-delta": 190,
+      "sinai": 151,
+      "western-desert": 367
+    },
+    "sinai": {
+      "eastern-desert": 82,
+      "israel": 200,
+      "middle-egypt": 151,
+      "nile-delta": 134,
+      "palestine": 12
+    },
+    "western-desert": {
+      "cyrenaica": 410,
+      "middle-egypt": 367,
+      "nile-delta": 158
+    },
+    "eastern-desert": {
+      "middle-egypt": 270,
+      "sinai": 82
+    },
+    "tripolitania": {
+      "fezzan": 579,
+      "grand-erg": 204,
+      "sirtica": 484,
+      "southern-tunisia": 446
+    },
+    "sirtica": {
+      "cyrenaica": 285,
+      "fezzan": 173,
+      "tripolitania": 484
+    },
+    "fezzan": {
+      "grand-erg": 101,
+      "sirtica": 173,
+      "tripolitania": 579
+    },
+    "cyrenaica": {
+      "sirtica": 285,
+      "western-desert": 410
+    },
+    "northern-tunisia": {
+      "constantine": 194,
+      "sahel": 330
+    },
+    "sahel": {
+      "constantine": 109,
+      "northern-tunisia": 330,
+      "southern-tunisia": 215
+    },
+    "southern-tunisia": {
+      "constantine": 104,
+      "grand-erg": 504,
+      "sahel": 215,
+      "tripolitania": 446
+    },
+    "oranie": {
+      "algiers": 262,
+      "high-plateaus": 603,
+      "rif": 149
+    },
+    "algiers": {
+      "high-plateaus": 205,
+      "kabylia": 209,
+      "oranie": 262
+    },
+    "kabylia": {
+      "algiers": 209,
+      "constantine": 233,
+      "high-plateaus": 184
+    },
+    "constantine": {
+      "grand-erg": 89,
+      "high-plateaus": 453,
+      "kabylia": 233,
+      "northern-tunisia": 194,
+      "sahel": 109,
+      "southern-tunisia": 104
+    },
+    "high-plateaus": {
+      "algiers": 205,
+      "constantine": 453,
+      "grand-erg": 730,
+      "kabylia": 184,
+      "oranie": 603,
+      "rif": 257,
+      "saoura": 538
+    },
+    "saoura": {
+      "fes": 309,
+      "grand-erg": 675,
+      "high-plateaus": 538,
+      "marrakesh": 569,
+      "northern-mauritania": 554,
+      "rif": 255
+    },
+    "grand-erg": {
+      "constantine": 89,
+      "fezzan": 101,
+      "high-plateaus": 730,
+      "saoura": 675,
+      "southern-tunisia": 504,
+      "tripolitania": 204
+    },
+    "rif": {
+      "fes": 842,
+      "granada": 11,
+      "high-plateaus": 257,
+      "oranie": 149,
+      "saoura": 255,
+      "seville": 10
+    },
+    "fes": {
+      "atlantic-morocco": 494,
+      "marrakesh": 284,
+      "rif": 842,
+      "saoura": 309
+    },
+    "atlantic-morocco": {
+      "fes": 494,
+      "marrakesh": 631
+    },
+    "marrakesh": {
+      "atlantic-morocco": 631,
+      "fes": 284,
+      "northern-mauritania": 184,
+      "saoura": 569
+    },
+    "northern-mauritania": {
+      "marrakesh": 184,
+      "saoura": 554
+    }
   }
 }

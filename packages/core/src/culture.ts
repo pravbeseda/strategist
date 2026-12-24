@@ -20,7 +20,7 @@ export const BETTER_LIFE_GAIN = 3.5;
 /** What a turn wears off every attitude. */
 export const ATTITUDE_WEAR = 0.25;
 
-/** The reach of a country next to its regions, and of each ring further in the one before it. */
+/** The part of the reach of a country in a foreign region that every neighbour of it has at least. */
 export const INFLUENCE_FADE = 0.7;
 
 /** The rings of regions around its own a country's influence reaches. */
@@ -165,22 +165,50 @@ export function spreadCulture(
   );
 }
 
+/** The part of the border of `region` with other regions that lies with those `country` holds. */
+export function borderShare(
+  state: Pick<GameState, 'ownership'>,
+  world: World,
+  region: RegionId,
+  country: CountryId,
+): number {
+  return [...(world.borderShares.get(region) ?? [])].reduce(
+    (sum, [neighbour, share]) => (state.ownership[neighbour] === country ? sum + share : sum),
+    0,
+  );
+}
+
 /**
- * The reach of the influence of `country` in each region it touches: 1 in its own regions,
- * `INFLUENCE_FADE` in those next to them, and that part of the ring before in each ring further,
- * `INFLUENCE_RINGS` of them.
+ * The reach of the influence of `country` in each region up to `INFLUENCE_RINGS` away from its own:
+ * 1 in its own, and in any other the most of the square root of its `borderShare` there and of
+ * `INFLUENCE_FADE` of the reach in each foreign neighbour. So a border too short to tell takes
+ * nothing from what comes through the neighbours.
  */
 function reachOf(
   state: Pick<GameState, 'ownership'>,
   world: World,
   country: CountryId,
 ): Map<RegionId, number> {
+  const around = (region: RegionId) => [...(world.neighbours.get(region) ?? [])];
   let ring = Object.keys(state.ownership).filter((region) => state.ownership[region] === country);
   const reach = new Map(ring.map((region) => [region, 1]));
+  const spreading: RegionId[] = [];
   for (let distance = 1; distance <= INFLUENCE_RINGS; distance++) {
-    const next = new Set(ring.flatMap((region) => [...(world.neighbours.get(region) ?? [])]));
-    ring = [...next].filter((region) => !reach.has(region));
-    for (const region of ring) reach.set(region, INFLUENCE_FADE ** distance);
+    ring = [...new Set(ring.flatMap(around))].filter((region) => !reach.has(region));
+    for (const region of ring) {
+      reach.set(region, Math.sqrt(borderShare(state, world, region, country)));
+    }
+    spreading.push(...ring);
+  }
+  // Grows as it is walked: a region whose reach has risen passes it on again.
+  for (const nearer of spreading) {
+    const faded = INFLUENCE_FADE * (reach.get(nearer) ?? 0);
+    for (const region of around(nearer)) {
+      if (faded > (reach.get(region) ?? Infinity)) {
+        reach.set(region, faded);
+        spreading.push(region);
+      }
+    }
   }
   return reach;
 }

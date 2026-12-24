@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   attitudesIn,
+  borderShare,
   BORDERS_PAUSE,
   bordersOf,
   budget,
@@ -76,7 +77,8 @@ interface Tab {
  * One tab is always open, the country at first, and stays open from region to region. The country's
  * tab has its reputation, its welfare with what a turn does to it, its relations with the player
  * and each reason for them, their open borders or the turns to a new treaty of them, their trade, the turns to peace and its other wars; the
- * people's the attitudes towards the countries they like best and towards the player; the army's
+ * people's the part of a foreign region's border that is with the player, and the attitudes towards
+ * the countries they like best and towards the player; the army's
  * the garrison with the orders and the recruitment; the defence's the fort and the factors of a
  * defender's strength. Under the tabs come the player's actions: `Move`, `Recruit` and `Fortify`
  * with the next level's price and strength, disabled while the free treasury does not pay for it,
@@ -175,6 +177,12 @@ interface Tab {
                   <dt>{{ 'panel.population' | transloco }}</dt>
                   <dd>{{ details.population }}</dd>
                 </div>
+                @if (details.border; as border) {
+                  <div class="border">
+                    <dt>{{ 'panel.borderWithUs' | transloco }}</dt>
+                    <dd>{{ border }}</dd>
+                  </div>
+                }
                 <div class="attitudes">
                   <dt>{{ 'panel.attitudes' | transloco }}</dt>
                   <dd>{{ 'panel.attitudeScale' | transloco }}</dd>
@@ -807,6 +815,7 @@ export class RegionPanel {
             })),
       cancelsOrders: ordersAgainst(state, country.id).length > 0,
       population: grouped(people),
+      border: own ? undefined : borderLine(state, world, id, language),
       attitudes: shownAttitudes(attitudesIn(state, id), state.country).map(
         ({ country: of, attitude }) => ({
           id: of,
@@ -839,6 +848,25 @@ export class RegionPanel {
     this.move.cancel();
     this.selection.clear();
   }
+}
+
+/** `part` in percent to two digits, since it may be far below a percent. */
+function finePercent(part: number, language: string): string {
+  return new Intl.NumberFormat(language, {
+    style: 'percent',
+    maximumSignificantDigits: 2,
+  }).format(part);
+}
+
+/** The part of the border of `region` that is with the player's regions, if any. */
+function borderLine(
+  state: GameState,
+  world: World,
+  region: RegionId,
+  language: string,
+): string | undefined {
+  const share = borderShare(state, world, region, state.country);
+  return share > 0 ? finePercent(share, language) : undefined;
 }
 
 /** The most countries the panel lists the attitudes towards, the player's aside. */
@@ -1069,12 +1097,7 @@ function mayRebelLine(
 ): Line | undefined {
   const risk = mayRebel(state, world, region);
   if (!risk) return undefined;
-  // Two digits, since the chance may be far below a percent.
-  const percent = new Intl.NumberFormat(language, {
-    style: 'percent',
-    maximumSignificantDigits: 2,
-  });
-  const chance = percent.format(risk.chance);
+  const chance = finePercent(risk.chance, language);
   return risk.country === state.country
     ? { key: 'panel.mayRebelForUs', params: { chance } }
     : { key: 'panel.mayRebel', params: { country: name(risk.country), chance } };

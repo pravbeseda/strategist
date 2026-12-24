@@ -277,7 +277,13 @@ describe('CountryBar', () => {
           regions: lands.map((id) => ({ id, names: names(id) })),
           // A row of countries, each further one's trade a half of the one before.
           neighbours: Object.fromEntries(
-            lands.map((id, i) => [id, lands.filter((_, j) => Math.abs(i - j) === 1)]),
+            lands.map((id, i) => [
+              id,
+              each(
+                lands.filter((_, j) => Math.abs(i - j) === 1),
+                100,
+              ),
+            ]),
           ),
         },
         {

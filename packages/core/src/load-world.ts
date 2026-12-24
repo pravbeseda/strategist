@@ -36,10 +36,10 @@ export function loadWorld(map: unknown, scenario: unknown): World {
     mapRecord && parseEntries(mapRecord.regions, 'map.regions', 'region', parseRegion, issues);
   const neighboursRecord =
     mapRecord && readObject(mapRecord.neighbours, 'map.neighbours', undefined, issues);
-  const neighbours =
+  const borders =
     regions && neighboursRecord
       ? parseNeighbours(neighboursRecord, regions.ids, issues)
-      : new Map<RegionId, ReadonlySet<RegionId>>();
+      : new Map<RegionId, Borders>();
 
   const scenarioRecord = readObject(
     scenario,
@@ -115,8 +115,17 @@ export function loadWorld(map: unknown, scenario: unknown): World {
     population,
     army,
     welfare,
-    neighbours,
+    neighbours: new Map([...borders].map(([region, lengths]) => [region, new Set(lengths.keys())])),
+    borderShares: new Map([...borders].map(([region, lengths]) => [region, sharesOf(lengths)])),
   };
+}
+
+/** The neighbours of a region, each with the length of the border they share. */
+type Borders = ReadonlyMap<RegionId, number>;
+
+function sharesOf(borders: Borders): Map<RegionId, number> {
+  const total = [...borders.values()].reduce((sum, length) => sum + length, 0);
+  return new Map([...borders].map(([region, length]) => [region, length / total]));
 }
 
 type Issues = string[];
@@ -222,25 +231,34 @@ function parseRecord<T>(
   return values;
 }
 
-/** Reads the neighbours of every region, each a region on the map that lists it back. */
+/**
+ * Reads the neighbours of every region, each a region on the map that lists it back with a border of
+ * the same length.
+ */
 function parseNeighbours(
   record: Readonly<Record<string, unknown>>,
   regionIds: ReadonlySet<RegionId>,
   issues: Issues,
-): Map<RegionId, ReadonlySet<RegionId>> {
+): Map<RegionId, Borders> {
   const neighbours = parseRegionRecord(
     record,
     'map.neighbours',
     regionIds,
     'neighbours',
-    (value, path) => readNeighbourList(value, path, regionIds, issues),
+    (value, path) => readBorders(value, path, regionIds, issues),
     issues,
   );
   for (const [region, adjacent] of neighbours) {
-    for (const other of adjacent) {
-      if (neighbours.get(other)?.has(region) === false) {
+    for (const [other, length] of adjacent) {
+      const back = neighbours.get(other);
+      const opposite = back?.get(region);
+      if (back && opposite === undefined) {
         issues.push(
           `map.neighbours.${other}: "${region}" lists it as a neighbour, but it does not list "${region}"`,
+        );
+      } else if (opposite !== undefined && opposite !== length && region < other) {
+        issues.push(
+          `map.neighbours.${region}.${other}: the border is ${String(length)} long, but ${String(opposite)} from its other side`,
         );
       }
     }
@@ -248,30 +266,31 @@ function parseNeighbours(
   return neighbours;
 }
 
-function readNeighbourList(
+/** Nothing for a region with a border of no sound length, so that its neighbours are not blamed too. */
+function readBorders(
   value: unknown,
   path: string,
   regionIds: ReadonlySet<RegionId>,
   issues: Issues,
-): Set<RegionId> | undefined {
-  if (!Array.isArray(value)) {
-    issues.push(`${path}: expected an array of region ids`);
-    return undefined;
-  }
+): Borders | undefined {
+  const record = readObject(value, path, undefined, issues);
+  if (!record) return undefined;
   const region = path.slice(path.lastIndexOf('.') + 1);
-  const adjacent = new Set<RegionId>();
-  for (const other of value as readonly unknown[]) {
-    if (typeof other !== 'string' || !regionIds.has(other)) {
-      issues.push(`${path}: ${JSON.stringify(other)} is not a region on the map`);
+  const borders = new Map<RegionId, number>();
+  let sound = true;
+  for (const [other, length] of Object.entries(record)) {
+    if (!regionIds.has(other)) {
+      issues.push(`${path}: "${other}" is not a region on the map`);
     } else if (other === region) {
       issues.push(`${path}: a region is not its own neighbour`);
-    } else if (adjacent.has(other)) {
-      issues.push(`${path}: "${other}" is listed twice`);
+    } else if (typeof length === 'number' && Number.isFinite(length) && length > 0) {
+      borders.set(other, length);
     } else {
-      adjacent.add(other);
+      issues.push(`${path}.${other}: expected a finite positive number, got ${describe(length)}`);
+      sound = false;
     }
   }
-  return adjacent;
+  return sound ? borders : undefined;
 }
 
 function readOwner(

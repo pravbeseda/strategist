@@ -16,6 +16,7 @@ export {
   ATTITUDE_WEAR,
   attitudeOf,
   attitudesIn,
+  borderShare,
   BETTER_LIFE_GAIN,
   CULTURE_GAIN,
   cultureSpending,
