@@ -15,6 +15,7 @@ import {
   favourite,
   INFLUENCE_FADE,
   INFLUENCE_RINGS,
+  loadWorld,
   MAX_CULTURE_SHARE,
   newGame,
   setCulture,
@@ -194,6 +195,48 @@ describe('spreadCulture', () => {
     expect(reached.alsace?.CHE).toBeCloseTo(6.25 * NEXT * 0.7 - 0.25, 12);
     // Behind Alsace and Saarland, as far from Baden by either.
     expect(reached.lorraine?.CHE).toBeCloseTo(6.25 * NEXT * 0.49 - 0.25, 12);
+  });
+
+  it('reaches every region up to four away by the best way there, however long, and none further', () => {
+    // Nine regions in a circle and France's the first, which its next one barely touches; one more
+    // lies behind the fifth, five away.
+    const circle = Array.from({ length: 9 }, (_, place) => `r${String(place)}`);
+    const beyond = 'beyond';
+    const ids = [...circle, beyond];
+    const neighbours: Record<string, Record<string, number>> = Object.fromEntries(
+      ids.map((id) => [id, {}]),
+    );
+    const link = (one: string, other: string, length: number) => {
+      neighbours[one] = { ...neighbours[one], [other]: length };
+      neighbours[other] = { ...neighbours[other], [one]: length };
+    };
+    circle.forEach((id, place) => {
+      link(id, circle[(place + 1) % circle.length] ?? '', place === 0 ? 0.01 : 100);
+    });
+    link('r4', beyond, 100);
+    const every = <T>(value: T) => Object.fromEntries(ids.map((id) => [id, value]));
+    const round = loadWorld(
+      { regions: ids.map((id) => ({ id, names: { en: id, ru: id } })), neighbours },
+      {
+        countries: [...world.countries.values()],
+        welfare: { FRA: 63, DEU: 63 },
+        ownership: { ...every('DEU'), r0: 'FRA' },
+        population: every(1_000_000),
+        army: every(0),
+      },
+    );
+    const state = { ...newGame(round, 'FRA', 7), attitudes: {} };
+    const reached = spreadCulture(
+      { ...state, countries: { FRA: funds(0), DEU: funds(0) } },
+      round,
+      new Map([['FRA', 1_000_000]]),
+    );
+
+    // Half the border of the last is with France; from it the influence goes all the way round.
+    ['r8', 'r7', 'r6', 'r5', 'r4', 'r3', 'r2', 'r1'].forEach((id, steps) => {
+      expect(reached[id]?.FRA).toBeCloseTo(6.25 * Math.sqrt(1 / 2) * 0.7 ** steps - 0.25, 12);
+    });
+    expect(reached[beyond]?.FRA).toBeUndefined();
   });
 
   it('raises an attitude by what it lacks of 100, and never past it', () => {

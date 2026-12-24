@@ -190,25 +190,25 @@ function reachOf(
   country: CountryId,
 ): Map<RegionId, number> {
   const around = (region: RegionId) => [...(world.neighbours.get(region) ?? [])];
-  const own = Object.keys(state.ownership).filter((region) => state.ownership[region] === country);
-  const reach = new Map(own.map((region) => [region, 1]));
-  let raised = new Map(
-    own
-      .flatMap(around)
-      .filter((region) => !reach.has(region))
-      .map((region) => [region, Math.sqrt(borderShare(state, world, region, country))]),
-  );
-  for (let ring = 1; ring <= INFLUENCE_RINGS; ring++) {
-    for (const [region, part] of raised) reach.set(region, part);
-    const further = new Map<RegionId, number>();
-    for (const [nearer, part] of raised) {
-      const faded = INFLUENCE_FADE * part;
-      for (const region of around(nearer)) {
-        const known = further.get(region) ?? reach.get(region) ?? 0;
-        if (faded > known) further.set(region, faded);
+  let ring = Object.keys(state.ownership).filter((region) => state.ownership[region] === country);
+  const reach = new Map(ring.map((region) => [region, 1]));
+  const spreading: RegionId[] = [];
+  for (let distance = 1; distance <= INFLUENCE_RINGS; distance++) {
+    ring = [...new Set(ring.flatMap(around))].filter((region) => !reach.has(region));
+    for (const region of ring) {
+      reach.set(region, Math.sqrt(borderShare(state, world, region, country)));
+    }
+    spreading.push(...ring);
+  }
+  // Grows as it is walked: a region whose reach has risen passes it on again.
+  for (const nearer of spreading) {
+    const faded = INFLUENCE_FADE * (reach.get(nearer) ?? 0);
+    for (const region of around(nearer)) {
+      if (faded > (reach.get(region) ?? Infinity)) {
+        reach.set(region, faded);
+        spreading.push(region);
       }
     }
-    raised = further;
   }
   return reach;
 }

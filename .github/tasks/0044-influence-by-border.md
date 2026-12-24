@@ -27,21 +27,28 @@ The regions that join a country by a rebellion should round off its land. Today 
 
 Scripts on a copy of the core of a9b6984, not in the repository. 48 worlds of 400 turns a row. A peaceful player, Romania, Hungary, Czechoslovakia or Austria in turn, spends 40 % of its income on culture and 20 % of its budget on welfare. A narrow border is a share below 25 % as the region joins.
 
-| Rule                                                              | Joined the player by turn 200 | Over a narrow border | The same in the world | Countries left | Largest country | Wars, turns 1–200 and 201–400 |
-| ----------------------------------------------------------------- | ----------------------------- | -------------------- | --------------------- | -------------- | --------------- | ----------------------------- |
-| Today                                                             | 6.5                           | 40 %                 | 42 %                  | 33.6           | 35              | 61 + 11                       |
-| The reach by the root of the share                                | 5.7                           | 27 %                 | 27 %                  | 32.6           | 38              | 63 + 9                        |
-| The same, a crossing as 25 km                                     | 3.8                           | 35 %                 | 27 %                  | 32.5           | 39              | 62 + 11                       |
-| The same, a crossing as 250 km                                    | 4.8                           | 31 %                 | 26 %                  | 33.1           | 40              | 62 + 10                       |
-| The chance by 3 × the share                                       | 4.7                           | 24 %                 | 27 %                  | 32.6           | 39              | 60 + 11                       |
-| Both                                                              | 4.7                           | 22 %                 | 18 %                  | 32.3           | 37              | 65 + 10                       |
-| The same, built                                                   | 3.9                           | 20 %                 | 17 %                  | 33.0           | 37              | 60 + 9                        |
-| **The same, a short border made up for by the neighbours, built** | **4.1**                       | **16 %**             | **18 %**              | **32.5**       | **38**          | **63 + 11**                   |
-| Both, the chance by 2 × the share                                 | 4.4                           | 19 %                 | 17 %                  | 32.2           | 40              | 62 + 11                       |
-| No rebellion over a narrow border                                 | 1.8                           | 0 %                  | 1 %                   | 32.8           | 39              | 58 + 11                       |
-| The reach equal to the share                                      | 1.9                           | 29 %                 | 23 %                  | 32.6           | 43              | 72 + 10                       |
+| Rule                               | Joined the player by turn 200 | Over a narrow border | The same in the world | Countries left | Largest country | Wars, turns 1–200 and 201–400 |
+| ---------------------------------- | ----------------------------- | -------------------- | --------------------- | -------------- | --------------- | ----------------------------- |
+| Today                              | 6.5                           | 40 %                 | 42 %                  | 33.6           | 35              | 61 + 11                       |
+| The reach by the root of the share | 5.7                           | 27 %                 | 27 %                  | 32.6           | 38              | 63 + 9                        |
+| The same, a crossing as 25 km      | 3.8                           | 35 %                 | 27 %                  | 32.5           | 39              | 62 + 11                       |
+| The same, a crossing as 250 km     | 4.8                           | 31 %                 | 26 %                  | 33.1           | 40              | 62 + 10                       |
+| The chance by 3 × the share        | 4.7                           | 24 %                 | 27 %                  | 32.6           | 39              | 60 + 11                       |
+| Both                               | 4.7                           | 22 %                 | 18 %                  | 32.3           | 37              | 65 + 10                       |
+| Both, the chance by 2 × the share  | 4.4                           | 19 %                 | 17 %                  | 32.2           | 40              | 62 + 11                       |
+| No rebellion over a narrow border  | 1.8                           | 0 %                  | 1 %                   | 32.8           | 39              | 58 + 11                       |
+| The reach equal to the share       | 1.9                           | 29 %                 | 23 %                  | 32.6           | 43              | 72 + 10                       |
 
-The player's figures move by about a region between equal rules, as the three rows of the root show, so the world's column decides. Of the player's regions at turn 200 those with no more than one neighbour of their own country fall from 1.1 to 0.5.
+The player's figures move by about a region between equal rules, as the three rows of the root show, so the world's column decides.
+
+The rule as built, the influence through the neighbours included, against `main`, 96 worlds a row on two sets of seeds:
+
+| Rule                 | Joined the player by turn 200 | Over a narrow border | The same in the world | Countries left | Largest country | Wars, turns 1–200 and 201–400 |
+| -------------------- | ----------------------------- | -------------------- | --------------------- | -------------- | --------------- | ----------------------------- |
+| `main`               | 6.9                           | 40 %                 | 42 %                  | 32.9 ± 0.4     | 35.5 ± 0.8      | 61 + 11                       |
+| **This plan, built** | **4.8**                       | **20 %**             | **19 %**              | **32.2 ± 0.3** | **39.5 ± 1.2**  | **63 + 11**                   |
+
+Of the player's regions at turn 200 those with no more than one neighbour of their own country fall from 0.9 to 0.4. The largest country grows by about 4 regions, which is more than the noise.
 
 ## Implementation steps
 
@@ -52,7 +59,7 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 - `tools/map-pipeline`: the lengths beside `regionNeighbours`, `CROSSING_LENGTH` in `addCrossings`, `map.json` built again. Nothing else in `data/` changes.
 - `model.ts`, `load-world.ts`: the new shape, its checks, `World.borderShares`. The worlds of the tests in the core, the client and `tools/replay` take the new shape.
 - `culture.ts`: `borderShare` and `reachOf`. `rebellions.ts`: `mayRebel`.
-- Done when the tests pass, the built core gives the row of this plan within the noise, and a turn takes no longer than on `main` by more than a tenth.
+- Done when the tests pass, the built core joins regions over a narrow border about as rarely as the row of both rules, and a turn takes no longer than on `main` by more than a tenth.
 
 ### Step 44.2 — The client
 
@@ -69,5 +76,6 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 ## Risks
 
 - **The tail gets rarer, it does not go.** A region may still join over a narrow border. If a played game shows it too often, the next knob is a power of the share in the chance.
-- **Fewer regions join,** 4.1 in place of 6.5 by turn 200. `REBELLION_RATE` is the first knob.
+- **Fewer regions join,** 4.8 in place of 6.9 by turn 200. `REBELLION_RATE` is the first knob.
+- **The largest country gets larger,** 39.5 regions in place of 35.5: this step is no brake on empires either.
 - **The simulated player never conquers,** so it does not tell how a surrounded region of an enemy behaves in a war.
