@@ -217,9 +217,12 @@ describe('RegionPanel', () => {
     ]);
   });
 
-  it('tells what a turn does to the culture of a country, by its share', async () => {
+  it('tells what a turn does to the culture of the player, and of another only the level', async () => {
     const { element, fixture } = await renderWars([], [], {}, 2, { culture: 40 });
     const game = TestBed.inject(GameStore);
+    // Germany sets its share only as the turn ends.
+    expect(rows(element, '.culture')).toEqual(['Culture: 40']);
+
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
     // Without a coin a twentieth of it goes.

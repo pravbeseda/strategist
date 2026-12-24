@@ -21,7 +21,7 @@ This is the second of three plans agreed that day: the budget (plan 0045), this 
 - **The level is for everyone to see,** as the welfare is: the people's attitudes, which it moves, are public already, and it gives no army away.
 - **Every country starts with none.** Culture is what a country builds during the game, and the shares for it start at 0 too, so nothing has to be lost first. A start of 15 changes nothing the simulation can see.
 - **The AI looks at how well it lives.** Its aim for culture had three reasons: people of its own that like others better, a bad reputation, and a full treasury. Under the new rule its neighbours' culture is weaker at home, so the first reason shrank, it spent less, held back from war less, and declared 9 % more wars. A fourth reason makes up for it: twice (`AI_CULTURE_LEAD`) the mean of its leads in welfare over its neighbours. A country that lives better than they do is the one whose culture is heard. Rejected: once that, which leaves some of the wars; a higher aim for every country, after which a third fewer regions change hands.
-- **The screen.** The treasury card says what level the share for culture holds. The country's tab shows the culture under the welfare, with what a turn does to it. The attack dialog says what a capture does to it. The statistics rank the countries by it, with values.
+- **The screen.** The treasury card says what level the share for culture holds. The country's tab shows the culture under the welfare, for the player's own country with what a turn does to it. Of another country it shows the level alone: an AI sets its share for culture as the turn ends, so a forecast by its last share was wrong in 87 % of the turns and pointed the other way in 10 %. Its share for welfare is set a turn ahead, so the forecast of the welfare stays for everyone. Rejected: the change of the last turn, which reads like the forecast beside it and means another thing; having the AI choose its share a turn ahead, which changes the simulated world. The attack dialog says what a capture does to it. The statistics rank the countries by it, with values.
 - **Versions.** `SAVE_VERSION` is 27: a game begun before does not load. The record keeps its shape and its version.
 
 ## Simulation
@@ -65,5 +65,5 @@ One pull request: checks green, self-review, `/ali-review-pr-duo`, then the owne
 
 ## Risks
 
-- **A long delay.** The level takes 14 turns to go half the way, and the attitudes come after it, so a player sees the effect of the slider late. The tab shows the change of a turn to make up for it.
+- **A long delay.** The level takes 14 turns to go half the way, and the attitudes come after it, so a player sees the effect of the slider late. The tab of the player's country shows the change of a turn to make up for it.
 - **The rich have it easier.** Taxes go by the square of welfare, so the same share buys a rich country several times the culture, and its lead counts again abroad. The simulated world stays as varied as before; watch the next played game.

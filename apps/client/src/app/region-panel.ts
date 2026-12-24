@@ -1035,7 +1035,8 @@ function partisansLine(
 
 /**
  * The welfare and the culture of `country`, and what a turn of its shares, and for the welfare of
- * its wars, does to each, if anything.
+ * its wars, does to each, if anything. Of the culture of another country only the level: it sets
+ * its share for culture as the turn ends.
  */
 function levelLines(
   state: GameState,
@@ -1059,7 +1060,10 @@ function levelLines(
   };
   return {
     welfare: line(welfare, welfareAfter(welfare, welfarePart(spent), foes)),
-    culture: line(culture, cultureAfter(culture, spent.culture, population)),
+    culture: line(
+      culture,
+      country === state.country ? cultureAfter(culture, spent.culture, population) : culture,
+    ),
   };
 }
 
