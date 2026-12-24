@@ -3,7 +3,7 @@ import { countryTotals } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
 
-/** What the countries are ranked by. */
+/** What the countries are ranked by; a history holds them in this order: see `HISTORY_VERSION`. */
 export const RANKED_STATS = [
   'treasury',
   'population',
@@ -24,14 +24,20 @@ const PUBLIC_STATS: ReadonlySet<RankedStat> = new Set([
 
 export type RankedStat = (typeof RANKED_STATS)[number];
 
+/** Whether the ranking by `stat` comes with values, and not the places alone. */
+export const isPublicStat = (stat: RankedStat): boolean => PUBLIC_STATS.has(stat);
+
 /** A country's line in a ranking, with its value where the ranking gives values. */
 export interface RankingEntry {
   readonly country: CountryId;
+  /** From 1; equal values share a place. */
+  readonly place: number;
   readonly value?: number;
 }
 
 /**
- * The countries that hold a region, from the most of `stat`, equal values in the order of the ids.
+ * The countries that hold a region, from the most of `stat`, equal values sharing a place in the
+ * order of the ids.
  * The population, the welfare, the culture and the reputation, for everyone to see, come with
  * values. An army gives away the garrison of a country of one region, a treasury gives away the
  * army, which its income and the recruits it pays for follow, and so does the espionage of a
@@ -58,8 +64,11 @@ export function ranking(
     }
     return countryTotals(state, country)[stat];
   };
-  return [...new Set(Object.values(state.ownership))]
+  const ranked = [...new Set(Object.values(state.ownership))]
     .map((country) => ({ country, value: value(country) }))
-    .sort((a, b) => b.value - a.value || (a.country < b.country ? -1 : 1))
-    .map((entry) => (PUBLIC_STATS.has(stat) ? entry : { country: entry.country }));
+    .sort((a, b) => b.value - a.value || (a.country < b.country ? -1 : 1));
+  return ranked.map(({ country, value }) => {
+    const place = 1 + ranked.findIndex((entry) => entry.value === value);
+    return isPublicStat(stat) ? { country, place, value } : { country, place };
+  });
 }

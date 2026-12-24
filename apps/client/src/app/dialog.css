@@ -15,6 +15,17 @@ h2 {
   margin: 0 0 6px;
   font-size: 17px;
 }
+/* The title with the ✕ of a window that asks nothing. */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.head h2 {
+  margin: 0;
+}
 p {
   margin: 0 0 16px;
   color: var(--muted);
@@ -66,6 +77,14 @@ button {
 }
 .group button:focus-visible {
   outline-offset: -2px;
+}
+.close {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  font-weight: 400;
+  line-height: 1;
 }
 .confirm {
   border-color: transparent;

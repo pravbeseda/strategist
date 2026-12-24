@@ -8,9 +8,9 @@ describe('ranking', () => {
 
   it('orders the countries by treasury from the richest, without the coins', () => {
     expect(ranking(start, world, 'treasury')).toEqual([
-      { country: 'FRA' },
-      { country: 'DEU' },
-      { country: 'CHE' },
+      { country: 'FRA', place: 1 },
+      { country: 'DEU', place: 2 },
+      { country: 'CHE', place: 3 },
     ]);
   });
 
@@ -22,17 +22,17 @@ describe('ranking', () => {
 
   it('orders the countries by population from the most people, each with its people', () => {
     expect(ranking(start, world, 'population')).toEqual([
-      { country: 'FRA', value: 4_200_000 },
-      { country: 'DEU', value: 3_800_000 },
-      { country: 'CHE', value: 200_000 },
+      { country: 'FRA', place: 1, value: 4_200_000 },
+      { country: 'DEU', place: 2, value: 3_800_000 },
+      { country: 'CHE', place: 3, value: 200_000 },
     ]);
   });
 
   it('orders the countries by army from the strongest, without the soldiers', () => {
     expect(ranking(start, world, 'army')).toEqual([
-      { country: 'DEU' },
-      { country: 'CHE' },
-      { country: 'FRA' },
+      { country: 'DEU', place: 1 },
+      { country: 'CHE', place: 2 },
+      { country: 'FRA', place: 3 },
     ]);
   });
 
@@ -72,9 +72,9 @@ describe('ranking', () => {
     };
 
     expect(ranking(spying, world, 'espionage')).toEqual([
-      { country: 'FRA' },
-      { country: 'CHE' },
-      { country: 'DEU' },
+      { country: 'FRA', place: 1 },
+      { country: 'CHE', place: 2 },
+      { country: 'DEU', place: 3 },
     ]);
   });
 
@@ -89,9 +89,9 @@ describe('ranking', () => {
     };
 
     expect(ranking(lives, world, 'welfare')).toEqual([
-      { country: 'DEU', value: 80.5 },
-      { country: 'CHE', value: 40 },
-      { country: 'FRA', value: 40 },
+      { country: 'DEU', place: 1, value: 80.5 },
+      { country: 'CHE', place: 2, value: 40 },
+      { country: 'FRA', place: 2, value: 40 },
     ]);
   });
 
@@ -106,9 +106,9 @@ describe('ranking', () => {
     };
 
     expect(ranking(cultured, world, 'culture')).toEqual([
-      { country: 'CHE', value: 120.5 },
-      { country: 'DEU', value: 20 },
-      { country: 'FRA', value: 20 },
+      { country: 'CHE', place: 1, value: 120.5 },
+      { country: 'DEU', place: 2, value: 20 },
+      { country: 'FRA', place: 2, value: 20 },
     ]);
   });
 
@@ -125,9 +125,9 @@ describe('ranking', () => {
     };
 
     expect(ranking(reputed, world, 'reputation')).toEqual([
-      { country: 'DEU', value: 0 },
-      { country: 'CHE', value: -40 },
-      { country: 'FRA', value: -40 },
+      { country: 'DEU', place: 1, value: 0 },
+      { country: 'CHE', place: 2, value: -40 },
+      { country: 'FRA', place: 2, value: -40 },
     ]);
   });
 });

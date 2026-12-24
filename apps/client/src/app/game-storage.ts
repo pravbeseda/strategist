@@ -23,6 +23,11 @@ export const LAST_TURN_STORAGE = new InjectionToken<GameStorage>('last turn stor
   factory: () => localStore('strategist.last-turn'),
 });
 
+/** Where the countries stood on the turns of the game in progress, which the statistics chart. */
+export const HISTORY_STORAGE = new InjectionToken<GameStorage>('history storage', {
+  factory: () => localStore('strategist.history'),
+});
+
 function localStore(key: string): GameStorage {
   return {
     load: () => {

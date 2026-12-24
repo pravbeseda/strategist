@@ -90,10 +90,20 @@
   },
   "statistics": {
     "title": "Statistics",
-    "indicator": "Indicator",
-    "place": "Place",
-    "country": "Country",
-    "close": "Close"
+    "close": "Close",
+    "nth": "#{{place}}",
+    "standing": "place {{place}}",
+    "up": "up {{places}}",
+    "down": "down {{places}}",
+    "turn": "turn {{turn}}",
+    "period": "Period",
+    "last100": "100 turns",
+    "last300": "300",
+    "whole": "Whole game",
+    "choose": "Pick a country to draw its line",
+    "placesOnly": "Only the places are known, not the values",
+    "chart": "{{name}} by turns",
+    "noChart": "The chart begins with the next turn"
   },
   "turn": {
     "number": "Turn {{turn}}",

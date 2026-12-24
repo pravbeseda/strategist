@@ -15,6 +15,7 @@ import {
   closeBorders,
   endTurn,
   fortify,
+  fromHistory,
   fromRecord,
   fromSave,
   giveBack,
@@ -24,11 +25,14 @@ import {
   makePeace,
   newGame,
   offerBorders,
+  recordFrame,
   recordTurn,
+  resumeHistory,
   resumeRecord,
   setMission,
   setRecruitment,
   setShares,
+  startHistory,
   startRecord,
   toSave,
   withdrawOffer,
@@ -37,6 +41,7 @@ import {
 import type {
   Battle,
   CountryId,
+  GameHistory,
   GameRecord,
   GameState,
   Order,
@@ -47,7 +52,7 @@ import type {
   World,
 } from '@strategist/core';
 
-import { GAME_STORAGE, LAST_TURN_STORAGE, RECORD_STORAGE } from './game-storage';
+import { GAME_STORAGE, HISTORY_STORAGE, LAST_TURN_STORAGE, RECORD_STORAGE } from './game-storage';
 import { WorldStore } from './world';
 
 /** Draws the seed of a new game; a token so that tests can play the same game every time. */
@@ -104,8 +109,8 @@ export type Report = {
 
 /**
  * The game in progress: resumed from storage when a world loads, started once the player has chosen
- * a country, and saved after every change; its record, saved after every turn; and the report of its
- * last turn, told again on resuming by playing that turn again.
+ * a country, and saved after every change; its record and its history, saved after every turn; and
+ * the report of its last turn, told again on resuming by playing that turn again.
  */
 @Injectable({ providedIn: 'root' })
 export class GameStore {
@@ -113,12 +118,14 @@ export class GameStore {
   private readonly storage = inject(GAME_STORAGE);
   private readonly recordStorage = inject(RECORD_STORAGE);
   private readonly lastTurnStorage = inject(LAST_TURN_STORAGE);
+  private readonly historyStorage = inject(HISTORY_STORAGE);
   private readonly commit = inject(COMMIT);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly errorHandler = inject(ErrorHandler);
   private readonly drawSeed = inject(DRAW_SEED);
   private readonly game = signal<GameState | undefined>(undefined);
   private readonly gameRecord = signal<GameRecord | undefined>(undefined);
+  private readonly gameHistory = signal<GameHistory | undefined>(undefined);
   private readonly lastReport = signal<Report | undefined>(undefined);
   private readonly readingReport = signal(false);
   private readonly askingForCountry = signal(false);
@@ -132,6 +139,11 @@ export class GameStore {
    * no record of it was kept; a new part begins each time the game resumes on another build.
    */
   readonly record = this.gameRecord.asReadonly();
+  /**
+   * Where the countries stood on the turns of the game in progress, from its first turn, or from the
+   * turn it was resumed on when no history of it was kept.
+   */
+  readonly history = this.gameHistory.asReadonly();
   /** The country the player governs, while a game is on. */
   readonly country = computed(() => {
     const id = this.game()?.country;
@@ -182,7 +194,10 @@ export class GameStore {
     const loaded = this.world.loaded();
     if (!loaded) return;
     const state = newGame(loaded.world, country, this.drawSeed());
-    this.play(state, startRecord(state, this.commit));
+    this.play(state, {
+      record: startRecord(state, this.commit),
+      history: startHistory(state, loaded.world),
+    });
   }
 
   endTurn(): void {
@@ -190,8 +205,13 @@ export class GameStore {
     const loaded = this.world.loaded();
     if (!state || !loaded) return;
     const record = this.gameRecord();
+    const history = this.gameHistory();
     const turn = endTurn(state, loaded.world);
-    this.play(turn.state, record && recordTurn(record, state, turn.state), state);
+    this.play(turn.state, {
+      record: record && recordTurn(record, state, turn.state),
+      history: history && recordFrame(history, turn.state, loaded.world),
+      played: state,
+    });
     this.lastReport.set(reportOf(state, turn, loaded.world));
     this.readingReport.set(true);
   }
@@ -295,20 +315,24 @@ export class GameStore {
     if (!this.game()) return;
     this.game.set(undefined);
     this.gameRecord.set(undefined);
+    this.gameHistory.set(undefined);
     this.lastReport.set(undefined);
     this.askingForCountry.set(true);
   }
 
   private async resume(world: World): Promise<void> {
-    const [saved, savedRecord, savedLastTurn] = await Promise.all([
+    const [saved, savedRecord, savedLastTurn, savedHistory] = await Promise.all([
       this.storage.load(),
       this.recordStorage.load(),
       this.lastTurnStorage.load(),
+      this.historyStorage.load(),
     ]);
     const restored = saved === undefined ? undefined : fromSave(world, saved);
     if (restored) {
-      const record = fromRecord(world, savedRecord);
-      this.play(restored, resumeRecord(record, restored, this.commit));
+      this.play(restored, {
+        record: resumeRecord(fromRecord(world, savedRecord), restored, this.commit),
+        history: resumeHistory(fromHistory(world, savedHistory), restored, world),
+      });
       this.lastReport.set(retoldReport(world, savedLastTurn, restored));
       return;
     }
@@ -317,12 +341,24 @@ export class GameStore {
   }
 
   /**
-   * Moves the game on to `state`, and its record to `record` when the record changes; `played` is
+   * Moves the game on to `state`, and its record and its history on when they change; `played` is
    * the game as the player ended the turn, when one has ended.
    */
-  private play(state: GameState, record?: GameRecord, played?: GameState): void {
+  private play(
+    state: GameState,
+    {
+      record,
+      history,
+      played,
+    }: {
+      record?: GameRecord | undefined;
+      history?: GameHistory | undefined;
+      played?: GameState;
+    } = {},
+  ): void {
     this.game.set(state);
     if (record) this.gameRecord.set(record);
+    if (history) this.gameHistory.set(history);
     this.askingForCountry.set(false);
     this.dropped.set(false);
     const save = toSave(state);
@@ -331,6 +367,8 @@ export class GameStore {
         await this.storage.save(save);
         if (record) await this.recordStorage.save(record);
         if (played) await this.lastTurnStorage.save({ played: toSave(played), ended: save });
+        // The last, so that a storage that fills up goes without the charts first.
+        if (history) await this.historyStorage.save(history);
       })
       .catch((error: unknown) => {
         this.errorHandler.handleError(error);

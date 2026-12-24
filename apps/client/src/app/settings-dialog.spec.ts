@@ -34,8 +34,29 @@ describe('SettingsDialog', () => {
     expect(dialog()?.open).toBe(true);
     expect(element.querySelector('h2')?.textContent.trim()).toBe(en.settings.title);
 
-    await click('.actions button');
+    expect(element.querySelector('.close')?.getAttribute('aria-label')).toBe(en.settings.close);
+    await click('.close');
     expect(dialog()?.open).toBe(false);
+  });
+
+  it('closes on a press beside it, but not on one that began or ended in it', async () => {
+    const { fixture, dialog } = await render();
+    const window = dialog();
+    if (!window) throw new Error('no window');
+    window.getBoundingClientRect = () => new DOMRect(100, 100, 200, 300);
+    const beside = { clientX: 50, clientY: 200, bubbles: true };
+    const within = { clientX: 110, clientY: 110, bubbles: true };
+    const press = (from: MouseEventInit, to: MouseEventInit) => {
+      fixture.componentInstance.open();
+      window.dispatchEvent(new MouseEvent('pointerdown', from));
+      window.dispatchEvent(new MouseEvent('click', to));
+      return window.open;
+    };
+
+    expect(press(within, within)).toBe(true);
+    expect(press(within, beside)).toBe(true);
+    expect(press(beside, within)).toBe(true);
+    expect(press(beside, beside)).toBe(false);
   });
 
   it('credits the authors of the icons, of the flags and of the data', async () => {

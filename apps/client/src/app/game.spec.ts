@@ -6,9 +6,11 @@ import {
   giveOrder,
   newGame,
   NO_SHARES,
+  recordFrame,
   recordTurn,
   SAVE_VERSION,
   setShares,
+  startHistory,
   startRecord,
   toSave,
 } from '@strategist/core';
@@ -20,6 +22,7 @@ import { GAME_STORAGE } from './game-storage';
 import {
   loadTestWorld,
   MemoryGameStorage,
+  MemoryHistoryStorage,
   MemoryLastTurnStorage,
   MemoryRecordStorage,
   TEST_DEVICE,
@@ -757,5 +760,44 @@ describe('GameStore', () => {
     game.start('DEU');
     await TestBed.inject(ApplicationRef).whenStable();
     expect(recordStorage.saved).toEqual(startRecord(newGame(TEST_WORLD, 'DEU', TEST_SEED), 'dev'));
+  });
+
+  it('keeps the history of the game, a frame a turn, and starts another with a new game', async () => {
+    const { game } = await start();
+    const historyStorage = TestBed.inject(MemoryHistoryStorage);
+    game.start('FRA');
+    const first = game.state();
+    expect(game.history()).toEqual(first && startHistory(first, TEST_WORLD));
+
+    game.endTurn();
+    await TestBed.inject(ApplicationRef).whenStable();
+    const ended = game.state();
+    const history =
+      first && ended && recordFrame(startHistory(first, TEST_WORLD), ended, TEST_WORLD);
+    expect(game.history()).toEqual(history);
+    expect(historyStorage.saved).toEqual(history);
+
+    game.newGame();
+    expect(game.history()).toBeUndefined();
+    game.start('DEU');
+    expect(game.history()?.frames).toHaveLength(1);
+  });
+
+  it.each([
+    ['goes on with the history of the stored game', true, [1, 2]],
+    ['starts a history on the turn of a game stored without one', false, [2]],
+  ])('%s', async (_, kept, turns) => {
+    const fresh = newGame(TEST_WORLD, 'FRA', 3);
+    const ended = endTurn(fresh, TEST_WORLD).state;
+    const history = recordFrame(startHistory(fresh, TEST_WORLD), ended, TEST_WORLD);
+    TestBed.configureTestingModule({ providers: TEST_DEVICE });
+    TestBed.inject(MemoryGameStorage).saved = toSave(ended);
+    if (kept) TestBed.inject(MemoryHistoryStorage).saved = JSON.parse(JSON.stringify(history));
+
+    await loadTestWorld();
+
+    const resumed = TestBed.inject(GameStore).history();
+    expect(resumed?.frames.map(({ turn }) => turn)).toEqual(turns);
+    expect(resumed?.frames.at(-1)).toEqual(history.frames.at(-1));
   });
 });

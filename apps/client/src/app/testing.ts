@@ -9,7 +9,7 @@ import type { Topology } from '@strategist/map-render';
 import en from '../../public/i18n/en.json';
 import ru from '../../public/i18n/ru.json';
 import { DRAW_SEED, GameStore } from './game';
-import { GAME_STORAGE, LAST_TURN_STORAGE, RECORD_STORAGE } from './game-storage';
+import { GAME_STORAGE, HISTORY_STORAGE, LAST_TURN_STORAGE, RECORD_STORAGE } from './game-storage';
 import type { GameStorage } from './game-storage';
 import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
 import { WorldStore } from './world';
@@ -128,6 +128,10 @@ export class MemoryRecordStorage extends MemoryGameStorage {}
 @Injectable()
 export class MemoryLastTurnStorage extends MemoryGameStorage {}
 
+/** Keeps the history of the game in memory, apart from the game. */
+@Injectable()
+export class MemoryHistoryStorage extends MemoryGameStorage {}
+
 /** The seed every test game starts with, so that its turns come out the same. */
 export const TEST_SEED = 2;
 
@@ -142,6 +146,8 @@ export const TEST_DEVICE: Provider[] = [
   { provide: RECORD_STORAGE, useExisting: MemoryRecordStorage },
   MemoryLastTurnStorage,
   { provide: LAST_TURN_STORAGE, useExisting: MemoryLastTurnStorage },
+  MemoryHistoryStorage,
+  { provide: HISTORY_STORAGE, useExisting: MemoryHistoryStorage },
   { provide: SwUpdate, useValue: { isEnabled: false } },
 ];
 
@@ -168,8 +174,14 @@ export async function playTestGame(): Promise<void> {
 /**
  * jsdom has no `<dialog>` behaviour; this stands in for just enough of it. As the specification
  * says, and as WebKit does, `close()` without a value (an Escape) keeps the last `returnValue`.
+ * Nor does jsdom lay anything out, so what waits for its size to change is never told.
  */
 export function stubDialogs(): void {
+  (globalThis as Partial<typeof globalThis>).ResizeObserver ??= class implements ResizeObserver {
+    observe = () => undefined;
+    unobserve = () => undefined;
+    disconnect = () => undefined;
+  };
   const dialog = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
   dialog.showModal ??= function (this: HTMLDialogElement) {
     this.open = true;
