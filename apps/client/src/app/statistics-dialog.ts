@@ -2,17 +2,16 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
-  borderRegions,
-  countryTotals,
   frameOf,
   freeTreasury,
   isPublicStat,
   placeIn,
   RANKED_STATS,
+  rankedValue,
   ranking,
   valueIn,
 } from '@strategist/core';
-import type { CountryId, GameState, HistoryFrame, RankedStat, World } from '@strategist/core';
+import type { CountryId, HistoryFrame, RankedStat } from '@strategist/core';
 
 import { CountryFlag } from './country-flag';
 import { ClosesOutside } from './dialog';
@@ -93,7 +92,7 @@ const PERIODS = [
             <div class="caption">
               <b>{{ name }}</b>
               @if (shown.place) {
-                <span>{{ 'statistics.standing' | transloco: shown }}</span>
+                <span>{{ 'statistics.standing' | transloco: { place: shown.place } }}</span>
               }
               <ng-container [ngTemplateOutlet]="move" [ngTemplateOutletContext]="shown" />
               <b class="own">{{ shown.value }}</b>
@@ -498,7 +497,10 @@ export class StatisticsDialog {
     });
     return {
       ...standing(player),
-      value: amount(ownValue(state, world, stat)),
+      // The treasury as the country bar tells it, less what is ordered.
+      value: amount(
+        stat === 'treasury' ? freeTreasury(state) : rankedValue(state, world, player, stat),
+      ),
       secret,
       frames,
       format: secret ? (place: number) => compact.format(place) : amount,
@@ -559,21 +561,4 @@ function placesUp(frames: readonly HistoryFrame[], country: CountryId, stat: Ran
   const before = first && placeIn(first, country, stat);
   const after = last && placeIn(last, country, stat);
   return before === undefined || after === undefined ? 0 : before - after;
-}
-
-/** What the player has by `stat`, which the ranking keeps to itself where it is secret. */
-function ownValue(state: GameState, world: World, stat: RankedStat): number {
-  const own = state.countries[state.country];
-  switch (stat) {
-    // As the country bar tells it, less what is ordered.
-    case 'treasury':
-      return freeTreasury(state);
-    case 'population':
-    case 'army':
-      return countryTotals(state, state.country)[stat];
-    case 'espionage':
-      return (own?.espionagePaid ?? 0) * borderRegions(state, world, state.country).length;
-    default:
-      return own?.[stat] ?? 0;
-  }
 }

@@ -35,6 +35,32 @@ export interface RankingEntry {
   readonly value?: number;
 }
 
+/** What a game has to tell for its countries to be ranked. */
+type Ranked = Pick<GameState, 'countries' | 'ownership' | 'population' | 'army'>;
+
+/**
+ * What `country` is ranked by for `stat`: for the player's own country to be told, and of another
+ * only where the ranking gives values.
+ */
+export function rankedValue(
+  state: Ranked,
+  world: World,
+  country: CountryId,
+  stat: RankedStat,
+): number {
+  const values = state.countries[country];
+  switch (stat) {
+    case 'population':
+    case 'army':
+      return countryTotals(state, country)[stat];
+    case 'espionage':
+      // No region changes hands during a turn, so the borders are those the spies were paid for.
+      return (values?.espionagePaid ?? 0) * borderRegions(state, world, country).length;
+    default:
+      return values?.[stat] ?? 0;
+  }
+}
+
 /**
  * The countries that hold a region, from the most of `stat`, equal values sharing a place in the
  * order of the ids.
@@ -47,25 +73,9 @@ export interface RankingEntry {
  * the order of the countries. The espionage is what all of a country's borders were paid as the
  * last turn ended, for the same reason.
  */
-export function ranking(
-  state: Pick<GameState, 'countries' | 'ownership' | 'population' | 'army'>,
-  world: World,
-  stat: RankedStat,
-): RankingEntry[] {
-  const value = (country: CountryId): number => {
-    const values = state.countries[country];
-    if (stat === 'treasury') return values?.treasury ?? 0;
-    if (stat === 'reputation') return values?.reputation ?? 0;
-    if (stat === 'welfare') return values?.welfare ?? 0;
-    if (stat === 'culture') return values?.culture ?? 0;
-    if (stat === 'espionage') {
-      // No region changes hands during a turn, so the borders are those the spies were paid for.
-      return (values?.espionagePaid ?? 0) * borderRegions(state, world, country).length;
-    }
-    return countryTotals(state, country)[stat];
-  };
+export function ranking(state: Ranked, world: World, stat: RankedStat): RankingEntry[] {
   const ranked = [...new Set(Object.values(state.ownership))]
-    .map((country) => ({ country, value: value(country) }))
+    .map((country) => ({ country, value: rankedValue(state, world, country, stat) }))
     .sort((a, b) => b.value - a.value || (a.country < b.country ? -1 : 1));
   return ranked.map(({ country, value }) => {
     const place = 1 + ranked.findIndex((entry) => entry.value === value);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { newGame, ranking, setRecruitment } from '../src/index.ts';
+import { newGame, rankedValue, ranking, setRecruitment } from '../src/index.ts';
 import { funds, rhine as world } from './worlds.ts';
 
 describe('ranking', () => {
@@ -71,6 +71,7 @@ describe('ranking', () => {
       ),
     };
 
+    expect(rankedValue(spying, world, 'FRA', 'espionage')).toBe(30_000);
     expect(ranking(spying, world, 'espionage')).toEqual([
       { country: 'FRA', place: 1 },
       { country: 'CHE', place: 2 },

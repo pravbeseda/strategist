@@ -105,7 +105,7 @@ export { PARTISAN_RATE, PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './pa
 export type { Uprising } from './partisans.ts';
 export { Dice } from './random.ts';
 export type { Seed } from './random.ts';
-export { isPublicStat, RANKED_STATS, ranking } from './ranking.ts';
+export { isPublicStat, RANKED_STATS, rankedValue, ranking } from './ranking.ts';
 export type { RankedStat, RankingEntry } from './ranking.ts';
 export {
   formerHolder,
