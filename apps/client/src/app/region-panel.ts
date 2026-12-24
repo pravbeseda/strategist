@@ -850,6 +850,14 @@ export class RegionPanel {
   }
 }
 
+/** `part` in percent to two digits, since it may be far below a percent. */
+function finePercent(part: number, language: string): string {
+  return new Intl.NumberFormat(language, {
+    style: 'percent',
+    maximumSignificantDigits: 2,
+  }).format(part);
+}
+
 /** The part of the border of `region` that is with the player's regions, if any. */
 function borderLine(
   state: GameState,
@@ -858,12 +866,7 @@ function borderLine(
   language: string,
 ): string | undefined {
   const share = borderShare(state, world, region, state.country);
-  // Two digits, since the part may be below a percent.
-  const percent = new Intl.NumberFormat(language, {
-    style: 'percent',
-    maximumSignificantDigits: 2,
-  });
-  return share > 0 ? percent.format(share) : undefined;
+  return share > 0 ? finePercent(share, language) : undefined;
 }
 
 /** The most countries the panel lists the attitudes towards, the player's aside. */
@@ -1094,12 +1097,7 @@ function mayRebelLine(
 ): Line | undefined {
   const risk = mayRebel(state, world, region);
   if (!risk) return undefined;
-  // Two digits, since the chance may be far below a percent.
-  const percent = new Intl.NumberFormat(language, {
-    style: 'percent',
-    maximumSignificantDigits: 2,
-  });
-  const chance = percent.format(risk.chance);
+  const chance = finePercent(risk.chance, language);
   return risk.country === state.country
     ? { key: 'panel.mayRebelForUs', params: { chance } }
     : { key: 'panel.mayRebel', params: { country: name(risk.country), chance } };

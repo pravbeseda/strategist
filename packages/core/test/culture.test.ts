@@ -167,6 +167,35 @@ describe('spreadCulture', () => {
     expect(reached.lorraine?.CHE).toBeCloseTo(6.25 * 0.5 * 0.7 - 0.25, 12);
   });
 
+  it('reaches a region that barely touches a country as if it did not, through its neighbours', () => {
+    // A hundredth of the border of Alsace is with Switzerland's Basel, a third of that of Baden.
+    const narrow = {
+      ...rhine,
+      borderShares: new Map([
+        ...rhine.borderShares,
+        [
+          'alsace',
+          new Map([
+            ['basel', 0.01],
+            ['baden', 0.99],
+          ]),
+        ],
+      ]),
+    };
+    const start = newGame(rhine, 'CHE', 7);
+    const even = { FRA: funds(0), DEU: funds(0), CHE: funds(0) };
+    const reached = spreadCulture(
+      { ...start, attitudes: {}, countries: even },
+      narrow,
+      new Map([['CHE', 200_000]]),
+    );
+
+    expect(reached.baden?.CHE).toBeCloseTo(6.25 * NEXT - 0.25, 12);
+    expect(reached.alsace?.CHE).toBeCloseTo(6.25 * NEXT * 0.7 - 0.25, 12);
+    // Behind Alsace and Saarland, as far from Baden by either.
+    expect(reached.lorraine?.CHE).toBeCloseTo(6.25 * NEXT * 0.49 - 0.25, 12);
+  });
+
   it('raises an attitude by what it lacks of 100, and never past it', () => {
     const fond = { ...deep, attitudes: { ...deep.attitudes, baden: { DEU: 50, FRA: 90 } } };
 
