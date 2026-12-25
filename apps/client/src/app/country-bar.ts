@@ -10,6 +10,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ANNUAL_GROWTH,
+  ARMY,
   borderRegions,
   budget,
   countryTotals,
@@ -22,11 +23,9 @@ import {
   MISSION_COST,
   NO_SHARES,
   paidABorder,
-  RECRUIT_PRICE,
   relationsLevel,
   setShares,
   SHARES_LIMIT,
-  SOLDIER_UPKEEP,
   taxPerPerson,
   TRADE_BY_LEVEL,
   tradePartners,
@@ -505,7 +504,7 @@ export class CountryBar {
           label: 'country.armyUpkeep',
           note: {
             key: 'country.upkeepBase',
-            params: { soldiers: whole.format(next.army), rate: whole.format(SOLDIER_UPKEEP) },
+            params: { soldiers: whole.format(next.army), rate: whole.format(ARMY.upkeep) },
           },
           value: amount(-upkeep),
         },
@@ -538,9 +537,12 @@ export class CountryBar {
                 label: 'country.recruitment',
                 note: {
                   key: 'country.recruitBase',
-                  params: { soldiers: whole.format(recruits), price: whole.format(RECRUIT_PRICE) },
+                  params: {
+                    soldiers: whole.format(recruits),
+                    price: whole.format(ARMY.recruitPrice),
+                  },
                 },
-                value: amount(-recruits * RECRUIT_PRICE),
+                value: amount(-recruits * ARMY.recruitPrice),
               },
             ]
           : []),
@@ -581,7 +583,7 @@ export class CountryBar {
         {
           key: 'upkeep',
           label: 'country.upkeep',
-          note: { key: 'country.upkeepRate', params: { coins: whole.format(SOLDIER_UPKEEP) } },
+          note: { key: 'country.upkeepRate', params: { coins: whole.format(ARMY.upkeep) } },
           value: amount(-upkeep),
         },
       ],

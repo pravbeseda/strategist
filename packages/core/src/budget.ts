@@ -1,3 +1,4 @@
+import { armyUpkeep } from './army.ts';
 import { countryTotals, REPUTATION_LIMIT } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
@@ -5,10 +6,6 @@ import { NO_SHARES, SHARES_LIMIT } from './shares.ts';
 import { tradePartners } from './trade.ts';
 import type { TradeState } from './trade.ts';
 import { taxPerPerson, welfareOf } from './welfare.ts';
-
-// shortcut: one upkeep for every country; per-country rates replace it with the economy.
-/** Coins a soldier costs each turn. */
-export const SOLDIER_UPKEEP = 10;
 
 /** What the budget of a country follows. */
 export type BudgetState = TradeState & Pick<GameState, 'army' | 'missions'>;
@@ -81,7 +78,7 @@ export function budget(state: BudgetState, world: World, country: CountryId): Bu
     earned * (Math.abs(state.countries[country]?.reputation ?? 0) / REPUTATION_LIMIT);
   const collected = earned - sanctions;
   const mission = state.missions[country] === undefined ? 0 : missionCost({ collected });
-  const upkeep = army * SOLDIER_UPKEEP;
+  const upkeep = armyUpkeep(army);
   const disposable = collected - mission - upkeep;
   const shares = state.countries[country]?.shares ?? NO_SHARES;
   const spent = (percent: number) => (Math.max(0, disposable) * percent) / SHARES_LIMIT;

@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['{apps,packages,tools}/*/test/**/*.test.ts'],
+    setupFiles: ['packages/core/test/army-rules.ts'],
     coverage: {
       provider: 'v8',
       include: [

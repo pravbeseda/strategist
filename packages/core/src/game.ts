@@ -1,3 +1,4 @@
+import { ARMY } from './army.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import type { Seed } from './random.ts';
 
@@ -253,11 +254,6 @@ export function countryTotals(
 /** The worst reputation a country can have, below 0; the best is 0. */
 export const REPUTATION_LIMIT = 100;
 
-/** Coins a recruit costs. */
-export const RECRUIT_PRICE = 1_000;
-/** The share of a region's people it recruits at most in a turn. */
-export const MOBILISATION_RATE = 0.01;
-
 /**
  * The player's treasury less the recruitment and the forts ordered: what is left to spend this
  * turn.
@@ -268,7 +264,7 @@ export function freeTreasury(
   const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
   return (
     (state.countries[state.country]?.treasury ?? 0) -
-    recruits * RECRUIT_PRICE -
+    recruits * ARMY.recruitPrice -
     fortifyingCost(state)
   );
 }
@@ -285,13 +281,13 @@ export function recruitable(
   region: RegionId,
 ): number {
   if (state.ownership[region] !== state.country) return 0;
-  const paid = freeTreasury(state) + (state.recruits[region] ?? 0) * RECRUIT_PRICE;
-  return Math.min(recruitLimit(state, region), Math.floor(paid / RECRUIT_PRICE));
+  const paid = freeTreasury(state) + (state.recruits[region] ?? 0) * ARMY.recruitPrice;
+  return Math.min(recruitLimit(state, region), Math.floor(paid / ARMY.recruitPrice));
 }
 
 /** The most `region` recruits in a turn, whoever holds it: its share of the people. */
 export function recruitLimit(state: Pick<GameState, 'population'>, region: RegionId): number {
-  return Math.floor((state.population[region] ?? 0) * MOBILISATION_RATE);
+  return Math.floor((state.population[region] ?? 0) * ARMY.mobilisation);
 }
 
 /**
@@ -330,7 +326,7 @@ export function withRecruits(
     if (owner === undefined || !payer) continue;
     population[region] = (population[region] ?? 0) - size;
     army[region] = (army[region] ?? 0) + size;
-    countries[owner] = { ...payer, treasury: payer.treasury - size * RECRUIT_PRICE };
+    countries[owner] = { ...payer, treasury: payer.treasury - size * ARMY.recruitPrice };
   }
   return { ...state, population, army, countries };
 }

@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { RECRUIT_PRICE, recruitable } from '@strategist/core';
+import { ARMY, recruitable } from '@strategist/core';
 
 import { openModal } from './dialog';
 import { GameStore } from './game';
@@ -73,7 +73,7 @@ export class RecruitDialog {
   private readonly confirmButton = viewChild<ElementRef<HTMLButtonElement>>('confirm');
   private readonly injector = inject(Injector);
 
-  protected readonly price = RECRUIT_PRICE;
+  protected readonly price = ARMY.recruitPrice;
   protected readonly size = signal(0);
   protected readonly details = computed(() => {
     const id = this.recruiting.region();
