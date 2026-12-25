@@ -9,15 +9,9 @@ export {
   aiWelfare,
 } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
-export {
-  budget,
-  MISSION_COST,
-  missionCost,
-  shareFor,
-  SOLDIER_UPKEEP,
-  tradeShares,
-  welfarePart,
-} from './budget.ts';
+export { ARMY, armyUpkeep, soldiersFor } from './army.ts';
+export type { ArmyRules } from './army.ts';
+export { budget, MISSION_COST, missionCost, shareFor, tradeShares, welfarePart } from './budget.ts';
 export type { Budget, BudgetState } from './budget.ts';
 export {
   ATTITUDE_WEAR,
@@ -58,14 +52,12 @@ export {
   knownGarrison,
   makePeace,
   MAX_FORT_LEVEL,
-  MOBILISATION_RATE,
   ATTITUDE_START,
   nextFort,
   orderedOut,
   orderTargets,
   ordersAgainst,
   PEACE_CALM_TURNS,
-  RECRUIT_PRICE,
   recruitable,
   REPUTATION_LIMIT,
   setRecruitment,

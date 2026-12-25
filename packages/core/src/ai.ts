@@ -1,4 +1,5 @@
-import { budget, shareFor, SOLDIER_UPKEEP, tradeShares } from './budget.ts';
+import { ARMY, soldiersFor } from './army.ts';
+import { budget, shareFor, tradeShares } from './budget.ts';
 import { attitudeShare, isOwnLand } from './culture.ts';
 import {
   AI_ESPIONAGE_PEACE,
@@ -12,11 +13,11 @@ import {
 import {
   AI_PEACE_CHANCE,
   calmTurnsLeft,
+  countryTotals,
   enemies,
   fortLevel,
   fortPrice,
   MAX_FORT_LEVEL,
-  RECRUIT_PRICE,
   recruitLimit,
   REPUTATION_LIMIT,
   warBetween,
@@ -205,7 +206,9 @@ export function aiRecruits(
     if (size > 0) recruits[region] = (recruits[region] ?? 0) + size;
   }
   const recruited = Object.values(recruits).reduce((sum, size) => sum + size, 0);
-  const fed = Math.floor(Math.max(0, budget(state, world, country).disposable) / SOLDIER_UPKEEP);
+  const { upkeep, disposable } = budget(state, world, country);
+  const { army } = countryTotals(state, country);
+  const fed = Math.max(0, soldiersFor(upkeep + disposable) - army);
   let left = Math.min(affordableRecruits(state, country), fed) - recruited;
   const strength = 1 + surplus(state, world, country);
   for (const region of bordersOf(state, world, country)) {
@@ -388,7 +391,7 @@ function welfareLead(state: GameState, world: World, country: CountryId): number
  */
 function spared(state: GameState, world: World, country: CountryId): number {
   const price =
-    RECRUIT_PRICE *
+    ARMY.recruitPrice *
     bordersOf(state, world, country).reduce((sum, region) => {
       const lacking = garrisonNeeded(state, world, country, region) - (state.army[region] ?? 0);
       return sum + Math.max(0, lacking);
@@ -657,7 +660,7 @@ function frontLimit(state: GameState, world: World, country: CountryId): number 
 
 /** The recruits the treasury of `country` pays for. */
 function affordableRecruits(state: GameState, country: CountryId): number {
-  return Math.floor((state.countries[country]?.treasury ?? 0) / RECRUIT_PRICE);
+  return Math.floor((state.countries[country]?.treasury ?? 0) / ARMY.recruitPrice);
 }
 
 /** The regions `country` holds, in the order of the map. */

@@ -224,6 +224,18 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, { ...save, forts })?.forts).toEqual(forts);
   });
 
+  it('cut a recruitment to what the people and the treasury allow, as after a change of the prices', () => {
+    const crowded = recruiting(1e9, { brittany: 35_001 });
+    const dear = recruiting(35_000_000, { brittany: 34_000, normandy: 1_001 });
+    const unpaid = recruiting(34_000_000, { brittany: 34_000, normandy: 1 });
+    const beside = fortifying(4_001_000, ['normandy', 'brittany'], { brittany: 2 });
+
+    expect(fromSave(world, crowded)?.recruits).toEqual({ brittany: 35_000 });
+    expect(fromSave(world, dear)?.recruits).toEqual({ brittany: 34_000, normandy: 1_000 });
+    expect(fromSave(world, unpaid)?.recruits).toEqual({ brittany: 34_000 });
+    expect(fromSave(world, beside)?.recruits).toEqual({ brittany: 1 });
+  });
+
   it('load the forts ordered that the treasury pays with the recruitment', () => {
     // Normandy's third level costs 3,000,000 coins, Brittany's first 1,000,000, a recruit 1,000.
     const saved = fortifying(4_001_000, ['normandy', 'brittany'], { brittany: 1 });
@@ -434,11 +446,6 @@ describe('toSave and fromSave', () => {
     ['a recruitment in a region not on the map', recruiting(1e9, { atlantis: 1 })],
     ['a recruitment of no soldiers', recruiting(1e9, { brittany: 0 })],
     ['a recruitment of a fraction of a soldier', recruiting(1e9, { brittany: 1.5 })],
-    ["a recruitment above 1 % of the region's people", recruiting(1e9, { brittany: 35_001 })],
-    [
-      'recruitment above what the treasury pays',
-      recruiting(35_000_000, { brittany: 34_000, normandy: 1_001 }),
-    ],
     ['no forts', { ...save, forts: undefined }],
     ['forts that are not an object', { ...save, forts: ['normandy'] }],
     ['a fort of a region not on the map', { ...save, forts: { atlantis: 1 } }],
@@ -454,10 +461,6 @@ describe('toSave and fromSave', () => {
       { ...fortifying(1e9, ['normandy']), forts: { normandy: 3 } },
     ],
     ['forts ordered above what the treasury pays', fortifying(3_999_999, ['normandy', 'brittany'])],
-    [
-      'forts ordered that leave the recruitment unpaid',
-      fortifying(4_001_000, ['normandy', 'brittany'], { brittany: 2 }),
-    ],
     ['no wars', { ...save, wars: undefined }],
     ['wars that are not a list', { ...save, wars: 'DEU' }],
     ['a war that is not a record', { ...save, wars: ['DEU'] }],

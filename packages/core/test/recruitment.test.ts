@@ -1,14 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  budget,
-  freeTreasury,
-  MOBILISATION_RATE,
-  RECRUIT_PRICE,
-  recruitable,
-  setRecruitment,
-  withRecruits,
-} from '../src/index.ts';
+import { budget, freeTreasury, recruitable, setRecruitment, withRecruits } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
 import { france as world, frugalGame, funds } from './worlds.ts';
 
@@ -31,13 +23,11 @@ describe('recruitable', () => {
     const rich = funded(1e9);
     const crowded = { ...rich, population: { ...rich.population, corsica: 340_099 } };
 
-    expect(MOBILISATION_RATE).toBe(0.01);
     expect(recruitable(rich, 'brittany')).toBe(34_000);
     expect(recruitable(crowded, 'corsica')).toBe(3_400);
   });
 
   it('is what the treasury pays when that is less', () => {
-    expect(RECRUIT_PRICE).toBe(1_000);
     expect(recruitable(start, 'brittany')).toBe(8_490);
     expect(recruitable(funded(999), 'brittany')).toBe(0);
   });
@@ -59,7 +49,7 @@ describe('freeTreasury', () => {
     const ordered = setRecruitment(setRecruitment(start, 'brittany', 1_000), 'alsace', 500);
 
     expect(freeTreasury(start)).toBe(8_490_000);
-    expect(freeTreasury(ordered)).toBe(8_490_000 - 1_500 * RECRUIT_PRICE);
+    expect(freeTreasury(ordered)).toBe(6_990_000);
   });
 });
 

@@ -10,11 +10,19 @@ import {
   aiWelfare,
 } from './ai.ts';
 import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
-import { budget, SOLDIER_UPKEEP, welfarePart } from './budget.ts';
+import { soldiersFor } from './army.ts';
+import { budget, welfarePart } from './budget.ts';
 import { coolTowards, favouriteShifts, spreadCulture, withCulture } from './culture.ts';
 import type { FavouriteShift } from './culture.ts';
 import { paidABorder, spiedRegions } from './espionage.ts';
-import { countriesAtWar, sidesOf, TURNS_PER_YEAR, withForts, withRecruits } from './game.ts';
+import {
+  countriesAtWar,
+  countryTotals,
+  sidesOf,
+  TURNS_PER_YEAR,
+  withForts,
+  withRecruits,
+} from './game.ts';
 import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { standingMissions } from './missions.ts';
@@ -382,7 +390,10 @@ export function endTurn(state: GameState, world: World): Turn {
       shares,
       espionagePaid: paidABorder(afterFighting, world, country, paid.espionage),
     };
-    if (treasury < 0) unpaid.push([country, Math.ceil(-treasury / SOLDIER_UPKEEP)]);
+    if (treasury < 0) {
+      const soldiers = countryTotals(afterFighting, country).army;
+      unpaid.push([country, soldiers - soldiersFor(paid.upkeep + treasury)]);
+    }
   }
   for (const [country, deserters] of unpaid) {
     const regions = [...world.regions.keys()].filter((region) => ownership[region] === country);

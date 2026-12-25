@@ -10,7 +10,6 @@ import {
   freeTreasury,
   newGame,
   nextFort,
-  RECRUIT_PRICE,
   recruitable,
   setRecruitment,
   withForts,
@@ -95,7 +94,7 @@ describe('the free treasury with forts ordered', () => {
     );
 
     expect(fortifyingCost(ordered)).toBe(1_000_000 + 2_000_000);
-    expect(freeTreasury(ordered)).toBe(5_000_000 - 100 * RECRUIT_PRICE - 1_000_000 - 2_000_000);
+    expect(freeTreasury(ordered)).toBe(1_900_000);
     expect(recruitable(ordered, 'alsace')).toBe(1_900);
     expect(nextFort(cancelFortify(ordered, 'normandy'), 'normandy')?.price).toBe(2_000_000);
   });

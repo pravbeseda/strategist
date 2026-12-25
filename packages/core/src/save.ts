@@ -99,7 +99,7 @@ export function toSave(state: GameState): SavedGame {
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, a mission to a country its sender may not visit, an offer of
  * open borders to or from a country the player may sign no treaty with, forts of no level there is,
- * orders, forts ordered or recruitment its ownership, forts, people or treasury forbid, a turn
+ * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a turn
  * taken not yet begun or whose people rise no more, a rebellion for the holder of its region, a
  * region that joined the player and is not theirs or came from them, spies paid or a reputation
  * lost before a turn has ended, a reputation, a culture or a welfare out of its bounds, a culture
@@ -520,7 +520,10 @@ function readFortifying(
   return freeTreasury({ ...state, recruits: {}, fortifying }) >= 0 ? fortifying : undefined;
 }
 
-/** Recruitment in regions of the player's, each of whole soldiers that `recruitable` allows. */
+/**
+ * Recruitment in regions of the player's, each of whole soldiers, cut to what `recruitable` allows:
+ * the prices may have changed since the game was saved.
+ */
 function readRecruits(
   state: Pick<
     GameState,
@@ -531,13 +534,10 @@ function readRecruits(
   if (!isRecord(value)) return undefined;
   const recruits: Record<RegionId, number> = {};
   for (const [region, size] of Object.entries(value)) {
-    const fits =
-      typeof size === 'number' &&
-      Number.isSafeInteger(size) &&
-      size >= 1 &&
-      size <= recruitable({ ...state, recruits }, region);
-    if (!fits) return undefined;
-    recruits[region] = size;
+    if (state.ownership[region] !== state.country) return undefined;
+    if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 1) return undefined;
+    const most = recruitable({ ...state, recruits }, region);
+    if (most > 0) recruits[region] = Math.min(size, most);
   }
   return recruits;
 }

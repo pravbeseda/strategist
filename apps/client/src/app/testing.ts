@@ -3,7 +3,8 @@ import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SwUpdate } from '@angular/service-worker';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { loadWorld } from '@strategist/core';
+import { ARMY, loadWorld } from '@strategist/core';
+import type { ArmyRules } from '@strategist/core';
 import type { Topology } from '@strategist/map-render';
 
 import en from '../../public/i18n/en.json';
@@ -13,6 +14,10 @@ import { GAME_STORAGE, HISTORY_STORAGE, LAST_TURN_STORAGE, RECORD_STORAGE } from
 import type { GameStorage } from './game-storage';
 import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
 import { WorldStore } from './world';
+
+/** The army's numbers the tests reckon with, so that tuning the table breaks none of them. */
+const ARMY_IN_TESTS: ArmyRules = { upkeep: 10, recruitPrice: 1_000, mobilisation: 0.01 };
+Object.assign(ARMY, ARMY_IN_TESTS);
 
 /**
  * A world of four regions and three countries for component tests: two of France's are neighbours,
