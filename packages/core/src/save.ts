@@ -106,11 +106,11 @@ export function toSave(state: GameState): SavedGame {
  * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a turn
  * taken not yet begun or whose people rise no more, a rebellion for the holder of its region, a
  * region that joined the player and is not theirs or came from them, spies paid or a reputation
- * lost before a turn has ended, a reputation, a culture or a welfare out of its bounds, a culture
- * or a welfare other than the start's before a turn has ended, shares of the budget `areShares`
- * refuses, a country's sightings of its own regions, of a turn not yet played or of this turn where
- * its spies see nothing, an attitude out of its bounds, or values no game can have or keep. Saves
- * come from outside the code.
+ * lost before a turn has ended, a reputation, a culture, a welfare or a training out of its bounds,
+ * one of the last three other than the start's before a turn has ended, shares of the budget
+ * `areShares` refuses, a country's sightings of its own regions or its own training, of a turn not
+ * yet played, or of this turn where its spies see nothing or a training is another, an attitude out
+ * of its bounds, or values no game can have or keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -339,9 +339,9 @@ function readSides(world: World, value: unknown): [CountryId, CountryId] | undef
 }
 
 /**
- * A state for exactly every country of the world, with no spy paid, no reputation lost, no
- * culture and the welfare of the scenario at turn 1, since the spies are first paid and
- * the three first move as it ends, and the shares of its budget.
+ * A state for exactly every country of the world, with no spy paid, no reputation lost, no culture,
+ * no training and the welfare of the scenario at turn 1, since the spies are first paid and the four
+ * first move as it ends, and the shares of its budget. A training below its limit may round to it.
  */
 function readCountries(
   world: World,

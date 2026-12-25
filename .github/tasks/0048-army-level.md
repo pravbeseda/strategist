@@ -99,8 +99,8 @@ Two pull requests, each with checks green, self-review and `/ali-review-pr-duo`,
 1. **The table, with no change in the game.** `army.ts` with `upkeep`, `recruitPrice` and `mobilisation` and the curves `armyUpkeep` and `soldiersFor`. `SOLDIER_UPKEEP`, `RECRUIT_PRICE` and `MOBILISATION_RATE` go, and with them the two divisions by the upkeep (`ai.ts`, `turn.ts`). The tests pin their own table: a setup file for the core, a line in `testing.ts` for the client. The save cuts orders that no longer fit.
    - Verify: eight games of 400 turns end as before, state for state; each number of the table changed by a tenth breaks no test.
 2. **The surcharge and the level.**
-   - Core: the rest of the table and the curves; `shares.ts`, `game.ts`, `new-game.ts`, `budget.ts`, `strength.ts`, `turn.ts`; the looks at levels beside `intel`, in `espionage.ts`; `ai.ts`; `save.ts`, `record.ts`.
-   - Client: `country-bar.ts`, `region-panel.ts`, `recruit-dialog.ts`, `turn-report.ts`, `icons.ts`, both languages. `tools/replay`: the level in the standing.
+   - Core: the rest of the table and the curves; `shares.ts`, `game.ts`, `new-game.ts`, `budget.ts`, `strength.ts`, `turn.ts`; `training.ts`: the level in the state and the looks at others', beside `intel`; `ai.ts`; `save.ts`, `record.ts`.
+   - Client: `country-bar.ts`, `region-panel.ts`, `recruit-dialog.ts`, `turn-report.ts`, both languages. `tools/replay`: the level in the standing.
    - Verify: `crowding` and `trainingStrength` at 0 give the game of step 1, but for the new bound on recruits at the front; 48 games of 400 turns on the finished core repeat the column "Built" within two errors.
 
 Plan 0040 gets its new order in the second one.

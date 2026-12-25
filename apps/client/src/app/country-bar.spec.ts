@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { ARMY, growthPerTurn, loadWorld, newGame, NO_SHARES, toSave } from '@strategist/core';
 import type { Relation, SharedLine, War } from '@strategist/core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { CountryBar } from './country-bar';
@@ -10,6 +10,7 @@ import { GameStore } from './game';
 import { ICONS } from './icons';
 import { Preferences } from './preferences';
 import {
+  ARMY_IN_TESTS,
   loadTestWorld,
   MemoryGameStorage,
   playTestGame,
@@ -121,6 +122,10 @@ async function render({
 }
 
 describe('CountryBar', () => {
+  afterEach(() => {
+    Object.assign(ARMY, ARMY_IN_TESTS);
+  });
+
   it("shows the player's treasury, population and army in compact notation, named whole", async () => {
     const { element, stat } = await render({ treasury: 15_603_456.4 });
 
@@ -387,7 +392,6 @@ describe('CountryBar', () => {
     ]);
     await click(stat('treasury'));
     expect(lines()[2]).toEqual(['Army upkeep Soldiers: 67,000 × 12.5', '-837,500']);
-    Object.assign(ARMY, { crowding: 0 });
   });
 
   it('tells the level the training holds, and what a turn and the recruits do to it', async () => {
