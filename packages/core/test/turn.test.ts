@@ -202,6 +202,8 @@ describe('battles in endTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.875,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
     ]);
     expect(
@@ -439,6 +441,8 @@ describe('recruitment in endTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.875,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
     ]);
     expect(turn.state.army.normandy).toBe(16_027);
@@ -505,6 +509,8 @@ describe('war in endTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.875,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
     ]);
     expect(enemies(endTurn(turn.state, rhine).state, 'FRA')).toEqual(['DEU']);
@@ -578,6 +584,8 @@ describe('war in endTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.875,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
     ]);
   });
@@ -629,6 +637,8 @@ describe('war in endTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.78125,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
       {
         region: 'alsace',
@@ -642,6 +652,8 @@ describe('war in endTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.78125,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
     ]);
     expect(isDefeated(answer.state)).toBe(true);
@@ -822,7 +834,16 @@ describe('declarations of war in endTurn', () => {
     it('strikes at the region it found in the next turn', () => {
       // The war Germany declared left it a reputation of −10, and its soldiers a strength of 0.95:
       // Lorraine's 500 are worth 500 × 1.875 / 0.95 of them, rounded up.
-      expect(declared && endTurn(declared.state, rhine).battles).toEqual<Battle[]>([
+      const untrained = declared && {
+        ...declared.state,
+        countries: Object.fromEntries(
+          Object.entries(declared.state.countries).map(([id, own]) => [
+            id,
+            { ...own, training: 0 },
+          ]),
+        ),
+      };
+      expect(untrained && endTurn(untrained, rhine).battles).toEqual<Battle[]>([
         {
           region: 'lorraine',
           attacker: 'DEU',
@@ -835,6 +856,8 @@ describe('declarations of war in endTurn', () => {
           fort: 0,
           attackerStrength: 0.95,
           defenderStrength: 1.875,
+          attackerTraining: 0,
+          defenderTraining: 0,
         },
       ]);
     });
@@ -921,6 +944,8 @@ describe('the queue in endTurn', () => {
           fort: 0,
           attackerStrength: 1,
           defenderStrength: 1.875,
+          attackerTraining: 0,
+          defenderTraining: 0,
         },
         {
           region: 'alsace',
@@ -934,6 +959,8 @@ describe('the queue in endTurn', () => {
           fort: 0,
           attackerStrength: 1,
           defenderStrength: 1.5,
+          attackerTraining: 0,
+          defenderTraining: 0,
         },
       ]);
       expect(retaken?.state.ownership.alsace).toBe('FRA');
@@ -968,6 +995,8 @@ describe('the queue in endTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.875,
+        attackerTraining: 0,
+        defenderTraining: 0,
       });
 
       expect(everySeed(besieged).map(({ battles }) => battles)).toContainEqual([
@@ -1021,6 +1050,8 @@ describe('wars between countries in endTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.875,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
     ]);
     expect([turn.state.army.saarland, turn.state.army.baden]).toEqual([4_000, 32_420]);
@@ -1216,6 +1247,8 @@ describe('wars between countries in endTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.875,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
     ]);
     // The battle showed Germany what stands there.

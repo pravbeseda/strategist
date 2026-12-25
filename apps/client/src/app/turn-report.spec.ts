@@ -38,6 +38,8 @@ const battle = (changes: Partial<Battle>): Battle => ({
   fort: 0,
   attackerStrength: 1,
   defenderStrength: 1,
+  attackerTraining: 0,
+  defenderTraining: 0,
   ...changes,
 });
 
@@ -603,6 +605,29 @@ describe('TurnReport', () => {
       `${grouped('en', 4_000)} 2 ${grouped('en', 3_000)}`,
       `${grouped('en', 9_000)} 1 ${grouped('en', 7_600)}`,
     ]);
+  });
+
+  it('tells the training of both armies, and of the garrison alone against people in arms', async () => {
+    const { texts, speakRussian } = await render({
+      battles: [
+        battle({ attackerTraining: 45.4, defenderTraining: 12 }),
+        defence({ attackerTraining: 30, defenderTraining: 0 }),
+        battle({ region: 'tyrol', defender: 'AUT' }),
+      ],
+      rebelBattles: [
+        { ...battle({ region: 'bavaria', defenderTraining: 20 }), wentOver: 0, returned: false },
+      ],
+      risings: [defence({ region: 'brittany', defenderTraining: 45.4 })],
+    });
+
+    expect(texts('.training').sort()).toEqual([
+      'Our training: 45',
+      'Their training: 20',
+      'Training: ours 0, theirs 30',
+      'Training: ours 45, theirs 12',
+    ]);
+    await speakRussian();
+    expect(texts('.training')).toContain('Выучка: наша 45, противника 12');
   });
 
   it('names the strength of each side other than 1 after its soldiers, in the sentence and the bar', async () => {

@@ -115,6 +115,7 @@ describe('withRecruits', () => {
       welfare: 0,
       espionage: 0,
       culture: 0,
+      training: 0,
       income: 8_479_000,
     });
   });

@@ -1,7 +1,9 @@
+import { soldierStrength } from './army.ts';
 import { isOwnLand } from './culture.ts';
 import { FORT_STRENGTH, fortLevel, REPUTATION_LIMIT } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, RegionId } from './model.ts';
+import { trainingOf } from './training.ts';
 
 /** The factor of a defender's strength behind a fort of `level`, 0 for none. */
 export function fortStrength(level: number): number {
@@ -29,38 +31,57 @@ export interface Defence {
   readonly home: number;
   /** What `reputationStrength` gives for its country. */
   readonly reputation: number;
+  /** What `soldierStrength` gives for its country's army. */
+  readonly training: number;
   /** The product of the factors. */
   readonly total: number;
 }
 
 /**
  * The strength of a defender behind a fort of `level`, on its country's own land when `home`, for a
- * country of `reputation`.
+ * country of `reputation` whose army is trained to `training`.
  */
-export function defence(level: number, home: boolean, reputation: number): Defence {
+export function defence(
+  level: number,
+  home: boolean,
+  reputation: number,
+  training: number,
+): Defence {
   const factors = {
     fort: fortStrength(level),
     home: home ? HOME_STRENGTH : 1,
     reputation: reputationStrength(reputation),
+    training: soldierStrength(training),
   };
-  return { ...factors, total: factors.fort * factors.home * factors.reputation };
+  const total = factors.fort * factors.home * factors.reputation * factors.training;
+  return { ...factors, total };
 }
 
-/** The strength of a defender of `region` for its holder, behind its fort or one of `level`. */
+/**
+ * The strength of a defender of `region` for its holder, behind its fort or one of `level`, trained
+ * as the holder's army is or to `training`.
+ */
 export function defenderStrength(
   state: Pick<GameState, 'forts' | 'ownership' | 'countries' | 'attitudes'>,
   region: RegionId,
   level: number = fortLevel(state, region),
+  training?: number,
 ): Defence {
   const holder = state.ownership[region];
   const home = holder !== undefined && isOwnLand(state, region, holder);
   const reputation = holder === undefined ? 0 : (state.countries[holder]?.reputation ?? 0);
-  return defence(level, home, reputation);
+  const trained = training ?? (holder === undefined ? 0 : trainingOf(state, holder));
+  return defence(level, home, reputation, trained);
 }
 
-/** The strength of an attacker of `country`: its reputation's share. */
-export function attackerStrength(state: Pick<GameState, 'countries'>, country: CountryId): number {
-  return reputationStrength(state.countries[country]?.reputation ?? 0);
+/** The strength of an attacker of `country`, trained as its army is or to `training`. */
+export function attackerStrength(
+  state: Pick<GameState, 'countries'>,
+  country: CountryId,
+  training: number = trainingOf(state, country),
+): number {
+  const reputation = state.countries[country]?.reputation ?? 0;
+  return reputationStrength(reputation) * soldierStrength(training);
 }
 
 /** The soldiers of strength `against` that `soldiers` of strength `strength` are worth. */

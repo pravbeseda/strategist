@@ -6,9 +6,19 @@ export const SHARES_LIMIT = 100;
 /** What a country spends a share of its budget on. */
 export type SharedLine = keyof Shares;
 
-export const SHARED_LINES = ['welfare', 'espionage', 'culture'] as const satisfies SharedLine[];
+export const SHARED_LINES = [
+  'welfare',
+  'espionage',
+  'culture',
+  'training',
+] as const satisfies SharedLine[];
 
-export const NO_SHARES: Shares = { welfare: 0, espionage: 0, culture: 0 };
+export const NO_SHARES: Shares = { welfare: 0, espionage: 0, culture: 0, training: 0 };
+
+/** The percent of a budget `shares` leave for the treasury. */
+export function unshared(shares: Shares): number {
+  return SHARED_LINES.reduce((left, line) => left - shares[line], SHARES_LIMIT);
+}
 
 /** Whether `value` holds a whole percent for each line, `SHARES_LIMIT` in all at most. */
 export function areShares(value: unknown): value is Shares {

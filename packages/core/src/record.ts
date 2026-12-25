@@ -13,7 +13,7 @@ import { endTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 
 /** Raised whenever the shape of a game record changes; older records are then refused. */
-export const RECORD_VERSION = 9;
+export const RECORD_VERSION = 10;
 
 /** The player's part of a turn as they ended it, and the seed the turn ended with. */
 export interface RecordedTurn {

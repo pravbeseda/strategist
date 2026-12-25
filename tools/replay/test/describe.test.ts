@@ -83,8 +83,9 @@ describe('describeTurn', () => {
     reputation: 0,
     culture: 20,
     welfare: 63,
+    training: 30,
   };
-  const shares = { welfare: 12, espionage: 5, culture: 25 };
+  const shares = { welfare: 12, espionage: 5, culture: 25, training: 0 };
   const played: GameState = {
     ...before,
     countries: {
@@ -132,6 +133,8 @@ describe('describeTurn', () => {
         fort: 2,
         attackerStrength: 0.95,
         defenderStrength: 3.125,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
     ],
     risings: [],
@@ -166,9 +169,9 @@ describe('describeTurn', () => {
       'Declarations: DEU on FRA',
       'Deserters: 1,200',
       'Standing:',
-      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins, welfare 62 at 12%, culture 20 at 25%, spies 50,000 a border, at war with CHE, DEU',
-      '- CHE: 1 region, 18,000 soldiers, 300 coins, 3,690 a turn from trade, welfare 63 at 0%, culture 20 at 0%, at war with FRA',
-      '- DEU: 1 region, 8,000 soldiers, 70 coins, 3,690 a turn from trade, welfare 63 at 0%, culture 20 at 0%, spies 70,000 a border, at war with FRA',
+      '- FRA: 2 regions, 5,500 soldiers, 5,000 coins, welfare 62 at 12%, culture 20 at 25%, training 30 at 0%, spies 50,000 a border, at war with CHE, DEU',
+      '- CHE: 1 region, 18,000 soldiers, 300 coins, 3,690 a turn from trade, welfare 63 at 0%, culture 20 at 0%, training 30 at 0%, at war with FRA',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins, 3,690 a turn from trade, welfare 63 at 0%, culture 20 at 0%, training 30 at 0%, spies 70,000 a border, at war with FRA',
       'Sees: CHE',
       'Seen by: DEU',
     ]);
@@ -199,6 +202,8 @@ describe('describeTurn', () => {
           fort: 0,
           attackerStrength: 1,
           defenderStrength: 1.78125,
+          attackerTraining: 0,
+          defenderTraining: 0,
         },
       ],
       risings: [],
@@ -230,8 +235,8 @@ describe('describeTurn', () => {
       'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give: DEU on FRA 0.500 of 0.200 at +2',
       'Destroyed: CHE',
       'Standing:',
-      '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, welfare 63 at 0%, culture 20 at 0%, at war with DEU',
-      '- DEU: 1 region, 8,000 soldiers, 70 coins, welfare 63 at 0%, culture 20 at 0%, at war with FRA',
+      '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, welfare 63 at 0%, culture 20 at 0%, training 30 at 0%, at war with DEU',
+      '- DEU: 1 region, 8,000 soldiers, 70 coins, welfare 63 at 0%, culture 20 at 0%, training 30 at 0%, at war with FRA',
     ]);
   });
 
@@ -283,8 +288,8 @@ describe('describeTurn', () => {
       expect(describeTurn(world, began, { played: began, turn }).slice(1)).toEqual([
         'Reputations: FRA -12',
         'Standing:',
-        '- FRA: 2 regions, 13,000 soldiers, 3,867,620 coins, 15,122 a turn from trade, welfare 63 at 0%, culture 0 at 0%, reputation -12, at war with DEU',
-        '- DEU: 1 region, 8,000 soldiers, 896,849 coins, 3,690 a turn from trade, welfare 63 at 6%, culture 0 at 0%, at war with FRA',
+        '- FRA: 2 regions, 13,000 soldiers, 3,867,620 coins, 15,122 a turn from trade, welfare 63 at 0%, culture 0 at 0%, training 0 at 0%, reputation -12, at war with DEU',
+        '- DEU: 1 region, 8,000 soldiers, 896,849 coins, 3,690 a turn from trade, welfare 63 at 6%, culture 0 at 0%, training 0 at 0%, at war with FRA',
       ]);
     });
   });
@@ -460,9 +465,9 @@ describe('describeTurn', () => {
         'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give: DEU on CHE 0.012 of 0.050 at +2 declares',
         'Declarations: DEU on CHE',
         'Standing:',
-        '- FRA: 2 regions, 13,000 soldiers, 3,867,620 coins, 48,937 a turn from trade, welfare 63 at 0%, culture 0 at 0%',
-        '- CHE: 1 region, 24,000 soldiers, 0 coins, 15,122 a turn from trade, welfare 63 at 5%, culture 0 at 0%, at war with DEU',
-        '- DEU: 1 region, 8,000 soldiers, 896,849 coins, 33,815 a turn from trade, welfare 63 at 6%, culture 0 at 0%, at war with CHE',
+        '- FRA: 2 regions, 13,000 soldiers, 3,867,620 coins, 48,937 a turn from trade, welfare 63 at 0%, culture 0 at 0%, training 0 at 0%',
+        '- CHE: 1 region, 24,000 soldiers, 0 coins, 15,122 a turn from trade, welfare 63 at 5%, culture 0 at 0%, training 0 at 0%, at war with DEU',
+        '- DEU: 1 region, 8,000 soldiers, 896,849 coins, 33,815 a turn from trade, welfare 63 at 6%, culture 0 at 0%, training 0 at 0%, at war with CHE',
       ]);
     });
 
@@ -486,6 +491,8 @@ describe('describeTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1,
+        attackerTraining: 0,
+        defenderTraining: 0,
       };
       const turn = quiet({
         battles: [
@@ -526,6 +533,8 @@ describe('describeTurn', () => {
             fort: 0,
             attackerStrength: 1,
             defenderStrength: 1,
+            attackerTraining: 0,
+            defenderTraining: 0,
           },
         ],
       });
@@ -550,6 +559,8 @@ describe('describeTurn', () => {
             fort: 0,
             attackerStrength: 1,
             defenderStrength: 1.5,
+            attackerTraining: 0,
+            defenderTraining: 0,
           },
         ],
       });
@@ -573,6 +584,8 @@ describe('describeTurn', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.5,
+        attackerTraining: 0,
+        defenderTraining: 0,
         wentOver: 1_000,
         returned: true,
       };

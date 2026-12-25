@@ -13,6 +13,7 @@ import {
   fortLevel,
   freeTreasury,
   knownGarrison,
+  knownTraining,
   MAX_FORT_LEVEL,
   mayRebel,
   mayVisit,
@@ -28,6 +29,7 @@ import {
   relationsLevel,
   relationsReasons,
   tradePartners,
+  trainingAfter,
   turnsToPeace,
   uprising,
   welfareAfter,
@@ -82,8 +84,9 @@ interface Tab {
  * with the player and each reason for them, their open borders or the turns to a new treaty of
  * them, their trade, the turns to peace and its other wars; the people's the part of a foreign
  * region's border that is with the player, and the attitudes towards the countries they like best
- * and towards the player; the army's the garrison with the orders and the recruitment; the
- * defence's the fort and the factors of a defender's strength. Under the tabs come the player's
+ * and towards the player; the army's the garrison, the training of its country's army as far as the
+ * player knows it, the orders and the recruitment; the defence's the fort and the factors of a
+ * defender's strength. Under the tabs come the player's
  * actions: `Move`, `Recruit` and `Fortify` with the next level's price and strength, disabled while
  * the free treasury does not pay for it, or `Make peace` once the country agrees to it, or what the
  * player's one mission may do there with its cost, what `OpenBorders` gives for a treaty with the
@@ -223,6 +226,10 @@ interface Tab {
                     <dd>{{ 'panel.turn' | transloco: { turn } }}</dd>
                   </div>
                 }
+                <div class="training">
+                  <dt>{{ 'panel.training' | transloco }}</dt>
+                  <dd>{{ details.training.key | transloco: details.training.params }}</dd>
+                </div>
                 @if (details.orderedOut; as soldiers) {
                   <div class="ordered-out">
                     <dt>{{ 'panel.orderedOut' | transloco }}</dt>
@@ -273,13 +280,13 @@ interface Tab {
                 }
                 @for (factor of details.strength.factors; track factor.key) {
                   <div class="factor">
-                    <dt>{{ factor.key | transloco }}</dt>
-                    <dd>×{{ factor.value }}</dd>
+                    <dt>{{ factor.key | transloco: factor.params }}</dt>
+                    <dd>{{ factor.value ?? ('panel.unknown' | transloco) }}</dd>
                   </div>
                 }
                 <div class="strength">
                   <dt>{{ 'panel.strength' | transloco }}</dt>
-                  <dd>×{{ details.strength.total }}</dd>
+                  <dd>{{ details.strength.key | transloco: details.strength.params }}</dd>
                 </div>
               </dl>
               @if (details.fortifying; as level) {
@@ -761,7 +768,14 @@ export class RegionPanel {
     );
     const recruits = state.recruits[id];
     const fort = fortLevel(state, id);
-    const strength = strengthOf(defenderStrength(state, id), fort, decimal);
+    const training = knownTraining(state, country.id);
+    // Without the training of an army nobody has seen the other factors are the least it can be.
+    const strength = strengthOf(
+      defenderStrength(state, id, fort, training?.level ?? 0),
+      fort,
+      training,
+      decimal,
+    );
     const fortifying = state.fortifying.includes(id) ? fort + 1 : undefined;
     const tabs: Tab[] = [
       relations === undefined
@@ -785,7 +799,7 @@ export class RegionPanel {
         id: 'defence',
         icon: ICONS.fort.path,
         name: 'panel.defence',
-        value: `×${strength.total}`,
+        value: `×${strength.params.strength}${training ? '' : '+'}`,
         mark: fort > 0 ? 'fort' : undefined,
         ordered: fortifying ? 1 : 0,
       },
@@ -901,20 +915,43 @@ interface Attitude {
   readonly attitude: number;
 }
 
-/** A defender's strength and its factors, the fort's always and the others where they are not 1. */
+/**
+ * A defender's strength and its factors, the fort's always and the others where they are not 1.
+ * The training counts as the player knows it: with the turn of an older sighting, and without a
+ * value, the strength then the least it can be, for an army never seen.
+ */
 function strengthOf(
   defence: Defence,
   level: number,
+  known: ReturnType<typeof knownTraining>,
   decimal: Intl.NumberFormat,
-): { total: string; factors: { key: string; value: string }[] } {
-  const motivation = [
-    { key: 'panel.homeFactor', value: defence.home },
-    { key: 'panel.reputation', value: defence.reputation },
+): Line & {
+  params: { strength: string };
+  factors: (Line & { value: string | undefined })[];
+} {
+  const times = (value: number) => `×${decimal.format(value)}`;
+  const training = {
+    key: known?.turn === undefined ? 'panel.trainingFactor' : 'panel.trainingFactorSeen',
+    params: { turn: known?.turn ?? 0 },
+  };
+  const others = [
+    { key: 'panel.homeFactor', params: {}, value: defence.home },
+    { key: 'panel.reputation', params: {}, value: defence.reputation },
+    { ...training, value: known ? defence.training : undefined },
   ].filter(({ value }) => value !== 1);
-  const fort = { key: level > 0 ? 'panel.fortFactor' : 'panel.noFortFactor', value: defence.fort };
+  const fort = {
+    key: level > 0 ? 'panel.fortFactor' : 'panel.noFortFactor',
+    params: {},
+    value: defence.fort,
+  };
   return {
-    total: decimal.format(defence.total),
-    factors: [fort, ...motivation].map(({ key, value }) => ({ key, value: decimal.format(value) })),
+    key: known ? 'panel.strengthIs' : 'panel.strengthAtLeast',
+    params: { strength: decimal.format(defence.total) },
+    factors: [fort, ...others].map(({ key, params, value }) => ({
+      key,
+      params,
+      value: value === undefined ? undefined : times(value),
+    })),
   };
 }
 
@@ -1034,9 +1071,10 @@ function partisansLine(
 }
 
 /**
- * The welfare and the culture of `country`, and what a turn of its shares, and for the welfare of
- * its wars, does to each, if anything. Of the culture of another country only the level: it sets
- * its share for culture as the turn ends.
+ * The welfare and the culture of `country` and the training of its army, and what a turn of its
+ * shares, and for the welfare of its wars, does to each, if anything. Of the culture of another
+ * country only the level: it sets its share for culture as the turn ends. Of its training what the
+ * player knows of it.
  */
 function levelLines(
   state: GameState,
@@ -1044,13 +1082,17 @@ function levelLines(
   country: CountryId,
   whole: Intl.NumberFormat,
   language: string,
-): Record<'welfare' | 'culture', { key: string; params: Record<string, unknown> }> {
-  const { welfare = 0, culture = 0 } = state.countries[country] ?? {};
+): Record<'welfare' | 'culture' | 'training', { key: string; params: Record<string, unknown> }> {
+  const { welfare = 0, culture = 0, training = 0 } = state.countries[country] ?? {};
+
   // The player's recruits are soldiers to pay by the time the turn ends.
   const recruited = withRecruits(state, state.recruits);
   const spent = budget(recruited, world, country);
   const foes = enemies(state, country).length;
-  const { population } = countryTotals(recruited, country);
+  const { population, army } = countryTotals(recruited, country);
+  const known = knownTraining(state, country);
+  const thinned = recruited.countries[country]?.training ?? 0;
+  const seen = { level: whole.format(Math.round(known?.level ?? 0)), turn: known?.turn };
   const line = (level: number, next: number) => {
     const change = tenths(next - level);
     return {
@@ -1064,12 +1106,22 @@ function levelLines(
       culture,
       country === state.country ? cultureAfter(culture, spent.culture, population) : culture,
     ),
+    training:
+      country === state.country
+        ? line(training, trainingAfter(thinned, spent.training, army))
+        : known === undefined
+          ? { key: 'panel.unknown', params: {} }
+          : {
+              key: known.turn === undefined ? 'panel.levelStill' : 'panel.trainingSeen',
+              params: seen,
+            },
   };
 }
 
 /**
  * The panel's line for a region up in rebellion, for the player or for which other country: its
- * militia, and the chance that it wins where the player knows the garrison it will meet.
+ * militia, and the chance that it wins where the player knows the garrison it will meet and its
+ * training.
  */
 function rebelsLine(
   state: GameState,
@@ -1084,11 +1136,12 @@ function rebelsLine(
   if (!rebels) return undefined;
   const { country, militia } = rebels;
   const garrison = garrisonMet(recruited, region);
+  const training = knownTraining(recruited, state.ownership[region] ?? state.country);
   const level = fortLevel(state, region) + (state.fortifying.includes(region) ? 1 : 0);
   const odds =
-    garrison === undefined
+    garrison === undefined || !training || training.turn !== undefined
       ? undefined
-      : rebelOdds(militia, garrison, defenderStrength(state, region, level).total);
+      : rebelOdds(militia, garrison, defenderStrength(state, region, level, training.level).total);
   const key = country === state.country ? 'panel.rebelsForUs' : 'panel.rebels';
   const params = { country: name(country), militia: grouped(militia) };
   if (odds === undefined) return { key, params };

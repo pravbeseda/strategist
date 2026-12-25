@@ -35,7 +35,12 @@ describe('the welfare of a new game', () => {
   it("is the scenario's, with the share that holds it", () => {
     expect(start.countries.FRA?.welfare).toBe(63);
     // 5.4 % of all it collects, of which its army leaves 95 %.
-    expect(start.countries.FRA?.shares).toEqual({ welfare: 6, espionage: 0, culture: 0 });
+    expect(start.countries.FRA?.shares).toEqual({
+      welfare: 6,
+      espionage: 0,
+      culture: 0,
+      training: 0,
+    });
   });
 });
 

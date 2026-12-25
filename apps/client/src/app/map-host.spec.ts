@@ -261,6 +261,7 @@ describe('MapHost', () => {
             reputation: 0,
             culture: 0,
             welfare: 63,
+            training: 0,
           },
           DEU: {
             treasury: 0,
@@ -269,6 +270,7 @@ describe('MapHost', () => {
             reputation: 0,
             culture: 0,
             welfare: 63,
+            training: 0,
           },
         },
         army: { ...start.army, bavaria: soldiers },
@@ -388,6 +390,7 @@ describe('MapHost', () => {
       reputation: 0,
       culture: 0,
       welfare: 63,
+      training: 0,
     };
     // Germany has no coins to man Bavaria with.
     const { fixture, fills, ownership, focus } = await render(

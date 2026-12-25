@@ -16,6 +16,7 @@ export const funds = (treasury: number): CountryState => ({
   reputation: 0,
   culture: 0,
   welfare: AVERAGE_WELFARE,
+  training: 0,
 });
 
 /** A new game in which no country spends on welfare yet, its first treasury included. */

@@ -74,11 +74,12 @@ const save = {
   countries: {
     FRA: {
       treasury: 1_234.5,
-      shares: { welfare: 12, espionage: 5, culture: 35 },
+      shares: { welfare: 12, espionage: 5, culture: 35, training: 0 },
       espionagePaid: 400,
       reputation: -40,
       culture: 30.25,
       welfare: 41.5,
+      training: 12.5,
     },
     DEU: {
       treasury: 98_765_432.1,
@@ -87,6 +88,7 @@ const save = {
       reputation: 0,
       culture: 0,
       welfare: 63,
+      training: 44.25,
     },
   },
   ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU' },
@@ -99,6 +101,10 @@ const save = {
   intel: {
     FRA: { bavaria: { turn: 2, soldiers: 27_500 } },
     DEU: { normandy: { turn: 1, soldiers: 9_000 } },
+  },
+  seenTraining: {
+    FRA: { DEU: { turn: 2, level: 40.5 } },
+    DEU: { FRA: { turn: 3, level: 12.5 } },
   },
   taken: {},
   rebelling: {},
@@ -156,6 +162,7 @@ const firstTurn = {
   wars: [],
   relations: [],
   intel: {},
+  seenTraining: {},
   countries: { ...save.countries, FRA: { ...save.countries.FRA, reputation: 0 } },
 };
 /** The save with Germany holding Normandy since `taken`. */
@@ -164,6 +171,11 @@ const occupied = (taken: unknown) => ({
   ownership: { ...save.ownership, normandy: 'DEU' },
   intel: { FRA: save.intel.FRA },
   taken: { normandy: taken },
+});
+/** The save with one sighting of France's, of the training of `country`. */
+const seenLevel = (country: string, turn: unknown, level: unknown) => ({
+  ...save,
+  seenTraining: { FRA: { [country]: { turn, level } } },
 });
 /** The save with Germany's state changed by `values`. */
 const germany = (values: Record<string, unknown>) => ({
@@ -174,8 +186,8 @@ const germany = (values: Record<string, unknown>) => ({
 const unpaidFirstTurn = {
   ...firstTurn,
   countries: {
-    FRA: { ...firstTurn.countries.FRA, culture: 0, welfare: 63, espionagePaid: 0 },
-    DEU: { ...firstTurn.countries.DEU, espionagePaid: 0 },
+    FRA: { ...firstTurn.countries.FRA, culture: 0, welfare: 63, training: 0, espionagePaid: 0 },
+    DEU: { ...firstTurn.countries.DEU, training: 0, espionagePaid: 0 },
   },
 };
 
@@ -291,13 +303,20 @@ describe('toSave and fromSave', () => {
     }
   });
 
+  it('load the training of each army, and every sighting of one', () => {
+    expect(fromSave(world, save)?.countries.FRA?.training).toBe(12.5);
+    expect(fromSave(world, germany({ training: 0 }))?.countries.DEU?.training).toBe(0);
+    expect(fromSave(world, save)?.seenTraining).toEqual(save.seenTraining);
+  });
+
   it('load the shares of the budget up to all of it', () => {
     expect(fromSave(world, save)?.countries.FRA?.shares).toEqual({
       welfare: 12,
       espionage: 5,
       culture: 35,
+      training: 0,
     });
-    const shares = { welfare: 50, espionage: 0, culture: 50 };
+    const shares = { welfare: 50, espionage: 0, culture: 50, training: 0 };
     expect(fromSave(world, germany({ shares }))?.countries.DEU?.shares).toEqual(shares);
   });
 
@@ -627,6 +646,26 @@ describe('toSave and fromSave', () => {
         },
       },
     ],
+    ['no training', germany({ training: undefined })],
+    ['a training below 0', germany({ training: -0.1 })],
+    ['a training above 100', germany({ training: 100.1 })],
+    [
+      'a training before any turn has ended',
+      {
+        ...unpaidFirstTurn,
+        countries: {
+          ...unpaidFirstTurn.countries,
+          DEU: { ...unpaidFirstTurn.countries.DEU, training: 1 },
+        },
+      },
+    ],
+    ['no sightings of a training', { ...save, seenTraining: undefined }],
+    ['a sighting of a training by no country', { ...save, seenTraining: { ATL: {} } }],
+    ['a sighting of its own training', seenLevel('FRA', 2, 40)],
+    ['a sighting of the training of no country', seenLevel('ATL', 2, 40)],
+    ['a sighting of a training above 100', seenLevel('DEU', 2, 100.1)],
+    ['a sighting of a training of a turn to come', seenLevel('DEU', 4, 44.25)],
+    ['a sighting of a training that is not the one of this turn', seenLevel('DEU', 3, 40)],
     ['no culture', germany({ culture: undefined })],
     ['a culture below 0', germany({ culture: -0.1 })],
     ['an infinite culture', germany({ culture: Infinity })],
@@ -645,7 +684,10 @@ describe('toSave and fromSave', () => {
     ['a missing share', germany({ shares: { welfare: 5, culture: 5 } })],
     ['a fractional share', germany({ shares: { ...NO_SHARES, culture: 2.5 } })],
     ['a negative share', germany({ shares: { ...NO_SHARES, espionage: -1 } })],
-    ['shares above 100 in all', germany({ shares: { welfare: 50, espionage: 1, culture: 50 } })],
+    [
+      'shares above 100 in all',
+      germany({ shares: { welfare: 50, espionage: 1, culture: 50, training: 0 } }),
+    ],
     ['no turns taken', { ...save, taken: undefined }],
     ['turns taken that are not an object', { ...save, taken: [] }],
     ['a turn taken of a region not on the map', { ...save, taken: { atlantis: 2 } }],

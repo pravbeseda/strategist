@@ -34,6 +34,7 @@ import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
 import { withShare } from './shares.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
+import { trainingOf, withTraining, withTrainingSeen } from './training.ts';
 import { treatiesAfter } from './treaties.ts';
 import type { TreatyEvents } from './treaties.ts';
 import { withWelfare } from './welfare.ts';
@@ -67,6 +68,9 @@ export interface Battle {
   /** The strength of each side's soldiers, by `attackerStrength` and `defenderStrength`. */
   readonly attackerStrength: number;
   readonly defenderStrength: number;
+  /** The level each side's army was trained to; none for partisans and rebels. */
+  readonly attackerTraining: number;
+  readonly defenderTraining: number;
 }
 
 /**
@@ -121,7 +125,8 @@ interface CountryOrder extends Order {
  * garrison when fewer soldiers stand there than it was given. It goes to its target as it stands by
  * then: into a region of its own country it joins the garrison; into another it fights, the
  * garrison at its `defenderStrength` as the region then stands and the detachment at its
- * `attackerStrength`, by the reputations the turn began with: a detachment above what the garrison
+ * `attackerStrength`, by the reputations the turn began with and the training the recruits of the
+ * turn leave its country's army: a detachment above what the garrison
  * is worth, as `soldiersWorth` gives it, captures the region with what is left over once it has
  * lost that, rounded up, and a smaller one falls, taking the defenders it is worth, rounded down. A
  * region taken from its garrison loses its fort, and one taken empty hands it to its taker whole. A
@@ -155,9 +160,13 @@ interface CountryOrder extends Order {
  * `spreadCulture` gives, and `Turn.shifts` lists the regions whose favourite they changed; own land
  * this turn goes by the attitudes it began with. `withWelfare` gives the welfare the regions taken,
  * what was spent on it and the wars fought leave each country, and `withCulture` the culture the
- * regions taken and what was spent on it leave, by the people the deserters leave. Then the spies
+ * regions taken and what was spent on it leave, by the people the deserters leave, and
+ * `withTraining` the level of their armies, by the soldiers they leave. Then the spies
  * report: each country gets a sighting of the garrison of each of its border regions whose holder
- * paid less for a border, dated by the turn that begins. Last, from the state the turn ended in,
+ * paid less for a border, dated by the turn that begins. `seenTraining` goes with both: a battle
+ * shows each side the other's level, as it was in it, a rising or a rebellion that of the garrison
+ * alone, and the spies that of every country a garrison of which they see. Last, from the state the
+ * turn ended in,
  * the countries `aiDeclarations` picks declare war, by the relations the turn began with and the
  * peace up to its end, calm from the next turn, and then the wars `aiPeace` picks end;
  * `relationsAfter` gives the relations all of this leaves, and `withReputations` every country's
@@ -215,9 +224,9 @@ export function endTurn(state: GameState, world: World): Turn {
       return;
     }
     const fort = forts.get(to) ?? 0;
-    const region = { ...state, forts: { [to]: fort }, ownership };
+    const region = { ...recruited, forts: { [to]: fort }, ownership };
     const defending = defenderStrength(region, to).total;
-    const attacking = attackerStrength(state, country);
+    const attacking = attackerStrength(recruited, country);
     const { captured, attackersLeft, defendersLeft } = fight(size, attacking, garrison, defending);
     army[to] = attackersLeft + defendersLeft;
     if (captured) {
@@ -238,6 +247,8 @@ export function endTurn(state: GameState, world: World): Turn {
       fort,
       attackerStrength: attacking,
       defenderStrength: defending,
+      attackerTraining: trainingOf(recruited, country),
+      defenderTraining: trainingOf(recruited, holder),
     });
     const sides = sidesOf(country, holder);
     if (!wars.has(sides.join()) || (captured && country !== player)) {
@@ -264,7 +275,7 @@ export function endTurn(state: GameState, world: World): Turn {
     [defender, defenders]: readonly [CountryId, number],
   ): Battle => {
     const fort = forts.get(region) ?? 0;
-    const held = { ...state, forts: { [region]: fort }, ownership };
+    const held = { ...recruited, forts: { [region]: fort }, ownership };
     const defending = defenderStrength(held, region).total;
     const result = fight(attackers, PARTISAN_STRENGTH, defenders, defending);
     if (result.captured && (army[region] ?? 0) > 0) forts.delete(region);
@@ -279,6 +290,8 @@ export function endTurn(state: GameState, world: World): Turn {
       fort,
       attackerStrength: PARTISAN_STRENGTH,
       defenderStrength: defending,
+      attackerTraining: 0,
+      defenderTraining: trainingOf(recruited, defender),
     };
   };
 
@@ -371,6 +384,7 @@ export function endTurn(state: GameState, world: World): Turn {
   const unpaid: [CountryId, number][] = [];
   const onCulture = new Map<CountryId, number>();
   const onWelfare = new Map<CountryId, number>();
+  const onTraining = new Map<CountryId, number>();
   for (const [country, values] of Object.entries(recruited.countries)) {
     const shares = country === player ? values.shares : aiShares(state, world, country, dice);
     const paid = budget(
@@ -383,6 +397,7 @@ export function endTurn(state: GameState, world: World): Turn {
     );
     onCulture.set(country, paid.culture);
     onWelfare.set(country, welfarePart(paid));
+    onTraining.set(country, paid.training);
     const treasury = values.treasury + paid.income;
     countries[country] = {
       ...values,
@@ -391,8 +406,8 @@ export function endTurn(state: GameState, world: World): Turn {
       espionagePaid: paidABorder(afterFighting, world, country, paid.espionage),
     };
     if (treasury < 0) {
-      const soldiers = countryTotals(afterFighting, country).army;
-      unpaid.push([country, soldiers - soldiersFor(paid.upkeep + treasury)]);
+      const { army: soldiers, population: people } = countryTotals(afterFighting, country);
+      unpaid.push([country, soldiers - soldiersFor(paid.upkeep + treasury, people)]);
     }
   }
   for (const [country, deserters] of unpaid) {
@@ -422,6 +437,38 @@ export function endTurn(state: GameState, world: World): Turn {
       .filter(([, seen]) => Object.keys(seen).length > 0),
   );
 
+  const developed = withTraining(
+    withCulture(
+      withWelfare(countries, state, { ownership, population, wars: warsFought }, onWelfare),
+      state,
+      { ownership, population },
+      onCulture,
+    ),
+    { ownership, population, army },
+    onTraining,
+  );
+  const looks = [
+    ...battles.flatMap(({ attacker, defender, attackerTraining, defenderTraining }) => [
+      { viewer: attacker, country: defender, turn: state.turn, level: defenderTraining },
+      { viewer: defender, country: attacker, turn: state.turn, level: attackerTraining },
+    ]),
+    // The country partisans and rebels fight for sees the garrison they meet, and has none there.
+    ...[...risings, ...rebelBattles].map(({ attacker, defender, defenderTraining }) => ({
+      viewer: attacker,
+      country: defender,
+      turn: state.turn,
+      level: defenderTraining,
+    })),
+    ...[...holders].flatMap((viewer) =>
+      spiedRegions({ countries, ownership }, world, viewer).flatMap((region) => {
+        const country = ownership[region];
+        if (country === undefined) return [];
+        const level = trainingOf({ countries: developed }, country);
+        return [{ viewer, country, turn: state.turn + 1, level }];
+      }),
+    ),
+  ].filter(({ viewer, country }) => viewer !== country);
+
   const ended: GameState = {
     ...state,
     turn: state.turn + 1,
@@ -433,12 +480,7 @@ export function endTurn(state: GameState, world: World): Turn {
     missions: afterFighting.missions,
     offers: [],
     offered: [],
-    countries: withCulture(
-      withWelfare(countries, state, { ownership, population, wars: warsFought }, onWelfare),
-      state,
-      { ownership, population },
-      onCulture,
-    ),
+    countries: developed,
     ownership,
     population: Object.fromEntries(
       Object.entries(population).map(([region, people]) => [region, people * TURN_GROWTH]),
@@ -449,6 +491,7 @@ export function endTurn(state: GameState, world: World): Turn {
     forts: Object.fromEntries(forts),
     fortifying: [],
     intel,
+    seenTraining: withTrainingSeen(state.seenTraining, looks),
     taken: Object.fromEntries(
       [...taken].filter(([, turn]) => turn + PARTISAN_TURNS > state.turn + 1),
     ),

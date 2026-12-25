@@ -235,6 +235,38 @@ describe('RegionPanel', () => {
     expect(rows(element, '.culture')).toEqual(['Культура: 40 (+1,9 за ход)']);
   });
 
+  it("tells what a turn does to the training of the player's army, and of another what they saw last", async () => {
+    const seen = (level: number, turn: number) => (start: GameState) => ({
+      countries: Object.fromEntries(
+        Object.entries(start.countries).map(([id, own]) => [id, { ...own, training: 50 }]),
+      ),
+      seenTraining: { FRA: { DEU: { level, turn } } },
+    });
+    const { element, fixture } = await renderChanged('bavaria', seen(50, 3));
+    await open(fixture, 'army');
+    expect(rows(element, '.training')).toEqual(['Army training: 50']);
+    await open(fixture, 'defence');
+    expect(rows(element, '.factor').at(-1)).toBe('Training: ×3');
+    expect(rows(element, '.strength')).toEqual(["A defender's strength: ×5.63"]);
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await open(fixture, 'army');
+    expect(rows(element, '.training')).toEqual(['Army training: 50 (−2.5 a turn)']);
+    TestBed.resetTestingModule();
+
+    const older = await renderChanged('bavaria', seen(25, 2));
+    await open(older.fixture, 'army');
+    expect(rows(older.element, '.training')).toEqual(['Army training: 25 (turn 2)']);
+    await open(older.fixture, 'defence');
+    expect(rows(older.element, '.factor').at(-1)).toBe('Training (turn 2): ×2');
+    expect(rows(older.element, '.strength')).toEqual(["A defender's strength: ×3.75"]);
+    TestBed.resetTestingModule();
+
+    const unseen = await renderChanged('bavaria', () => ({}));
+    await open(unseen.fixture, 'army');
+    expect(rows(unseen.element, '.training')).toEqual(['Army training: unknown']);
+  });
+
   it('tells what a turn does to the welfare of a country, by its share and its wars', async () => {
     const { element, fixture } = await renderWars([{ sides: ['DEU', 'FRA'], calmSince: 2 }]);
     const game = TestBed.inject(GameStore);
@@ -275,7 +307,7 @@ describe('RegionPanel', () => {
       ['−45', 'Relations'],
       ['13M', 'Population'],
       ['unknown', 'Army'],
-      ['×1.88', 'Defence'],
+      ['×1.88+', 'Defence'],
     ]);
 
     TestBed.inject(GameStore).order({ from: 'brittany', to: 'normandy', size: 100 });
@@ -336,12 +368,12 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('bavaria');
     await fixture.whenStable();
     await open(fixture, 'army');
-    expect(rows(element, 'dl > div')).toEqual(['Army: unknown']);
+    expect(rows(element, 'dl > div')).toEqual(['Army: unknown', 'Army training: unknown']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(rows(element, 'dl > div')).toEqual(['Гарнизон: неизвестно']);
+    expect(rows(element, 'dl > div')).toEqual(['Гарнизон: неизвестно', 'Выучка армии: неизвестно']);
   });
 
   it("shows the army of a foreign region the player's spies see this turn as it stands", async () => {
@@ -355,7 +387,10 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('bavaria');
     await fixture.whenStable();
     await open(fixture, 'army');
-    expect(rows(element, 'dl > div')).toEqual([`Army: ${grouped('en', 52_400)}`]);
+    expect(rows(element, 'dl > div')).toEqual([
+      `Army: ${grouped('en', 52_400)}`,
+      'Army training: 0',
+    ]);
 
     // Outbid from the next turn, France keeps what its spies saw, dated.
     game.setShare('espionage', 0);
@@ -364,6 +399,7 @@ describe('RegionPanel', () => {
     expect(rows(element, 'dl > div')).toEqual([
       `Army: ${grouped('en', 52_400)}`,
       'Sighted: turn 2',
+      'Army training: 0 (turn 2)',
     ]);
   });
 
@@ -388,7 +424,11 @@ describe('RegionPanel', () => {
       `${grouped('en', 6_300)}Armyturn 1`,
     );
     await open(fixture, 'army');
-    expect(rows(element, 'dl > div')).toEqual([`Army: ${grouped('en', 6_300)}`, 'Sighted: turn 1']);
+    expect(rows(element, 'dl > div')).toEqual([
+      `Army: ${grouped('en', 6_300)}`,
+      'Sighted: turn 1',
+      'Army training: unknown',
+    ]);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
@@ -396,6 +436,7 @@ describe('RegionPanel', () => {
     expect(rows(element, 'dl > div')).toEqual([
       `Гарнизон: ${grouped('ru', 6_300)}`,
       'Сведения: ход 1',
+      'Выучка армии: неизвестно',
     ]);
   });
 
@@ -487,6 +528,7 @@ describe('RegionPanel', () => {
     await open(fixture, 'army');
     expect(rows(element, 'dl > div')).toEqual([
       `Army: ${grouped('en', 13_600)}`,
+      'Army training: 0',
       `Ordered out: ${grouped('en', 6_800)}`,
     ]);
     expect(textOf(element.querySelector('.order'))).toContain(
@@ -566,7 +608,8 @@ describe('RegionPanel', () => {
     expect(rows(element, 'dl > div')).toEqual([
       'No fort: ×1.5',
       'Own land: ×1.25',
-      "A defender's strength: ×1.88",
+      'Training: unknown',
+      "A defender's strength: from ×1.88",
     ]);
 
     TestBed.inject(SelectionStore).pick('normandy');
@@ -752,6 +795,7 @@ describe('RegionPanel', () => {
       attitudes: { ...start.attitudes, bavaria: { FRA: 50, DEU: 45 } },
       rebelling: { bavaria: 'FRA' },
       intel: { FRA: { bavaria: { turn: seen ? 3 : 2, soldiers: garrison } } },
+      seenTraining: { FRA: { DEU: { turn: seen ? 3 : 2, level: 0 } } },
     });
 
     const seen = await renderChanged('bavaria', rebelling(true, 52_400));
@@ -889,7 +933,8 @@ describe('RegionPanel', () => {
     expect(await strength('tyrol')).toEqual([
       'No fort: ×1.5',
       'Own land: ×1.25',
-      "A defender's strength: ×1.88",
+      'Training: unknown',
+      "A defender's strength: from ×1.88",
     ]);
   });
 
@@ -950,7 +995,8 @@ describe('RegionPanel', () => {
       'No fort: ×1.5',
       'Own land: ×1.25',
       'Reputation: ×0.8',
-      "A defender's strength: ×1.5",
+      'Training: unknown',
+      "A defender's strength: from ×1.5",
     ]);
   });
 

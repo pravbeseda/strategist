@@ -16,7 +16,15 @@ import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
 import { WorldStore } from './world';
 
 /** The army's numbers the tests reckon with, so that tuning the table breaks none of them. */
-const ARMY_IN_TESTS: ArmyRules = { upkeep: 10, recruitPrice: 1_000, mobilisation: 0.01 };
+export const ARMY_IN_TESTS: ArmyRules = {
+  upkeep: 10,
+  crowding: 0,
+  recruitPrice: 1_000,
+  mobilisation: 0.01,
+  trainingStrength: 4,
+  trainingCost: 10,
+  trainingPace: 0.05,
+};
 Object.assign(ARMY, ARMY_IN_TESTS);
 
 /**

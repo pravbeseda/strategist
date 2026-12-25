@@ -6,7 +6,8 @@ import { openGame, shareRecord, world } from './map-page.ts';
 test('shares the record of the game in progress from the menu, and it replays', async ({
   page,
 }) => {
-  await openGame(page, newGame(world, 'CSK', 7));
+  // A seed whose first turn has a war to report.
+  await openGame(page, newGame(world, 'CSK', 154));
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
   await page.locator('app-turn-report').getByRole('button', { name: 'Close the report' }).click();
 

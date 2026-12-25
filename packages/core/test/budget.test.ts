@@ -5,6 +5,7 @@ import {
   endTurn,
   MISSION_COST,
   missionCost,
+  NO_SHARES,
   setMission,
   setShares,
   tradePartners,
@@ -29,6 +30,7 @@ describe('budget', () => {
       welfare: 0,
       espionage: 0,
       culture: 0,
+      training: 0,
       income: 8_490_000 + TRADE,
     });
   });
@@ -47,6 +49,7 @@ describe('budget', () => {
       welfare: 0,
       espionage: 0,
       culture: 0,
+      training: 0,
       income: 14_176_000 + 154_143,
     });
   });
@@ -84,11 +87,14 @@ describe('budget', () => {
 
     for (let welfare = 0; welfare <= 100; welfare += 3) {
       for (let espionage = 0; welfare + espionage <= 100; espionage += 7) {
-        const shares = { welfare, espionage, culture: 100 - welfare - espionage };
+        const shares = { ...NO_SHARES, welfare, espionage, culture: 100 - welfare - espionage };
         expect(budget(setShares(broke, shares), world, 'FRA').income).toBe(0);
       }
     }
-    const spent = endTurn(setShares(broke, { welfare: 6, espionage: 5, culture: 89 }), world);
+    const spent = endTurn(
+      setShares(broke, { welfare: 6, espionage: 5, culture: 89, training: 0 }),
+      world,
+    );
     expect(spent.deserters).toBe(0);
   });
 
@@ -104,6 +110,7 @@ describe('budget', () => {
       welfare: 0,
       espionage: 0,
       culture: 0,
+      training: 0,
       income: 0,
     });
   });
@@ -128,6 +135,7 @@ describe('budget', () => {
         welfare: 0,
         espionage: 0,
         culture: 0,
+        training: 0,
         income: 8_940_000 + TRADE - sanctions - 450_000,
       });
     });
@@ -144,6 +152,7 @@ describe('budget', () => {
         welfare: 0,
         espionage: 0,
         culture: 0,
+        training: 0,
         income: -450_000,
       });
     });
@@ -178,6 +187,7 @@ describe('budget', () => {
         welfare: 0,
         espionage: 0,
         culture: 0,
+        training: 0,
         income: 0,
       });
     });

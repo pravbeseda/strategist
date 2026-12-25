@@ -9,7 +9,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ARMY, recruitable } from '@strategist/core';
+import { ARMY, recruitable, withRecruits } from '@strategist/core';
+import type { GameState } from '@strategist/core';
 
 import { openModal } from './dialog';
 import { GameStore } from './game';
@@ -42,6 +43,9 @@ import { WorldStore } from './world';
           }}</span>
         </label>
         <p class="cost">{{ 'recruit.cost' | transloco: { coins: grouped(size() * price) } }}</p>
+        @if (training(); as levels) {
+          <p class="training">{{ 'recruit.training' | transloco: levels }}</p>
+        }
         <div class="actions">
           <button type="button" (click)="dialog.close('cancel')">
             {{ 'recruit.cancel' | transloco }}
@@ -56,7 +60,8 @@ import { WorldStore } from './world';
   styleUrl: './dialog.css',
   styles: `
     .price,
-    .cost {
+    .cost,
+    .training {
       font-variant-numeric: tabular-nums;
     }
     .price {
@@ -85,6 +90,17 @@ export class RecruitDialog {
       most: recruitable(state, region.id),
       ordered: state.recruits[region.id],
     };
+  });
+
+  /** The level of the army, and the one all the recruits ordered leave it, unless it has none. */
+  protected readonly training = computed(() => {
+    const id = this.recruiting.region();
+    const state = this.game.state();
+    if (!state || id === undefined) return undefined;
+    const level = (of: GameState) => Math.round(of.countries[of.country]?.training ?? 0);
+    const before = level(state);
+    const after = level(withRecruits(state, { ...state.recruits, [id]: this.size() }));
+    return before > 0 ? { before: String(before), after: String(after) } : undefined;
   });
 
   constructor() {

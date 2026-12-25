@@ -92,11 +92,12 @@ describe('GameStore', () => {
       countries: {
         FRA: {
           treasury: 12_345.6,
-          shares: { welfare: 12, espionage: 0, culture: 15 },
+          shares: { welfare: 12, espionage: 0, culture: 15, training: 0 },
           espionagePaid: 600,
           reputation: -12,
           culture: 0,
           welfare: 41.5,
+          training: 12.5,
         },
         DEU: {
           treasury: 78.9,
@@ -105,6 +106,7 @@ describe('GameStore', () => {
           reputation: 0,
           culture: 0,
           welfare: 63,
+          training: 0,
         },
         AUT: {
           treasury: 0,
@@ -113,6 +115,7 @@ describe('GameStore', () => {
           reputation: 0,
           culture: 0,
           welfare: 63,
+          training: 0,
         },
       },
       ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'AUT' },
@@ -123,6 +126,7 @@ describe('GameStore', () => {
       forts: { normandy: 2, bavaria: 1 },
       fortifying: [],
       intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },
+      seenTraining: { FRA: { DEU: { turn: 3, level: 20.5 } } },
       taken: {},
       rebelling: {},
       joined: {},
@@ -230,11 +234,12 @@ describe('GameStore', () => {
       welfare: 6,
       espionage: 34,
       culture: 60,
+      training: 0,
     });
     game.setShare('welfare', 53);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    const shares = { welfare: 53, espionage: 17, culture: 30 };
+    const shares = { welfare: 53, espionage: 17, culture: 30, training: 0 };
     expect(game.state()?.countries['FRA']?.shares).toEqual(shares);
     expect(storage.saved).toEqual(toSave(setShares(newGame(TEST_WORLD, 'FRA', TEST_SEED), shares)));
   });
@@ -259,6 +264,8 @@ describe('GameStore', () => {
           fort: 0,
           attackerStrength: 1,
           defenderStrength: 1.875,
+          attackerTraining: 0,
+          defenderTraining: 0,
         },
       ],
       declarations: [],
@@ -317,7 +324,7 @@ describe('GameStore', () => {
     const { state, battles } = endTurn(played, TEST_WORLD);
     // What the player has ordered since does not make it another turn.
     const since = giveOrder(
-      setShares(state, { welfare: 6, espionage: 0, culture: 30 }),
+      setShares(state, { welfare: 6, espionage: 0, culture: 30, training: 0 }),
       TEST_WORLD,
       {
         from: 'brittany',
@@ -377,11 +384,12 @@ describe('GameStore', () => {
     const close = { FRA: 50, DEU: 49.9 };
     const cultured = {
       treasury: 0,
-      shares: { welfare: 0, espionage: 0, culture: 50 },
+      shares: { welfare: 0, espionage: 0, culture: 50, training: 0 },
       espionagePaid: 0,
       reputation: 0,
       culture: 100,
       welfare: 63,
+      training: 0,
     };
     const { game } = await start(
       toSave({
@@ -414,6 +422,7 @@ describe('GameStore', () => {
             reputation: 0,
             culture: 0,
             welfare: 63,
+            training: 0,
           },
         },
         // On the border, so that what desertion leaves there still gives Germany no target.
@@ -446,9 +455,9 @@ describe('GameStore', () => {
 
   it('reports a declaration of war on a turn without battles', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    // Half of Bavaria's 52,400 outnumbers Normandy's 1,000 at their strength, and seed 27 draws a war.
+    // Half of Bavaria's 52,400 outnumbers Normandy's 1,000 at their strength, and seed 13 draws a war.
     const { game } = await start(
-      toSave({ ...fresh, seed: 27, army: { ...fresh.army, normandy: 1_000 } }),
+      toSave({ ...fresh, seed: 13, army: { ...fresh.army, normandy: 1_000 } }),
     );
 
     game.endTurn();
@@ -478,13 +487,14 @@ describe('GameStore', () => {
       reputation: 0,
       culture: 0,
       welfare: 63,
+      training: 0,
     };
     // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000, which Austria has no coins to raise, and
-    // seed 26 rolls a war.
+    // seed 12 rolls a war.
     const { game } = await start(
       toSave({
         ...fresh,
-        seed: 26,
+        seed: 12,
         countries: { ...fresh.countries, AUT: poor },
         army: { ...fresh.army, tyrol: 1_000 },
       }),
@@ -537,6 +547,7 @@ describe('GameStore', () => {
       reputation: 0,
       culture: 0,
       welfare: 63,
+      training: 0,
     };
     // Austria holds Normandy with 1,000 soldiers, worth 1,500 against France's 3,300 partisans, and
     // Brittany with 100,000.
@@ -623,6 +634,7 @@ describe('GameStore', () => {
       reputation: 0,
       culture: 0,
       welfare: 63,
+      training: 0,
     };
     /** The rebellions the report tells after a turn. */
     const told = async (state: GameState) => {

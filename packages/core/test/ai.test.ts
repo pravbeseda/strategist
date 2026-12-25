@@ -457,11 +457,12 @@ describe('aiRecruits for the garrisons of the borders', () => {
       saarland: 4_000,
       baden: 1_500,
     });
-    // Taxes of 3,800,000 less the upkeep of 379,900 leave 1,000 coins, the upkeep of 100.
-    expect(recruit(guarding({ saarland: 0, baden: 379_900 }), rhine, 'DEU')).toEqual({
+    // Taxes of 3,800,000 less the 205,405 that hold a welfare of 63 and the upkeep of 359,359 leave
+    // 1,004 coins, the upkeep of 100.
+    expect(recruit(guarding({ saarland: 0, baden: 359_359 }), rhine, 'DEU')).toEqual({
       saarland: 100,
     });
-    expect(recruit(guarding({ saarland: 0, baden: 400_000 }), rhine, 'DEU')).toEqual({});
+    expect(recruit(guarding({ saarland: 0, baden: 359_459 }), rhine, 'DEU')).toEqual({});
   });
 
   it('comes after the front, whose recruits count', () => {
@@ -614,16 +615,19 @@ describe('aiShares', () => {
   };
 
   it('keeps the share for welfare, and plans the spies and then culture in the room left', () => {
-    expect(spends({ welfare: 10, espionage: 8, culture: 40 })).toEqual({
+    expect(spends({ welfare: 10, espionage: 8, culture: 40, training: 0 })).toEqual({
       welfare: 10,
       espionage: 10,
       // An aim of six tenths of 10 % at war, of the 80 % left.
       culture: Math.round(40 + 0.2 * (6 * 0.8 - 40)),
+      // A fifth of the way to its aim of 6.
+      training: 1,
     });
-    expect(spends({ welfare: 95, espionage: 5, culture: 0 }, 1 - 2 ** -32)).toEqual({
+    expect(spends({ welfare: 95, espionage: 5, culture: 0, training: 0 }, 1 - 2 ** -32)).toEqual({
       welfare: 95,
       espionage: 5,
       culture: 0,
+      training: 0,
     });
   });
 });

@@ -131,6 +131,8 @@ describe('risings', () => {
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.5,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
     ]);
     expect(turn.state.army['normandy']).toBe(7_800);

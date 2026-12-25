@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
-import { growthPerTurn, loadWorld, newGame, NO_SHARES, toSave } from '@strategist/core';
+import { ARMY, growthPerTurn, loadWorld, newGame, NO_SHARES, toSave } from '@strategist/core';
 import type { Relation, SharedLine, War } from '@strategist/core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { CountryBar } from './country-bar';
@@ -10,6 +10,7 @@ import { GameStore } from './game';
 import { ICONS } from './icons';
 import { Preferences } from './preferences';
 import {
+  ARMY_IN_TESTS,
   loadTestWorld,
   MemoryGameStorage,
   playTestGame,
@@ -34,6 +35,7 @@ async function render({
   treasury,
   reputation = 0,
   welfare = 63,
+  training = 0,
   relations = [],
   wars = [],
 }: {
@@ -42,6 +44,7 @@ async function render({
   treasury?: number;
   reputation?: number;
   welfare?: number;
+  training?: number;
   relations?: Relation[];
   wars?: War[];
 } = {}) {
@@ -53,7 +56,7 @@ async function render({
       ...fresh,
       // A reputation, a welfare, relations and a war first move as a turn ends.
       turn:
-        reputation < 0 || welfare !== 63 || relations.length > 0 || wars.length > 0
+        reputation < 0 || welfare !== 63 || training > 0 || relations.length > 0 || wars.length > 0
           ? 2
           : fresh.turn,
       relations,
@@ -70,6 +73,7 @@ async function render({
                 reputation,
                 culture: 0,
                 welfare,
+                training,
               },
             },
       army: { ...fresh.army, ...army },
@@ -118,6 +122,10 @@ async function render({
 }
 
 describe('CountryBar', () => {
+  afterEach(() => {
+    Object.assign(ARMY, ARMY_IN_TESTS);
+  });
+
   it("shows the player's treasury, population and army in compact notation, named whole", async () => {
     const { element, stat } = await render({ treasury: 15_603_456.4 });
 
@@ -183,6 +191,7 @@ describe('CountryBar', () => {
       ['Welfare 0%, holds 1', '0'],
       ['Espionage 0%, borders: 1 × 0', '0'],
       ['Culture 0%, holds 0', '0'],
+      ['Army training 0%, holds 0', '0'],
       ['To the treasury per turn the remaining 100%', '+6,589,452'],
     ]);
     expect(rows()).toEqual([]);
@@ -203,6 +212,7 @@ describe('CountryBar', () => {
       ['Welfare 0%, holds 1', '0'],
       ['Espionage 0%, borders: 1 × 0', '0'],
       ['Culture 0%, holds 0', '0'],
+      ['Army training 0%, holds 0', '0'],
       ['To the treasury per turn the remaining 100%', '+3,847,416'],
     ]);
 
@@ -360,11 +370,52 @@ describe('CountryBar', () => {
     await click(stat('army'));
 
     expect(card()?.querySelector('.total')?.textContent.trim()).toBe('18,200');
-    expect(lines()).toEqual([['Upkeep per turn 10 a soldier', '-182,000']]);
+    expect(lines()).toEqual([
+      ['Upkeep per turn 10 a soldier on average, the next one 10', '-182,000'],
+      ['Training 0 a turn', '0'],
+    ]);
     expect(rows()).toEqual([
       ['Normandy', '13,200'],
       ['Brittany', '5,000'],
     ]);
+  });
+
+  it('tells what a large army adds to the price of a soldier', async () => {
+    Object.assign(ARMY, { crowding: 25 });
+    const { stat, click, lines } = await render({ army: { brittany: 53_800, normandy: 13_200 } });
+
+    // 67,000 soldiers are 1 % of the people: 12.5 coins each, and 15 for one more.
+    await click(stat('army'));
+    expect(lines()[0]).toEqual([
+      'Upkeep per turn 12.5 a soldier on average, the next one 15',
+      '-837,500',
+    ]);
+    await click(stat('treasury'));
+    expect(lines()[2]).toEqual(['Army upkeep Soldiers: 67,000 × 12.5', '-837,500']);
+  });
+
+  it('tells the level the training holds, and what a turn and the recruits do to it', async () => {
+    const { fixture, stat, click, slide, lines } = await render({
+      treasury: 5_000_000,
+      training: 40,
+    });
+    const game = TestBed.inject(GameStore);
+
+    await click(stat('army'));
+    expect(lines().at(-1)).toEqual(['Training -2 a turn', '40']);
+    game.recruit('brittany', 2_680);
+    await fixture.whenStable();
+    // 2,680 recruits among 26,800 soldiers leave 36.4 of the 40, and a twentieth of that wears.
+    expect(lines().at(-1)).toEqual(['Training -5.5 a turn', '40']);
+    game.recruit('brittany', 0);
+
+    await click(stat('treasury'));
+    await slide('training', 4, true);
+    expect(game.state()?.countries['FRA']?.shares.training).toBe(4);
+    // A soldier's 10 coins hold 50.
+    expect(lines().find(([label]) => label?.startsWith('Army training'))?.[0]).toBe(
+      'Army training 4%, holds 50',
+    );
   });
 
   it('shows the treasury less the recruitment, and the recruits in the treasury and army cards', async () => {
@@ -383,6 +434,7 @@ describe('CountryBar', () => {
       ['Welfare 6%, holds 65', '-394,706'],
       ['Espionage 0%, borders: 1 × 0', '0'],
       ['Culture 0%, holds 0', '0'],
+      ['Army training 0%, holds 0', '0'],
       ['To the treasury per turn the remaining 94%', '+6,183,735'],
       ['Recruitment Recruits: 1,000 × 1,000', '-1,000,000'],
     ]);
@@ -391,7 +443,8 @@ describe('CountryBar', () => {
     expect(card()?.querySelector('.total')?.textContent.trim()).toBe('26,800');
     expect(lines()).toEqual([
       ['Recruits', '+1,000'],
-      ['Upkeep per turn 10 a soldier', '-278,000'],
+      ['Upkeep per turn 10 a soldier on average, the next one 10', '-278,000'],
+      ['Training 0 a turn', '0'],
     ]);
 
     TestBed.inject(Preferences).setLanguage('ru');
@@ -399,7 +452,7 @@ describe('CountryBar', () => {
     await fixture.whenStable();
     expect(lines()[0]?.[0]).toBe('Рекруты');
     await click(stat('treasury'));
-    expect(lines()[8]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
+    expect(lines()[9]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
   });
 
   it('shows the treasury less the forts ordered, and their levels in the treasury card', async () => {
@@ -429,6 +482,7 @@ describe('CountryBar', () => {
       ['welfare', '6'],
       ['espionage', '0'],
       ['culture', '0'],
+      ['training', '0'],
     ] as const) {
       expect([slider(line)?.min, slider(line)?.max, slider(line)?.value]).toEqual([
         '0',
@@ -445,6 +499,7 @@ describe('CountryBar', () => {
       ['Welfare 6%, holds 65', '-395,367'],
       ['Espionage 10%, borders: 1 × 658,945', '-658,945'],
       ['Culture 0%, holds 0', '0'],
+      ['Army training 0%, holds 0', '0'],
       ['To the treasury per turn the remaining 84%', '+5,535,140'],
     ]);
     expect(game.state()?.countries['FRA']?.shares.espionage).toBe(0);
@@ -466,6 +521,7 @@ describe('CountryBar', () => {
       ['Благосостояние 6 %, удержит 65', '-395 367'],
       ['Шпионаж 10 %, границ: 1 × 658 945', '-658 945'],
       ['Культура 0 %, удержит 0', '0'],
+      ['Обучение армии 0 %, удержит 0', '0'],
       ['В казну за ход остаток: 84 %', '+5 535 140'],
     ]);
   });
@@ -512,6 +568,7 @@ describe('CountryBar', () => {
       ['Welfare 6%, holds 1', '0'],
       ['Espionage 0%, borders: 1 × 0', '0'],
       ['Culture 50%, holds 0', '0'],
+      ['Army training 0%, holds 0', '0'],
       ['To the treasury per turn the remaining 44%', '-3,278,548'],
     ]);
   });
@@ -540,7 +597,10 @@ describe('CountryBar', () => {
 
     await click(stat('army'));
 
-    expect(lines()).toEqual([['Upkeep per turn 10 a soldier', '0']]);
+    expect(lines()).toEqual([
+      ['Upkeep per turn 10 a soldier on average, the next one 10', '0'],
+      ['Training 0 a turn', '0'],
+    ]);
   });
 
   it('closes the card on a second click, on ✕ and on Escape', async () => {
@@ -593,10 +653,14 @@ describe('CountryBar', () => {
       'Благосостояние 6 %, удержит 65',
       'Шпионаж 0 %, границ: 1 × 0',
       'Культура 0 %, удержит 0',
+      'Обучение армии 0 %, удержит 0',
       'В казну за ход остаток: 94 %',
     ]);
 
     await click(stat('army'));
-    expect(lines()).toEqual([['Содержание за ход по 10 на солдата', '-268 000']]);
+    expect(lines()).toEqual([
+      ['Содержание за ход в среднем 10 на солдата, следующий: 10', '-268 000'],
+      ['Выучка 0 за ход', '0'],
+    ]);
   });
 });
