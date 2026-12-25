@@ -1,4 +1,4 @@
-import { ARMY, soldiersFor } from './army.ts';
+import { ARMY, cheapestTraining, soldiersFor } from './army.ts';
 import { budget, shareFor, tradeShares } from './budget.ts';
 import { attitudeShare, isOwnLand } from './culture.ts';
 import {
@@ -33,6 +33,7 @@ import { REPUTATION_WAR_COST, warCost } from './reputation.ts';
 import { SHARES_LIMIT } from './shares.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 import { neighbourCountries, tradePartners } from './trade.ts';
+import { assumedTraining } from './training.ts';
 import { HOLDING_PART_MOST, holdingPart, WELFARE_LIMIT, welfareOf } from './welfare.ts';
 
 /** The odds of an attack up to which a country the AI plays never makes it. */
@@ -75,6 +76,9 @@ export const AI_WELFARE_GROWTH = 5;
 
 /** The most percent its share for welfare strays by chance in a turn, either way. */
 export const AI_WELFARE_STRAY = 3;
+
+/** The most percent its share for training strays by chance in a turn, either way. */
+export const AI_TRAINING_STRAY = 3;
 
 /** The turns of its budget that count, beside its treasury, as its means to man its borders. */
 export const AI_MEANS_TURNS = 10;
@@ -174,12 +178,13 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
 /**
  * The recruitment of `country`, planned from `state`, which `endTurn` gives once the forts of the
  * turn are paid for: first, in the order of the map, the soldiers each of its regions lacks of its
- * `guard`, as far as its treasury pays; then the rest of its treasury spent on its regions next to
- * a country at war with it, in proportion to their people, each rounded down; then, in the order of
+ * `guard`, as far as its treasury pays; then, in its regions next to a country at war with it, in
+ * proportion to their people, each rounded down, all the rest of its treasury pays, as far as its
+ * budget feeds them, or the treasury makes up for it for `AI_MEANS_TURNS`; then, in the order of
  * the map, the soldiers each of its regions next to another country, at war with it or not, lacks
  * of its `garrisonNeeded`, up to twice that with its `surplus`, with a chance of the share of them
- * it lacks, as far as the treasury pays and what its army leaves of the budget feeds its recruits;
- * each region held to its limit, the coins left over kept.
+ * it lacks, as far as the treasury pays and what its army leaves of the budget feeds its recruits,
+ * beside what holds its welfare; each region held to its limit, the coins left over kept.
  */
 export function aiRecruits(
   state: GameState,
@@ -190,6 +195,10 @@ export function aiRecruits(
   const recruits: Record<RegionId, number> = {};
   const regions = regionsOf(state, world, country);
   let affordable = affordableRecruits(state, country);
+  const own = budget(state, world, country);
+  const { population, army } = countryTotals(state, country);
+  const fed = (coins: number) =>
+    soldiersFor(own.upkeep + own.disposable + coins, population) - army;
   for (const region of regions) {
     const lacking = guard(state, region) - (state.army[region] ?? 0);
     const size = Math.min(lacking, recruitLimit(state, region), affordable);
@@ -198,18 +207,19 @@ export function aiRecruits(
       affordable -= size;
     }
   }
+  const guards = sum(recruits);
+  const means = (state.countries[country]?.treasury ?? 0) / AI_MEANS_TURNS;
+  const paid = Math.max(0, Math.min(affordable, fed(means) - guards));
   const front = frontOf(state, world, country);
   const people = front.reduce((sum, region) => sum + (state.population[region] ?? 0), 0);
   for (const region of front) {
-    const share = Math.floor((affordable * (state.population[region] ?? 0)) / people);
+    const share = Math.floor((paid * (state.population[region] ?? 0)) / people);
     const size = Math.min(recruitLimit(state, region) - (recruits[region] ?? 0), share);
     if (size > 0) recruits[region] = (recruits[region] ?? 0) + size;
   }
-  const recruited = Object.values(recruits).reduce((sum, size) => sum + size, 0);
-  const { upkeep, disposable } = budget(state, world, country);
-  const { army } = countryTotals(state, country);
-  const fed = Math.max(0, soldiersFor(upkeep + disposable) - army);
-  let left = Math.min(affordableRecruits(state, country), fed) - recruited;
+  const holding = (own.collected * holdingPart(welfareOf(state, country))) / 100;
+  const spare = Math.max(0, fed(-holding));
+  let left = Math.min(affordableRecruits(state, country), spare) - sum(recruits);
   const strength = 1 + surplus(state, world, country);
   for (const region of bordersOf(state, world, country)) {
     const planned = recruits[region] ?? 0;
@@ -257,14 +267,41 @@ export function aiFortify(
 
 /**
  * What `country` spends of its budget as the turn ends, planned from the state as the turn began:
- * the share for welfare it began the turn with, then `aiEspionage` and then `aiCulture`, each as
- * far as those before it leave room.
+ * the share for welfare it began the turn with, then `aiEspionage`, then `aiCulture` and then
+ * `aiTraining`, each as far as those before it leave room.
  */
 export function aiShares(state: GameState, world: World, country: CountryId, dice: Dice): Shares {
   const welfare = state.countries[country]?.shares.welfare ?? 0;
   const espionage = Math.min(SHARES_LIMIT - welfare, aiEspionage(state, world, country));
   const culture = aiCulture(state, world, country, SHARES_LIMIT - welfare - espionage, dice);
-  return { welfare, espionage, culture };
+  const training = aiTraining(
+    state,
+    world,
+    country,
+    SHARES_LIMIT - welfare - espionage - culture,
+    dice,
+  );
+  return { welfare, espionage, culture, training };
+}
+
+/**
+ * The whole percent of its budget `country` spends on training as the turn ends, `room` at most,
+ * planned from the state as the turn began: its share of the last turn `drifted` to the
+ * `cheapestTraining` of its army, strayed by up to `AI_TRAINING_STRAY`; nothing, without a roll,
+ * for a country without a soldier.
+ */
+export function aiTraining(
+  state: GameState,
+  world: World,
+  country: CountryId,
+  room: number,
+  dice: Dice,
+): number {
+  const { army } = countryTotals(state, country);
+  if (army === 0 || ARMY.trainingStrength === 0) return 0;
+  const last = state.countries[country]?.shares.training ?? 0;
+  const aim = cheapestTraining(budget(state, world, country), army, room);
+  return Math.min(room, drifted(last, aim, AI_TRAINING_STRAY, dice));
 }
 
 /**
@@ -611,7 +648,8 @@ function bordersOf(state: GameState, world: World, country: CountryId): RegionId
 
 /**
  * The defenders of `region` of `country` that the strongest attack from a foreign neighbour is
- * worth: half its garrison, as far as the country knows, each side at its strength; 0 without one.
+ * worth: half its garrison, as far as the country knows, each side at its strength, the attack's of
+ * its `assumedTraining`; 0 without one.
  */
 function threatTo(state: GameState, world: World, country: CountryId, region: RegionId): number {
   const defence = defenderStrength(state, region).total;
@@ -620,7 +658,8 @@ function threatTo(state: GameState, world: World, country: CountryId, region: Re
     const holder = state.ownership[neighbour];
     if (holder === undefined || holder === country) continue;
     const attack = Math.ceil(assumedGarrison(state, country, neighbour) / 2);
-    threat = Math.max(threat, soldiersWorth(attack, attackerStrength(state, holder), defence));
+    const attacking = attackerStrength(state, holder, assumedTraining(state, country, holder));
+    threat = Math.max(threat, soldiersWorth(attack, attacking, defence));
   }
   return threat;
 }
@@ -656,6 +695,10 @@ function frontLimit(state: GameState, world: World, country: CountryId): number 
     (sum, region) => sum + recruitLimit(state, region),
     0,
   );
+}
+
+function sum(recruits: Readonly<Record<RegionId, number>>): number {
+  return Object.values(recruits).reduce((all, size) => all + size, 0);
 }
 
 /** The recruits the treasury of `country` pays for. */
@@ -695,14 +738,17 @@ function guard(state: GameState, region: RegionId): number {
 
 /**
  * What is `sendable` from `from`, a region of `country`, against what the garrison the country takes
- * `to` to hold is worth, its soldiers at `defenderStrength` against the country's
- * `attackerStrength`: 1 at equal forces, 0 with nobody to send and no end to it against nobody.
+ * `to` to hold is worth, its soldiers at `defenderStrength`, of its `assumedTraining`, against the
+ * country's `attackerStrength`: 1 at equal forces, 0 with nobody to send and no end to it against
+ * nobody.
  */
 function attackOdds(state: GameState, country: CountryId, from: RegionId, to: RegionId): number {
   const size = sendable(state, from);
   if (size === 0) return 0;
   const garrison = assumedGarrison(state, country, to);
-  const defence = defenderStrength(state, to).total;
+  const holder = state.ownership[to];
+  const training = holder === undefined ? 0 : assumedTraining(state, country, holder);
+  const defence = defenderStrength(state, to, undefined, training).total;
   return size / soldiersWorth(garrison, defence, attackerStrength(state, country));
 }
 

@@ -65,6 +65,7 @@ describe('newGame', () => {
       forts: {},
       fortifying: [],
       intel: {},
+      seenTraining: {},
       taken: {},
       rebelling: {},
       joined: {},

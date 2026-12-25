@@ -42,10 +42,22 @@ describe('reputationStrength', () => {
 });
 
 describe('defence', () => {
-  it("multiplies the fort's strength, own land's and the reputation's", () => {
+  it("multiplies the fort's strength, own land's, the reputation's and the training's", () => {
     expect(HOME_STRENGTH).toBe(1.25);
-    expect(defence(2, true, -40)).toEqual({ fort: 2.5, home: 1.25, reputation: 0.8, total: 2.5 });
-    expect(defence(0, false, 0)).toEqual({ fort: 1.5, home: 1, reputation: 1, total: 1.5 });
+    expect(defence(2, true, -40, 50)).toEqual({
+      fort: 2.5,
+      home: 1.25,
+      reputation: 0.8,
+      training: 3,
+      total: 7.5,
+    });
+    expect(defence(0, false, 0, 0)).toEqual({
+      fort: 1.5,
+      home: 1,
+      reputation: 1,
+      training: 1,
+      total: 1.5,
+    });
   });
 });
 
@@ -54,20 +66,20 @@ describe('defenderStrength', () => {
     const germans = { ...start.attitudes, normandy: { FRA: 40, DEU: 50 } };
 
     expect(defenderStrength(start, 'bavaria').total).toBe(1.875);
-    expect(defenderStrength(occupied(0), 'normandy')).toEqual(defence(0, false, 0));
+    expect(defenderStrength(occupied(0), 'normandy')).toEqual(defence(0, false, 0, 0));
     expect(defenderStrength({ ...occupied(0), attitudes: germans }, 'normandy')).toEqual(
-      defence(0, true, 0),
+      defence(0, true, 0, 0),
     );
     expect(defenderStrength({ ...start, attitudes: germans }, 'normandy')).toEqual(
-      defence(0, false, 0),
+      defence(0, false, 0, 0),
     );
   });
 
   it("takes the fort of the region, or the level given, and the holder's reputation", () => {
     const state = { ...reputed(0, -40), forts: { bavaria: 2 } };
 
-    expect(defenderStrength(state, 'bavaria')).toEqual(defence(2, true, -40));
-    expect(defenderStrength(state, 'bavaria', 3)).toEqual(defence(3, true, -40));
+    expect(defenderStrength(state, 'bavaria')).toEqual(defence(2, true, -40, 0));
+    expect(defenderStrength(state, 'bavaria', 3)).toEqual(defence(3, true, -40, 0));
   });
 });
 
@@ -127,6 +139,8 @@ describe('motivation in battles', () => {
         fort: 0,
         attackerStrength: 0.5,
         defenderStrength: 1.875,
+        attackerTraining: 0,
+        defenderTraining: 0,
       },
     ]);
   });

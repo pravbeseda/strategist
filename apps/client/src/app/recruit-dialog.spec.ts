@@ -72,6 +72,22 @@ describe('RecruitDialog', () => {
     expect([slider()?.max, slider()?.value]).toEqual(['6194', '1000']);
   });
 
+  it('tells how the recruits thin the training of the army, once it has any', async () => {
+    const untrained = await render();
+    expect(untrained.text('.training')).toBeUndefined();
+    TestBed.resetTestingModule();
+
+    const { slide, text } = await render(() => {
+      const game = TestBed.inject(GameStore);
+      game.setShare('training', 100);
+      for (let turn = 0; turn < 10; turn++) game.endTurn();
+    });
+    const [before, after] = (text('.training') ?? '').match(/\d+/g)?.map(Number) ?? [];
+    expect(before).toBeGreaterThan(after ?? Infinity);
+    await slide(0);
+    expect(text('.training')).toBe(`Army training: ${String(before)} → ${String(before)}`);
+  });
+
   it('orders the size set on the slider', async () => {
     const { fixture, button, dialog, slide, text } = await render();
 

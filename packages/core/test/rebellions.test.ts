@@ -302,7 +302,9 @@ describe('the battle of a rebellion', () => {
       expect(turn.state.population['normandy']).toBeCloseTo(
         3_300_000 - 33_000 + growthPerTurn(3_300_000 - 33_000),
       );
-      expect(turn.state.rebelling['normandy']).toBeUndefined();
+      // The rebellion is over, but its people may roll for another at once.
+      const again = turn.rebellions.find(({ region }) => region === 'normandy')?.country;
+      expect(turn.state.rebelling['normandy']).toBe(again);
       return wentOver / 50_000;
     });
 

@@ -35,7 +35,7 @@ Decided by the owner, 2026-12-21: the peaceful stages first. Rejected: war first
 12. **Passage of troops** through the land of another country.
 13. **Battles longer than a turn,** with losses on both sides.
 14. **What to do with a captured region:** occupy it, give it back to its former holder, or plunder it and leave.
-15. **A supply limit, then training:** a budget line that makes soldiers stronger, while recruits dilute it. Plan 0030 (pull request #73, closed) simulated training alone and found no gain, since recruits buy more strength for a coin, and postponed it until the supply limit.
+15. **Training, and a surcharge for a large army** (plan 0048), taken before the investments of step 4 by the owner's decision of 2026-12-25. Plan 0030 (pull request #73, closed) simulated training alone and found no gain, since recruits buy more strength for a coin; it pays once it is paid for each soldier and a large army costs more for each.
 
 ### Stage 5 — Economy
 

@@ -6,10 +6,21 @@ export {
   aiPeace,
   aiRecruits,
   aiShares,
+  aiTraining,
   aiWelfare,
 } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
-export { ARMY, armyUpkeep, soldiersFor } from './army.ts';
+export {
+  ARMY,
+  armyUpkeep,
+  cheapestTraining,
+  dilutedTraining,
+  heldTraining,
+  nextUpkeep,
+  soldiersFor,
+  soldierStrength,
+  trainingAfter,
+} from './army.ts';
 export type { ArmyRules } from './army.ts';
 export { budget, MISSION_COST, missionCost, shareFor, tradeShares, welfarePart } from './budget.ts';
 export type { Budget, BudgetState } from './budget.ts';
@@ -77,6 +88,7 @@ export type {
   Relation,
   Shares,
   Sighting,
+  TrainingSighting,
   War,
 } from './game.ts';
 export {
@@ -162,6 +174,7 @@ export {
   setShares,
   SHARED_LINES,
   SHARES_LIMIT,
+  unshared,
   withShare,
 } from './shares.ts';
 export type { SharedLine } from './shares.ts';
@@ -185,6 +198,7 @@ export {
   tradePartners,
 } from './trade.ts';
 export type { TradePartner } from './trade.ts';
+export { assumedTraining, knownTraining } from './training.ts';
 export {
   agreementChance,
   AI_CLOSING_RATE,

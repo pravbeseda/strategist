@@ -8,7 +8,8 @@ import { AVERAGE_WELFARE, holdingPart } from './welfare.ts';
 
 /**
  * A game at its first turn, every treasury already holding that turn's income, if any, no spy paid
- * yet, no mission sent, every reputation clean, no culture anywhere, nothing spent but on welfare,
+ * yet, no mission sent, every reputation clean, no culture and no trained
+ * soldier anywhere, nothing spent but on welfare,
  * and on it what holds its own, and the people of each region liking its first owner alone.
  */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
@@ -30,6 +31,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
           reputation: 0,
           culture: 0,
           welfare,
+          training: 0,
         },
       ];
     }),
@@ -56,6 +58,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     forts: {},
     fortifying: [],
     intel: {},
+    seenTraining: {},
     taken: {},
     rebelling: {},
     joined: {},

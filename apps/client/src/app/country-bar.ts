@@ -19,8 +19,10 @@ import {
   freeTreasury,
   growthPerTurn,
   heldCulture,
+  heldTraining,
   heldWelfare,
   MISSION_COST,
+  nextUpkeep,
   NO_SHARES,
   paidABorder,
   relationsLevel,
@@ -29,6 +31,8 @@ import {
   taxPerPerson,
   TRADE_BY_LEVEL,
   tradePartners,
+  trainingAfter,
+  unshared,
   welfarePart,
   withRecruits,
   withShare,
@@ -84,9 +88,10 @@ const PARTNERS_LISTED = 5;
  * The treasury is what is left once the recruitment and the forts ordered are paid, and the budget
  * counts the recruits, the levels of the forts, the trade with the partners that bring the most and
  * with the rest and, under it, what the country's reputation withholds and its mission and its army
- * cost. What they leave the treasury's card shares out between welfare and culture, each with the
- * level its share holds in the end, and the spies, with a slider each: its numbers and the other
- * sliders follow a slider as it moves, and the game takes the shares when it is let go.
+ * cost. What they leave the treasury's card shares out between welfare, culture and the training of
+ * the army, each with the level its share holds in the end, and the spies, with a slider each: its
+ * numbers and the other sliders follow a slider as it moves, and the game takes the shares when it
+ * is let go.
  */
 @Component({
   selector: 'app-country-bar',
@@ -401,6 +406,10 @@ export class CountryBar {
     });
     const signed = new Intl.NumberFormat(language, { signDisplay: 'exceptZero' });
     const amount = (value: number) => signed.format(Math.round(value));
+    const tenth = new Intl.NumberFormat(language, {
+      signDisplay: 'exceptZero',
+      maximumFractionDigits: 1,
+    });
     const totals = countryTotals(state, state.country);
     const recruited = withRecruits(state, state.recruits);
     const next = countryTotals(recruited, state.country);
@@ -423,7 +432,14 @@ export class CountryBar {
       value: amount(-spent[line]),
       slider: { line, label: `country.${line}Share`, value: shares[line] },
     });
-    const left = SHARES_LIMIT - shares.welfare - shares.espionage - shares.culture;
+    const left = unshared(shares);
+    /** What a soldier costs on average, and one more would; tenths, since a surcharge is finer. */
+    const coins = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
+    const each = coins.format(next.army > 0 ? upkeep / next.army : ARMY.upkeep);
+    const training = own?.training ?? 0;
+    // The recruits thin the level before the turn's spending raises it.
+    const thinned = recruited.countries[state.country]?.training ?? 0;
+    const trained = trainingAfter(thinned, spent.training, next.army);
     const visited = state.missions[state.country];
     const name = (country: CountryId) => world.countries.get(country)?.names[language] ?? country;
     const notes: Record<RelationsLevel, Note | undefined> = {
@@ -504,7 +520,7 @@ export class CountryBar {
           label: 'country.armyUpkeep',
           note: {
             key: 'country.upkeepBase',
-            params: { soldiers: whole.format(next.army), rate: whole.format(ARMY.upkeep) },
+            params: { soldiers: whole.format(next.army), rate: each },
           },
           value: amount(-upkeep),
         },
@@ -520,6 +536,9 @@ export class CountryBar {
         }),
         shared('culture', {
           held: whole.format(Math.round(heldCulture(spent.culture, next.population))),
+        }),
+        shared('training', {
+          held: whole.format(Math.round(heldTraining(spent.training, next.army))),
         }),
         {
           key: 'income',
@@ -583,8 +602,23 @@ export class CountryBar {
         {
           key: 'upkeep',
           label: 'country.upkeep',
-          note: { key: 'country.upkeepRate', params: { coins: whole.format(ARMY.upkeep) } },
+          note: {
+            key: 'country.upkeepRate',
+            params: {
+              coins: each,
+              next: coins.format(nextUpkeep(next.army, next.population)),
+            },
+          },
           value: amount(-upkeep),
+        },
+        {
+          key: 'training',
+          label: 'country.trainingLevel',
+          note: {
+            key: 'country.trainingChange',
+            params: { change: tenth.format(trained - training) },
+          },
+          value: whole.format(Math.round(training)),
         },
       ],
     };

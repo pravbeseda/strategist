@@ -31,7 +31,7 @@ import { depth, france as world, funds, rhine } from './worlds.ts';
 const start = newGame(world, 'FRA', 7);
 /** The start with France spending `culture` percent of its budget on culture. */
 const cultured = (culture: number): GameState =>
-  setShares(start, { welfare: 6, espionage: 0, culture });
+  setShares(start, { ...NO_SHARES, welfare: 6, culture });
 /** The state with France at a culture of `culture`. */
 const known = (culture: number, state: GameState = start): GameState => ({
   ...state,

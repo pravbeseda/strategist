@@ -40,6 +40,8 @@ interface Fight {
    * writes them.
    */
   readonly sides: Readonly<Record<'ours' | 'enemy' | 'survived', string>>;
+  /** The level each side's army was trained to, but for partisans and rebels, who have none. */
+  readonly training: Sentence | undefined;
   /** The fort that stood and the side it stood with, if one did. */
   readonly fort: { readonly level: number; readonly side: Side } | undefined;
   /** The side the partisans or the rebels fought on, in a rising or a rebellion. */
@@ -311,6 +313,11 @@ interface Pair {
                       </span>
                       <app-country-flag [country]="fight.enemy" />
                     </span>
+                    @if (fight.training; as training) {
+                      <small class="training">{{
+                        training.key | transloco: training.params
+                      }}</small>
+                    }
                   }
                   @if (region.outcome === 'joined') {
                     <app-give-back [region]="region.id" />
@@ -586,16 +593,16 @@ interface Pair {
       height: 26px;
       border-radius: 7px;
       overflow: hidden;
-      /* Two garrisons of six digits fit a 320 px phone at 13 px. */
-      font-size: min(15px, 4.1vw);
+      /* Two garrisons with their strengths and a fort fit a 320 px phone. */
+      font-size: clamp(10.5px, 3.4vw, 15px);
       font-weight: 700;
       white-space: nowrap;
     }
     /* Grows by its soldiers from nothing, and never below its number. */
     .bar > span {
       flex: 0 0 0;
-      gap: 6px;
-      padding: 0 8px;
+      gap: min(6px, 1.2vw);
+      padding: 0 min(8px, 1.6vw);
     }
     .ours {
       background: var(--good);
@@ -615,7 +622,7 @@ interface Pair {
       padding: 0 4px;
       border-radius: 4px;
       background: rgb(0 0 0 / 18%);
-      font-size: 12px;
+      font-size: 0.8em;
     }
     .fort-mark svg,
     .partisans-mark svg {
@@ -742,6 +749,7 @@ export class TurnReport {
         foes,
         won: attacked === battle.captured,
         sides,
+        training: trainingLine(battle, attacked, people !== undefined, grouped),
         fort:
           battle.fort > 0 ? { level: battle.fort, side: attacked ? 'foes' : 'ours' } : undefined,
         partisans,
@@ -887,4 +895,27 @@ function rebellionOutcome(
   if (attacker === player) return captured ? (ours ? 'joined' : 'gaveBack') : 'crushed';
   if (!captured) return 'held';
   return returned ? 'givenBack' : 'lost';
+}
+
+/**
+ * The levels the armies of `battle` were trained to, the player's first: of the garrison alone
+ * against the `people` of its region up in arms, and nothing between two armies without any.
+ */
+function trainingLine(
+  battle: Battle,
+  attacked: boolean,
+  people: boolean,
+  whole: Intl.NumberFormat,
+): Sentence | undefined {
+  const { attackerTraining, defenderTraining } = battle;
+  if (attackerTraining === 0 && defenderTraining === 0) return undefined;
+  const attacker = whole.format(Math.round(attackerTraining));
+  const defender = whole.format(Math.round(defenderTraining));
+  if (people) {
+    return attacked
+      ? { key: 'report.trainingEnemy', params: { enemy: defender } }
+      : { key: 'report.trainingOurs', params: { ours: defender } };
+  }
+  const [ours, enemy] = attacked ? [attacker, defender] : [defender, attacker];
+  return { key: 'report.training', params: { ours, enemy } };
 }

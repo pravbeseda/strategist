@@ -214,6 +214,7 @@ export function describeTurn(
       espionagePaid = 0,
       welfare = 0,
       culture = 0,
+      training = 0,
       shares = NO_SHARES,
     } = state.countries[country] ?? {};
     const { trade } = budget(state, world, country);
@@ -225,6 +226,7 @@ export function describeTurn(
         (trade > 0 ? `, ${count(trade)} a turn from trade` : '') +
         `, welfare ${count(welfare)} at ${String(shares.welfare)}%` +
         `, culture ${count(culture)} at ${String(shares.culture)}%` +
+        `, training ${count(training)} at ${String(shares.training)}%` +
         (espionagePaid > 0 ? `, spies ${count(espionagePaid)} a border` : '') +
         (reputation(state, country) < 0
           ? `, reputation ${signed(reputation(state, country))}`

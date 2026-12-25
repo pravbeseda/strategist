@@ -13,26 +13,56 @@ import {
 import { france as world, frugalGame } from './worlds.ts';
 
 const start = frugalGame(world, 'FRA', 7);
-const shares = { welfare: 20, espionage: 10, culture: 30 };
+const shares = { welfare: 20, espionage: 10, culture: 30, training: 0 };
 
 describe('withShare', () => {
   it('leaves the other lines theirs while all of them fit', () => {
     expect(SHARES_LIMIT).toBe(100);
-    expect(withShare(shares, 'culture', 70)).toEqual({ welfare: 20, espionage: 10, culture: 70 });
-    expect(withShare(shares, 'culture', 5)).toEqual({ welfare: 20, espionage: 10, culture: 5 });
+    expect(withShare(shares, 'culture', 70)).toEqual({
+      welfare: 20,
+      espionage: 10,
+      culture: 70,
+      training: 0,
+    });
+    expect(withShare(shares, 'culture', 5)).toEqual({
+      welfare: 20,
+      espionage: 10,
+      culture: 5,
+      training: 0,
+    });
   });
 
   it('takes what does not fit from the other lines in proportion', () => {
-    expect(withShare(shares, 'culture', 85)).toEqual({ welfare: 10, espionage: 5, culture: 85 });
-    expect(withShare(shares, 'welfare', 60)).toEqual({ welfare: 60, espionage: 10, culture: 30 });
-    expect(withShare(shares, 'welfare', 80)).toEqual({ welfare: 80, espionage: 5, culture: 15 });
-    expect(withShare(shares, 'espionage', 100)).toEqual({ welfare: 0, espionage: 100, culture: 0 });
+    expect(withShare(shares, 'culture', 85)).toEqual({
+      welfare: 10,
+      espionage: 5,
+      culture: 85,
+      training: 0,
+    });
+    expect(withShare(shares, 'welfare', 60)).toEqual({
+      welfare: 60,
+      espionage: 10,
+      culture: 30,
+      training: 0,
+    });
+    expect(withShare(shares, 'welfare', 80)).toEqual({
+      welfare: 80,
+      espionage: 5,
+      culture: 15,
+      training: 0,
+    });
+    expect(withShare(shares, 'espionage', 100)).toEqual({
+      welfare: 0,
+      espionage: 100,
+      culture: 0,
+      training: 0,
+    });
   });
 
   it('comes to 100 in whole percents whatever the lines were', () => {
     for (let welfare = 0; welfare <= 100; welfare += 7) {
       for (let espionage = 0; welfare + espionage <= 100; espionage += 3) {
-        const full = { welfare, espionage, culture: 100 - welfare - espionage };
+        const full = { ...NO_SHARES, welfare, espionage, culture: 100 - welfare - espionage };
         for (const percent of [0, 1, 33, 50, 99, 100]) {
           const next = withShare(full, 'culture', percent);
           expect(areShares(next)).toBe(true);
@@ -48,7 +78,7 @@ describe('withShare', () => {
 describe('areShares', () => {
   it('takes whole percents from 0, 100 in all at most', () => {
     expect(areShares(NO_SHARES)).toBe(true);
-    expect(areShares({ welfare: 50, espionage: 0, culture: 50 })).toBe(true);
+    expect(areShares({ welfare: 50, espionage: 0, culture: 50, training: 0 })).toBe(true);
   });
 
   it.each([
@@ -62,7 +92,7 @@ describe('areShares', () => {
     { ...NO_SHARES, culture: Number.NaN },
     { ...NO_SHARES, espionage: '5' },
     { ...NO_SHARES, espionage: 101 },
-    { welfare: 50, espionage: 1, culture: 50 },
+    { welfare: 50, espionage: 1, culture: 50, training: 0 },
   ])('refuses %o', (value) => {
     expect(areShares(value)).toBe(false);
   });
@@ -81,7 +111,9 @@ describe('setShares', () => {
   });
 
   it('refuses shares above 100 in all', () => {
-    expect(() => setShares(start, { welfare: 50, espionage: 1, culture: 50 })).toThrow(RangeError);
+    expect(() => setShares(start, { welfare: 50, espionage: 1, culture: 50, training: 0 })).toThrow(
+      RangeError,
+    );
   });
 });
 

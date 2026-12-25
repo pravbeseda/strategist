@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
-import { fromSave, giveOrder, newGame, PARTISAN_RATE, uprising } from '@strategist/core';
+import { ARMY, fromSave, giveOrder, newGame, PARTISAN_RATE, uprising } from '@strategist/core';
 import type { GameState } from '@strategist/core';
 
 import {
@@ -585,6 +585,26 @@ test('builds up the culture of the country by the share of the budget the slider
   await expect(culture).toHaveText(/^[1-9] \(\+\d(\.\d)? a turn\)$/);
 });
 
+test('trains the army of the country by the share of the budget the slider sets', async ({
+  page,
+  isMobile,
+}) => {
+  const training = page.locator('app-region-panel .training dd');
+  const bar = page.locator('app-country-bar');
+  await pick(page, 'bohemia', isMobile);
+  await openTab(page, 'army');
+  await expect(training).toHaveText('0');
+
+  await bar.getByRole('button', { name: /^Treasury: / }).click();
+  await bar.getByRole('slider', { name: 'Army training: share of the budget' }).fill('40');
+  await expect(bar.locator('[data-line="training"]')).toContainText(/40%, holds \d+/);
+  await expect(training).toHaveText(/^0 \(\+\d(\.\d)? a turn\)$/);
+
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
+  await expect(training).toHaveText(/^[1-9] \(\+\d(\.\d)? a turn\)$/);
+});
+
 test('sends a mission to a neighbour, which the next turn counts in the relations and the treasury card', async ({
   page,
   isMobile,
@@ -654,7 +674,7 @@ test('recruits soldiers in a region, who join its garrison at the end of the tur
   await expect(panel.locator('.recruiting b')).toHaveText((5_000).toLocaleString('en'));
   await expect(treasury).toHaveAttribute(
     'aria-label',
-    `Treasury: ${(coins - 5_000_000).toLocaleString('en')}`,
+    `Treasury: ${(coins - 5_000 * ARMY.recruitPrice).toLocaleString('en')}`,
   );
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();

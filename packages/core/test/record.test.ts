@@ -42,6 +42,7 @@ const moves: readonly ((state: GameState) => GameState)[] = [
       welfare: 5,
       espionage: 40,
       culture: 0,
+      training: 0,
     });
   },
   (state) =>
@@ -51,12 +52,17 @@ const moves: readonly ((state: GameState) => GameState)[] = [
         welfare: 60,
         espionage: 10,
         culture: 30,
+        training: 0,
       }),
       rhine,
       'DEU',
     ),
   (state) =>
-    setMission(setShares(state, { welfare: 5, espionage: 0, culture: 95 }), rhine, undefined),
+    setMission(
+      setShares(state, { welfare: 5, espionage: 0, culture: 95, training: 0 }),
+      rhine,
+      undefined,
+    ),
 ];
 
 /** The game played from `start` on one commit, recorded as the client records it. */
@@ -96,7 +102,7 @@ describe('the game record', () => {
       orders: [{ from: 'alsace', to: 'lorraine', size: 2_000 }],
       recruits: { alsace: 500 },
       fortifying: ['lorraine'],
-      shares: { welfare: 5, espionage: 40, culture: 0 },
+      shares: { welfare: 5, espionage: 40, culture: 0, training: 0 },
     });
     expect(part.turns.map(({ shares }) => shares.culture)).toEqual([0, 30, 95]);
     expect(part.turns.map(({ mission }) => mission)).toEqual([undefined, 'DEU', undefined]);
@@ -179,9 +185,9 @@ describe('replay', () => {
     expect(first?.played.orders).toEqual([{ from: 'alsace', to: 'lorraine', size: 2_000 }]);
     expect(first?.played.recruits).toEqual({ alsace: 500 });
     expect([...replay(rhine, part)].map(({ played }) => played.countries.FRA?.shares)).toEqual([
-      { welfare: 5, espionage: 40, culture: 0 },
-      { welfare: 60, espionage: 10, culture: 30 },
-      { welfare: 5, espionage: 0, culture: 95 },
+      { welfare: 5, espionage: 40, culture: 0, training: 0 },
+      { welfare: 60, espionage: 10, culture: 30, training: 0 },
+      { welfare: 5, espionage: 0, culture: 95, training: 0 },
     ]);
     expect(first?.played.wars).toEqual([]);
   });
@@ -327,7 +333,7 @@ describe('fromRecord', () => {
     expect(fromRecord(rhine, withEntry({ fortifying: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ fortifying: ['rome'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ shares: undefined }))).toBeUndefined();
-    const shares = { welfare: 50, espionage: 1, culture: 50 };
+    const shares = { welfare: 50, espionage: 1, culture: 50, training: 0 };
     expect(fromRecord(rhine, withEntry({ shares }))).toBeUndefined();
   });
 });

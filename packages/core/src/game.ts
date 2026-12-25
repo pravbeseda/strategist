@@ -1,4 +1,4 @@
-import { ARMY } from './army.ts';
+import { ARMY, dilutedTraining } from './army.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import type { Seed } from './random.ts';
 
@@ -25,6 +25,8 @@ export interface Shares {
   /** For its spies, split evenly between its borders. */
   readonly espionage: number;
   readonly culture: number;
+  /** For the training of its army. */
+  readonly training: number;
 }
 
 /** The values of a country that change during the game. */
@@ -50,6 +52,8 @@ export interface CountryState {
   readonly culture: number;
   /** How well its people live, from `WELFARE_LEAST` to `WELFARE_LIMIT`, unrounded. */
   readonly welfare: number;
+  /** The level its army is trained to, from 0 to below 100, unrounded; recruits have none. */
+  readonly training: number;
 }
 
 /** The attitude of a region's people towards each country they hold one towards, above 0. */
@@ -103,6 +107,13 @@ export interface Sighting {
   readonly soldiers: number;
 }
 
+/** A country's last look at the level of another's army: in a battle, or through its spies. */
+export interface TrainingSighting {
+  /** The turn the battle was fought in, or the turn the spies saw a garrison of it through. */
+  readonly turn: number;
+  readonly level: number;
+}
+
 /** The game in progress: plain data, so that it can be saved and sent as it is. */
 export interface GameState {
   readonly turn: number;
@@ -152,6 +163,8 @@ export interface GameState {
   readonly givenBack: readonly RegionId[];
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
+  /** The sightings each country has of the levels of other countries' armies. */
+  readonly seenTraining: Readonly<Record<CountryId, Readonly<Record<CountryId, TrainingSighting>>>>;
   /** The attitudes of the people of each region, which culture and a better life raise. */
   readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
 }
@@ -311,7 +324,7 @@ export function setRecruitment(state: GameState, region: RegionId, size: number)
 
 /**
  * The state once `recruits` have left the people of their regions for the garrisons, each paid for
- * by its region's owner.
+ * by its region's owner, whose army they leave `dilutedTraining`.
  */
 export function withRecruits(
   state: GameState,
@@ -320,6 +333,7 @@ export function withRecruits(
   const population = { ...state.population };
   const army = { ...state.army };
   const countries = { ...state.countries };
+  const joining = new Map<CountryId, number>();
   for (const [region, size] of Object.entries(recruits)) {
     const owner = state.ownership[region];
     const payer = owner === undefined ? undefined : countries[owner];
@@ -327,6 +341,13 @@ export function withRecruits(
     population[region] = (population[region] ?? 0) - size;
     army[region] = (army[region] ?? 0) + size;
     countries[owner] = { ...payer, treasury: payer.treasury - size * ARMY.recruitPrice };
+    joining.set(owner, (joining.get(owner) ?? 0) + size);
+  }
+  for (const [country, size] of joining) {
+    const own = countries[country];
+    if (!own) continue;
+    const soldiers = countryTotals(state, country).army;
+    countries[country] = { ...own, training: dilutedTraining(own.training, soldiers, size) };
   }
   return { ...state, population, army, countries };
 }

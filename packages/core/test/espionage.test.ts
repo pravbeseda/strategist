@@ -96,7 +96,7 @@ describe('espionage in endTurn', () => {
     // A tenth of France's 4,200,000 coins of taxes less 130,000 of upkeep.
     expect(next.countries.FRA).toMatchObject({
       treasury: 2 * 4_070_000 - 407_000,
-      shares: { welfare: 0, espionage: 10, culture: 0 },
+      shares: { welfare: 0, espionage: 10, culture: 0, training: 0 },
       espionagePaid: 135_666,
     });
   });

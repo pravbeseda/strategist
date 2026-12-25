@@ -1,3 +1,4 @@
+import { TRAINING_LIMIT } from './army.ts';
 import { ATTITUDE_LIMIT } from './culture.ts';
 import { spiedRegions } from './espionage.ts';
 import {
@@ -18,6 +19,7 @@ import type {
   Order,
   Relation,
   Sighting,
+  TrainingSighting,
   War,
 } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -36,7 +38,7 @@ import { areShares } from './shares.ts';
 import { WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 27;
+export const SAVE_VERSION = 28;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -58,6 +60,7 @@ export interface SavedGame {
   readonly forts: Readonly<Record<RegionId, number>>;
   readonly fortifying: readonly RegionId[];
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
+  readonly seenTraining: GameState['seenTraining'];
   readonly taken: Readonly<Record<RegionId, number>>;
   readonly rebelling: Readonly<Record<RegionId, CountryId>>;
   readonly joined: Readonly<Record<RegionId, CountryId>>;
@@ -85,6 +88,7 @@ export function toSave(state: GameState): SavedGame {
     forts: state.forts,
     fortifying: state.fortifying,
     intel: state.intel,
+    seenTraining: state.seenTraining,
     taken: state.taken,
     rebelling: state.rebelling,
     joined: state.joined,
@@ -149,6 +153,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     saved['recruits'],
   );
   const intel = readIntel(world, { turn, countries, ownership, army }, saved['intel']);
+  const seenTraining = readSeenTraining(world, { turn, countries }, saved['seenTraining']);
   const taken = readTaken(world, turn, saved['taken']);
   const attitudes = readAttitudes(world, saved['attitudes']);
   const rebelling = readClaims(world, saved['rebelling'], (region, to) => ownership[region] !== to);
@@ -158,7 +163,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     (region, from) => ownership[region] === country && from !== country,
   );
   const givenBack = readGivenBack(world, { country, ownership }, saved['givenBack']);
-  if (!recruits || !intel || !taken || !attitudes) return undefined;
+  if (!recruits || !intel || !seenTraining || !taken || !attitudes) return undefined;
   if (!rebelling || !joined || !givenBack) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
@@ -185,6 +190,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     forts,
     fortifying,
     intel,
+    seenTraining,
     taken,
     rebelling,
     joined,
@@ -346,7 +352,7 @@ function readCountries(
   const countries: Record<CountryId, CountryState> = {};
   for (const [country, state] of Object.entries(value)) {
     if (!world.countries.has(country) || !isRecord(state)) return undefined;
-    const { treasury, shares, espionagePaid, reputation, culture, welfare } = state;
+    const { treasury, shares, espionagePaid, reputation, culture, welfare, training } = state;
     // Past the safe integers a treasury could no longer count single coins.
     const fits =
       typeof treasury === 'number' &&
@@ -363,11 +369,15 @@ function readCountries(
       typeof welfare === 'number' &&
       welfare >= WELFARE_LEAST &&
       welfare <= WELFARE_LIMIT &&
+      typeof training === 'number' &&
+      training >= 0 &&
+      training <= TRAINING_LIMIT &&
       areShares(shares) &&
       (turn > 1 ||
         (espionagePaid === 0 &&
           reputation === 0 &&
           culture === 0 &&
+          training === 0 &&
           welfare === world.welfare.get(country)));
     if (!fits) return undefined;
     countries[country] = {
@@ -377,6 +387,7 @@ function readCountries(
       reputation,
       culture,
       welfare,
+      training,
     };
   }
   return countries;
@@ -575,6 +586,41 @@ function readIntel(
     intel[country] = seen;
   }
   return intel;
+}
+
+/**
+ * The sightings countries of the world have of the levels of others, each of a level an army can
+ * have, from a turn before the game's, or from the game's own with the level the army has.
+ */
+function readSeenTraining(
+  world: World,
+  state: Pick<GameState, 'turn' | 'countries'>,
+  value: unknown,
+): Record<CountryId, Record<CountryId, TrainingSighting>> | undefined {
+  if (!isRecord(value)) return undefined;
+  const seenTraining: Record<CountryId, Record<CountryId, TrainingSighting>> = {};
+  for (const [viewer, sightings] of Object.entries(value)) {
+    if (!world.countries.has(viewer) || !isRecord(sightings)) return undefined;
+    const seen: Record<CountryId, TrainingSighting> = {};
+    for (const [country, sighting] of Object.entries(sightings)) {
+      if (!isRecord(sighting)) return undefined;
+      const { turn, level } = sighting;
+      const fits =
+        world.countries.has(country) &&
+        country !== viewer &&
+        isCount(turn) &&
+        turn >= 1 &&
+        typeof level === 'number' &&
+        level >= 0 &&
+        level <= TRAINING_LIMIT &&
+        (turn < state.turn ||
+          (turn === state.turn && level === state.countries[country]?.training));
+      if (!fits) return undefined;
+      seen[country] = { turn, level };
+    }
+    seenTraining[viewer] = seen;
+  }
+  return seenTraining;
 }
 
 /** A whole number from 0 that keeps every unit apart: coins, soldiers, turns. */

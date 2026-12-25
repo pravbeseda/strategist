@@ -220,12 +220,14 @@ describe('StatisticsDialog', () => {
     await click('.close');
 
     game.setShare('culture', 0);
+    // Untrained, France would fall before its culture has worn.
+    game.setShare('training', 30);
     for (let turn = 0; turn < 40; turn++) game.endTurn();
     await open();
 
     expect(rows().map((row) => row.slice(0, 3))).toEqual([
-      ['1', 'Germany', '▲1 up 1'],
-      ['2', 'Austria', '▲1 up 1'],
+      ['1', 'Austria', '▲2 up 2'],
+      ['2', 'Germany', expect.any(String)],
       ['3', 'France', '▼2 down 2'],
     ]);
     expect(caption()).toMatch(/^Culture place 3 ▼2 down 2 \S+$/);

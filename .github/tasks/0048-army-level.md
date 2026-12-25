@@ -45,7 +45,7 @@ This is step 15 of plan 0040, taken before the investments (step 4) by the owner
 
 - **Treasury card:** a slider for training under the one for culture, with the level its share holds. The upkeep says what a soldier costs now.
 - **Army card:** the level, what a turn does to it, and what the next soldier costs.
-- **Country's tab:** the level of the player's army with its change; of another country the level seen now, the last one seen with its turn, or "unknown".
+- **Garrison's tab of a region:** the level of the player's army with its change; of another country the level seen now, the last one seen with its turn, or "unknown". On the country's tab, where it stood first, the line made the panel cover the next region on a phone.
 - **Defence tab:** training among the factors. Where the level is unknown, the strength reads "from ×1.3": the other factors alone, the least it can be.
 - **Recruit dialog:** the level after the recruits have joined.
 - **Battle report:** the level of each side beside its soldiers.
@@ -81,16 +81,16 @@ Small and trained against large and untrained: 5.3 ± 2.5 regions more. In 24 ga
 
 |                               | Today | Twice the surcharge | Level public | Unseen as own alone | **Built**       | Floor of 40 |
 | ----------------------------- | ----- | ------------------- | ------------ | ------------------- | --------------- | ----------- |
-| Countries left at turn 100    | 36.2  | −1.2 ± 0.4          | −0.6 ± 0.4   | −2.1 ± 0.3          | **−0.7 ± 0.4**  | +5.7 ± 0.4  |
-| Countries left at turn 400    | 31.2  | −3.4 ± 0.4          | −2.1 ± 0.5   | −4.1 ± 0.5          | **−1.8 ± 0.4**  | +5.3 ± 0.5  |
-| Largest country, regions      | 41.4  | +4.3 ± 1.6          | +2.3 ± 1.5   | +5.4 ± 1.7          | **+0.7 ± 1.6**  | −5.2 ± 1.3  |
-| Small rich left, turn 100, %  | 78.4  | −3.2 ± 1.5          | −1.9 ± 1.5   | −6.6 ± 1.6          | **−3.0 ± 1.5**  | +11.5 ± 1.4 |
-| Wars, turns 1 to 50           | 34.8  | +1.7 ± 1.0          | −0.1 ± 1.1   | +5.4 ± 0.9          | **+0.7 ± 1.0**  | −17.7 ± 1.1 |
-| Wars, turns 201 to 400        | 12.9  | +1.9 ± 1.0          | +1.1 ± 1.0   | +2.3 ± 0.9          | **+0.4 ± 1.0**  | +1.1 ± 0.8  |
+| Countries left at turn 100    | 36.2  | −1.2 ± 0.4          | −0.6 ± 0.4   | −2.1 ± 0.3          | **−1.0 ± 0.4**  | +5.7 ± 0.4  |
+| Countries left at turn 400    | 31.2  | −3.4 ± 0.4          | −2.1 ± 0.5   | −4.1 ± 0.5          | **−1.9 ± 0.5**  | +5.3 ± 0.5  |
+| Largest country, regions      | 41.4  | +4.3 ± 1.6          | +2.3 ± 1.5   | +5.4 ± 1.7          | **+0.9 ± 1.5**  | −5.2 ± 1.3  |
+| Small rich left, turn 100, %  | 78.4  | −3.2 ± 1.5          | −1.9 ± 1.5   | −6.6 ± 1.6          | **−4.0 ± 1.6**  | +11.5 ± 1.4 |
+| Wars, turns 1 to 50           | 34.8  | +1.7 ± 1.0          | −0.1 ± 1.1   | +5.4 ± 0.9          | **+1.3 ± 0.9**  | −17.7 ± 1.1 |
+| Wars, turns 201 to 400        | 12.9  | +1.9 ± 1.0          | +1.1 ± 1.0   | +2.3 ± 0.9          | **+1.0 ± 0.9**  | +1.1 ± 0.8  |
 | Largest tenth's armies, %     | 4.8   | −1.8 ± 0.2          | −1.5 ± 0.2   | −1.5 ± 0.2          | **−1.4 ± 0.2**  | −0.9 ± 0.2  |
-| Median hoard, turns of budget | 75.9  | −21.3 ± 1.4         | −19.1 ± 1.4  | −21.4 ± 1.3         | **−17.8 ± 1.3** | −6.5 ± 1.2  |
+| Median hoard, turns of budget | 75.9  | −21.3 ± 1.4         | −19.1 ± 1.4  | −21.4 ± 1.3         | **−18.2 ± 1.2** | −6.5 ± 1.2  |
 
-The first two variants are with a public level. The largest tenth's armies are the 90th percentile of the soldiers in % of the people at turn 400. The median level is 39 at turn 200, and a country sees the present level of half its neighbours; at turn 100 it has never seen that of 14 % of them.
+The column "Built" was played on the finished core, the others on prototypes. The first two variants are with a public level. The largest tenth's armies are the 90th percentile of the soldiers in % of the people at turn 400. The median level is 39 at turn 200, and a country sees the present level of half its neighbours; at turn 100 it has never seen that of 14 % of them.
 
 ## Implementation steps
 
