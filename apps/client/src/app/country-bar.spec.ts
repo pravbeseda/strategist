@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { ARMY, growthPerTurn, loadWorld, newGame, NO_SHARES, toSave } from '@strategist/core';
-import type { Relation, SharedLine, War } from '@strategist/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { LockedShare, Relation, SharedLine, War } from '@strategist/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { CountryBar } from './country-bar';
@@ -100,19 +100,26 @@ async function render({
     click,
     card: () => element.querySelector<HTMLElement>('.details'),
     slider: (line: SharedLine) =>
-      element.querySelector<HTMLInputElement>(`[data-slider="${line}"] input`),
-    /** Moves the slider of `line` to `value`, and lets it go when `released`. */
+      element.querySelector<HTMLInputElement>(`[data-line="${line}"] input`),
+    /** Moves the slider of `line` to `value` by the keyboard, and lets it go when `released`. */
     slide: async (line: SharedLine, value: number, released: boolean) => {
-      const slider = element.querySelector<HTMLInputElement>(`[data-slider="${line}"] input`);
+      const slider = element.querySelector<HTMLInputElement>(`[data-line="${line}"] input`);
       if (!slider) throw new Error('no slider');
       slider.value = String(value);
       slider.dispatchEvent(new Event(released ? 'change' : 'input'));
       await fixture.whenStable();
     },
+    tile: (share: LockedShare, part: string) =>
+      element.querySelector<HTMLElement>(`[data-line="${share}"] ${part}`),
+    /** The percents of the shares, what goes to the treasury last. */
+    percents: () =>
+      [...element.querySelectorAll('.percent')].map((share) => parseInt(share.textContent, 10)),
     /** The lines above the regions: what each counts, and how much. */
     lines: () =>
       [...element.querySelectorAll('.details [data-line]')].map((row) =>
-        [...row.querySelectorAll('td')].map((cell) => cell.textContent.replace(/\s+/g, ' ').trim()),
+        [...row.querySelectorAll('td, .what, span.number')].map((cell) =>
+          cell.textContent.replace(/\s+/g, ' ').trim(),
+        ),
       ),
     rows: () =>
       [...element.querySelectorAll('.details .region')].map((row) =>
@@ -188,11 +195,11 @@ describe('CountryBar', () => {
       ['Trade', '+157,452'],
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
       ['Budget', '+6,589,452'],
-      ['Welfare 0%, holds 1', '0'],
-      ['Espionage 0%, borders: 1 × 0', '0'],
-      ['Culture 0%, holds 0', '0'],
-      ['Army training 0%, holds 0', '0'],
-      ['To the treasury per turn the remaining 100%', '+6,589,452'],
+      ['Welfare Now 63 (−0.1 a turn), holds 1', '0'],
+      ['Espionage Borders: 1 × 0', '0'],
+      ['Culture Now 0 (0 a turn), holds 0', '0'],
+      ['Army training Now 0 (0 a turn), holds 0', '0'],
+      ['To the treasury per turn What is left of the budget', '+6,589,452'],
     ]);
     expect(rows()).toEqual([]);
     expect(card()?.textContent).not.toContain(en.country.byRegion);
@@ -209,11 +216,11 @@ describe('CountryBar', () => {
       ['Sanctions Reputation -40: 40% of the taxes and trade', '-2,743,611'],
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
       ['Budget', '+3,847,416'],
-      ['Welfare 0%, holds 1', '0'],
-      ['Espionage 0%, borders: 1 × 0', '0'],
-      ['Culture 0%, holds 0', '0'],
-      ['Army training 0%, holds 0', '0'],
-      ['To the treasury per turn the remaining 100%', '+3,847,416'],
+      ['Welfare Now 63 (−0.1 a turn), holds 1', '0'],
+      ['Espionage Borders: 1 × 0', '0'],
+      ['Culture Now 0 (0 a turn), holds 0', '0'],
+      ['Army training Now 0 (0 a turn), holds 0', '0'],
+      ['To the treasury per turn What is left of the budget', '+3,847,416'],
     ]);
 
     TestBed.inject(Preferences).setLanguage('ru');
@@ -336,7 +343,10 @@ describe('CountryBar', () => {
     await click(stat('treasury'));
 
     expect(lines()[2]).toEqual(['Mission Germany: 2% of what is collected', '-137,149']);
-    expect(lines().at(-1)).toEqual(['To the treasury per turn the remaining 100%', '+6,452,303']);
+    expect(lines().at(-1)).toEqual([
+      'To the treasury per turn What is left of the budget',
+      '+6,452,303',
+    ]);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
@@ -402,11 +412,11 @@ describe('CountryBar', () => {
     const game = TestBed.inject(GameStore);
 
     await click(stat('army'));
-    expect(lines().at(-1)).toEqual(['Training -2 a turn', '40']);
+    expect(lines().at(-1)).toEqual(['Training −2 a turn', '40']);
     game.recruit('brittany', 2_680);
     await fixture.whenStable();
     // 2,680 recruits among 26,800 soldiers leave 36.4 of the 40, and a twentieth of that wears.
-    expect(lines().at(-1)).toEqual(['Training -5.5 a turn', '40']);
+    expect(lines().at(-1)).toEqual(['Training −5.5 a turn', '40']);
     game.recruit('brittany', 0);
 
     await click(stat('treasury'));
@@ -414,7 +424,7 @@ describe('CountryBar', () => {
     expect(game.state()?.countries['FRA']?.shares.training).toBe(4);
     // A soldier's 10 coins hold 50.
     expect(lines().find(([label]) => label?.startsWith('Army training'))?.[0]).toBe(
-      'Army training 4%, holds 50',
+      'Army training Now 40 (+0.5 a turn), holds 50',
     );
   });
 
@@ -431,11 +441,11 @@ describe('CountryBar', () => {
       ['Trade', '+157,441'],
       ['Army upkeep Soldiers: 27,800 × 10', '-278,000'],
       ['Budget', '+6,578,441'],
-      ['Welfare 6%, holds 65', '-394,706'],
-      ['Espionage 0%, borders: 1 × 0', '0'],
-      ['Culture 0%, holds 0', '0'],
-      ['Army training 0%, holds 0', '0'],
-      ['To the treasury per turn the remaining 94%', '+6,183,735'],
+      ['Welfare Now 63 (0 a turn), holds 65', '-394,706'],
+      ['Espionage Borders: 1 × 0', '0'],
+      ['Culture Now 0 (0 a turn), holds 0', '0'],
+      ['Army training Now 0 (0 a turn), holds 0', '0'],
+      ['To the treasury per turn What is left of the budget', '+6,183,735'],
       ['Recruitment Recruits: 1,000 × 1,000', '-1,000,000'],
     ]);
 
@@ -473,8 +483,8 @@ describe('CountryBar', () => {
     expect(lines().at(-1)?.[0]).toBe('Укрепления Уровней: 2');
   });
 
-  it('sets each share of the budget with a slider of whole percents, the numbers following it as it moves', async () => {
-    const { fixture, stat, click, slider, slide, lines } = await render();
+  it('sets each share of the budget in whole percents, the numbers following it as it moves', async () => {
+    const { fixture, stat, click, slider, slide, lines, percents } = await render();
     const game = TestBed.inject(GameStore);
     await click(stat('treasury'));
 
@@ -496,21 +506,22 @@ describe('CountryBar', () => {
     await slide('espionage', 10, false);
     expect(lines().slice(3)).toEqual([
       ['Budget', '+6,589,452'],
-      ['Welfare 6%, holds 65', '-395,367'],
-      ['Espionage 10%, borders: 1 × 658,945', '-658,945'],
-      ['Culture 0%, holds 0', '0'],
-      ['Army training 0%, holds 0', '0'],
-      ['To the treasury per turn the remaining 84%', '+5,535,140'],
+      ['Welfare Now 63 (0 a turn), holds 65', '-395,367'],
+      ['Espionage Borders: 1 × 658,945', '-658,945'],
+      ['Culture Now 0 (0 a turn), holds 0', '0'],
+      ['Army training Now 0 (0 a turn), holds 0', '0'],
+      ['To the treasury per turn What is left of the budget', '+5,535,140'],
     ]);
+    expect(percents()).toEqual([6, 10, 0, 0, 84]);
     expect(game.state()?.countries['FRA']?.shares.espionage).toBe(0);
 
     await slide('espionage', 10, true);
     expect(game.state()?.countries['FRA']?.shares.espionage).toBe(10);
     expect(slider('espionage')?.value).toBe('10');
 
-    // 1,976,836 coins for 6,700,000 people.
+    // 1,976,836 coins for 6,700,000 people, a twentieth of the way a turn.
     await slide('culture', 30, false);
-    expect(lines()[6]).toEqual(['Culture 30%, holds 30', '-1,976,836']);
+    expect(lines()[6]).toEqual(['Culture Now 0 (+1.5 a turn), holds 30', '-1,976,836']);
     await slide('culture', 0, false);
 
     TestBed.inject(Preferences).setLanguage('ru');
@@ -518,35 +529,119 @@ describe('CountryBar', () => {
     await fixture.whenStable();
     expect(lines().slice(3)).toEqual([
       ['Бюджет', '+6 589 452'],
-      ['Благосостояние 6 %, удержит 65', '-395 367'],
-      ['Шпионаж 10 %, границ: 1 × 658 945', '-658 945'],
-      ['Культура 0 %, удержит 0', '0'],
-      ['Обучение армии 0 %, удержит 0', '0'],
-      ['В казну за ход остаток: 84 %', '+5 535 140'],
+      ['Благосостояние Сейчас 63 (0 за ход), удержит 65', '-395 367'],
+      ['Шпионаж Границ: 1 × 658 945', '-658 945'],
+      ['Культура Сейчас 0 (0 за ход), удержит 0', '0'],
+      ['Обучение армии Сейчас 0 (0 за ход), удержит 0', '0'],
+      ['В казну за ход Остаток бюджета', '+5 535 140'],
     ]);
   });
 
-  it('moves the other sliders down in proportion past 100 %, and leaves them there once one goes down', async () => {
-    const { stat, click, slider, slide } = await render();
-    const values = () =>
-      (['welfare', 'espionage', 'culture'] as const).map((line) => slider(line)?.value);
+  it('moves a share by a percent with − and +, up to the ends it may reach', async () => {
+    const { stat, click, tile, percents } = await render();
     await click(stat('treasury'));
-    await slide('welfare', 40, true);
-    await slide('espionage', 20, true);
-    expect(values()).toEqual(['40', '20', '0']);
+    const fewer = tile('espionage', '.fewer');
+    const more = tile('espionage', '.more');
+    expect(fewer?.getAttribute('aria-label')).toBe('Espionage: less');
+    expect(more?.getAttribute('aria-label')).toBe('Espionage: more');
+    expect(fewer?.getAttribute('aria-disabled')).toBe('true');
 
-    await slide('culture', 70, false);
-    expect(values()).toEqual(['20', '10', '70']);
-    // The others come back while the slider is still held.
-    await slide('culture', 10, false);
-    expect(values()).toEqual(['40', '20', '10']);
+    await click(fewer);
+    expect(percents()).toEqual([6, 0, 0, 0, 94]);
+    await click(more);
+    await click(more);
+    expect(percents()).toEqual([6, 2, 0, 0, 92]);
+    expect(fewer?.getAttribute('aria-disabled')).toBe('false');
+    await click(fewer);
 
-    await slide('culture', 70, true);
-    await slide('culture', 10, true);
-    expect(values()).toEqual(['20', '10', '10']);
+    expect(TestBed.inject(GameStore).state()?.countries['FRA']?.shares.espionage).toBe(1);
+    expect(tile('income', '.more')).toBeNull();
   });
 
-  it('drops a share the slider was not let go at once the card closes', async () => {
+  it('gives the percents back to the lines they came from as the share goes back', async () => {
+    const { stat, click, slide, tile, percents } = await render();
+    await click(stat('treasury'));
+    await slide('welfare', 40, true);
+    await slide('culture', 60, true);
+    expect(percents()).toEqual([40, 0, 60, 0, 0]);
+
+    await click(tile('espionage', '.more'));
+    await slide('espionage', 10, true);
+    expect(percents()).toEqual([36, 10, 54, 0, 0]);
+    await slide('espionage', 0, true);
+
+    expect(percents()).toEqual([40, 0, 60, 0, 0]);
+  });
+
+  it('keeps a locked share, the treasury too, while another one moves', async () => {
+    const { stat, click, slide, slider, tile, percents } = await render();
+    await click(stat('treasury'));
+    await slide('welfare', 40, true);
+    await slide('culture', 30, true);
+    const lock = tile('income', '.lock');
+    expect(lock?.getAttribute('aria-label')).toBe('Lock: To the treasury per turn');
+    expect(lock?.getAttribute('aria-pressed')).toBe('false');
+
+    await click(lock);
+    expect(lock?.getAttribute('aria-pressed')).toBe('true');
+    await slide('training', 14, true);
+    expect(percents()).toEqual([32, 0, 24, 14, 30]);
+
+    await click(tile('welfare', '.lock'));
+    expect(slider('welfare')?.disabled).toBe(true);
+    await click(tile('welfare', '.more'));
+    expect(percents()).toEqual([32, 0, 24, 14, 30]);
+    // No further than the lines without a lock have to give.
+    await slide('culture', 90, true);
+    expect(percents()).toEqual([32, 0, 38, 0, 30]);
+    expect(slider('culture')?.value).toBe('38');
+    await slide('culture', 95, true);
+    expect(slider('culture')?.value).toBe('38');
+  });
+
+  it('marks where the turn began, and puts the shares back there', async () => {
+    const { element, stat, click, slide, tile, percents } = await render();
+    const undo = () => element.querySelector<HTMLButtonElement>('.undo');
+    await click(stat('treasury'));
+    expect(undo()?.disabled).toBe(true);
+    expect(element.querySelector('.was')).toBeNull();
+
+    await slide('culture', 97, false);
+    expect(percents()).toEqual([3, 0, 97, 0, 0]);
+    expect(tile('welfare', '.was')?.textContent).toBe('was 6');
+    expect(tile('welfare', '.started')?.style.left).toBe('6%');
+    expect(tile('welfare', '.spent')?.style.width).toBe('3%');
+    expect(tile('income', '.was')?.textContent).toBe('was 94');
+    expect(tile('espionage', '.was')).toBeNull();
+
+    await slide('culture', 97, true);
+    await click(undo());
+    expect(percents()).toEqual([6, 0, 0, 0, 94]);
+    expect(element.querySelector('.was')).toBeNull();
+    expect(undo()?.disabled).toBe(true);
+  });
+
+  it('drops a share whose hold turns into scrolling', async () => {
+    const { fixture, stat, click, tile, percents } = await render();
+    await click(stat('treasury'));
+    const more = tile('espionage', '.more');
+    vi.useFakeTimers();
+    try {
+      more?.dispatchEvent(new PointerEvent('pointerdown'));
+      vi.advanceTimersByTime(400);
+      fixture.detectChanges();
+      expect(percents()).toEqual([6, 1, 0, 0, 93]);
+      more?.dispatchEvent(new PointerEvent('pointercancel'));
+      fixture.detectChanges();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(percents()).toEqual([6, 0, 0, 0, 94]);
+    expect(TestBed.inject(GameStore).state()?.countries['FRA']?.shares.espionage).toBe(0);
+  });
+
+  it('drops a share that was not let go once the card closes', async () => {
     const { stat, click, slide, slider } = await render();
     await click(stat('treasury'));
     await slide('espionage', 60, false);
@@ -565,11 +660,11 @@ describe('CountryBar', () => {
 
     expect(lines().slice(3)).toEqual([
       ['Budget', '-3,278,548'],
-      ['Welfare 6%, holds 1', '0'],
-      ['Espionage 0%, borders: 1 × 0', '0'],
-      ['Culture 50%, holds 0', '0'],
-      ['Army training 0%, holds 0', '0'],
-      ['To the treasury per turn the remaining 44%', '-3,278,548'],
+      ['Welfare Now 63 (−0.1 a turn), holds 1', '0'],
+      ['Espionage Borders: 1 × 0', '0'],
+      ['Culture Now 0 (0 a turn), holds 0', '0'],
+      ['Army training Now 0 (0 a turn), holds 0', '0'],
+      ['To the treasury per turn What is left of the budget', '-3,278,548'],
     ]);
   });
 
@@ -581,7 +676,7 @@ describe('CountryBar', () => {
     await slide('welfare', 10, true);
 
     // A tenth of the 96 % of all it collects that its army leaves.
-    expect(lines()[4]?.[0]).toBe('Welfare 10%, holds 27');
+    expect(lines()[4]?.[0]).toBe('Welfare Now 63 (−0.2 a turn), holds 27');
   });
 
   it('tells the tax of a person where it is a small part of a coin', async () => {
@@ -650,11 +745,11 @@ describe('CountryBar', () => {
       'Торговля',
       'Содержание армии Солдат: 26 800 × 10',
       'Бюджет',
-      'Благосостояние 6 %, удержит 65',
-      'Шпионаж 0 %, границ: 1 × 0',
-      'Культура 0 %, удержит 0',
-      'Обучение армии 0 %, удержит 0',
-      'В казну за ход остаток: 94 %',
+      'Благосостояние Сейчас 63 (0 за ход), удержит 65',
+      'Шпионаж Границ: 1 × 0',
+      'Культура Сейчас 0 (0 за ход), удержит 0',
+      'Обучение армии Сейчас 0 (0 за ход), удержит 0',
+      'В казну за ход Остаток бюджета',
     ]);
 
     await click(stat('army'));

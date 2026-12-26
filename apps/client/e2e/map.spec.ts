@@ -534,7 +534,7 @@ test('pays spies more for a border than a neighbour and sees its garrison', asyn
   // Czechoslovakia has nine borders; Germany starts at a hundredth of its budget over its fifteen.
   await bar.getByRole('button', { name: /^Treasury: / }).click();
   await bar.getByRole('slider', { name: 'Espionage: share of the budget' }).fill('30');
-  await expect(bar.locator('[data-line="espionage"]')).toContainText(/30%, borders: 9 × [\d,]+/);
+  await expect(bar.locator('[data-line="espionage"]')).toContainText(/Borders: 9 × [\d,]+.*30%/);
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
@@ -542,7 +542,7 @@ test('pays spies more for a border than a neighbour and sees its garrison', asyn
   await expect(panel.locator('.sighted')).toHaveCount(0);
 });
 
-test('raises the welfare of the country by the share of the budget the slider sets, the others making room', async ({
+test('raises the welfare of the country by its share of the budget, the others making room', async ({
   page,
   isMobile,
 }) => {
@@ -558,7 +558,7 @@ test('raises the welfare of the country by the share of the budget the slider se
   await slider('Culture').fill('94');
   await slider('Welfare').fill('50');
   await expect(slider('Culture')).toHaveValue('50');
-  await expect(bar.locator('[data-line="welfare"]')).toContainText('50%, holds 96');
+  await expect(bar.locator('[data-line="welfare"]')).toContainText(/holds 96.*50%/);
   await expect(welfare).toHaveText('68 (+0.7 a turn)');
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
@@ -566,7 +566,47 @@ test('raises the welfare of the country by the share of the budget the slider se
   await expect(welfare).toHaveText('69 (+0.7 a turn)');
 });
 
-test('builds up the culture of the country by the share of the budget the slider sets', async ({
+test('moves a share of the budget by its buttons, pressed or held, around a locked one and back', async ({
+  page,
+  isMobile,
+}) => {
+  const bar = page.locator('app-country-bar');
+  await pick(page, 'bohemia', isMobile);
+  await bar.getByRole('button', { name: /^Treasury: / }).click();
+  const percent = (line: string) => bar.locator(`[data-line="${line}"] .percent`);
+  const press = async (name: string) => {
+    const button = bar.getByRole('button', { name });
+    await (isMobile ? button.tap() : button.click());
+  };
+  await bar.getByRole('slider', { name: 'Culture: share of the budget' }).fill('94');
+  await expect(percent('income')).toHaveText('0%');
+
+  // The bar only shows the share: a touch on it moves nothing.
+  const box = await bar.locator('[data-line="espionage"] .bar').boundingBox();
+  if (!box) throw new Error('the bar is not on screen');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(percent('espionage')).toHaveText('0%');
+
+  await press('Lock: Welfare');
+  await press('Espionage: more');
+  await expect(percent('espionage')).toHaveText('1%');
+  await expect(percent('culture')).toHaveText('93%');
+  await press('Espionage: less');
+  await expect(percent('culture')).toHaveText('94%');
+
+  await bar.getByRole('button', { name: 'Espionage: more' }).hover();
+  await page.mouse.down();
+  await expect(percent('espionage')).toHaveText(/^\d\d%$/);
+  await page.mouse.up();
+  await expect(percent('welfare')).toHaveText('6%');
+  await expect(bar.locator('[data-line="culture"] .was')).toHaveText('was 0');
+
+  await press('Back to the start of the turn');
+  await expect(percent('culture')).toHaveText('0%');
+  await expect(percent('income')).toHaveText('94%');
+});
+
+test('builds up the culture of the country by its share of the budget', async ({
   page,
   isMobile,
 }) => {
@@ -577,7 +617,7 @@ test('builds up the culture of the country by the share of the budget the slider
 
   await bar.getByRole('button', { name: /^Treasury: / }).click();
   await bar.getByRole('slider', { name: 'Culture: share of the budget' }).fill('60');
-  await expect(bar.locator('[data-line="culture"]')).toContainText(/60%, holds \d+/);
+  await expect(bar.locator('[data-line="culture"]')).toContainText(/holds \d+.*60%/);
   await expect(culture).toHaveText(/^0 \(\+\d(\.\d)? a turn\)$/);
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
@@ -585,10 +625,7 @@ test('builds up the culture of the country by the share of the budget the slider
   await expect(culture).toHaveText(/^[1-9] \(\+\d(\.\d)? a turn\)$/);
 });
 
-test('trains the army of the country by the share of the budget the slider sets', async ({
-  page,
-  isMobile,
-}) => {
+test('trains the army of the country by its share of the budget', async ({ page, isMobile }) => {
   const training = page.locator('app-region-panel .training dd');
   const bar = page.locator('app-country-bar');
   await pick(page, 'bohemia', isMobile);
@@ -597,7 +634,7 @@ test('trains the army of the country by the share of the budget the slider sets'
 
   await bar.getByRole('button', { name: /^Treasury: / }).click();
   await bar.getByRole('slider', { name: 'Army training: share of the budget' }).fill('40');
-  await expect(bar.locator('[data-line="training"]')).toContainText(/40%, holds \d+/);
+  await expect(bar.locator('[data-line="training"]')).toContainText(/holds \d+.*40%/);
   await expect(training).toHaveText(/^0 \(\+\d(\.\d)? a turn\)$/);
 
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
@@ -748,11 +785,30 @@ test.describe('on a narrow phone', () => {
     };
     await clear([bar.locator('.bar'), card]);
 
-    // The treasury's card holds the widest line, the spies', and the sliders.
+    // The treasury's card holds the widest line, and the tiles of the shares.
     await bar.getByRole('button', { name: /^Казна: / }).click();
     await expect(card).toContainText('Шпионаж');
-    await clear([card, ...(await card.getByRole('slider').all())]);
+    await clear([card, ...(await card.locator('app-share-tile button').all())]);
     expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  });
+
+  test('leaves the next turn in reach under the shares of the budget', async ({ page }) => {
+    await page
+      .locator('app-country-bar')
+      .getByRole('button', { name: /^Treasury: / })
+      .click();
+    const card = page.locator('app-country-bar .details');
+    await expect(card).toContainText('What is left of the budget');
+
+    const [above, below] = await Promise.all([
+      card.boundingBox(),
+      page.locator('app-turn-bar').boundingBox(),
+    ]);
+    if (!above || !below) throw new Error('the card or the turn bar is not on screen');
+    expect(above.y + above.height).toBeLessThanOrEqual(below.y - 8);
+
+    await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+    await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
   });
 
   test('fits the statistics on the screen, the list scrolling under the chart', async ({

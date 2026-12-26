@@ -20,6 +20,13 @@
   --line-2: #00b894;
   --line-3: #f2a600;
   --line-rest: rgb(29 35 42 / 16%);
+  --tile: rgb(0 0 0 / 5%);
+  --share-welfare: #2e7d32;
+  --share-espionage: #6a4fb3;
+  --share-culture: #b86e00;
+  --share-training: #b0413e;
+  --share-income: #2f6fb0;
+  --locked: #2f6fb0;
 }
 
 :root[data-theme='dark'] {
@@ -43,6 +50,13 @@
   --line-2: #00a888;
   --line-3: #d28e05;
   --line-rest: rgb(230 237 243 / 18%);
+  --tile: rgb(255 255 255 / 6%);
+  --share-welfare: #7fcf8a;
+  --share-espionage: #b5a1f2;
+  --share-culture: #eeb155;
+  --share-training: #ee918c;
+  --share-income: #6aa6e8;
+  --locked: #ffd34d;
 }
 
 html,

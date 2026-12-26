@@ -25,6 +25,7 @@ import {
   MemoryHistoryStorage,
   MemoryLastTurnStorage,
   MemoryRecordStorage,
+  setShare,
   TEST_DEVICE,
   TEST_SEED,
   TEST_WORLD,
@@ -228,15 +229,15 @@ describe('GameStore', () => {
     const { game, storage } = await start();
     game.start('FRA');
 
-    game.setShare('culture', 60);
-    game.setShare('espionage', 34);
+    setShare('culture', 60);
+    setShare('espionage', 34);
     expect(game.state()?.countries['FRA']?.shares).toEqual({
       welfare: 6,
       espionage: 34,
       culture: 60,
       training: 0,
     });
-    game.setShare('welfare', 53);
+    setShare('welfare', 53);
     await TestBed.inject(ApplicationRef).whenStable();
 
     const shares = { welfare: 53, espionage: 17, culture: 30, training: 0 };
@@ -348,7 +349,7 @@ describe('GameStore', () => {
     game.order({ from: 'normandy', to: 'bavaria', size: 13_200 });
     const played = game.state();
     game.endTurn();
-    game.setShare('culture', 30);
+    setShare('culture', 30);
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(lastTurnStorage.saved).toEqual(played && lastTurn(played));

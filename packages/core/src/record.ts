@@ -46,7 +46,7 @@ export interface RecordPart {
   readonly commit: string;
   /**
    * The save the turns began from, of the version of its own commit: a record reads its country,
-   * turn and seed alone, and only its replay checks the rest against the rules.
+   * turn and seed alone, and whoever needs the rest checks it with `fromSave`.
    */
   readonly start: Pick<SavedGame, 'country' | 'turn' | 'seed'>;
   readonly turns: readonly RecordedTurn[];

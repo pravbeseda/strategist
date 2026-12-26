@@ -7,7 +7,7 @@ import { GameStore } from './game';
 import { Preferences } from './preferences';
 import { RecruitDialog } from './recruit-dialog';
 import { RecruitStore } from './recruit';
-import { playTestGame, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import { playTestGame, setShare, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
 /** Opens the dialog for Brittany, after `before` has shaped the game. */
 async function render(before: () => void = () => undefined) {
@@ -79,7 +79,7 @@ describe('RecruitDialog', () => {
 
     const { slide, text } = await render(() => {
       const game = TestBed.inject(GameStore);
-      game.setShare('training', 100);
+      setShare('training', 100);
       for (let turn = 0; turn < 10; turn++) game.endTurn();
     });
     const [before, after] = (text('.training') ?? '').match(/\d+/g)?.map(Number) ?? [];

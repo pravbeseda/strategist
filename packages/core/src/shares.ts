@@ -32,21 +32,37 @@ export function areShares(value: unknown): value is Shares {
   );
 }
 
+/** What the player may lock in place: a line, or what the shares leave for the treasury. */
+export type LockedShare = SharedLine | 'income';
+
 /**
- * `shares` with `percent` for `line`. The other lines keep theirs while all of them fit into
- * `SHARES_LIMIT`, and otherwise split what `percent` leaves in proportion, in whole percents.
+ * `shares` with `percent` for `line`, or as near to it as the `locked` ones let it come: they keep
+ * their percents, and a locked `line` its own. The other lines keep theirs while all of them fit
+ * into `SHARES_LIMIT`, and otherwise split what `percent` leaves in proportion, in whole percents;
+ * with the treasury locked they split it either way.
  */
-export function withShare(shares: Shares, line: SharedLine, percent: number): Shares {
-  const next = { ...shares, [line]: percent };
-  const others = SHARED_LINES.filter((other) => other !== line);
+export function withShare(
+  shares: Shares,
+  line: SharedLine,
+  percent: number,
+  locked: ReadonlySet<LockedShare> = new Set(),
+): Shares {
+  if (locked.has(line)) return shares;
+  const others = SHARED_LINES.filter((other) => other !== line && !locked.has(other));
+  const kept = locked.has('income');
   let sum = others.reduce((all, other) => all + shares[other], 0);
-  let left = SHARES_LIMIT - percent;
-  if (sum <= left) return next;
+  const room = shares[line] + sum + (kept ? 0 : unshared(shares));
+  // Lines that spend nothing have no proportion to take more by.
+  const least = kept && sum === 0 ? room : 0;
+  const share = Math.min(room, Math.max(least, percent));
+  const next = { ...shares, [line]: share };
+  let left = room - share;
+  if (!kept && sum <= left) return next;
   for (const other of others) {
     // Out of what is left for the lines still to come, so that the rounding never adds up.
-    const share = sum > 0 ? Math.round((shares[other] * left) / sum) : 0;
-    next[other] = share;
-    left -= share;
+    const part = sum > 0 ? Math.round((shares[other] * left) / sum) : 0;
+    next[other] = part;
+    left -= part;
     sum -= shares[other];
   }
   return next;

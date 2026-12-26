@@ -7,6 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ANNUAL_GROWTH,
@@ -14,6 +15,7 @@ import {
   borderRegions,
   budget,
   countryTotals,
+  cultureAfter,
   enemies,
   fortifyingCost,
   freeTreasury,
@@ -23,7 +25,6 @@ import {
   heldWelfare,
   MISSION_COST,
   nextUpkeep,
-  NO_SHARES,
   paidABorder,
   relationsLevel,
   setShares,
@@ -33,17 +34,21 @@ import {
   tradePartners,
   trainingAfter,
   unshared,
+  welfareAfter,
   welfarePart,
   withRecruits,
-  withShare,
 } from '@strategist/core';
-import type { CountryId, RelationsLevel, SharedLine } from '@strategist/core';
+import type { CountryId, LockedShare, RelationsLevel, SharedLine } from '@strategist/core';
 
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import { GameMenu } from './game-menu';
 import { ICONS } from './icons';
 import { Preferences } from './preferences';
+import { ShareTile } from './share-tile';
+import type { ShareLine } from './share-tile';
+import { SharesStore } from './shares';
+import { signed, tenths } from './signed';
 import { StatisticsDialog } from './statistics-dialog';
 import { WorldStore } from './world';
 
@@ -75,8 +80,6 @@ interface Line {
   }[];
   /** What the rest of the partners bring together, in a row under those, if there are any. */
   readonly others?: { readonly count: string; readonly value: string } | undefined;
-  /** The slider that sets the line's share of the budget in percent, in the row under it. */
-  readonly slider?: { readonly line: SharedLine; readonly label: string; readonly value: number };
 }
 
 /** How many partners the trade lists, those that bring the most, before it sums up the rest. */
@@ -89,13 +92,13 @@ const PARTNERS_LISTED = 5;
  * counts the recruits, the levels of the forts, the trade with the partners that bring the most and
  * with the rest and, under it, what the country's reputation withholds and its mission and its army
  * cost. What they leave the treasury's card shares out between welfare, culture and the training of
- * the army, each with the level its share holds in the end, and the spies, with a slider each: its
- * numbers and the other sliders follow a slider as it moves, and the game takes the shares when it
- * is let go.
+ * the army, each with its level now and the one its share holds in the end, the spies and the
+ * treasury, with a tile each: all of them follow a share as it moves, and the game takes the shares
+ * when it is let go.
  */
 @Component({
   selector: 'app-country-bar',
-  imports: [CountryFlag, GameMenu, StatisticsDialog, TranslocoPipe],
+  imports: [CountryFlag, GameMenu, NgTemplateOutlet, ShareTile, StatisticsDialog, TranslocoPipe],
   template: `
     <div class="bar">
       <app-game-menu />
@@ -153,48 +156,7 @@ const PARTNERS_LISTED = 5;
         <table>
           <tbody>
             @for (line of details.lines; track line.key) {
-              <tr [attr.data-line]="line.key">
-                <td>
-                  {{ line.label | transloco }}
-                  @if (line.note; as note) {
-                    <span class="note">{{ note.key | transloco: note.params }}</span>
-                  }
-                </td>
-                <td class="number">{{ line.value }}</td>
-              </tr>
-              @for (partner of line.partners; track partner.id) {
-                <tr class="partner">
-                  <td>
-                    <app-country-flag [country]="partner.id" />
-                    {{ partner.name }}
-                    @if (partner.note; as note) {
-                      <span class="why">({{ note.key | transloco: note.params }})</span>
-                    }
-                  </td>
-                  <td class="number">{{ partner.value }}</td>
-                </tr>
-              }
-              @if (line.others; as others) {
-                <tr class="partner others">
-                  <td>{{ 'country.otherTrade' | transloco: { count: others.count } }}</td>
-                  <td class="number">{{ others.value }}</td>
-                </tr>
-              }
-              @if (line.slider; as slider) {
-                <tr class="slider" [attr.data-slider]="slider.line">
-                  <td colspan="2">
-                    <input
-                      type="range"
-                      min="0"
-                      [max]="sharesLimit"
-                      [value]="slider.value"
-                      [attr.aria-label]="slider.label | transloco"
-                      (input)="draft.set({ line: slider.line, percent: sliderValue($event) })"
-                      (change)="set(slider.line, sliderValue($event))"
-                    />
-                  </td>
-                </tr>
-              }
+              <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ line }" />
             }
             @if (details.regions.length > 0) {
               <tr class="section">
@@ -209,8 +171,60 @@ const PARTNERS_LISTED = 5;
             }
           </tbody>
         </table>
+        @if (details.shares.length > 0) {
+          @for (share of details.shares; track share.key) {
+            <app-share-tile
+              [tile]="share"
+              (moved)="move(share.key, $event)"
+              (released)="release()"
+              (cancelled)="draft.set(undefined)"
+              (toggled)="shares.toggle(share.key)"
+            />
+          }
+          <button type="button" class="undo" [disabled]="!shares.changed()" (click)="shares.undo()">
+            {{ 'country.undoShares' | transloco }}
+          </button>
+        }
+        @if (details.orders.length > 0) {
+          <table>
+            <tbody>
+              @for (line of details.orders; track line.key) {
+                <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ line }" />
+              }
+            </tbody>
+          </table>
+        }
       </section>
     }
+    <ng-template #row let-line="line">
+      <tr [attr.data-line]="line.key">
+        <td>
+          {{ line.label | transloco }}
+          @if (line.note; as note) {
+            <span class="note">{{ note.key | transloco: note.params }}</span>
+          }
+        </td>
+        <td class="number">{{ line.value }}</td>
+      </tr>
+      @for (partner of line.partners; track partner.id) {
+        <tr class="partner">
+          <td>
+            <app-country-flag [country]="partner.id" />
+            {{ partner.name }}
+            @if (partner.note; as note) {
+              <span class="why">({{ note.key | transloco: note.params }})</span>
+            }
+          </td>
+          <td class="number">{{ partner.value }}</td>
+        </tr>
+      }
+      @if (line.others; as others) {
+        <tr class="partner others">
+          <td>{{ 'country.otherTrade' | transloco: { count: others.count } }}</td>
+          <td class="number">{{ others.value }}</td>
+        </tr>
+      }
+    </ng-template>
     <app-statistics-dialog />
   `,
   styleUrl: './card.css',
@@ -276,9 +290,20 @@ const PARTNERS_LISTED = 5;
       /* Down to the screen's bottom edge, as clear of it as the bar is of the top. */
       max-height: calc(
         100dvh - 100% -
-          8px - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))
+          8px - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)) - var(
+            --below,
+            0px
+          )
       );
       overflow-y: auto;
+      /* A share the keyboard moves on to comes clear of the treasury's tile. */
+      scroll-padding-bottom: 110px;
+    }
+    /* The shares are set turn by turn, so on a narrow screen they leave the turn bar in reach. */
+    @media (max-width: 719px) {
+      .details:has(app-share-tile) {
+        --below: 50px;
+      }
     }
     h2 {
       display: flex;
@@ -329,14 +354,38 @@ const PARTNERS_LISTED = 5;
     .why {
       white-space: nowrap;
     }
-    .slider input {
-      box-sizing: border-box;
-      width: 100%;
-      margin: 2px 0 4px;
-      accent-color: var(--accent);
+    /* As far from the card's left edge as from its right one, their text in line with the rows'. */
+    app-share-tile {
+      margin: 6px 0 0 -6px;
     }
-    [data-line='disposable'] td,
-    [data-line='income'] td {
+    /* In sight however far the card scrolls, since the other shares take from it. */
+    app-share-tile[data-line='income'] {
+      position: sticky;
+      /* Over the card's padding, with a gap above as between the other tiles. */
+      bottom: -10px;
+      background: linear-gradient(var(--tile), var(--tile)) var(--solid);
+      box-shadow: 0 -6px var(--solid);
+    }
+    .undo {
+      width: calc(100% + 6px);
+      min-height: 44px;
+      margin: 6px 0 0 -6px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    .undo:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    .undo:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    [data-line='disposable'] td {
       padding-top: 4px;
       border-top: 1px solid var(--border);
       font-weight: 600;
@@ -357,19 +406,19 @@ const PARTNERS_LISTED = 5;
 export class CountryBar {
   private readonly world = inject(WorldStore);
   protected readonly game = inject(GameStore);
+  protected readonly shares = inject(SharesStore);
   private readonly preferences = inject(Preferences);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly statistics = viewChild.required(StatisticsDialog);
   protected readonly shown = signal<Stat | undefined>(undefined);
   /**
-   * The slider that moves and its share, before the game takes it; a card that closes or changes
+   * The share that moves and its percent, before the game takes it; a card that closes or changes
    * drops it.
    */
   protected readonly draft = linkedSignal<
     Stat | undefined,
     { readonly line: SharedLine; readonly percent: number } | undefined
   >({ source: this.shown, computation: () => undefined });
-  protected readonly sharesLimit = SHARES_LIMIT;
   protected readonly statisticsIcon = ICONS.statistics.path;
 
   protected readonly stats = computed(() => {
@@ -404,12 +453,8 @@ export class CountryBar {
       maximumSignificantDigits: 2,
       roundingPriority: 'morePrecision',
     });
-    const signed = new Intl.NumberFormat(language, { signDisplay: 'exceptZero' });
-    const amount = (value: number) => signed.format(Math.round(value));
-    const tenth = new Intl.NumberFormat(language, {
-      signDisplay: 'exceptZero',
-      maximumFractionDigits: 1,
-    });
+    const plus = new Intl.NumberFormat(language, { signDisplay: 'exceptZero' });
+    const amount = (value: number) => plus.format(Math.round(value));
     const totals = countryTotals(state, state.country);
     const recruited = withRecruits(state, state.recruits);
     const next = countryTotals(recruited, state.country);
@@ -417,22 +462,36 @@ export class CountryBar {
     const { world } = loaded;
     const own = state.countries[state.country];
     const draft = this.draft();
-    const kept = own?.shares ?? NO_SHARES;
-    const shares = draft ? withShare(kept, draft.line, draft.percent) : kept;
+    const shares = draft ? this.shares.moved(draft.line, draft.percent) : this.shares.kept();
     const spent = budget(setShares(recruited, shares), world, state.country);
     const { taxes, trade, sanctions, mission, upkeep, disposable, income } = spent;
-    /** The line of a share: what is spent on it, by the slider, as the note tells. */
-    const shared = (line: SharedLine, params: Record<string, string>): Line => ({
+    const started = this.shares.started();
+    const locked = this.shares.locked();
+    /** The tile of a share: what is spent on it, and what that does, as the note tells. */
+    const shared = (line: SharedLine, icon: string, note: Note): ShareLine => ({
       key: line,
+      icon,
       label: `country.${line}`,
-      note: {
-        key: `country.${line}Base`,
-        params: { share: percent.format(shares[line] / SHARES_LIMIT), ...params },
-      },
+      note,
       value: amount(-spent[line]),
-      slider: { line, label: `country.${line}Share`, value: shares[line] },
+      percent: shares[line],
+      percentText: percent.format(shares[line] / SHARES_LIMIT),
+      started: started[line],
+      locked: locked.has(line),
+      range: {
+        least: this.shares.moved(line, 0)[line],
+        most: this.shares.moved(line, SHARES_LIMIT)[line],
+      },
     });
-    const left = unshared(shares);
+    /** Where a share takes a level: from where it is, by a turn of it, and in the end. */
+    const levels = (level: number, next: number, held: number): Note => ({
+      key: 'country.levelBase',
+      params: {
+        level: whole.format(Math.round(level)),
+        change: signed(tenths(next - level), language),
+        held: whole.format(Math.round(held)),
+      },
+    });
     /** What a soldier costs on average, and one more would; tenths, since a surcharge is finer. */
     const coins = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
     const each = coins.format(next.army > 0 ? upkeep / next.army : ARMY.upkeep);
@@ -468,6 +527,80 @@ export class CountryBar {
     const reputation = own?.reputation ?? 0;
     const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
     const forts = fortifyingCost(state);
+    const welfare = own?.welfare ?? 0;
+    const culture = own?.culture ?? 0;
+    const foes = enemies(state, state.country).length;
+    const part = welfarePart(spent);
+    const tiles: ShareLine[] = [
+      shared(
+        'welfare',
+        ICONS.welfare.path,
+        levels(welfare, welfareAfter(welfare, part, foes), heldWelfare(part, foes)),
+      ),
+      shared('espionage', ICONS.espionage.path, {
+        key: 'country.espionageBase',
+        params: {
+          borders: whole.format(borderRegions(state, world, state.country).length),
+          sum: whole.format(paidABorder(state, world, state.country, spent.espionage)),
+        },
+      }),
+      shared(
+        'culture',
+        ICONS.culture.path,
+        levels(
+          culture,
+          cultureAfter(culture, spent.culture, next.population),
+          heldCulture(spent.culture, next.population),
+        ),
+      ),
+      shared(
+        'training',
+        ICONS.army.path,
+        levels(training, trained, heldTraining(spent.training, next.army)),
+      ),
+      {
+        key: 'income',
+        icon: ICONS.treasury.path,
+        label: 'country.income',
+        note: { key: 'country.incomeBase', params: {} },
+        value: amount(income),
+        percent: unshared(shares),
+        percentText: percent.format(unshared(shares) / SHARES_LIMIT),
+        started: unshared(started),
+        locked: locked.has('income'),
+      },
+    ];
+    const orders: Line[] = [
+      ...(recruits > 0
+        ? [
+            {
+              key: 'recruitment',
+              label: 'country.recruitment',
+              note: {
+                key: 'country.recruitBase',
+                params: {
+                  soldiers: whole.format(recruits),
+                  price: whole.format(ARMY.recruitPrice),
+                },
+              },
+              value: amount(-recruits * ARMY.recruitPrice),
+            },
+          ]
+        : []),
+      ...(forts > 0
+        ? [
+            {
+              key: 'forts',
+              label: 'country.forts',
+              note: {
+                key: 'country.fortsBase',
+                params: { levels: whole.format(state.fortifying.length) },
+              },
+              value: amount(-forts),
+            },
+          ]
+        : []),
+    ];
     const lines: Record<Stat, Line[]> = {
       treasury: [
         {
@@ -494,7 +627,7 @@ export class CountryBar {
                 note: {
                   key: 'country.sanctionsBase',
                   params: {
-                    reputation: signed.format(reputation),
+                    reputation: plus.format(reputation),
                     share: percent.format(taxes + trade > 0 ? sanctions / (taxes + trade) : 0),
                   },
                 },
@@ -525,59 +658,6 @@ export class CountryBar {
           value: amount(-upkeep),
         },
         { key: 'disposable', label: 'country.disposable', value: amount(disposable) },
-        shared('welfare', {
-          held: whole.format(
-            Math.round(heldWelfare(welfarePart(spent), enemies(state, state.country).length)),
-          ),
-        }),
-        shared('espionage', {
-          borders: whole.format(borderRegions(state, world, state.country).length),
-          sum: whole.format(paidABorder(state, world, state.country, spent.espionage)),
-        }),
-        shared('culture', {
-          held: whole.format(Math.round(heldCulture(spent.culture, next.population))),
-        }),
-        shared('training', {
-          held: whole.format(Math.round(heldTraining(spent.training, next.army))),
-        }),
-        {
-          key: 'income',
-          label: 'country.income',
-          note: {
-            key: 'country.incomeBase',
-            params: { share: percent.format(left / SHARES_LIMIT) },
-          },
-          value: amount(income),
-        },
-        ...(recruits > 0
-          ? [
-              {
-                key: 'recruitment',
-                label: 'country.recruitment',
-                note: {
-                  key: 'country.recruitBase',
-                  params: {
-                    soldiers: whole.format(recruits),
-                    price: whole.format(ARMY.recruitPrice),
-                  },
-                },
-                value: amount(-recruits * ARMY.recruitPrice),
-              },
-            ]
-          : []),
-        ...(forts > 0
-          ? [
-              {
-                key: 'forts',
-                label: 'country.forts',
-                note: {
-                  key: 'country.fortsBase',
-                  params: { levels: whole.format(state.fortifying.length) },
-                },
-                value: amount(-forts),
-              },
-            ]
-          : []),
       ],
       population: [
         {
@@ -616,7 +696,7 @@ export class CountryBar {
           label: 'country.trainingLevel',
           note: {
             key: 'country.trainingChange',
-            params: { change: tenth.format(trained - training) },
+            params: { change: signed(tenths(trained - training), language) },
           },
           value: whole.format(Math.round(training)),
         },
@@ -636,6 +716,8 @@ export class CountryBar {
     return {
       ...stat,
       lines: lines[stat.key],
+      shares: stat.key === 'treasury' ? tiles : [],
+      orders: stat.key === 'treasury' ? orders : [],
       regions: regions.map(({ id, name, count }) => ({
         id,
         name,
@@ -648,12 +730,14 @@ export class CountryBar {
     this.shown.update((shown) => (shown === stat ? undefined : stat));
   }
 
-  protected sliderValue(event: Event): number {
-    return Number((event.target as HTMLInputElement).value);
+  protected move(share: LockedShare, percent: number): void {
+    if (share !== 'income') this.draft.set({ line: share, percent });
   }
 
-  protected set(line: SharedLine, percent: number): void {
-    this.game.setShare(line, percent);
+  /** Gives the game the share that moved, if one did. */
+  protected release(): void {
+    const draft = this.draft();
+    if (draft) this.shares.set(draft.line, draft.percent);
     this.draft.set(undefined);
   }
 

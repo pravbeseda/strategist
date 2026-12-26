@@ -7,7 +7,7 @@ import { GameStore } from './game';
 import { ICONS } from './icons';
 import { Preferences } from './preferences';
 import { StatisticsDialog } from './statistics-dialog';
-import { playTestGame, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import { playTestGame, setShare, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
 /** The words of `element`, those of its parts told apart as their boxes are on the screen. */
 function textOf(element: Element | null | undefined): string {
@@ -174,7 +174,7 @@ describe('StatisticsDialog', () => {
     const { open, pick, rows, caption, game } = await render();
     // France spends a tenth of its 6,589,452 coins; Germany and Austria start at a hundredth of
     // theirs, and Germany's are more.
-    game.setShare('espionage', 10);
+    setShare('espionage', 10);
     game.endTurn();
 
     await open();
@@ -206,7 +206,7 @@ describe('StatisticsDialog', () => {
 
   it('tells how the places moved, from the first turn that told them apart', async () => {
     const { open, click, pick, rows, caption, game } = await render();
-    game.setShare('culture', 100);
+    setShare('culture', 100);
     game.endTurn();
     await open();
     await pick('culture');
@@ -219,9 +219,9 @@ describe('StatisticsDialog', () => {
     expect(rows().map((row) => row.length)).toEqual([3, 3, 3]);
     await click('.close');
 
-    game.setShare('culture', 0);
+    setShare('culture', 0);
     // Untrained, France would fall before its culture has worn.
-    game.setShare('training', 30);
+    setShare('training', 30);
     for (let turn = 0; turn < 40; turn++) game.endTurn();
     await open();
 

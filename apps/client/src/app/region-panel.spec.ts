@@ -16,6 +16,7 @@ import {
   loadTestWorld,
   MemoryGameStorage,
   playTestGame,
+  setShare,
   stubDialogs,
   TEST_DEVICE,
   TEST_SEED,
@@ -219,7 +220,6 @@ describe('RegionPanel', () => {
 
   it('tells what a turn does to the culture of the player, and of another only the level', async () => {
     const { element, fixture } = await renderWars([], [], {}, 2, { culture: 40 });
-    const game = TestBed.inject(GameStore);
     // Germany sets its share only as the turn ends.
     expect(rows(element, '.culture')).toEqual(['Culture: 40']);
 
@@ -228,7 +228,7 @@ describe('RegionPanel', () => {
     // Without a coin a twentieth of it goes.
     expect(rows(element, '.culture')).toEqual(['Culture: 40 (−2 a turn)']);
 
-    game.setShare('culture', 80);
+    setShare('culture', 80);
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
@@ -269,7 +269,6 @@ describe('RegionPanel', () => {
 
   it('tells what a turn does to the welfare of a country, by its share and its wars', async () => {
     const { element, fixture } = await renderWars([{ sides: ['DEU', 'FRA'], calmSince: 2 }]);
-    const game = TestBed.inject(GameStore);
     const welfare = async () => {
       await fixture.whenStable();
       return rows(element, '.welfare');
@@ -278,7 +277,7 @@ describe('RegionPanel', () => {
     // 6 % holds 65, and an enemy takes a quarter of a point.
     expect(await welfare()).toEqual(['Welfare: 63 (−0.2 a turn)']);
     TestBed.inject(SelectionStore).pick('brittany');
-    game.setShare('welfare', 50);
+    setShare('welfare', 50);
     expect(await welfare()).toEqual(['Welfare: 63 (+0.5 a turn)']);
 
     TestBed.inject(Preferences).setLanguage('ru');
@@ -381,7 +380,7 @@ describe('RegionPanel', () => {
     const element = fixture.nativeElement as HTMLElement;
     const game = TestBed.inject(GameStore);
     // France spends a fifth of its budget on its one border, and Germany starts at a hundredth.
-    game.setShare('espionage', 20);
+    setShare('espionage', 20);
     game.endTurn();
 
     TestBed.inject(SelectionStore).pick('bavaria');
@@ -393,7 +392,7 @@ describe('RegionPanel', () => {
     ]);
 
     // Outbid from the next turn, France keeps what its spies saw, dated.
-    game.setShare('espionage', 0);
+    setShare('espionage', 0);
     game.endTurn();
     await fixture.whenStable();
     expect(rows(element, 'dl > div')).toEqual([
