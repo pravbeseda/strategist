@@ -32,8 +32,8 @@ export class SharesStore {
   private readonly recorded = computed((): Shares | undefined => {
     const parts = this.game.record()?.parts;
     const played = parts?.findLast(({ turns }) => turns.length > 0);
-    const last = played?.turns.at(-1)?.shares;
-    if (last) return { ...last, ...this.game.cuts() };
+    const last = played?.turns.at(-1);
+    if (last) return last.sharesLeft ?? last.shares;
     const world = this.world.loaded()?.world;
     const start = world && fromSave(world, parts?.[0]?.start);
     return start?.countries[start.country]?.shares;

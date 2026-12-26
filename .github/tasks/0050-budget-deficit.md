@@ -20,8 +20,9 @@ Plan 0049 kept the rule of plan 0045: a share that grows past what is left takes
 - **When the treasury cannot pay for a turn, the shares give way until the income is 0 (the owner's):** welfare first, then culture, then the training of the army, by whole percents. Only when the army alone costs more than is collected do soldiers desert, as before. What the treasury still holds, less than the deficit of a turn, stays there.
 - **The spies' share never gives way.** The owner's order leaves it out, and it never has to: alone it is one budget at most.
 - **The shares stay lowered** until the player raises them, and the next turn begins with them. The turn report tells each one, "Welfare 60% → 40%", since a share that moved on its own was the complaint behind plan 0049.
+- **The record keeps what a turn left of the shares** (`RecordedTurn.sharesLeft`, the owner's), only for a turn that lowered them. The start of the turn is read from it and not from the report, which is lost when the storage is full or the rules change with an update.
 - **An army that costs more than is collected leaves no budget,** so the shares cost nothing then, as before, and the treasury pays the army alone.
-- **The versions stay.** Shares of 100 % in all at most play as they did, so a save and a record of an earlier build still fit.
+- **The versions stay.** Shares of 100 % in all at most play as they did, and `sharesLeft` may be left out, so a save and a record of an earlier build still fit.
 
 ## Steps
 

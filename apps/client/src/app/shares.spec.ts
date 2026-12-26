@@ -9,7 +9,6 @@ import { SharesStore } from './shares';
 import {
   loadTestWorld,
   MemoryGameStorage,
-  MemoryLastTurnStorage,
   MemoryRecordStorage,
   TEST_DEVICE,
   TEST_SEED,
@@ -32,9 +31,9 @@ async function open({ treasury = 0, shares = FULL }: { treasury?: number; shares
   return { game: TestBed.inject(GameStore), shares: TestBed.inject(SharesStore) };
 }
 
-/** The app opened anew on what the last one saved. */
+/** The app opened anew on the game and the record the last one saved, its last turn lost. */
 async function reopen() {
-  const stores = [MemoryGameStorage, MemoryRecordStorage, MemoryLastTurnStorage] as const;
+  const stores = [MemoryGameStorage, MemoryRecordStorage] as const;
   await TestBed.inject(ApplicationRef).whenStable();
   const saved = stores.map((store) => TestBed.inject(store).saved);
   TestBed.resetTestingModule();

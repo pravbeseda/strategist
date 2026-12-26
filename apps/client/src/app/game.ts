@@ -172,10 +172,6 @@ export class GameStore {
     // Only a battle changes the map, so an order or a turn without one keeps the renderer's borders.
     { equal: sameOwners },
   );
-  /** The shares of the budget the last turn lowered, as it left them. */
-  readonly cuts = computed((): Partial<Shares> =>
-    Object.fromEntries(this.lastReport()?.cuts.map(({ line, to }) => [line, to]) ?? []),
-  );
   /** Whether the last turn had anything to tell. */
   readonly hasReport = computed(() => this.lastReport() !== undefined);
   /**
