@@ -119,14 +119,14 @@ describe('the game record', () => {
     };
     const recorded = (played: GameState) =>
       recordTurn(startRecord(played, 'abc123'), played, endTurn(played, rhine).state);
-    const [lowered] = recorded(spending(0)).parts[0]?.turns ?? [];
+    const record = recorded(spending(0));
+    const [lowered] = record.parts[0]?.turns ?? [];
     const [paid] = recorded(spending(100_000_000)).parts[0]?.turns ?? [];
 
     expect(lowered?.shares).toEqual(over);
     expect(lowered?.sharesLeft).toEqual({ ...over, welfare: 40 });
     expect(paid?.shares).toEqual(over);
     expect(paid).not.toHaveProperty('sharesLeft');
-    const record = recorded(spending(0));
     expect(fromRecord(rhine, JSON.parse(JSON.stringify(record)))).toEqual(record);
   });
 
