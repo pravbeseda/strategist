@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { SwUpdate } from '@angular/service-worker';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { ARMY, loadWorld } from '@strategist/core';
-import type { ArmyRules } from '@strategist/core';
+import type { ArmyRules, SharedLine } from '@strategist/core';
 import type { Topology } from '@strategist/map-render';
 
 import en from '../../public/i18n/en.json';
@@ -13,6 +13,7 @@ import { DRAW_SEED, GameStore } from './game';
 import { GAME_STORAGE, HISTORY_STORAGE, LAST_TURN_STORAGE, RECORD_STORAGE } from './game-storage';
 import type { GameStorage } from './game-storage';
 import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
+import { SharesStore } from './shares';
 import { WorldStore } from './world';
 
 /** The army's numbers the tests reckon with, so that tuning the table breaks none of them. */
@@ -182,6 +183,11 @@ export async function playTestGame(): Promise<void> {
   await loadTestWorld();
   TestBed.inject(GameStore).start('FRA');
   await TestBed.inject(ApplicationRef).whenStable();
+}
+
+/** Spends `percent` whole percent of the budget on `line`, as the treasury's card does. */
+export function setShare(line: SharedLine, percent: number): void {
+  TestBed.inject(SharesStore).set(line, percent);
 }
 
 /**

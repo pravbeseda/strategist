@@ -13,6 +13,7 @@ import {
   loadTestWorld,
   MemoryGameStorage,
   playTestGame,
+  setShare,
   stubDialogs,
   TEST_DEVICE,
   TEST_SEED,
@@ -195,7 +196,7 @@ describe('MoveDialog', () => {
     const { defenders } = await render(
       () => {
         const game = TestBed.inject(GameStore);
-        game.setShare('espionage', 20);
+        setShare('espionage', 20);
         game.endTurn();
       },
       { from: 'normandy', to: 'bavaria' },

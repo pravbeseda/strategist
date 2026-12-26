@@ -36,7 +36,6 @@ import {
   startRecord,
   toSave,
   withdrawOffer,
-  withShare,
 } from '@strategist/core';
 import type {
   Battle,
@@ -47,7 +46,7 @@ import type {
   Order,
   RegionId,
   Seed,
-  SharedLine,
+  Shares,
   Turn,
   World,
 } from '@strategist/core';
@@ -256,14 +255,10 @@ export class GameStore {
     if (state) this.play(cancelFortify(state, region));
   }
 
-  /**
-   * Spends `percent` whole percent of the budget on `line` each turn, the other lines making room
-   * for it as `withShare` gives.
-   */
-  setShare(line: SharedLine, percent: number): void {
+  /** Spends the budget by `shares` each turn, which `areShares` must take. */
+  setShares(shares: Shares): void {
     const state = this.game();
-    const shares = state?.countries[state.country]?.shares;
-    if (state && shares) this.play(setShares(state, withShare(shares, line, percent)));
+    if (state) this.play(setShares(state, shares));
   }
 
   /**
