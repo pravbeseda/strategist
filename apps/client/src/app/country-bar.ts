@@ -290,11 +290,20 @@ const PARTNERS_LISTED = 5;
       /* Down to the screen's bottom edge, as clear of it as the bar is of the top. */
       max-height: calc(
         100dvh - 100% -
-          8px - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))
+          8px - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)) - var(
+            --below,
+            0px
+          )
       );
       overflow-y: auto;
       /* A share the keyboard moves on to comes clear of the treasury's tile. */
       scroll-padding-bottom: 110px;
+    }
+    /* The shares are set turn by turn, so on a narrow screen they leave the turn bar in reach. */
+    @media (max-width: 719px) {
+      .details:has(app-share-tile) {
+        --below: 50px;
+      }
     }
     h2 {
       display: flex;

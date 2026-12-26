@@ -22,6 +22,7 @@ In the owner's game as Bulgaria (323 turns on build 84934d8) the sliders of plan
 - **The locks belong to a game.** They are kept beside the language and the theme with the seed the game's record began with, and a game of another seed starts with none.
 - **A grey tile for each line, with an icon and a bar in the line's own colour (the owner's choice).** Rejected: the same tile without a colour; a coloured background for each. The icons are those of the statistics.
 - **A closed padlock changes its colour, not its button's background (the owner's):** yellow on the dark theme, the blue of whatever is switched on in the light one, where yellow hardly shows.
+- **On a narrow screen the card ends above the turn bar** while it holds the shares, which are set turn by turn. The other two cards still reach the bottom of the screen.
 - **The treasury's tile stays at the bottom of the card while it scrolls,** since every other share takes from it.
 
 ## Steps
@@ -40,4 +41,4 @@ One pull request.
 
 ## Risks
 
-- **The card is taller:** 930 px on a screen that shows 761 of them, where it all fitted before, so the last tiles take a scroll.
+- **The card is taller:** 930 px on a screen that shows 711 of them, where it all fitted before, so the last tiles take a scroll.

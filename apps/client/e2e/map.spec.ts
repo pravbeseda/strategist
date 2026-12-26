@@ -792,6 +792,25 @@ test.describe('on a narrow phone', () => {
     expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   });
 
+  test('leaves the next turn in reach under the shares of the budget', async ({ page }) => {
+    await page
+      .locator('app-country-bar')
+      .getByRole('button', { name: /^Treasury: / })
+      .click();
+    const card = page.locator('app-country-bar .details');
+    await expect(card).toContainText('What is left of the budget');
+
+    const [above, below] = await Promise.all([
+      card.boundingBox(),
+      page.locator('app-turn-bar').boundingBox(),
+    ]);
+    if (!above || !below) throw new Error('the card or the turn bar is not on screen');
+    expect(above.y + above.height).toBeLessThanOrEqual(below.y - 8);
+
+    await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+    await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
+  });
+
   test('fits the statistics on the screen, the list scrolling under the chart', async ({
     page,
   }) => {
