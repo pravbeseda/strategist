@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { ARMY, growthPerTurn, loadWorld, newGame, NO_SHARES, toSave } from '@strategist/core';
 import type { LockedShare, Relation, SharedLine, War } from '@strategist/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { CountryBar } from './country-bar';
@@ -412,11 +412,11 @@ describe('CountryBar', () => {
     const game = TestBed.inject(GameStore);
 
     await click(stat('army'));
-    expect(lines().at(-1)).toEqual(['Training -2 a turn', '40']);
+    expect(lines().at(-1)).toEqual(['Training −2 a turn', '40']);
     game.recruit('brittany', 2_680);
     await fixture.whenStable();
     // 2,680 recruits among 26,800 soldiers leave 36.4 of the 40, and a twentieth of that wears.
-    expect(lines().at(-1)).toEqual(['Training -5.5 a turn', '40']);
+    expect(lines().at(-1)).toEqual(['Training −5.5 a turn', '40']);
     game.recruit('brittany', 0);
 
     await click(stat('treasury'));
@@ -619,6 +619,26 @@ describe('CountryBar', () => {
     expect(percents()).toEqual([6, 0, 0, 0, 94]);
     expect(element.querySelector('.was')).toBeNull();
     expect(undo()?.disabled).toBe(true);
+  });
+
+  it('drops a share whose hold turns into scrolling', async () => {
+    const { fixture, stat, click, tile, percents } = await render();
+    await click(stat('treasury'));
+    const more = tile('espionage', '.more');
+    vi.useFakeTimers();
+    try {
+      more?.dispatchEvent(new PointerEvent('pointerdown'));
+      vi.advanceTimersByTime(400);
+      fixture.detectChanges();
+      expect(percents()).toEqual([6, 1, 0, 0, 93]);
+      more?.dispatchEvent(new PointerEvent('pointercancel'));
+      fixture.detectChanges();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(percents()).toEqual([6, 0, 0, 0, 94]);
+    expect(TestBed.inject(GameStore).state()?.countries['FRA']?.shares.espionage).toBe(0);
   });
 
   it('drops a share that was not let go once the card closes', async () => {

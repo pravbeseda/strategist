@@ -177,6 +177,7 @@ const PARTNERS_LISTED = 5;
               [tile]="share"
               (moved)="move(share.key, $event)"
               (released)="release()"
+              (cancelled)="draft.set(undefined)"
               (toggled)="shares.toggle(share.key)"
             />
           }
@@ -445,10 +446,6 @@ export class CountryBar {
     });
     const plus = new Intl.NumberFormat(language, { signDisplay: 'exceptZero' });
     const amount = (value: number) => plus.format(Math.round(value));
-    const tenth = new Intl.NumberFormat(language, {
-      signDisplay: 'exceptZero',
-      maximumFractionDigits: 1,
-    });
     const totals = countryTotals(state, state.country);
     const recruited = withRecruits(state, state.recruits);
     const next = countryTotals(recruited, state.country);
@@ -690,7 +687,7 @@ export class CountryBar {
           label: 'country.trainingLevel',
           note: {
             key: 'country.trainingChange',
-            params: { change: tenth.format(trained - training) },
+            params: { change: signed(tenths(trained - training), language) },
           },
           value: whole.format(Math.round(training)),
         },

@@ -27,7 +27,8 @@ export interface ShareLine {
  * A share of the budget: what it is spent on and what that does, a bar of its percent with a mark
  * where the turn began, − and + to move it by a percent, or on and on while held, and its lock. To
  * the keyboard and a screen reader the bar is a slider. What goes to the treasury only has the bar
- * and the lock. The percent is `moved` with each step, and `released` once the player lets it go.
+ * and the lock. The percent is `moved` with each step, and `released` once the player lets it go or
+ * `cancelled` when the press turned into scrolling.
  */
 @Component({
   selector: 'app-share-tile',
@@ -53,6 +54,7 @@ export interface ShareLine {
           [attr.aria-disabled]="share.percent <= range.least"
           (stepped)="move(share.percent - 1)"
           (released)="released.emit()"
+          (cancelled)="cancelled.emit()"
         >
           −
         </button>
@@ -88,6 +90,7 @@ export interface ShareLine {
           [attr.aria-disabled]="share.percent >= range.most"
           (stepped)="move(share.percent + 1)"
           (released)="released.emit()"
+          (cancelled)="cancelled.emit()"
         >
           +
         </button>
@@ -243,6 +246,7 @@ export class ShareTile {
   readonly tile = input.required<ShareLine>();
   readonly moved = output<number>();
   readonly released = output();
+  readonly cancelled = output();
   readonly toggled = output();
   protected readonly icons = ICONS;
   protected readonly limit = SHARES_LIMIT;

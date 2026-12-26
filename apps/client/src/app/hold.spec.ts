@@ -11,6 +11,7 @@ import { Hold } from './hold';
     appHold
     (stepped)="steps = steps + 1"
     (released)="ends = ends + 1"
+    (cancelled)="drops = drops + 1"
   >
     +
   </button>`,
@@ -18,6 +19,7 @@ import { Hold } from './hold';
 class Host {
   steps = 0;
   ends = 0;
+  drops = 0;
 }
 
 describe('Hold', () => {
@@ -85,6 +87,35 @@ describe('Hold', () => {
     vi.advanceTimersByTime(1_000);
 
     expect(told()).toEqual([0, 0]);
+  });
+
+  it('is cancelled, not released, by a hold that turns into scrolling', () => {
+    const { fixture, point, told } = render();
+
+    point('pointerdown');
+    vi.advanceTimersByTime(530);
+    point('pointercancel');
+    point('pointerleave');
+    vi.advanceTimersByTime(1_000);
+
+    expect(told()).toEqual([2, 0]);
+    expect(fixture.componentInstance.drops).toBe(1);
+  });
+
+  it.each([50, 500])('stops with either of two fingers, the second down at %i ms', (second) => {
+    const { point, told } = render();
+
+    point('pointerdown', { pointerId: 1 });
+    vi.advanceTimersByTime(second);
+    point('pointerdown', { pointerId: 2 });
+    vi.advanceTimersByTime(660 - second);
+    point('pointerup', { pointerId: 1 });
+    expect(told()).toEqual([3, 1]);
+    vi.advanceTimersByTime(20);
+    point('pointerup', { pointerId: 2 });
+    vi.advanceTimersByTime(10_000);
+
+    expect(told()).toEqual([3, 1]);
   });
 
   it('leaves the other buttons of a mouse alone, and stops as it goes', () => {

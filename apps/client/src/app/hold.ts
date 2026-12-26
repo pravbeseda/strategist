@@ -10,14 +10,15 @@ const SLOW_STEPS = 12;
 
 /**
  * A button that steps once when pressed, and over and over while held. A press steps as it is let
- * go, so that one that turns into scrolling does nothing. `released` follows the last step of each.
+ * go, so that one that turns into scrolling does nothing. `released` follows the last step of each,
+ * or `cancelled` that of a hold that turned into scrolling.
  */
 @Directive({
   selector: 'button[appHold]',
   host: {
     '(pointerdown)': 'press($event)',
     '(pointerup)': 'stop()',
-    '(pointercancel)': 'stop()',
+    '(pointercancel)': 'stop(cancelled)',
     '(pointerleave)': 'stop()',
     '(click)': 'click($event)',
     // A long touch would open the browser's menu.
@@ -27,6 +28,7 @@ const SLOW_STEPS = 12;
 export class Hold {
   readonly stepped = output();
   readonly released = output();
+  readonly cancelled = output();
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** Whether the press under way, or the last one, became a hold, whose click is no step. */
   private held = false;
@@ -38,7 +40,8 @@ export class Hold {
   }
 
   protected press({ button }: PointerEvent): void {
-    if (button !== 0) return;
+    // A second finger joins the press under way.
+    if (button !== 0 || this.timer !== undefined) return;
     this.held = false;
     let steps = 0;
     const step = () => {
@@ -50,11 +53,11 @@ export class Hold {
     this.timer = setTimeout(step, HOLD);
   }
 
-  protected stop(): void {
+  protected stop(ended = this.released): void {
     if (this.timer === undefined) return;
     clearTimeout(this.timer);
     this.timer = undefined;
-    if (this.held) this.released.emit();
+    if (this.held) ended.emit();
   }
 
   protected click({ detail }: MouseEvent): void {
