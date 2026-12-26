@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { ARMY, growthPerTurn, loadWorld, newGame, NO_SHARES, toSave } from '@strategist/core';
-import type { LockedShare, Relation, SharedLine, War } from '@strategist/core';
+import type { Relation, SharedLine, War } from '@strategist/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -109,7 +109,7 @@ async function render({
       slider.dispatchEvent(new Event(released ? 'change' : 'input'));
       await fixture.whenStable();
     },
-    tile: (share: LockedShare, part: string) =>
+    tile: (share: SharedLine | 'income', part: string) =>
       element.querySelector<HTMLElement>(`[data-line="${share}"] ${part}`),
     /** The percents of the shares, what goes to the treasury last. */
     percents: () =>
@@ -558,45 +558,41 @@ describe('CountryBar', () => {
     expect(tile('income', '.more')).toBeNull();
   });
 
-  it('gives the percents back to the lines they came from as the share goes back', async () => {
-    const { stat, click, slide, tile, percents } = await render();
+  it('raises no share once the budget is spent and the treasury empty', async () => {
+    const { stat, click, slide, slider, tile, percents } = await render({ treasury: 0 });
     await click(stat('treasury'));
     await slide('welfare', 40, true);
     await slide('culture', 60, true);
     expect(percents()).toEqual([40, 0, 60, 0, 0]);
+    const more = tile('espionage', '.more');
+    expect(more?.getAttribute('aria-disabled')).toBe('true');
 
-    await click(tile('espionage', '.more'));
+    await click(more);
     await slide('espionage', 10, true);
-    expect(percents()).toEqual([36, 10, 54, 0, 0]);
-    await slide('espionage', 0, true);
-
     expect(percents()).toEqual([40, 0, 60, 0, 0]);
+    expect(slider('espionage')?.value).toBe('0');
+
+    await click(tile('culture', '.fewer'));
+    await click(more);
+    await click(more);
+    expect(percents()).toEqual([40, 1, 59, 0, 0]);
   });
 
-  it('keeps a locked share, the treasury too, while another one moves', async () => {
-    const { stat, click, slide, slider, tile, percents } = await render();
+  it('pays for the shares beyond the budget from the treasury, as far as it lasts the turn', async () => {
+    const { stat, click, slide, tile, lines, percents } = await render({ treasury: 1_000_000 });
     await click(stat('treasury'));
-    await slide('welfare', 40, true);
-    await slide('culture', 30, true);
-    const lock = tile('income', '.lock');
-    expect(lock?.getAttribute('aria-label')).toBe('Lock: To the treasury per turn');
-    expect(lock?.getAttribute('aria-pressed')).toBe('false');
+    await slide('culture', 100, true);
 
-    await click(lock);
-    expect(lock?.getAttribute('aria-pressed')).toBe('true');
-    await slide('training', 14, true);
-    expect(percents()).toEqual([32, 0, 24, 14, 30]);
+    await slide('espionage', 90, true);
 
-    await click(tile('welfare', '.lock'));
-    expect(slider('welfare')?.disabled).toBe(true);
-    await click(tile('welfare', '.more'));
-    expect(percents()).toEqual([32, 0, 24, 14, 30]);
-    // No further than the lines without a lock have to give.
-    await slide('culture', 90, true);
-    expect(percents()).toEqual([32, 0, 38, 0, 30]);
-    expect(slider('culture')?.value).toBe('38');
-    await slide('culture', 95, true);
-    expect(slider('culture')?.value).toBe('38');
+    // The treasury holds 15.2 % of the budget of 6,589,452 coins.
+    expect(percents()).toEqual([0, 15, 100, 0, -15]);
+    expect(lines().at(-1)).toEqual([
+      'To the treasury per turn Paid from what the treasury holds',
+      '-988,418',
+    ]);
+    expect(tile('income', '.spent')?.style.width).toBe('0%');
+    expect(tile('welfare', '.more')?.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('marks where the turn began, and puts the shares back there', async () => {
@@ -606,15 +602,15 @@ describe('CountryBar', () => {
     expect(undo()?.disabled).toBe(true);
     expect(element.querySelector('.was')).toBeNull();
 
-    await slide('culture', 97, false);
-    expect(percents()).toEqual([3, 0, 97, 0, 0]);
+    await slide('welfare', 97, false);
+    expect(percents()).toEqual([97, 0, 0, 0, 3]);
     expect(tile('welfare', '.was')?.textContent).toBe('was 6');
     expect(tile('welfare', '.started')?.style.left).toBe('6%');
-    expect(tile('welfare', '.spent')?.style.width).toBe('3%');
+    expect(tile('welfare', '.spent')?.style.width).toBe('97%');
     expect(tile('income', '.was')?.textContent).toBe('was 94');
     expect(tile('espionage', '.was')).toBeNull();
 
-    await slide('culture', 97, true);
+    await slide('welfare', 97, true);
     await click(undo());
     expect(percents()).toEqual([6, 0, 0, 0, 94]);
     expect(element.querySelector('.was')).toBeNull();
@@ -664,7 +660,7 @@ describe('CountryBar', () => {
       ['Espionage Borders: 1 × 0', '0'],
       ['Culture Now 0 (0 a turn), holds 0', '0'],
       ['Army training Now 0 (0 a turn), holds 0', '0'],
-      ['To the treasury per turn What is left of the budget', '-3,278,548'],
+      ['To the treasury per turn Paid from what the treasury holds', '-3,278,548'],
     ]);
   });
 

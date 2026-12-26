@@ -1,5 +1,5 @@
 import { loadWorld, newGame, NO_SHARES, startRecord } from '@strategist/core';
-import type { GameState, Relation, Turn } from '@strategist/core';
+import type { GameState, Relation, Shares, Turn } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { commitWarning, describePart, describeTurn } from '../src/describe.ts';
@@ -451,6 +451,19 @@ describe('describeTurn', () => {
       destroyed: [],
       deserters: 0,
       ...changes,
+    });
+
+    it('tells the shares of the budget the treasury could not pay for', () => {
+      const spending = (shares: Shares): GameState => ({
+        ...idle,
+        countries: { ...idle.countries, FRA: { treasury: 0, ...plain, shares } },
+      });
+      const over = { welfare: 20, espionage: 30, culture: 60, training: 10 };
+      const state = { ...spending({ ...over, espionage: 10 }), turn: 11 };
+
+      const told = describeTurn(world, idle, { played: spending(over), turn: quiet({ state }) });
+
+      expect(told).toContain('Shares the treasury could not pay for: espionage 30% to 10%');
     });
 
     it('tells a declaration of war, and every country at war in the standing', () => {

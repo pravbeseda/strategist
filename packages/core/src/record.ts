@@ -7,12 +7,12 @@ import type { Seed } from './random.ts';
 import { giveBack } from './rebellions.ts';
 import { fromSave, isRecord as isObject, toSave } from './save.ts';
 import type { SavedGame } from './save.ts';
-import { areShares, NO_SHARES, setShares } from './shares.ts';
+import { areShares, NO_SHARES, setShares, SHARED_LINES } from './shares.ts';
 import { closeBorders, closedThisTurn, offerBorders } from './treaties.ts';
 import { endTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 
-/** Raised whenever the shape of a game record changes; older records are then refused. */
+/** Raised whenever older game records no longer fit the shape; they are then refused. */
 export const RECORD_VERSION = 10;
 
 /** The player's part of a turn as they ended it, and the seed the turn ended with. */
@@ -34,8 +34,10 @@ export interface RecordedTurn {
   readonly recruits: Readonly<Record<RegionId, number>>;
   /** The regions whose fort the player ordered to rise, in the order ordered. */
   readonly fortifying: readonly RegionId[];
-  /** What the player spent of their budget. */
+  /** What the player set to spend of their budget. */
   readonly shares: Shares;
+  /** What the turn left of `shares`; left out when the treasury paid for all of them. */
+  readonly sharesLeft?: Shares;
   /** The neighbour the player's mission is with; left out without one. */
   readonly mission?: CountryId;
 }
@@ -77,6 +79,8 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
   if (!last) throw new RangeError('A game record has no part');
   const { givenBack, offers, orders, recruits, fortifying } = played;
   const mission = played.missions[played.country];
+  const shares = played.countries[played.country]?.shares ?? NO_SHARES;
+  const sharesLeft = ended.countries[played.country]?.shares ?? shares;
   const turn = {
     seed: ended.seed,
     wars: enemies(played, played.country),
@@ -86,7 +90,8 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     orders,
     recruits,
     fortifying,
-    shares: played.countries[played.country]?.shares ?? NO_SHARES,
+    shares,
+    ...(SHARED_LINES.some((line) => sharesLeft[line] !== shares[line]) && { sharesLeft }),
     ...(mission !== undefined && { mission }),
   };
   return {
@@ -158,10 +163,11 @@ function isStart(world: World, value: unknown): value is RecordPart['start'] {
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
   const { seed, wars, givenBack, closed, offers, orders, recruits, fortifying } = value;
-  const { shares, mission } = value;
+  const { shares, sharesLeft, mission } = value;
   return (
     isSeed(seed) &&
     areShares(shares) &&
+    (sharesLeft === undefined || areShares(sharesLeft)) &&
     (mission === undefined || (typeof mission === 'string' && world.countries.has(mission))) &&
     areAmong(world.countries, wars) &&
     areAmong(world.countries, closed) &&

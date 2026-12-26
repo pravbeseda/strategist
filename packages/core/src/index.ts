@@ -22,7 +22,15 @@ export {
   trainingAfter,
 } from './army.ts';
 export type { ArmyRules } from './army.ts';
-export { budget, MISSION_COST, missionCost, shareFor, tradeShares, welfarePart } from './budget.ts';
+export {
+  budget,
+  MISSION_COST,
+  missionCost,
+  mostShare,
+  shareFor,
+  tradeShares,
+  welfarePart,
+} from './budget.ts';
 export type { Budget, BudgetState } from './budget.ts';
 export {
   ATTITUDE_WEAR,
@@ -175,9 +183,10 @@ export {
   SHARED_LINES,
   SHARES_LIMIT,
   unshared,
+  withinBudget,
   withShare,
 } from './shares.ts';
-export type { LockedShare, SharedLine } from './shares.ts';
+export type { SharedLine } from './shares.ts';
 export {
   attackerStrength,
   defence,

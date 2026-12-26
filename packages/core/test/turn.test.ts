@@ -33,6 +33,7 @@ import type {
   GameState,
   RegionId,
   Relation,
+  Shares,
   Turn,
   War,
   World,
@@ -344,6 +345,60 @@ describe('income in endTurn', () => {
     // Bavaria's 13,100,000 people pay France, and the 110,000 who took it cost the 11,750 left.
     expect(next.countries.FRA?.treasury).toBe(8_940_000 + 13_100_000 - (45_000 + 11_750) * 10);
     expect(next.countries.DEU).toMatchObject({ treasury: 0, espionagePaid: 0 });
+  });
+});
+
+describe('a deficit in endTurn', () => {
+  const start = guarded();
+  const { disposable } = budget(start, world, 'FRA');
+  /** France with `treasury` as the turn ends, its shares `over` a budget or not. */
+  const spending = (treasury: number, shares: Shares) =>
+    endTurn(
+      { ...start, countries: { ...start.countries, FRA: { ...funds(treasury), shares } } },
+      world,
+    );
+  const over = { welfare: 30, espionage: 10, culture: 50, training: 40 };
+
+  it('is paid from the treasury and leaves the shares as they are', () => {
+    const turn = spending(disposable, over);
+
+    expect(turn.state.countries.FRA?.treasury).toBeCloseTo(disposable * 0.7);
+    expect(turn.state.countries.FRA?.shares).toEqual(over);
+  });
+
+  it('is paid with the last coin of the treasury', () => {
+    const turn = spending(disposable * 0.3, over);
+
+    expect(turn.state.countries.FRA?.treasury).toBeCloseTo(0);
+    expect(turn.state.countries.FRA?.shares).toEqual(over);
+  });
+
+  it('is brought down to nothing by the shares that give way once the treasury cannot pay it', () => {
+    const turn = spending(disposable * 0.2, { ...over, training: 60 });
+    const left = { welfare: 0, espionage: 0, culture: 40, training: 60 };
+    const spent = spending(disposable * 0.2, left);
+
+    expect(turn.state.countries.FRA).toEqual(spent.state.countries.FRA);
+    expect(turn.state.countries.FRA).toMatchObject({
+      treasury: disposable * 0.2,
+      shares: left,
+    });
+    expect(turn.deserters).toBe(0);
+  });
+
+  it('sends soldiers home only once no share spends anything', () => {
+    const armed = {
+      ...start,
+      countries: { ...start.countries, FRA: { ...funds(0), shares: over } },
+      army: { ...start.army, normandy: 1_000_000 },
+    };
+    const frugal = { ...armed, countries: { ...armed.countries, FRA: funds(0) } };
+
+    const turn = endTurn(armed, world);
+
+    expect(turn.deserters).toBeGreaterThan(0);
+    expect(turn.deserters).toBe(endTurn(frugal, world).deserters);
+    expect(turn.state.countries.FRA?.shares).toEqual({ ...over, espionage: 0, welfare: 10 });
   });
 });
 

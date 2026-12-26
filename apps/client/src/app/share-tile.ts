@@ -1,14 +1,14 @@
 import { Component, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { SHARES_LIMIT } from '@strategist/core';
-import type { LockedShare } from '@strategist/core';
+import type { SharedLine } from '@strategist/core';
 
 import { Hold } from './hold';
-import { ICONS } from './icons';
 
 /** A share of the budget as its tile shows it. */
 export interface ShareLine {
-  readonly key: LockedShare;
+  /** What it is spent on, or `income` for what goes to the treasury. */
+  readonly key: SharedLine | 'income';
   readonly icon: string;
   /** The key of its name. */
   readonly label: string;
@@ -18,17 +18,16 @@ export interface ShareLine {
   readonly percent: number;
   readonly percentText: string;
   readonly started: number;
-  readonly locked: boolean;
-  /** The ends its percent may be moved to; left out for what goes to the treasury. */
-  readonly range?: { readonly least: number; readonly most: number };
+  /** The most percent it may be raised to; left out for what goes to the treasury. */
+  readonly most?: number;
 }
 
 /**
  * A share of the budget: what it is spent on and what that does, a bar of its percent with a mark
- * where the turn began, − and + to move it by a percent, or on and on while held, and its lock. To
- * the keyboard and a screen reader the bar is a slider. What goes to the treasury only has the bar
- * and the lock. The percent is `moved` with each step, and `released` once the player lets it go or
- * `cancelled` when the press turned into scrolling.
+ * where the turn began, and − and + to move it by a percent, or on and on while held. To the
+ * keyboard and a screen reader the bar is a slider. What goes to the treasury only has the bar,
+ * empty when the treasury pays instead. The percent is `moved` with each step, and `released` once
+ * the player lets it go or `cancelled` when the press turned into scrolling.
  */
 @Component({
   selector: 'app-share-tile',
@@ -45,13 +44,13 @@ export interface ShareLine {
     </div>
     <span class="number">{{ share.value }}</span>
     <div class="controls">
-      @if (share.range; as range) {
+      @if (share.most !== undefined) {
         <button
           type="button"
           class="fewer"
           appHold
           [attr.aria-label]="'country.fewer' | transloco: { name }"
-          [attr.aria-disabled]="share.percent <= range.least"
+          [attr.aria-disabled]="share.percent <= 0"
           (stepped)="move(share.percent - 1)"
           (released)="released.emit()"
           (cancelled)="cancelled.emit()"
@@ -65,15 +64,14 @@ export interface ShareLine {
           <span class="was">{{ 'country.was' | transloco: { share: share.started } }}</span>
         }
         <div class="bar">
-          <div class="spent" [style.width.%]="share.percent"></div>
-          <div class="started" [style.left.%]="share.started"></div>
-          @if (share.range) {
+          <div class="spent" [style.width.%]="onBar(share.percent)"></div>
+          <div class="started" [style.left.%]="onBar(share.started)"></div>
+          @if (share.most !== undefined) {
             <input
               type="range"
               min="0"
               [max]="limit"
               [value]="share.percent"
-              [disabled]="share.locked"
               [attr.aria-label]="'country.' + share.key + 'Share' | transloco"
               (input)="slide($event)"
               (change)="slide($event); released.emit()"
@@ -81,13 +79,13 @@ export interface ShareLine {
           }
         </div>
       </div>
-      @if (share.range; as range) {
+      @if (share.most !== undefined) {
         <button
           type="button"
           class="more"
           appHold
           [attr.aria-label]="'country.more' | transloco: { name }"
-          [attr.aria-disabled]="share.percent >= range.most"
+          [attr.aria-disabled]="share.percent >= share.most"
           (stepped)="move(share.percent + 1)"
           (released)="released.emit()"
           (cancelled)="cancelled.emit()"
@@ -95,17 +93,6 @@ export interface ShareLine {
           +
         </button>
       }
-      <button
-        type="button"
-        class="lock"
-        [attr.aria-label]="'country.lock' | transloco: { name }"
-        [attr.aria-pressed]="share.locked"
-        (click)="toggled.emit()"
-      >
-        <svg viewBox="0 0 512 512" aria-hidden="true">
-          <path [attr.d]="share.locked ? icons.locked.path : icons.unlocked.path" />
-        </svg>
-      </button>
     </div>
   `,
   styles: `
@@ -181,12 +168,6 @@ export interface ShareLine {
       opacity: 0.4;
       cursor: default;
     }
-    .lock {
-      color: var(--muted);
-    }
-    .lock[aria-pressed='true'] {
-      color: var(--locked);
-    }
     .share {
       flex: 1;
       min-width: 0;
@@ -247,14 +228,17 @@ export class ShareTile {
   readonly moved = output<number>();
   readonly released = output();
   readonly cancelled = output();
-  readonly toggled = output();
-  protected readonly icons = ICONS;
   protected readonly limit = SHARES_LIMIT;
 
-  /** Moves the share to `percent`, or as near to it as its range lets it, and tells where. */
+  /** Where on the bar a percent stands, which may be below 0 for the treasury. */
+  protected onBar(percent: number): number {
+    return Math.max(0, percent);
+  }
+
+  /** Moves the share to `percent`, or as near to it as it may come, and tells where. */
   protected move(percent: number): number {
-    const { percent: now, range } = this.tile();
-    const next = range ? Math.min(range.most, Math.max(range.least, percent)) : now;
+    const { percent: now, most = now } = this.tile();
+    const next = Math.min(most, Math.max(0, percent));
     if (next !== now) this.moved.emit(next);
     return next;
   }

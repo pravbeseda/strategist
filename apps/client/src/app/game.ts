@@ -24,6 +24,7 @@ import {
   isVictorious,
   makePeace,
   newGame,
+  NO_SHARES,
   offerBorders,
   recordFrame,
   recordTurn,
@@ -32,6 +33,7 @@ import {
   setMission,
   setRecruitment,
   setShares,
+  SHARED_LINES,
   startHistory,
   startRecord,
   toSave,
@@ -46,6 +48,7 @@ import type {
   Order,
   RegionId,
   Seed,
+  SharedLine,
   Shares,
   Turn,
   World,
@@ -78,13 +81,21 @@ export interface BrokenRebellion {
   readonly orphaned: boolean;
 }
 
+/** A share of the budget that a turn lowered, in percent. */
+export interface ShareCut {
+  readonly line: SharedLine;
+  readonly from: number;
+  readonly to: number;
+}
+
 /**
- * What a turn tells the player: the wars declared, the player's battles, the risings against the
- * player's garrisons and those of the player's partisans that won a region, the regions of the
- * player's or next to one, as the turn left them, whose favourite changed, the rebellions for the
- * player or in a region of the player's as they begin and their battles, the countries destroyed,
- * the wars ended in peace, the answers to the player's offers of open borders, the countries that
- * closed theirs or offer to open them, the soldiers deserted.
+ * What a turn tells the player: the shares of the budget that gave way, the wars declared, the
+ * player's battles, the risings against the player's garrisons and those of the player's partisans
+ * that won a region, the regions of the player's or next to one, as the turn left them, whose
+ * favourite changed, the rebellions for the player or in a region of the player's as they begin and
+ * their battles, the countries destroyed, the wars ended in peace, the answers to the player's
+ * offers of open borders, the countries that closed theirs or offer to open them, the soldiers
+ * deserted.
  */
 export type Report = {
   readonly brokenOff: readonly BrokenRebellion[];
@@ -92,6 +103,8 @@ export type Report = {
   readonly closed: readonly CountryId[];
   /** The countries that offer the player open borders. */
   readonly offered: readonly CountryId[];
+  /** The shares of the player's budget the treasury could no longer pay for. */
+  readonly cuts: readonly ShareCut[];
 } & Pick<
   Turn,
   | 'battles'
@@ -389,7 +402,14 @@ function reportOf(played: GameState, turn: Turn, world: World): Report | undefin
   const rebellions = turn.rebellions.filter(({ country, holder }) =>
     [country, holder].includes(state.country),
   );
+  const planned = played.countries[played.country]?.shares ?? NO_SHARES;
+  const left = state.countries[state.country]?.shares ?? NO_SHARES;
   const parts = {
+    cuts: SHARED_LINES.filter((line) => left[line] < planned[line]).map((line) => ({
+      line,
+      from: planned[line],
+      to: left[line],
+    })),
     battles,
     risings,
     rebelBattles,

@@ -309,14 +309,14 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, save)?.seenTraining).toEqual(save.seenTraining);
   });
 
-  it('load the shares of the budget up to all of it', () => {
+  it('load the shares of the budget, more than all of it too', () => {
     expect(fromSave(world, save)?.countries.FRA?.shares).toEqual({
       welfare: 12,
       espionage: 5,
       culture: 35,
       training: 0,
     });
-    const shares = { welfare: 50, espionage: 0, culture: 50, training: 0 };
+    const shares = { welfare: 50, espionage: 0, culture: 100, training: 0 };
     expect(fromSave(world, germany({ shares }))?.countries.DEU?.shares).toEqual(shares);
   });
 
@@ -684,10 +684,7 @@ describe('toSave and fromSave', () => {
     ['a missing share', germany({ shares: { welfare: 5, culture: 5 } })],
     ['a fractional share', germany({ shares: { ...NO_SHARES, culture: 2.5 } })],
     ['a negative share', germany({ shares: { ...NO_SHARES, espionage: -1 } })],
-    [
-      'shares above 100 in all',
-      germany({ shares: { welfare: 50, espionage: 1, culture: 50, training: 0 } }),
-    ],
+    ['a share above 100', germany({ shares: { ...NO_SHARES, culture: 101 } })],
     ['no turns taken', { ...save, taken: undefined }],
     ['turns taken that are not an object', { ...save, taken: [] }],
     ['a turn taken of a region not on the map', { ...save, taken: { atlantis: 2 } }],

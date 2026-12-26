@@ -1,8 +1,9 @@
 import { armyUpkeep } from './army.ts';
 import { countryTotals, REPUTATION_LIMIT } from './game.ts';
-import type { GameState } from './game.ts';
+import type { GameState, Shares } from './game.ts';
 import type { CountryId, World } from './model.ts';
 import { NO_SHARES, SHARES_LIMIT, unshared } from './shares.ts';
+import type { SharedLine } from './shares.ts';
 import { tradePartners } from './trade.ts';
 import type { TradeState } from './trade.ts';
 import { taxPerPerson, welfareOf } from './welfare.ts';
@@ -39,7 +40,10 @@ export interface Budget {
   readonly espionage: number;
   readonly culture: number;
   readonly training: number;
-  /** What the shares leave of the disposable budget for the treasury. */
+  /**
+   * What the shares leave of the disposable budget for the treasury, or below 0 what they and the
+   * army take from it.
+   */
   readonly income: number;
 }
 
@@ -62,6 +66,32 @@ export function shareFor(
   part: number,
 ): number {
   return disposable > 0 ? Math.min(100, (part * collected) / disposable) : part;
+}
+
+/** The `income` of a budget. */
+function incomeOf(disposable: number, shares: Shares): number {
+  // A share too, not what is over: shares of 100 would leave a rounding error, at times below 0.
+  return disposable > 0 ? (disposable * unshared(shares)) / SHARES_LIMIT : disposable;
+}
+
+/**
+ * The most percent `line` of `shares` may be raised to: a whole budget, or as far as the `savings`
+ * of the treasury pay for the turn; what it has already where they pay for no more.
+ */
+export function mostShare(
+  shares: Shares,
+  line: SharedLine,
+  disposable: number,
+  savings: number,
+): number {
+  let most = shares[line];
+  while (
+    most < SHARES_LIMIT &&
+    savings + incomeOf(disposable, { ...shares, [line]: most + 1 }) >= 0
+  ) {
+    most++;
+  }
+  return most;
 }
 
 /**
@@ -87,8 +117,7 @@ export function budget(state: BudgetState, world: World, country: CountryId): Bu
   const espionage = spent(shares.espionage);
   const culture = spent(shares.culture);
   const training = spent(shares.training);
-  // A share too, not what is over: shares of 100 would leave a rounding error, at times below 0.
-  const income = disposable > 0 ? spent(unshared(shares)) : disposable;
+  const income = incomeOf(disposable, shares);
   return {
     taxes,
     trade,

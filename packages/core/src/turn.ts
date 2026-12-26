@@ -23,7 +23,7 @@ import {
   withForts,
   withRecruits,
 } from './game.ts';
-import type { CountryState, GameState, Order, Sighting, War } from './game.ts';
+import type { CountryState, GameState, Order, Shares, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { standingMissions } from './missions.ts';
 import { PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './partisans.ts';
@@ -32,7 +32,7 @@ import { rebellions, rebelsOf } from './rebellions.ts';
 import type { Rebellion } from './rebellions.ts';
 import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
-import { withShare } from './shares.ts';
+import { unshared, withinBudget, withShare } from './shares.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 import { trainingOf, withTraining, withTrainingSeen } from './training.ts';
 import { treatiesAfter } from './treaties.ts';
@@ -154,14 +154,15 @@ interface CountryOrder extends Order {
  * every country adds to its treasury the income `budget` gives for the regions it holds, by the
  * wars as the battles left them, by the relations, the reputation and the welfare the turn began
  * with, and by its shares: those the player set, or those `aiShares` plans from the state as the
- * turn began. Its spies are paid what `paidABorder` gives. A treasury this leaves below 0 is
- * cleared by the soldiers it cannot pay, who desert to the people of their regions before the
- * people grow. Then the culture and the welfare the turn began with move the attitudes as
- * `spreadCulture` gives, and `Turn.shifts` lists the regions whose favourite they changed; own land
- * this turn goes by the attitudes it began with. `withWelfare` gives the welfare the regions taken,
- * what was spent on it and the wars fought leave each country, and `withCulture` the culture the
- * regions taken and what was spent on it leave, by the people the deserters leave, and
- * `withTraining` the level of their armies, by the soldiers they leave. Then the spies
+ * turn began. Where a treasury cannot pay for shares of more than the budget, the country goes on
+ * with what `withinBudget` leaves of them. Its spies are paid what `paidABorder` gives. A treasury
+ * this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people of their
+ * regions before the people grow. Then the culture and the welfare the turn began with move the
+ * attitudes as `spreadCulture` gives, and `Turn.shifts` lists the regions whose favourite they
+ * changed; own land this turn goes by the attitudes it began with. `withWelfare` gives the welfare
+ * the regions taken, what was spent on it and the wars fought leave each country, and `withCulture`
+ * the culture the regions taken and what was spent on it leave, by the people the deserters leave,
+ * and `withTraining` the level of their armies, by the soldiers they leave. Then the spies
  * report: each country gets a sighting of the garrison of each of its border regions whose holder
  * paid less for a border, dated by the turn that begins. `seenTraining` goes with both: a battle
  * shows each side the other's level, as it was in it, a rising or a rebellion that of the garrison
@@ -386,15 +387,21 @@ export function endTurn(state: GameState, world: World): Turn {
   const onWelfare = new Map<CountryId, number>();
   const onTraining = new Map<CountryId, number>();
   for (const [country, values] of Object.entries(recruited.countries)) {
-    const shares = country === player ? values.shares : aiShares(state, world, country, dice);
-    const paid = budget(
-      {
-        ...afterFighting,
-        countries: { ...recruited.countries, [country]: { ...values, shares } },
-      },
-      world,
-      country,
-    );
+    const spending = (shares: Shares) =>
+      budget(
+        {
+          ...afterFighting,
+          countries: { ...recruited.countries, [country]: { ...values, shares } },
+        },
+        world,
+        country,
+      );
+    let shares = country === player ? values.shares : aiShares(state, world, country, dice);
+    let paid = spending(shares);
+    if (values.treasury + paid.income < 0 && unshared(shares) < 0) {
+      shares = withinBudget(shares);
+      paid = spending(shares);
+    }
     onCulture.set(country, paid.culture);
     onWelfare.set(country, welfarePart(paid));
     onTraining.set(country, paid.training);

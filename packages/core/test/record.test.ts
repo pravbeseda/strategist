@@ -47,7 +47,6 @@ const moves: readonly ((state: GameState) => GameState)[] = [
   },
   (state) =>
     setMission(
-      // Each line apart would push the others down on the way here.
       setShares(giveOrder(state, rhine, { from: 'alsace', to: 'basel', size: 8_000 }), {
         welfare: 60,
         espionage: 10,
@@ -106,6 +105,29 @@ describe('the game record', () => {
     });
     expect(part.turns.map(({ shares }) => shares.culture)).toEqual([0, 30, 95]);
     expect(part.turns.map(({ mission }) => mission)).toEqual([undefined, 'DEU', undefined]);
+  });
+
+  it('adds what the turn left of the shares the treasury could not pay for, and only then', () => {
+    const over = { welfare: 60, espionage: 10, culture: 50, training: 0 };
+    const spending = (treasury: number): GameState => {
+      const france = start.countries.FRA;
+      if (!france) throw new Error('no France');
+      return {
+        ...start,
+        countries: { ...start.countries, FRA: { ...france, treasury, shares: over } },
+      };
+    };
+    const recorded = (played: GameState) =>
+      recordTurn(startRecord(played, 'abc123'), played, endTurn(played, rhine).state);
+    const record = recorded(spending(0));
+    const [lowered] = record.parts[0]?.turns ?? [];
+    const [paid] = recorded(spending(100_000_000)).parts[0]?.turns ?? [];
+
+    expect(lowered?.shares).toEqual(over);
+    expect(lowered?.sharesLeft).toEqual({ ...over, espionage: 0, welfare: 50 });
+    expect(paid?.shares).toEqual(over);
+    expect(paid).not.toHaveProperty('sharesLeft');
+    expect(fromRecord(rhine, JSON.parse(JSON.stringify(record)))).toEqual(record);
   });
 
   it('adds a turn to the last part only', () => {
@@ -333,7 +355,8 @@ describe('fromRecord', () => {
     expect(fromRecord(rhine, withEntry({ fortifying: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ fortifying: ['rome'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ shares: undefined }))).toBeUndefined();
-    const shares = { welfare: 50, espionage: 1, culture: 50, training: 0 };
+    const shares = { welfare: 50, espionage: 1, culture: 101, training: 0 };
     expect(fromRecord(rhine, withEntry({ shares }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ sharesLeft: shares }))).toBeUndefined();
   });
 });

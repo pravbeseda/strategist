@@ -54,12 +54,13 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * turn began, and the share of its budget that country spent on culture, if any, the declarations,
  * the peace rolls of every war between two other countries, the wars they ended, the answers to the
  * player's offers of open borders, the borders opened and closed, the offers to the player, the
- * countries destroyed, the deserters, the player's relations that more than the years of peace
- * moved, each country with its new value, and the reputations that fell, then where the player and
- * every country at war stand after it, with what trade, welfare and culture with the shares for
- * them, and reputation and at war with whom, and the neighbours whose border garrisons the player's
- * spies see through the turn that begins, and those whose spies see the player's. `before` is the
- * state the turn began in. A part the turn did not have is left out.
+ * countries destroyed, the shares of the budget the treasury could not pay for, the deserters, the
+ * player's relations that more than the years of peace moved, each country with its new value, and
+ * the reputations that fell, then where the player and every country at war stand after it, with
+ * what trade, welfare and culture with the shares for them, and reputation and at war with whom,
+ * and the neighbours whose border garrisons the player's spies see through the turn that begins,
+ * and those whose spies see the player's. `before` is the state the turn began in. A part the turn
+ * did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -180,6 +181,13 @@ export function describeTurn(
   );
   add('Offers to the player', turn.state.offered);
   add('Destroyed', turn.destroyed);
+  const left = turn.state.countries[played.country]?.shares ?? NO_SHARES;
+  add(
+    'Shares the treasury could not pay for',
+    SHARED_LINES.filter((line) => left[line] < shares[line]).map(
+      (line) => `${line} ${String(shares[line])}% to ${String(left[line])}%`,
+    ),
+  );
   if (turn.deserters > 0) lines.push(`Deserters: ${count(turn.deserters)}`);
   const { state } = turn;
   /** The points between the player and `country` that their years of peace did not give. */

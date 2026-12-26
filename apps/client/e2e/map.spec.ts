@@ -542,7 +542,7 @@ test('pays spies more for a border than a neighbour and sees its garrison', asyn
   await expect(panel.locator('.sighted')).toHaveCount(0);
 });
 
-test('raises the welfare of the country by its share of the budget, the others making room', async ({
+test('raises the welfare of the country by its share of the budget, the others keeping theirs', async ({
   page,
   isMobile,
 }) => {
@@ -555,9 +555,9 @@ test('raises the welfare of the country by its share of the budget, the others m
   await bar.getByRole('button', { name: /^Treasury: / }).click();
   const slider = (line: string) =>
     bar.getByRole('slider', { name: `${line}: share of the budget` });
-  await slider('Culture').fill('94');
+  await slider('Culture').fill('30');
   await slider('Welfare').fill('50');
-  await expect(slider('Culture')).toHaveValue('50');
+  await expect(slider('Culture')).toHaveValue('30');
   await expect(bar.locator('[data-line="welfare"]')).toContainText(/holds 96.*50%/);
   await expect(welfare).toHaveText('68 (+0.7 a turn)');
 
@@ -566,7 +566,7 @@ test('raises the welfare of the country by its share of the budget, the others m
   await expect(welfare).toHaveText('69 (+0.7 a turn)');
 });
 
-test('moves a share of the budget by its buttons, pressed or held, around a locked one and back', async ({
+test('moves a share of the budget by its buttons, pressed or held, the others keeping theirs, and back', async ({
   page,
   isMobile,
 }) => {
@@ -587,23 +587,62 @@ test('moves a share of the budget by its buttons, pressed or held, around a lock
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(percent('espionage')).toHaveText('0%');
 
-  await press('Lock: Welfare');
+  await press('Culture: less');
   await press('Espionage: more');
   await expect(percent('espionage')).toHaveText('1%');
   await expect(percent('culture')).toHaveText('93%');
-  await press('Espionage: less');
-  await expect(percent('culture')).toHaveText('94%');
+  await expect(percent('income')).toHaveText('0%');
 
   await bar.getByRole('button', { name: 'Espionage: more' }).hover();
   await page.mouse.down();
   await expect(percent('espionage')).toHaveText(/^\d\d%$/);
   await page.mouse.up();
   await expect(percent('welfare')).toHaveText('6%');
+  await expect(percent('culture')).toHaveText('93%');
+  await expect(percent('income')).toHaveText(/^-\d+%$/);
   await expect(bar.locator('[data-line="culture"] .was')).toHaveText('was 0');
 
   await press('Back to the start of the turn');
   await expect(percent('culture')).toHaveText('0%');
   await expect(percent('income')).toHaveText('94%');
+});
+
+test('pays for shares beyond the budget until the treasury runs out, then lowers them and tells it', async ({
+  page,
+  isMobile,
+}) => {
+  const bar = page.locator('app-country-bar');
+  await pick(page, 'bohemia', isMobile);
+  const treasury = bar.getByRole('button', { name: /^Treasury: / });
+  await treasury.click();
+  const percent = (line: string) => bar.locator(`[data-line="${line}"] .percent`);
+  const spend = (line: string, share: string) =>
+    bar.getByRole('slider', { name: `${line}: share of the budget` }).fill(share);
+  const endTurn = async (turn: string) => {
+    await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+    await expect(page.locator('app-turn-bar')).toContainText(turn);
+  };
+
+  // Czechoslovakia starts with 94 % of a budget in its treasury.
+  await spend('Culture', '94');
+  await spend('Espionage', '45');
+  await spend('Army training', '45');
+  await expect(percent('income')).toHaveText('-90%');
+  await endTurn('Turn 2');
+  await expect(page.locator('app-turn-report .cut')).toHaveCount(0);
+
+  await endTurn('Turn 3');
+  await expect(page.locator('app-turn-report .cut b')).toHaveText([
+    '6% → 0%',
+    '45% → 0%',
+    '94% → 55%',
+  ]);
+  await treasury.click();
+  await expect(percent('welfare')).toHaveText('0%');
+  await expect(percent('espionage')).toHaveText('0%');
+  await expect(percent('culture')).toHaveText('55%');
+  await expect(percent('training')).toHaveText('45%');
+  await expect(percent('income')).toHaveText('0%');
 });
 
 test('builds up the culture of the country by its share of the budget', async ({

@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { SHARES_LIMIT } from '@strategist/core';
 import type { Battle, CountryId, RebelBattle, RegionId } from '@strategist/core';
 
 import { CountryFlag } from './country-flag';
@@ -89,17 +90,17 @@ interface Pair {
 }
 
 /**
- * What the turn just ended tells the player, over the map, in marks, flags and numbers: the
- * soldiers deserted unpaid, the wars declared on the player, the treaties of open borders a partner
- * ended, the answers to the player's offers and the offers of others with the button to accept,
- * the rebellions broken off or begun for
- * the player or in a region of the player's, the battles, risings and rebellions fought for each
- * region under a head that tells what they came to and the garrison the turn left there, each a bar
- * of its two sides with their strengths other than 1 and the partisans or rebels marked on theirs,
- * a rebellion with its outcome in words and the button to give the region back, then the other
- * countries' wars, peace and destruction, and last the regions near the player whose favourite
- * changed. Each row carries its sentence for a screen reader, and a tap on a region closes the card
- * and shows the region on the map.
+ * What the turn just ended tells the player, over the map, in marks, flags and numbers: the shares
+ * of the budget lowered as the treasury ran out, the soldiers deserted unpaid, the wars declared on
+ * the player, the treaties of open borders a partner ended, the answers to the player's offers and
+ * the offers of others with the button to accept, the rebellions broken off or begun for the player
+ * or in a region of the player's, the battles, risings and rebellions fought for each region under
+ * a head that tells what they came to and the garrison the turn left there, each a bar of its two
+ * sides with their strengths other than 1 and the partisans or rebels marked on theirs, a rebellion
+ * with its outcome in words and the button to give the region back, then the other countries' wars,
+ * peace and destruction, and last the regions near the player whose favourite changed. Each row
+ * carries its sentence for a screen reader, and a tap on a region closes the card and shows the
+ * region on the map.
  */
 @Component({
   selector: 'app-turn-report',
@@ -120,6 +121,7 @@ interface Pair {
       @if (view(); as view) {
         <div class="parts">
           @if (
+            view.cuts.length > 0 ||
             view.deserters ||
             view.declared.length > 0 ||
             view.treaties.length > 0 ||
@@ -127,6 +129,21 @@ interface Pair {
             view.rebellions.length > 0
           ) {
             <ul class="mine">
+              @for (cut of view.cuts; track cut.line) {
+                @let line = 'country.' + cut.line | transloco;
+                <li class="cut">
+                  <span class="unseen">{{
+                    'report.cut' | transloco: { line, from: cut.from, to: cut.to }
+                  }}</span>
+                  <span class="row" aria-hidden="true">
+                    <span class="word">{{ line }}</span>
+                    <span class="disk">
+                      <svg viewBox="0 0 512 512"><path [attr.d]="cut.icon.path" /></svg>
+                    </span>
+                    <b>{{ cut.from }} → {{ cut.to }}</b>
+                  </span>
+                </li>
+              }
               @if (view.deserters; as soldiers) {
                 <li class="deserters">
                   <span class="unseen">{{ 'report.deserted' | transloco: { soldiers } }}</span>
@@ -473,6 +490,7 @@ interface Pair {
       display: grid;
       align-items: center;
     }
+    .cut .row,
     .deserters .row {
       grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
       gap: 8px;
@@ -480,6 +498,7 @@ interface Pair {
     .word {
       justify-self: end;
     }
+    .cut b,
     .deserters b,
     .tag {
       color: var(--war);
@@ -525,6 +544,7 @@ interface Pair {
       height: 30px;
       border-radius: 50%;
     }
+    .cut .disk,
     .deserters .disk {
       background: color-mix(in srgb, var(--war) 16%, transparent);
       color: var(--war);
@@ -711,6 +731,7 @@ export class TurnReport {
     const world = this.world.loaded()?.world;
     const language = this.preferences.language();
     const grouped = new Intl.NumberFormat(language);
+    const percent = new Intl.NumberFormat(language, { style: 'percent' });
     const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
     const side = (soldiers: number, strength: number) =>
       grouped.format(soldiers) + (strength === 1 ? '' : ` ×${decimal.format(strength)}`);
@@ -831,6 +852,12 @@ export class TurnReport {
     });
     return {
       player,
+      cuts: report.cuts.map(({ line, from, to }) => ({
+        line,
+        icon: line === 'training' ? ICONS.army : ICONS[line],
+        from: percent.format(from / SHARES_LIMIT),
+        to: percent.format(to / SHARES_LIMIT),
+      })),
       deserters: report.deserters > 0 ? grouped.format(report.deserters) : undefined,
       declared: report.declarations
         .filter(({ enemy }) => enemy === player)
