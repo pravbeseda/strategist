@@ -38,7 +38,7 @@ import {
   welfarePart,
   withRecruits,
 } from '@strategist/core';
-import type { CountryId, LockedShare, RelationsLevel, SharedLine } from '@strategist/core';
+import type { CountryId, RelationsLevel, SharedLine } from '@strategist/core';
 
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
@@ -178,7 +178,6 @@ const PARTNERS_LISTED = 5;
               (moved)="move(share.key, $event)"
               (released)="release()"
               (cancelled)="draft.set(undefined)"
-              (toggled)="shares.toggle(share.key)"
             />
           }
           <button type="button" class="undo" [disabled]="!shares.changed()" (click)="shares.undo()">
@@ -466,7 +465,7 @@ export class CountryBar {
     const spent = budget(setShares(recruited, shares), world, state.country);
     const { taxes, trade, sanctions, mission, upkeep, disposable, income } = spent;
     const started = this.shares.started();
-    const locked = this.shares.locked();
+    const most = this.shares.most();
     /** The tile of a share: what is spent on it, and what that does, as the note tells. */
     const shared = (line: SharedLine, icon: string, note: Note): ShareLine => ({
       key: line,
@@ -477,11 +476,7 @@ export class CountryBar {
       percent: shares[line],
       percentText: percent.format(shares[line] / SHARES_LIMIT),
       started: started[line],
-      locked: locked.has(line),
-      range: {
-        least: this.shares.moved(line, 0)[line],
-        most: this.shares.moved(line, SHARES_LIMIT)[line],
-      },
+      most: most[line],
     });
     /** Where a share takes a level: from where it is, by a turn of it, and in the end. */
     const levels = (level: number, next: number, held: number): Note => ({
@@ -562,12 +557,11 @@ export class CountryBar {
         key: 'income',
         icon: ICONS.treasury.path,
         label: 'country.income',
-        note: { key: 'country.incomeBase', params: {} },
+        note: { key: income < 0 ? 'country.deficitBase' : 'country.incomeBase', params: {} },
         value: amount(income),
         percent: unshared(shares),
         percentText: percent.format(unshared(shares) / SHARES_LIMIT),
         started: unshared(started),
-        locked: locked.has('income'),
       },
     ];
     const orders: Line[] = [
@@ -730,7 +724,7 @@ export class CountryBar {
     this.shown.update((shown) => (shown === stat ? undefined : stat));
   }
 
-  protected move(share: LockedShare, percent: number): void {
+  protected move(share: ShareLine['key'], percent: number): void {
     if (share !== 'income') this.draft.set({ line: share, percent });
   }
 

@@ -89,6 +89,7 @@ async function render(
       destroyed: [],
       peace: [],
       deserters: 0,
+      cuts: [],
       ...report,
     },
   );
@@ -203,6 +204,27 @@ describe('TurnReport', () => {
 
     await speakRussian();
     expect(texts('.deserters > [aria-hidden]')).toEqual([`Дезертиры −${grouped('ru', 2_000)}`]);
+  });
+
+  it('shows the shares of the budget the treasury could not pay for as they were and are', async () => {
+    const { sentences, texts, marks, speakRussian } = await render({
+      cuts: [
+        { line: 'welfare', from: 40, to: 0 },
+        { line: 'training', from: 30, to: 25 },
+      ],
+      deserters: 2_000,
+    });
+
+    expect(sentences()).toEqual([
+      'The treasury ran out. Welfare: 40% → 0% of the budget',
+      'The treasury ran out. Army training: 30% → 25% of the budget',
+      `Unpaid soldiers deserted: ${grouped('en', 2_000)}`,
+    ]);
+    expect(texts('.cut > [aria-hidden]')).toEqual(['Welfare 40% → 0%', 'Army training 30% → 25%']);
+    expect(marks('.cut')).toEqual([ICONS.welfare.path, ICONS.army.path]);
+
+    await speakRussian();
+    expect(texts('.cut > [aria-hidden]')[0]).toMatch(/^Благосостояние 40\s% → 0\s%$/);
   });
 
   it("shows a war on the player with the country's flag and name", async () => {

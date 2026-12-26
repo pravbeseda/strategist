@@ -5,6 +5,7 @@ import {
   endTurn,
   MISSION_COST,
   missionCost,
+  mostShare,
   NO_SHARES,
   setMission,
   setShares,
@@ -96,6 +97,18 @@ describe('budget', () => {
       world,
     );
     expect(spent.deserters).toBe(0);
+  });
+
+  it('takes from the treasury what the shares spend beyond the budget', () => {
+    const over = { welfare: 60, espionage: 0, culture: 50, training: 15 };
+    const { disposable, welfare, culture, training, income } = budget(
+      setShares(start, over),
+      world,
+      'FRA',
+    );
+
+    expect(income).toBeCloseTo(disposable * -0.25);
+    expect(disposable - welfare - culture - training).toBeCloseTo(income);
   });
 
   it('counts nothing for a country without regions', () => {
@@ -209,5 +222,27 @@ describe('budget', () => {
     it("leaves another country's taxes as they are", () => {
       expect(budget(reputed(-40), world, 'DEU').sanctions).toBe(0);
     });
+  });
+});
+
+describe('mostShare', () => {
+  const shares = { welfare: 40, espionage: 0, culture: 50, training: 0 };
+
+  it('is what the other shares leave of the budget while nothing is saved', () => {
+    expect(mostShare(shares, 'espionage', 1_000, 0)).toBe(10);
+    expect(mostShare(shares, 'culture', 1_000, 0)).toBe(60);
+    expect(mostShare({ ...shares, training: 10 }, 'culture', 1_000, 0)).toBe(50);
+  });
+
+  it('goes on as far as the savings pay for the turn, up to a whole budget', () => {
+    expect(mostShare(shares, 'espionage', 1_000, 200)).toBe(30);
+    expect(mostShare(shares, 'espionage', 1_000, 209)).toBe(30);
+    expect(mostShare(shares, 'espionage', 1_000, 5_000)).toBe(100);
+  });
+
+  it('is what the line has once the savings pay for no more', () => {
+    expect(mostShare({ ...shares, culture: 90 }, 'culture', 1_000, 100)).toBe(90);
+    // The army alone takes more than there is.
+    expect(mostShare(shares, 'espionage', -1_000, 500)).toBe(0);
   });
 });

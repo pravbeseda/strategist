@@ -333,7 +333,7 @@ describe('fromRecord', () => {
     expect(fromRecord(rhine, withEntry({ fortifying: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ fortifying: ['rome'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ shares: undefined }))).toBeUndefined();
-    const shares = { welfare: 50, espionage: 1, culture: 50, training: 0 };
+    const shares = { welfare: 50, espionage: 1, culture: 101, training: 0 };
     expect(fromRecord(rhine, withEntry({ shares }))).toBeUndefined();
   });
 });

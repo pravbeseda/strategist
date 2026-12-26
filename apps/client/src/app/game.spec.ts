@@ -225,7 +225,7 @@ describe('GameStore', () => {
     expect((storage.saved as { orders: unknown }).orders).toEqual([]);
   });
 
-  it('saves a share of the budget, the others making room for it', async () => {
+  it('saves a share of the budget, the others keeping theirs', async () => {
     const { game, storage } = await start();
     game.start('FRA');
 
@@ -240,7 +240,7 @@ describe('GameStore', () => {
     setShare('welfare', 53);
     await TestBed.inject(ApplicationRef).whenStable();
 
-    const shares = { welfare: 53, espionage: 17, culture: 30, training: 0 };
+    const shares = { welfare: 53, espionage: 34, culture: 60, training: 0 };
     expect(game.state()?.countries['FRA']?.shares).toEqual(shares);
     expect(storage.saved).toEqual(toSave(setShares(newGame(TEST_WORLD, 'FRA', TEST_SEED), shares)));
   });
@@ -273,6 +273,7 @@ describe('GameStore', () => {
       destroyed: [],
       peace: [],
       deserters: 0,
+      cuts: [],
       risings: [],
       rebelBattles: [],
       brokenOff: [],
@@ -439,6 +440,7 @@ describe('GameStore', () => {
       destroyed: [],
       peace: [],
       deserters: 327_855,
+      cuts: [],
       risings: [],
       rebelBattles: [],
       brokenOff: [],
@@ -468,6 +470,7 @@ describe('GameStore', () => {
       destroyed: [],
       peace: [],
       deserters: 0,
+      cuts: [],
       risings: [],
       rebelBattles: [],
       brokenOff: [],
@@ -508,6 +511,7 @@ describe('GameStore', () => {
       destroyed: [],
       peace: [],
       deserters: 0,
+      cuts: [],
       risings: [],
       rebelBattles: [],
       brokenOff: [],
@@ -589,6 +593,7 @@ describe('GameStore', () => {
       destroyed: ['AUT'],
       peace: [],
       deserters: 0,
+      cuts: [],
       risings: [],
       rebelBattles: [],
       brokenOff: [],

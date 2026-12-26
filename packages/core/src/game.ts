@@ -18,7 +18,8 @@ export const TURNS_PER_YEAR = 4;
 
 /**
  * What a country spends of its budget each turn, in whole percents of what its army and its mission
- * leave, `SHARES_LIMIT` in all at most; the rest goes to its treasury.
+ * leave, `SHARES_LIMIT` each at most; the rest goes to its treasury, which pays for what they come
+ * to beyond a budget.
  */
 export interface Shares {
   readonly welfare: number;
