@@ -83,20 +83,26 @@ describe('withinBudget', () => {
     expect(withinBudget(full)).toEqual(full);
   });
 
-  it('takes what is over from the welfare, then the culture, then the training, never the spies', () => {
-    const over = { welfare: 30, espionage: 40, culture: 50, training: 60 };
-    expect(withinBudget({ ...over, culture: 0, training: 50 })).toEqual({
+  it('takes what is over from the spies, then the welfare, the culture and last the training', () => {
+    const lines = { welfare: 30, espionage: 40, culture: 50, training: 0 };
+    expect(withinBudget(lines)).toEqual({ ...lines, espionage: 20 });
+    expect(withinBudget({ ...lines, training: 40 })).toEqual({
       welfare: 10,
-      espionage: 40,
-      culture: 0,
-      training: 50,
+      espionage: 0,
+      culture: 50,
+      training: 40,
     });
-    expect(withinBudget(over)).toEqual({ welfare: 0, espionage: 40, culture: 0, training: 60 });
-    expect(withinBudget({ ...over, espionage: 100 })).toEqual({
+    expect(withinBudget({ ...lines, training: 70 })).toEqual({
       welfare: 0,
-      espionage: 100,
+      espionage: 0,
+      culture: 30,
+      training: 70,
+    });
+    expect(withinBudget({ welfare: 100, espionage: 100, culture: 100, training: 100 })).toEqual({
+      welfare: 0,
+      espionage: 0,
       culture: 0,
-      training: 0,
+      training: 100,
     });
   });
 });

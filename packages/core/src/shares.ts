@@ -34,13 +34,10 @@ export function areShares(value: unknown): value is Shares {
   });
 }
 
-/**
- * The shares that give way, the first one first, where the treasury cannot pay for more than a
- * budget. The spies' never has to: it is a whole budget at most.
- */
-const GIVING_WAY = ['welfare', 'culture', 'training'] as const satisfies SharedLine[];
+/** The order the shares give way in where the treasury cannot pay for more than a budget. */
+const GIVING_WAY = ['espionage', 'welfare', 'culture', 'training'] as const satisfies SharedLine[];
 
-/** `shares` with what they come to beyond `SHARES_LIMIT` taken from those that give way. */
+/** `shares` with what they come to beyond `SHARES_LIMIT` taken from them as `GIVING_WAY` orders. */
 export function withinBudget(shares: Shares): Shares {
   const next = { ...shares };
   let over = Math.max(0, -unshared(shares));

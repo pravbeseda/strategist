@@ -625,16 +625,23 @@ test('pays for shares beyond the budget until the treasury runs out, then lowers
 
   // Czechoslovakia starts with 94 % of a budget in its treasury.
   await spend('Culture', '94');
-  await spend('Espionage', '90');
+  await spend('Espionage', '45');
+  await spend('Army training', '45');
   await expect(percent('income')).toHaveText('-90%');
   await endTurn('Turn 2');
   await expect(page.locator('app-turn-report .cut')).toHaveCount(0);
 
   await endTurn('Turn 3');
-  await expect(page.locator('app-turn-report .cut b')).toHaveText(['6% → 0%', '94% → 10%']);
+  await expect(page.locator('app-turn-report .cut b')).toHaveText([
+    '6% → 0%',
+    '45% → 0%',
+    '94% → 55%',
+  ]);
   await treasury.click();
   await expect(percent('welfare')).toHaveText('0%');
-  await expect(percent('culture')).toHaveText('10%');
+  await expect(percent('espionage')).toHaveText('0%');
+  await expect(percent('culture')).toHaveText('55%');
+  await expect(percent('training')).toHaveText('45%');
   await expect(percent('income')).toHaveText('0%');
 });
 

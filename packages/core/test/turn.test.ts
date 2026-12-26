@@ -375,12 +375,13 @@ describe('a deficit in endTurn', () => {
 
   it('is brought down to nothing by the shares that give way once the treasury cannot pay it', () => {
     const turn = spending(disposable * 0.2, { ...over, training: 60 });
-    const spent = spending(disposable * 0.2, { ...over, welfare: 0, culture: 30, training: 60 });
+    const left = { welfare: 0, espionage: 0, culture: 40, training: 60 };
+    const spent = spending(disposable * 0.2, left);
 
     expect(turn.state.countries.FRA).toEqual(spent.state.countries.FRA);
     expect(turn.state.countries.FRA).toMatchObject({
       treasury: disposable * 0.2,
-      shares: { welfare: 0, espionage: 10, culture: 30, training: 60 },
+      shares: left,
     });
     expect(turn.deserters).toBe(0);
   });
@@ -397,7 +398,7 @@ describe('a deficit in endTurn', () => {
 
     expect(turn.deserters).toBeGreaterThan(0);
     expect(turn.deserters).toBe(endTurn(frugal, world).deserters);
-    expect(turn.state.countries.FRA?.shares).toEqual({ ...over, welfare: 0 });
+    expect(turn.state.countries.FRA?.shares).toEqual({ ...over, espionage: 0, welfare: 10 });
   });
 });
 

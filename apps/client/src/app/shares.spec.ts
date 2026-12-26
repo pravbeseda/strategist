@@ -116,12 +116,14 @@ describe('SharesStore', () => {
 
   it('begins a turn with what the last one left of the shares the treasury could not pay for', async () => {
     const { game, shares } = await open({ treasury: 1_000_000 });
-    shares.set('espionage', 15);
+    shares.set('espionage', 5);
+    shares.set('training', 25);
+    const over = { ...FULL, espionage: 5, training: 25 };
     game.endTurn();
-    expect(shares.kept()).toEqual({ ...FULL, espionage: 15 });
+    expect(shares.kept()).toEqual(over);
 
     game.endTurn();
-    const left = { welfare: 0, espionage: 15, culture: 70, training: 15 };
+    const left = { ...over, espionage: 0, welfare: 4 };
     expect(shares.kept()).toEqual(left);
     expect(shares.started()).toEqual(left);
     expect(shares.changed()).toBe(false);

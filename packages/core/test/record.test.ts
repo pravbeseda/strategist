@@ -124,7 +124,7 @@ describe('the game record', () => {
     const [paid] = recorded(spending(100_000_000)).parts[0]?.turns ?? [];
 
     expect(lowered?.shares).toEqual(over);
-    expect(lowered?.sharesLeft).toEqual({ ...over, welfare: 40 });
+    expect(lowered?.sharesLeft).toEqual({ ...over, espionage: 0, welfare: 50 });
     expect(paid?.shares).toEqual(over);
     expect(paid).not.toHaveProperty('sharesLeft');
     expect(fromRecord(rhine, JSON.parse(JSON.stringify(record)))).toEqual(record);

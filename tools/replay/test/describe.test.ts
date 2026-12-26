@@ -459,11 +459,11 @@ describe('describeTurn', () => {
         countries: { ...idle.countries, FRA: { treasury: 0, ...plain, shares } },
       });
       const over = { welfare: 20, espionage: 30, culture: 60, training: 10 };
-      const state = { ...spending({ ...over, welfare: 0 }), turn: 11 };
+      const state = { ...spending({ ...over, espionage: 10 }), turn: 11 };
 
       const told = describeTurn(world, idle, { played: spending(over), turn: quiet({ state }) });
 
-      expect(told).toContain('Shares the treasury could not pay for: welfare 20% to 0%');
+      expect(told).toContain('Shares the treasury could not pay for: espionage 30% to 10%');
     });
 
     it('tells a declaration of war, and every country at war in the standing', () => {
