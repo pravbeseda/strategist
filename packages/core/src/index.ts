@@ -177,7 +177,7 @@ export {
   unshared,
   withShare,
 } from './shares.ts';
-export type { SharedLine } from './shares.ts';
+export type { LockedShare, SharedLine } from './shares.ts';
 export {
   attackerStrength,
   defence,
