@@ -15,6 +15,7 @@ import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import type { Dice } from './random.ts';
 import { relationsOnReturn } from './relations.ts';
 import { soldiersWorth } from './strength.ts';
+import { levelsSpied, withTrainingSeen } from './training.ts';
 import { maySign } from './treaties.ts';
 import { welfareOf } from './welfare.ts';
 
@@ -138,7 +139,8 @@ export function formerHolder(
  * move as `relationsOnReturn` gives, and the region's people `coolTowards` the player. A rebellion
  * to join that country is over. The player's orders, recruitment and fort there are dropped, and so
  * are the missions and the offers of open borders that lose their border. The player remembers the
- * garrison as the last turn left it. Throws `RangeError` for a region without a `formerHolder`.
+ * garrison as the last turn left it, and the spies of every country see by the borders that are
+ * left. Throws `RangeError` for a region without a `formerHolder`.
  */
 export function giveBack(state: GameState, world: World, region: RegionId): GameState {
   const former = formerHolder(state, region);
@@ -168,7 +170,7 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     fortifying: state.fortifying.filter((other) => other !== region),
     attitudes: coolTowards(state.attitudes, region, state.country),
     relations: relationsOnReturn(state.relations, state.country, former),
-    intel: standingIntel(
+    ...standingSightings(
       { ...state, ownership, intel: { ...state.intel, [state.country]: seen } },
       world,
     ),
@@ -176,30 +178,32 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
 }
 
 /**
- * The sightings of `state` after its borders have moved within a turn: none of a region its country
- * holds, and those of this turn that its spies see no more dated by the last one, which left the
- * garrisons as they are.
+ * What the countries know once the borders of `state` have moved within a turn: the garrisons and
+ * the levels their spies see now, and what they saw this turn and see no more dated by the last
+ * one, which left the garrisons as they are; nothing of a region a country holds.
  */
-function standingIntel(
-  state: Pick<GameState, 'turn' | 'countries' | 'ownership' | 'intel'>,
+function standingSightings(
+  state: Pick<GameState, 'turn' | 'countries' | 'ownership' | 'army' | 'intel' | 'seenTraining'>,
   world: World,
-): GameState['intel'] {
-  return Object.fromEntries(
-    Object.entries(state.intel).map(([country, sightings]) => {
-      const spied = new Set(spiedRegions(state, world, country));
-      return [
-        country,
-        Object.fromEntries(
-          Object.entries(sightings)
-            .filter(([region]) => state.ownership[region] !== country)
-            .map(([region, sighting]): [RegionId, Sighting] => [
-              region,
-              sighting.turn === state.turn && !spied.has(region)
-                ? { ...sighting, turn: state.turn - 1 }
-                : sighting,
-            ]),
-        ),
-      ];
-    }),
+): Pick<GameState, 'intel' | 'seenTraining'> {
+  const spied = spiedRegions(state, world);
+  const intel = [...new Set([...Object.keys(state.intel), ...spied.keys()])].map(
+    (country): [CountryId, Record<RegionId, Sighting>] => {
+      const before = Object.entries(state.intel[country] ?? {})
+        .filter(([region]) => state.ownership[region] !== country)
+        .map(([region, { turn, soldiers }]): [RegionId, Sighting] => [
+          region,
+          { turn: Math.min(turn, state.turn - 1), soldiers },
+        ]);
+      const now = (spied.get(country) ?? []).map((region): [RegionId, Sighting] => [
+        region,
+        { turn: state.turn, soldiers: state.army[region] ?? 0 },
+      ]);
+      return [country, Object.fromEntries([...before, ...now])];
+    },
   );
+  return {
+    intel: Object.fromEntries(intel.filter(([, seen]) => Object.keys(seen).length > 0)),
+    seenTraining: withTrainingSeen(state.seenTraining, levelsSpied(state, spied, state.turn)),
+  };
 }

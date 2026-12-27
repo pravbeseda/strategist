@@ -30,21 +30,36 @@ export const AI_ESPIONAGE_WAR = 20;
 export const GARRISON_ESTIMATE = 0.004;
 
 /**
- * The borders of `country`, which its spies watch: the regions other countries hold next to one of
- * its own, over land or a sea crossing, each once, in the order of the map.
+ * The borders of each country that has any, which its spies watch: the regions other countries hold
+ * next to one of its own, over land or a sea crossing, each once, in the order of the map.
  */
+function bordersOf(
+  state: Pick<GameState, 'ownership'>,
+  world: World,
+): ReadonlyMap<CountryId, readonly RegionId[]> {
+  const borders = new Map<CountryId, RegionId[]>();
+  for (const region of world.regions.keys()) {
+    const watching = new Set<CountryId | undefined>();
+    for (const neighbour of world.neighbours.get(region) ?? []) {
+      watching.add(state.ownership[neighbour]);
+    }
+    for (const country of watching) {
+      if (country === undefined || country === state.ownership[region]) continue;
+      const watched = borders.get(country);
+      if (watched) watched.push(region);
+      else borders.set(country, [region]);
+    }
+  }
+  return borders;
+}
+
+/** The borders of `country`, as `bordersOf` lists them. */
 export function borderRegions(
   state: Pick<GameState, 'ownership'>,
   world: World,
   country: CountryId,
-): RegionId[] {
-  return [...world.regions.keys()].filter(
-    (region) =>
-      state.ownership[region] !== country &&
-      [...(world.neighbours.get(region) ?? [])].some(
-        (neighbour) => state.ownership[neighbour] === country,
-      ),
-  );
+): readonly RegionId[] {
+  return bordersOf(state, world).get(country) ?? [];
 }
 
 /** The level of its spies that `coins` a turn hold in the end. */
@@ -104,58 +119,48 @@ export function withEspionage(
   );
 }
 
-/** The level of the spies of each country that has a border, by its borders. */
-function spiesByBorder(
-  state: Pick<GameState, 'countries' | 'ownership'>,
-  world: World,
-): ReadonlyMap<CountryId, number> {
-  const borders = new Map<CountryId, number>();
-  // One walk over the map for all of them, since every country asks for the others' each turn.
-  for (const [region, neighbours] of world.neighbours) {
-    const watching = new Set([...neighbours].flatMap((other) => state.ownership[other] ?? []));
-    watching.delete(state.ownership[region] ?? '');
-    for (const country of watching) borders.set(country, (borders.get(country) ?? 0) + 1);
-  }
-  return new Map(
-    [...borders].map(([country, count]) => [country, espionageOf(state, country) / count]),
-  );
-}
-
 /** The level of the spies of `country` that falls to each of its borders, 0 without one. */
 export function spiesABorder(
   state: Pick<GameState, 'countries' | 'ownership'>,
   world: World,
   country: CountryId,
 ): number {
-  return spiesByBorder(state, world).get(country) ?? 0;
+  const borders = borderRegions(state, world, country).length;
+  return borders > 0 ? espionageOf(state, country) / borders : 0;
 }
 
 /**
- * The countries whose garrisons the spies of `country` see this turn where the two have a border:
- * those with fewer `spiesABorder`. Equal ones show neither side anything.
+ * The borders whose garrisons the spies of each country see this turn, in the order of the map:
+ * those with a holder of fewer `spiesABorder`. Equal ones show neither side anything.
  */
+export function spiedRegions(
+  state: Pick<GameState, 'countries' | 'ownership'>,
+  world: World,
+): ReadonlyMap<CountryId, readonly RegionId[]> {
+  const borders = bordersOf(state, world);
+  const spies = new Map(
+    [...borders].map(([country, regions]) => [
+      country,
+      espionageOf(state, country) / regions.length,
+    ]),
+  );
+  const at = (country: CountryId | undefined) => spies.get(country ?? '') ?? 0;
+  return new Map(
+    [...borders].map(([country, regions]) => [
+      country,
+      regions.filter((region) => at(state.ownership[region]) < at(country)),
+    ]),
+  );
+}
+
+/** The neighbours of `country` whose garrisons its spies see this turn. */
 export function outspied(
   state: Pick<GameState, 'countries' | 'ownership'>,
   world: World,
   country: CountryId,
 ): ReadonlySet<CountryId> {
-  const spies = spiesByBorder(state, world);
-  const own = spies.get(country) ?? 0;
-  return new Set([...spies].flatMap(([other, theirs]) => (theirs < own ? [other] : [])));
-}
-
-/**
- * The border regions whose garrisons the spies of `country` see this turn, in the order of the map.
- */
-export function spiedRegions(
-  state: Pick<GameState, 'countries' | 'ownership'>,
-  world: World,
-  country: CountryId,
-): RegionId[] {
-  const seen = outspied(state, world, country);
-  return borderRegions(state, world, country).filter((region) =>
-    seen.has(state.ownership[region] ?? country),
-  );
+  const regions = spiedRegions(state, world).get(country) ?? [];
+  return new Set(regions.flatMap((region) => state.ownership[region] ?? []));
 }
 
 /**

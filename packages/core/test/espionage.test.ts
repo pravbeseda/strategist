@@ -116,6 +116,14 @@ describe('outspied', () => {
     expect(outspied({ ...state, ownership }, world, 'FRA').has('DEU')).toBe(true);
   });
 
+  it('leaves out a country with no common border, however few its spies', () => {
+    // Without Alsace France borders Germany alone, whose two borders with it and Basel are far apart.
+    const ownership = { ...start.ownership, alsace: 'DEU' };
+    const state = { ...spiesAt(start, { FRA: 100 }), ownership };
+
+    expect([...outspied(state, world, 'FRA')]).toEqual(['DEU']);
+  });
+
   it('holds none for a country without spies', () => {
     expect(outspied(start, world, 'FRA').has('DEU')).toBe(false);
   });

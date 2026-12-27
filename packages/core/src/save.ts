@@ -566,10 +566,11 @@ function readIntel(
   value: unknown,
 ): Record<CountryId, Record<RegionId, Sighting>> | undefined {
   if (!isRecord(value)) return undefined;
+  const spied = spiedRegions(state, world);
   const intel: Record<CountryId, Record<RegionId, Sighting>> = {};
   for (const [country, sightings] of Object.entries(value)) {
     if (!world.countries.has(country) || !isRecord(sightings)) return undefined;
-    const spied = new Set(spiedRegions(state, world, country));
+    const shown = new Set(spied.get(country));
     const seen: Record<RegionId, Sighting> = {};
     for (const [region, sighting] of Object.entries(sightings)) {
       if (!isRecord(sighting)) return undefined;
@@ -581,7 +582,7 @@ function readIntel(
         turn >= 1 &&
         isCount(soldiers) &&
         (turn < state.turn ||
-          (turn === state.turn && spied.has(region) && soldiers === state.army[region]));
+          (turn === state.turn && shown.has(region) && soldiers === state.army[region]));
       if (!fits) return undefined;
       seen[region] = { turn, soldiers };
     }

@@ -14,6 +14,7 @@ import {
   JOINING_GRIEVANCE,
   joiningCost,
   knownGarrison,
+  knownTraining,
   mayRebel,
   MILITIA_RATE,
   newGame,
@@ -569,6 +570,32 @@ describe('a region that joins the player', () => {
     expect(seen.intel['FRA']?.['bavaria']?.turn).toBe(4);
     expect(back.intel['FRA']?.['bavaria']?.turn).toBe(3);
     expect(fromSave(world, toSave(back))).toEqual(back);
+  });
+
+  it('shows at once what the spies see across the borders that are left', () => {
+    const start = newGame(rhine, 'FRA', 7);
+    const spies = { FRA: 10, DEU: 12, CHE: 0 };
+    const state: GameState = {
+      ...start,
+      turn: 4,
+      joined: { baden: 'CHE' },
+      ownership: { ...start.ownership, alsace: 'DEU', baden: 'FRA' },
+      countries: Object.fromEntries(
+        Object.entries(spies).map(([country, espionage]) => [
+          country,
+          { ...funds(0), espionage, training: 30 },
+        ]),
+      ),
+      intel: { DEU: { lorraine: { turn: 4, soldiers: start.army['lorraine'] ?? 0 } } },
+    };
+    // France has two borders without Baden in place of three, and Germany three either way.
+    const back = giveBack(state, rhine, 'baden');
+
+    expect(knownGarrison(state, 'alsace')).toBeUndefined();
+    expect(knownGarrison(back, 'alsace')).toEqual({ soldiers: start.army['alsace'] });
+    expect(knownTraining(back, 'DEU')).toEqual({ level: 30 });
+    expect(back.intel['DEU']?.['lorraine']?.turn).toBe(3);
+    expect(fromSave(rhine, toSave(back))).toEqual(back);
   });
 
   it('stays while the two are at war, once its former holder is gone, or as the last region', () => {

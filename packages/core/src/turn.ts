@@ -34,7 +34,7 @@ import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
 import { unshared, withinBudget, withShare } from './shares.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
-import { trainingOf, withTraining, withTrainingSeen } from './training.ts';
+import { levelsSpied, trainingOf, withTraining, withTrainingSeen } from './training.ts';
 import { treatiesAfter } from './treaties.ts';
 import type { TreatyEvents } from './treaties.ts';
 import { withWelfare } from './welfare.ts';
@@ -440,14 +440,11 @@ export function endTurn(state: GameState, world: World): Turn {
     land,
     onEspionage,
   );
-  const spied = [...holders].flatMap((viewer) =>
-    spiedRegions({ countries: developed, ownership }, world, viewer).map((region) => ({
-      viewer,
-      region,
-    })),
-  );
-  for (const { viewer, region } of spied) {
-    seenBy(viewer).set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
+  const spied = spiedRegions({ countries: developed, ownership }, world);
+  for (const [viewer, regions] of spied) {
+    for (const region of regions) {
+      seenBy(viewer).set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
+    }
   }
   // A country keeps no sighting of a region it holds, and a country destroyed keeps none at all;
   // the player's outlast their fall, as their wars do.
@@ -473,12 +470,7 @@ export function endTurn(state: GameState, world: World): Turn {
       turn: state.turn,
       level: defenderTraining,
     })),
-    ...spied.flatMap(({ viewer, region }) => {
-      const country = ownership[region];
-      if (country === undefined) return [];
-      const level = trainingOf({ countries: developed }, country);
-      return [{ viewer, country, turn: state.turn + 1, level }];
-    }),
+    ...levelsSpied({ countries: developed, ownership }, spied, state.turn + 1),
   ].filter(({ viewer, country }) => viewer !== country);
 
   const ended: GameState = {

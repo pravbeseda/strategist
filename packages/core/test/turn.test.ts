@@ -919,7 +919,7 @@ describe('declarations of war in endTurn', () => {
   });
 
   it('looks for targets after the battles, and draws nothing for a country at war', () => {
-    // Alsace's 6,000 fall at Baden. Switzerland's spies, paid more than France's, show it the
+    // Alsace's 6,000 fall at Baden. Switzerland's spies, more than France's, show it the
     // 4,000 left, which half of Basel's 18,000 outnumbers at their strength.
     const outcomes = everySeed(order(onTheRhine({ basel: 18_000 }), 'alsace', 'baden', 6_000));
 

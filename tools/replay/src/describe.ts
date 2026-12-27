@@ -251,11 +251,7 @@ export function describeTurn(
       borderRegions(state, world, state.country).flatMap((id) => state.ownership[id] ?? []),
     ),
   ].sort();
-  const seen = outspied(state, world, state.country);
-  add(
-    'Sees',
-    neighbours.filter((country) => seen.has(country)),
-  );
+  add('Sees', [...outspied(state, world, state.country)].sort());
   add(
     'Seen by',
     neighbours.filter((country) => outspied(state, world, country).has(state.country)),
