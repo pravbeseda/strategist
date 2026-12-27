@@ -7,10 +7,10 @@ import { NO_SHARES } from './shares.ts';
 import { AVERAGE_WELFARE, holdingPart } from './welfare.ts';
 
 /**
- * A game at its first turn, every treasury already holding that turn's income, if any, no spy paid
- * yet, no mission sent, every reputation clean, no culture and no trained
- * soldier anywhere, nothing spent but on welfare,
- * and on it what holds its own, and the people of each region liking its first owner alone.
+ * A game at its first turn, every treasury already holding that turn's income, if any, no spies, no
+ * mission sent, every reputation clean, no culture and no trained soldier anywhere, nothing spent but
+ * on welfare, and on it what holds its own, and the people of each region liking its first owner
+ * alone.
  */
 export function newGame(world: World, country: CountryId, seed: Seed): GameState {
   const regions = {
@@ -27,7 +27,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
         {
           treasury: 0,
           shares: NO_SHARES,
-          espionagePaid: 0,
+          espionage: 0,
           reputation: 0,
           culture: 0,
           welfare,

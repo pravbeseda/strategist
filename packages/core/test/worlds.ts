@@ -6,13 +6,13 @@ import { between, Dice } from '../src/random.ts';
 import type { Seed } from '../src/random.ts';
 
 /**
- * A country holding `treasury` coins that spends no share of its budget, has paid no spies, and has
- * a clean reputation, no culture and the average welfare.
+ * A country holding `treasury` coins that spends no share of its budget, has no spies, a clean
+ * reputation, no culture and the average welfare.
  */
 export const funds = (treasury: number): CountryState => ({
   treasury,
   shares: NO_SHARES,
-  espionagePaid: 0,
+  espionage: 0,
   reputation: 0,
   culture: 0,
   welfare: AVERAGE_WELFARE,

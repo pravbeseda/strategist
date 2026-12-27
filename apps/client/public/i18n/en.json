@@ -142,7 +142,7 @@
     "armyUpkeep": "Army upkeep",
     "upkeepBase": "Soldiers: {{soldiers}} × {{rate}}",
     "espionage": "Espionage",
-    "espionageBase": "Borders: {{borders}} × {{sum}}",
+    "espionageBase": "Now {{level}} ({{change}} a turn), holds {{held}}. Borders: {{borders}} × {{each}}",
     "espionageShare": "Espionage: share of the budget",
     "culture": "Culture",
     "cultureShare": "Culture: share of the budget",
@@ -234,6 +234,7 @@
     "captureSupported": "Capture: the people support us, no loss of reputation",
     "captureWelfare": "Capture: welfare {{welfare}}",
     "captureCulture": "Capture: culture {{culture}}",
+    "captureEspionage": "Capture: espionage {{espionage}}",
     "size": "{{soldiers}} of {{available}}",
     "send": "Send"
   },

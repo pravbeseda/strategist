@@ -24,8 +24,8 @@ const later = (turns: number): GameState => ({ ...start, turn: start.turn + turn
 /** The history of a game `turns` turns long. */
 const historyOf = (turns: number): GameHistory =>
   Array.from({ length: turns }, (_, index) => later(index + 1)).reduce(
-    (history, state) => recordFrame(history, state, world),
-    startHistory(start, world),
+    (history, state) => recordFrame(history, state),
+    startHistory(start),
   );
 
 const turnsOf = ({ frames }: GameHistory) => frames.map(({ turn }) => turn);
@@ -39,7 +39,7 @@ describe('the frames of a history', () => {
       CHE: { ...funds(500), welfare: 60.123_456_789 },
     },
   };
-  const frame = frameOf(state, world);
+  const frame = frameOf(state);
 
   it('hold the values that are for everyone to see, to six digits', () => {
     expect(frame.turn).toBe(1);
@@ -65,7 +65,7 @@ describe('the frames of a history', () => {
 
   it('leave out a country without regions', () => {
     const conquered = { ...state, ownership: { ...state.ownership, basel: 'DEU' } };
-    const without = frameOf(conquered, world);
+    const without = frameOf(conquered);
 
     expect(valueIn(without, 'CHE', 'welfare')).toBeUndefined();
     expect(placeIn(without, 'CHE', 'welfare')).toBeUndefined();
@@ -76,10 +76,10 @@ describe('the frames of a history', () => {
 describe('a history', () => {
   it('adds a frame a turn', () => {
     const turn = endTurn(start, world);
-    const history = recordFrame(startHistory(start, world), turn.state, world);
+    const history = recordFrame(startHistory(start), turn.state);
 
     expect(turnsOf(history)).toEqual([1, 2]);
-    expect(history.frames[1]).toEqual(frameOf(turn.state, world));
+    expect(history.frames[1]).toEqual(frameOf(turn.state));
   });
 
   it('keeps the last 100 turns in full and every fifth of those before', () => {
@@ -92,11 +92,11 @@ describe('a history', () => {
   it('goes on with its own game only', () => {
     const history = historyOf(3);
 
-    expect(resumeHistory(history, later(3), world)).toBe(history);
+    expect(resumeHistory(history, later(3))).toBe(history);
     for (const other of [undefined, historyOf(2)]) {
-      expect(turnsOf(resumeHistory(other, later(3), world))).toEqual([4]);
+      expect(turnsOf(resumeHistory(other, later(3)))).toEqual([4]);
     }
-    expect(turnsOf(resumeHistory(history, { ...later(3), seed: 99 }, world))).toEqual([4]);
+    expect(turnsOf(resumeHistory(history, { ...later(3), seed: 99 }))).toEqual([4]);
   });
 });
 

@@ -170,7 +170,7 @@ describe('StatisticsDialog', () => {
     expect(caption()).toBe('Treasury place 2 1.2M');
   });
 
-  it('ranks the countries by what their spies were paid as the last turn ended', async () => {
+  it('ranks the countries by the level of their spies', async () => {
     const { open, pick, rows, caption, game } = await render();
     // France spends a tenth of its 6,589,452 coins; Germany and Austria start at a hundredth of
     // theirs, and Germany's are more.
@@ -185,7 +185,7 @@ describe('StatisticsDialog', () => {
       ['2', 'Germany'],
       ['3', 'Austria'],
     ]);
-    expect(caption()).toContain('659K');
+    expect(caption()).toContain('3.3');
   });
 
   it('gives equal values one place', async () => {

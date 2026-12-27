@@ -450,7 +450,7 @@ export class StatisticsDialog {
   private readonly ranked = computed(() => {
     const state = this.game.state();
     const loaded = this.world.loaded();
-    return state && loaded ? ranking(state, loaded.world, this.stat()) : [];
+    return state && loaded ? ranking(state, this.stat()) : [];
   });
 
   /** The countries drawn beside the player: those picked, or the first of the others. */
@@ -479,7 +479,7 @@ export class StatisticsDialog {
     const name = (country: CountryId) => world.countries.get(country)?.names[language] ?? country;
 
     // The turn being played, as the player has changed it so far.
-    const now = frameOf(state, world);
+    const now = frameOf(state);
     const since = state.turn - this.period().turns;
     const frames = [...history.frames.slice(0, -1).filter(({ turn }) => turn >= since), now];
     const moving = toldApart(frames, stat);
@@ -498,9 +498,7 @@ export class StatisticsDialog {
     return {
       ...standing(player),
       // The treasury as the country bar tells it, less what is ordered.
-      value: amount(
-        stat === 'treasury' ? freeTreasury(state) : rankedValue(state, world, player, stat),
-      ),
+      value: amount(stat === 'treasury' ? freeTreasury(state) : rankedValue(state, player, stat)),
       secret,
       frames,
       format: secret ? (place: number) => compact.format(place) : amount,

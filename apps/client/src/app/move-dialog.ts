@@ -12,6 +12,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import {
   availableSoldiers,
   captureCulture,
+  captureEspionage,
   captureWelfare,
   conquestCost,
   isBetrayal,
@@ -30,8 +31,8 @@ import { WorldStore } from './world';
  * Sizes the detachment of a move order with a slider, up to the soldiers not yet ordered out and
  * half of them at first, and sends it; into a foreign region, as an attack, with the defenders last
  * sighted there, if any, what it costs the player's reputation to betray an open border, and what
- * its capture costs the player's reputation and does to the welfare and the culture of their
- * country.
+ * its capture costs the player's reputation and does to the welfare, the culture and the spies of
+ * their country.
  */
 @Component({
   selector: 'app-move-dialog',
@@ -54,6 +55,9 @@ import { WorldStore } from './world';
         }
         @if (details.culture; as culture) {
           <p class="capture-culture">{{ 'move.captureCulture' | transloco: { culture } }}</p>
+        }
+        @if (details.espionage; as espionage) {
+          <p class="capture-espionage">{{ 'move.captureEspionage' | transloco: { espionage } }}</p>
         }
         <label class="size">
           <input
@@ -85,7 +89,8 @@ import { WorldStore } from './world';
     .betrayal,
     .capture,
     .capture-welfare,
-    .capture-culture {
+    .capture-culture,
+    .capture-espionage {
       margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
     }
@@ -133,6 +138,7 @@ export class MoveDialog {
         : undefined,
       welfare: moved(captureWelfare(state, target.id, state.country)),
       culture: moved(captureCulture(state, target.id, state.country)),
+      espionage: moved(captureEspionage(state, target.id, state.country)),
     };
   });
 

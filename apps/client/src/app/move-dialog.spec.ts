@@ -62,6 +62,7 @@ async function render(
     capture: () => element.querySelector('.capture')?.textContent.trim(),
     welfare: () => element.querySelector('.capture-welfare')?.textContent.trim(),
     culture: () => element.querySelector('.capture-culture')?.textContent.trim(),
+    espionage: () => element.querySelector('.capture-espionage')?.textContent.trim(),
     slider: () => element.querySelector<HTMLInputElement>('input[type="range"]'),
   };
 }
@@ -147,33 +148,40 @@ describe('MoveDialog', () => {
     expect(capture()).toBe('Захват: народ нас поддерживает, репутация не пострадает');
   });
 
-  it('tells what the capture of a region does to the welfare and the culture, unless it moves none of them', async () => {
+  it('tells what the capture of a region does to the welfare, the culture and the spies, unless it moves none of them', async () => {
     const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    const lived = (welfare: number, culture: number) => ({
+    const lived = (welfare: number, culture: number, espionage: number) => ({
       ...start,
       turn: 2,
       countries: Object.fromEntries(
         Object.entries(start.countries).map(([country, values]) => [
           country,
-          country === 'DEU' ? { ...values, welfare, culture } : values,
+          country === 'DEU' ? { ...values, welfare, culture } : { ...values, espionage },
         ]),
       ),
     });
     const route = { from: 'normandy', to: 'bavaria' };
-    const poor = await render(undefined, route, lived(33, 30));
+    const poor = await render(undefined, route, lived(33, 30, 50));
 
     // 13,100,000 people 30 points worse off among 19,800,000.
     expect(poor.welfare()).toBe('Capture: welfare −19.8');
     expect(poor.culture()).toBe('Capture: culture +19.8');
+    // The spies have no network among them: 50 × 13.1 / 19.8.
+    expect(poor.espionage()).toBe('Capture: espionage −33.1');
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await poor.fixture.whenStable();
     expect(poor.welfare()).toBe('Захват: благосостояние −19,8');
     expect(poor.culture()).toBe('Захват: культура +19,8');
+    expect(poor.espionage()).toBe('Захват: шпионаж −33,1');
 
     TestBed.resetTestingModule();
-    const same = await render(undefined, route, lived(63, 0));
-    expect([same.welfare(), same.culture()]).toEqual([undefined, undefined]);
+    const same = await render(undefined, route, lived(63, 0, 0));
+    expect([same.welfare(), same.culture(), same.espionage()]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   it('shows the defenders a repelled attack sighted, with its turn', async () => {

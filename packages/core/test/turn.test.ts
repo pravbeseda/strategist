@@ -344,7 +344,7 @@ describe('income in endTurn', () => {
 
     // Bavaria's 13,100,000 people pay France, and the 110,000 who took it cost the 11,750 left.
     expect(next.countries.FRA?.treasury).toBe(8_940_000 + 13_100_000 - (45_000 + 11_750) * 10);
-    expect(next.countries.DEU).toMatchObject({ treasury: 0, espionagePaid: 0 });
+    expect(next.countries.DEU).toMatchObject({ treasury: 0, espionage: 0 });
   });
 });
 
@@ -1278,8 +1278,8 @@ describe('wars between countries in endTurn', () => {
       turn: 5,
       wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
       countries: {
-        FRA: { ...funds(0), shares: { ...NO_SHARES, espionage: 10 }, espionagePaid: 100_000 },
-        DEU: { ...funds(0), shares: { ...NO_SHARES, espionage: 1 }, espionagePaid: 10_000 },
+        FRA: { ...funds(0), shares: { ...NO_SHARES, espionage: 10 }, espionage: 100 },
+        DEU: { ...funds(0), shares: { ...NO_SHARES, espionage: 1 }, espionage: 10 },
         CHE: funds(0),
       },
       intel: {

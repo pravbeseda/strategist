@@ -533,25 +533,25 @@ describe('aiFortify', () => {
 
 describe('aiEspionage', () => {
   /**
-   * France on the Rhine with Germany spending `share` percent of its budget on spies, and what each
-   * country paid for a border.
+   * France on the Rhine with Germany spending `share` percent of its budget on spies, and the
+   * level of the spies of each country for a border: two of them for Switzerland, three for the rest.
    */
   const spying = (
     share: number,
-    paid: Readonly<Record<'DEU' | 'FRA' | 'CHE', number>>,
+    levels: Readonly<Record<'DEU' | 'FRA' | 'CHE', number>>,
     wars: readonly War[] = [],
     treasury = 3_420_000,
   ): GameState => ({
     ...frugalGame(rhine, 'FRA', 7),
     wars,
     countries: {
-      FRA: { ...funds(0), espionagePaid: paid.FRA },
+      FRA: { ...funds(0), espionage: 3 * levels.FRA },
       DEU: {
         ...funds(treasury),
         shares: { ...NO_SHARES, espionage: share },
-        espionagePaid: paid.DEU,
+        espionage: 3 * levels.DEU,
       },
-      CHE: { ...funds(0), espionagePaid: paid.CHE },
+      CHE: { ...funds(0), espionage: 2 * levels.CHE },
     },
   });
   const seesAll = { DEU: 2, FRA: 1, CHE: 0 };
@@ -563,7 +563,7 @@ describe('aiEspionage', () => {
     expect(aiEspionage(frugalGame(rhine, 'FRA', 7), rhine, 'DEU')).toBe(1);
   });
 
-  it('raises its share by AI_ESPIONAGE_STEP, rounded up, while a neighbour pays as much or more', () => {
+  it('raises its share by AI_ESPIONAGE_STEP, rounded up, while a neighbour has as many spies a border or more', () => {
     expect(aiEspionage(spying(1, blindToFrance), rhine, 'DEU')).toBe(2);
     expect(aiEspionage(spying(4, blindToSwitzerland), rhine, 'DEU')).toBe(5);
   });

@@ -33,10 +33,10 @@ export interface GameHistory {
 }
 
 /** Where the countries stand now, the values to six digits. */
-export function frameOf(state: GameState, world: World): HistoryFrame {
+export function frameOf(state: GameState): HistoryFrame {
   const countries: Record<CountryId, number[]> = {};
   for (const stat of RANKED_STATS) {
-    for (const { country, place, value } of ranking(state, world, stat)) {
+    for (const { country, place, value } of ranking(state, stat)) {
       (countries[country] ??= []).push(value === undefined ? place : +value.toPrecision(6));
     }
   }
@@ -67,13 +67,13 @@ export function placeIn(
 }
 
 /** A history that begins with the game as it stands. */
-export function startHistory(state: GameState, world: World): GameHistory {
-  return { version: HISTORY_VERSION, seed: state.seed, frames: [frameOf(state, world)] };
+export function startHistory(state: GameState): GameHistory {
+  return { version: HISTORY_VERSION, seed: state.seed, frames: [frameOf(state)] };
 }
 
 /** The history with the turn `state` begins, its older turns thinned out. */
-export function recordFrame(history: GameHistory, state: GameState, world: World): GameHistory {
-  const frames = [...history.frames, frameOf(state, world)].filter(
+export function recordFrame(history: GameHistory, state: GameState): GameHistory {
+  const frames = [...history.frames, frameOf(state)].filter(
     ({ turn }) => turn > state.turn - HISTORY_RECENT || (turn - 1) % HISTORY_STEP === 0,
   );
   return { ...history, seed: state.seed, frames };
@@ -83,13 +83,9 @@ export function recordFrame(history: GameHistory, state: GameState, world: World
  * The history to go on with for the game in `state`: the one given when it ends on the game's turn
  * with the game's seed, as `resumeRecord` tells a record's game, and a new one otherwise.
  */
-export function resumeHistory(
-  history: GameHistory | undefined,
-  state: GameState,
-  world: World,
-): GameHistory {
+export function resumeHistory(history: GameHistory | undefined, state: GameState): GameHistory {
   const ofGame = history?.seed === state.seed && history.frames.at(-1)?.turn === state.turn;
-  return ofGame ? history : startHistory(state, world);
+  return ofGame ? history : startHistory(state);
 }
 
 /**

@@ -69,7 +69,7 @@ async function render({
               FRA: {
                 treasury,
                 shares: NO_SHARES,
-                espionagePaid: 0,
+                espionage: 0,
                 reputation,
                 culture: 0,
                 welfare,
@@ -196,7 +196,7 @@ describe('CountryBar', () => {
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
       ['Budget', '+6,589,452'],
       ['Welfare Now 63 (−0.1 a turn), holds 1', '0'],
-      ['Espionage Borders: 1 × 0', '0'],
+      ['Espionage Now 0 (0 a turn), holds 0. Borders: 1 × 0', '0'],
       ['Culture Now 0 (0 a turn), holds 0', '0'],
       ['Army training Now 0 (0 a turn), holds 0', '0'],
       ['To the treasury per turn What is left of the budget', '+6,589,452'],
@@ -217,7 +217,7 @@ describe('CountryBar', () => {
       ['Army upkeep Soldiers: 26,800 × 10', '-268,000'],
       ['Budget', '+3,847,416'],
       ['Welfare Now 63 (−0.1 a turn), holds 1', '0'],
-      ['Espionage Borders: 1 × 0', '0'],
+      ['Espionage Now 0 (0 a turn), holds 0. Borders: 1 × 0', '0'],
       ['Culture Now 0 (0 a turn), holds 0', '0'],
       ['Army training Now 0 (0 a turn), holds 0', '0'],
       ['To the treasury per turn What is left of the budget', '+3,847,416'],
@@ -442,7 +442,7 @@ describe('CountryBar', () => {
       ['Army upkeep Soldiers: 27,800 × 10', '-278,000'],
       ['Budget', '+6,578,441'],
       ['Welfare Now 63 (0 a turn), holds 65', '-394,706'],
-      ['Espionage Borders: 1 × 0', '0'],
+      ['Espionage Now 0 (0 a turn), holds 0. Borders: 1 × 0', '0'],
       ['Culture Now 0 (0 a turn), holds 0', '0'],
       ['Army training Now 0 (0 a turn), holds 0', '0'],
       ['To the treasury per turn What is left of the budget', '+6,183,735'],
@@ -502,12 +502,12 @@ describe('CountryBar', () => {
       expect(slider(line)?.getAttribute('aria-label')).toBe(en.country[`${line}Share`]);
     }
 
-    // A tenth of the 6,589,452 coins the army leaves, all for the one border with Bavaria.
+    // A tenth of the 6,589,452 coins the army leaves, a point for each 10,000 in the end.
     await slide('espionage', 10, false);
     expect(lines().slice(3)).toEqual([
       ['Budget', '+6,589,452'],
       ['Welfare Now 63 (0 a turn), holds 65', '-395,367'],
-      ['Espionage Borders: 1 × 658,945', '-658,945'],
+      ['Espionage Now 0 (+3.3 a turn), holds 66. Borders: 1 × 0', '-658,945'],
       ['Culture Now 0 (0 a turn), holds 0', '0'],
       ['Army training Now 0 (0 a turn), holds 0', '0'],
       ['To the treasury per turn What is left of the budget', '+5,535,140'],
@@ -530,7 +530,7 @@ describe('CountryBar', () => {
     expect(lines().slice(3)).toEqual([
       ['Бюджет', '+6 589 452'],
       ['Благосостояние Сейчас 63 (0 за ход), удержит 65', '-395 367'],
-      ['Шпионаж Границ: 1 × 658 945', '-658 945'],
+      ['Шпионаж Сейчас 0 (+3,3 за ход), удержит 66. Границ: 1 × 0', '-658 945'],
       ['Культура Сейчас 0 (0 за ход), удержит 0', '0'],
       ['Обучение армии Сейчас 0 (0 за ход), удержит 0', '0'],
       ['В казну за ход Остаток бюджета', '+5 535 140'],
@@ -657,7 +657,7 @@ describe('CountryBar', () => {
     expect(lines().slice(3)).toEqual([
       ['Budget', '-3,278,548'],
       ['Welfare Now 63 (−0.1 a turn), holds 1', '0'],
-      ['Espionage Borders: 1 × 0', '0'],
+      ['Espionage Now 0 (0 a turn), holds 0. Borders: 1 × 0', '0'],
       ['Culture Now 0 (0 a turn), holds 0', '0'],
       ['Army training Now 0 (0 a turn), holds 0', '0'],
       ['To the treasury per turn Paid from what the treasury holds', '-3,278,548'],
@@ -742,7 +742,7 @@ describe('CountryBar', () => {
       'Содержание армии Солдат: 26 800 × 10',
       'Бюджет',
       'Благосостояние Сейчас 63 (0 за ход), удержит 65',
-      'Шпионаж Границ: 1 × 0',
+      'Шпионаж Сейчас 0 (0 за ход), удержит 0. Границ: 1 × 0',
       'Культура Сейчас 0 (0 за ход), удержит 0',
       'Обучение армии Сейчас 0 (0 за ход), удержит 0',
       'В казну за ход Остаток бюджета',

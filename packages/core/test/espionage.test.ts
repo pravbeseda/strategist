@@ -3,12 +3,19 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   assumedGarrison,
   borderRegions,
+  budget,
+  captureEspionage,
+  countryTotals,
   endTurn,
+  ESPIONAGE_PACE,
+  espionageAfter,
+  heldEspionage,
   knownGarrison,
   NO_SHARES,
-  outspies,
-  paidABorder,
+  outspied,
   setShares,
+  spiesABorder,
+  SPY_PRICE,
 } from '../src/index.ts';
 import type { CountryId, GameState } from '../src/index.ts';
 import { france, frugalGame, funds, rhine as world } from './worlds.ts';
@@ -25,13 +32,13 @@ const start = frugalGame(world, 'FRA', 7);
 const spying = (state: GameState, espionage: number): GameState =>
   setShares(state, { ...NO_SHARES, espionage });
 
-/** The state with what each of `paid` paid a border as the last turn ended. */
-const paying = (state: GameState, paid: Readonly<Record<CountryId, number>>): GameState => ({
+/** The state with the spies of each country at the level `levels` gives it. */
+const spiesAt = (state: GameState, levels: Readonly<Record<CountryId, number>>): GameState => ({
   ...state,
   countries: Object.fromEntries(
     Object.entries(state.countries).map(([country, values]) => [
       country,
-      { ...values, espionagePaid: paid[country] ?? values.espionagePaid },
+      { ...values, espionage: levels[country] ?? values.espionage },
     ]),
   ),
 });
@@ -54,80 +61,118 @@ describe('borderRegions', () => {
   });
 });
 
-describe('paidABorder', () => {
-  it('splits the coins evenly between the borders, in whole coins', () => {
-    expect(paidABorder(start, world, 'FRA', 300_000)).toBe(100_000);
-    expect(paidABorder(start, world, 'FRA', 299_999.5)).toBe(99_999);
-    expect(paidABorder(start, world, 'FRA', 0)).toBe(0);
+describe('the level of the spies', () => {
+  it('is held by the coins of a turn, a point for each SPY_PRICE', () => {
+    expect(heldEspionage(100 * SPY_PRICE)).toBe(100);
+    expect(heldEspionage(0)).toBe(0);
   });
 
-  it('pays nothing for a country without borders', () => {
-    const ownership = { ...start.ownership, saarland: 'FRA', baden: 'FRA', basel: 'FRA' };
+  it('goes ESPIONAGE_PACE of the way to the one its coins hold, up or down', () => {
+    expect(espionageAfter(0, 100 * SPY_PRICE)).toBeCloseTo(100 * ESPIONAGE_PACE);
+    expect(espionageAfter(60, 60 * SPY_PRICE)).toBeCloseTo(60);
+    expect(espionageAfter(60, 0)).toBeCloseTo(60 * (1 - ESPIONAGE_PACE));
+  });
 
-    expect(paidABorder({ ownership }, world, 'FRA', 1_000)).toBe(0);
+  it('is split evenly between the borders, nothing without one', () => {
+    const state = spiesAt(start, { FRA: 30, CHE: 30 });
+    const alone = { ...start.ownership, saarland: 'FRA', baden: 'FRA', basel: 'FRA' };
+
+    expect(spiesABorder(state, world, 'FRA')).toBe(10);
+    expect(spiesABorder(state, world, 'CHE')).toBe(15);
+    expect(spiesABorder({ ...state, ownership: alone }, world, 'FRA')).toBe(0);
   });
 });
 
-describe('outspies', () => {
-  it('lets the country that paid more for a border see, and neither for equal sums', () => {
-    const state = paying(start, { FRA: 2, DEU: 1, CHE: 1 });
+describe('captureEspionage', () => {
+  it('takes the share of the people of the region from the level, whoever held it', () => {
+    // Saarland's 1,000,000 people join France's 4,200,000.
+    const state = spiesAt(start, { FRA: 52, DEU: 500 });
 
-    expect(outspies(state, 'FRA', 'DEU')).toBe(true);
-    expect(outspies(state, 'DEU', 'FRA')).toBe(false);
-    expect(outspies(state, 'DEU', 'CHE')).toBe(false);
-    expect(outspies(state, 'CHE', 'DEU')).toBe(false);
+    expect(captureEspionage(state, 'saarland', 'FRA')).toBeCloseTo(-10);
   });
 
-  it('shows nothing to countries that paid nothing', () => {
-    expect(outspies(start, 'FRA', 'DEU')).toBe(false);
+  it('is 0 for a region the country holds', () => {
+    expect(captureEspionage(spiesAt(start, { FRA: 52 }), 'alsace', 'FRA')).toBe(0);
+  });
+});
+
+describe('outspied', () => {
+  it('holds the countries with a lower level a border, and neither of two at equal ones', () => {
+    // France and Germany have three borders, Switzerland two.
+    const state = spiesAt(start, { FRA: 12, DEU: 9, CHE: 6 });
+
+    expect(outspied(state, world, 'FRA').has('DEU')).toBe(true);
+    expect(outspied(state, world, 'DEU').has('FRA')).toBe(false);
+    expect(outspied(state, world, 'DEU').has('CHE')).toBe(false);
+    expect(outspied(state, world, 'CHE').has('DEU')).toBe(false);
+  });
+
+  it('follows the borders at once', () => {
+    // With Saarland France watches two borders in place of three, and Germany still three.
+    const state = spiesAt(start, { FRA: 10, DEU: 12 });
+    const ownership = { ...start.ownership, saarland: 'FRA' };
+
+    expect(outspied(state, world, 'DEU').has('FRA')).toBe(true);
+    expect(outspied({ ...state, ownership }, world, 'FRA').has('DEU')).toBe(true);
+  });
+
+  it('holds none for a country without spies', () => {
+    expect(outspied(start, world, 'FRA').has('DEU')).toBe(false);
   });
 });
 
 describe('espionage in endTurn', () => {
   const play = (state: GameState): GameState => endTurn(state, world).state;
 
-  it('has paid nothing in a new game', () => {
+  it('has no spies in a new game', () => {
     expect(start.countries.FRA).toEqual(funds(4_070_000));
   });
 
-  it("takes the player's share from the budget and splits it between the borders", () => {
+  it("takes the player's share from the budget and raises the level by it", () => {
     const next = play(spying(start, 10));
 
     // A tenth of France's 4,200,000 coins of taxes less 130,000 of upkeep.
     expect(next.countries.FRA).toMatchObject({
       treasury: 2 * 4_070_000 - 407_000,
       shares: { welfare: 0, espionage: 10, culture: 0, training: 0 },
-      espionagePaid: 135_666,
     });
+    expect(next.countries.FRA?.espionage).toBeCloseTo(espionageAfter(0, 407_000));
   });
 
-  it('pays the borders the country has once the battles are over', () => {
-    // 20,000 of Alsace's 30,000 take Saarland from its 8,000, worth 15,000 on German land, 5,000 of
-    // them left there, of whom Saarland's 1,000 partisans take 666: Baden and Basel are left to
-    // watch.
-    const armed = { ...start, army: { ...start.army, alsace: 30_000 } };
-    const ordered = { ...armed, orders: [{ from: 'alsace', to: 'saarland', size: 20_000 }] };
-    const left = 5_200_000 - 1_000 - (10_000 + 3_000 + 4_334) * 10;
+  it('wears the level of a country that spends nothing on it', () => {
+    const next = play(spiesAt(start, { FRA: 80 }));
 
-    const next = play(spying(ordered, 10));
-
-    expect(borderRegions(next, world, 'FRA')).toEqual(['baden', 'basel']);
-    expect(next.countries.FRA?.espionagePaid).toBe(Math.floor(left / 10 / 2));
-    expect(next.countries.FRA?.treasury).toBeCloseTo(4_070_000 + left * 0.9);
+    expect(next.countries.FRA?.espionage).toBeCloseTo(80 * (1 - ESPIONAGE_PACE));
   });
 
-  it('pays nothing where the army leaves nothing', () => {
+  it('thins the level by the people of a region it takes, and leaves it to one that loses it', () => {
+    // 20,000 of Alsace's 30,000 take Saarland from its 8,000.
+    const armed = spiesAt(
+      { ...start, army: { ...start.army, alsace: 30_000 } },
+      { FRA: 80, DEU: 40 },
+    );
+    const next = play({ ...armed, orders: [{ from: 'alsace', to: 'saarland', size: 20_000 }] });
+    const people = countryTotals(next, 'FRA').population;
+    const kept = 1 - (next.population.saarland ?? 0) / people;
+    const german = budget(next, world, 'DEU').disposable / 100;
+
+    expect(next.ownership.saarland).toBe('FRA');
+    expect(next.countries.FRA?.espionage).toBeCloseTo(80 * kept * (1 - ESPIONAGE_PACE), 1);
+    expect(next.countries.DEU?.espionage).toBeCloseTo(espionageAfter(40, german), 1);
+  });
+
+  it('builds nothing where the army leaves nothing', () => {
     // Basel's 200,000 people pay 200,000 coins for 24,000 soldiers who cost 240,000.
     const next = play(start);
 
     expect(next.countries.CHE?.shares.espionage).toBe(1);
-    expect(next.countries.CHE).toMatchObject({ treasury: 0, espionagePaid: 0 });
+    expect(next.countries.CHE).toMatchObject({ treasury: 0, espionage: 0 });
   });
 
-  it('gives the country that paid more a sighting of each border region, dated by the turn that begins', () => {
+  it('gives the country with more spies a border a sighting of each border region, dated by the turn that begins', () => {
     const next = play(spying(start, 10));
 
-    // Germany starts at 11,400 coins a border, and Switzerland's 4,000 unpaid soldiers deserted.
+    // Germany starts with a hundredth of its budget, and Switzerland's 4,000 unpaid soldiers deserted.
     expect(next.intel.FRA).toEqual({
       saarland: { turn: 2, soldiers: 8_000 },
       baden: { turn: 2, soldiers: 30_000 },
@@ -135,30 +180,30 @@ describe('espionage in endTurn', () => {
     });
   });
 
-  it('gives every country the sightings of its own spies, and none to one that paid the least', () => {
+  it('gives every country the sightings of its own spies, and none to one with the fewest', () => {
     const next = play(spying(start, 10));
 
-    // Germany's 11,400 coins a border see Switzerland, which pays nothing, and not France.
+    // Germany's hundredth of its budget sees Switzerland, which pays nothing, and not France.
     expect(next.intel.DEU).toEqual({ basel: { turn: 2, soldiers: 20_000 } });
     expect(next.intel.CHE).toBeUndefined();
   });
 
   it('shows the garrison of the turn as it stands, and as a dated sighting afterwards', () => {
     const seen = play(spying(start, 10));
-    const blind = play(spying(seen, 0));
+    const blind = play(spiesAt(spying(seen, 0), { FRA: 0 }));
 
     expect(knownGarrison(seen, 'baden')).toEqual({ soldiers: 30_000 });
     expect(knownGarrison(blind, 'baden')).toEqual({ soldiers: 30_000, turn: 2 });
   });
 
-  it('shows neither side anything for equal sums', () => {
+  it('shows neither side anything at equal levels', () => {
     // 78,000 French soldiers leave as much as Germany's 38,000 do, and a hundredth of it pays three
     // borders of either.
     const even = { ...start, army: { ...start.army, alsace: 75_000 } };
     const next = play(spying(even, 1));
 
-    expect(next.countries.FRA?.espionagePaid).toBe(11_400);
-    expect(next.countries.DEU?.espionagePaid).toBe(11_400);
+    expect(next.countries.FRA?.espionage).toBeGreaterThan(0);
+    expect(next.countries.DEU?.espionage).toBe(next.countries.FRA?.espionage);
     expect(next.intel.FRA).toEqual({ basel: { turn: 2, soldiers: 20_000 } });
     expect(next.intel.DEU).toEqual({ basel: { turn: 2, soldiers: 20_000 } });
   });

@@ -49,7 +49,17 @@ export {
   INFLUENCE_RINGS,
 } from './culture.ts';
 export type { FavouriteShift } from './culture.ts';
-export { assumedGarrison, borderRegions, outspies, paidABorder } from './espionage.ts';
+export {
+  assumedGarrison,
+  borderRegions,
+  captureEspionage,
+  ESPIONAGE_PACE,
+  espionageAfter,
+  heldEspionage,
+  outspied,
+  spiesABorder,
+  SPY_PRICE,
+} from './espionage.ts';
 export {
   AI_PEACE_CHANCE,
   availableSoldiers,

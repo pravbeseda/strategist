@@ -1,7 +1,6 @@
-import { borderRegions } from './espionage.ts';
 import { countryTotals } from './game.ts';
 import type { GameState } from './game.ts';
-import type { CountryId, World } from './model.ts';
+import type { CountryId } from './model.ts';
 
 /** What the countries are ranked by; a history holds them in this order: see `HISTORY_VERSION`. */
 export const RANKED_STATS = [
@@ -42,20 +41,12 @@ type Ranked = Pick<GameState, 'countries' | 'ownership' | 'population' | 'army'>
  * What `country` is ranked by for `stat`: for the player's own country to be told, and of another
  * only where the ranking gives values.
  */
-export function rankedValue(
-  state: Ranked,
-  world: World,
-  country: CountryId,
-  stat: RankedStat,
-): number {
+export function rankedValue(state: Ranked, country: CountryId, stat: RankedStat): number {
   const values = state.countries[country];
   switch (stat) {
     case 'population':
     case 'army':
       return countryTotals(state, country)[stat];
-    case 'espionage':
-      // No region changes hands during a turn, so the borders are those the spies were paid for.
-      return (values?.espionagePaid ?? 0) * borderRegions(state, world, country).length;
     default:
       return values?.[stat] ?? 0;
   }
@@ -70,12 +61,11 @@ export function rankedValue(
  * country that spends a set share of its budget: those three rankings give the order alone. A
  * treasury is the one the turn began with, the player's too: placed by what the recruitment ordered
  * leaves, the player would move their own place with every order and read a neighbour's coins from
- * the order of the countries. The espionage is what all of a country's borders were paid as the
- * last turn ended, for the same reason.
+ * the order of the countries.
  */
-export function ranking(state: Ranked, world: World, stat: RankedStat): RankingEntry[] {
+export function ranking(state: Ranked, stat: RankedStat): RankingEntry[] {
   const ranked = [...new Set(Object.values(state.ownership))]
-    .map((country) => ({ country, value: rankedValue(state, world, country, stat) }))
+    .map((country) => ({ country, value: rankedValue(state, country, stat) }))
     .sort((a, b) => b.value - a.value || (a.country < b.country ? -1 : 1));
   return ranked.map(({ country, value }) => {
     const place = 1 + ranked.findIndex((entry) => entry.value === value);

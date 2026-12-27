@@ -142,7 +142,7 @@
     "armyUpkeep": "Содержание армии",
     "upkeepBase": "Солдат: {{soldiers}} × {{rate}}",
     "espionage": "Шпионаж",
-    "espionageBase": "Границ: {{borders}} × {{sum}}",
+    "espionageBase": "Сейчас {{level}} ({{change}} за ход), удержит {{held}}. Границ: {{borders}} × {{each}}",
     "espionageShare": "Шпионаж: доля бюджета",
     "culture": "Культура",
     "cultureShare": "Культура: доля бюджета",
@@ -234,6 +234,7 @@
     "captureSupported": "Захват: народ нас поддерживает, репутация не пострадает",
     "captureWelfare": "Захват: благосостояние {{welfare}}",
     "captureCulture": "Захват: культура {{culture}}",
+    "captureEspionage": "Захват: шпионаж {{espionage}}",
     "size": "{{soldiers}} из {{available}}",
     "send": "Отправить"
   },
