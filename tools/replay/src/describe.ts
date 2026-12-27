@@ -163,6 +163,10 @@ export function describeTurn(
     }),
   );
   add('Declarations', turn.declarations.map(declaration));
+  add(
+    'The spies warn of',
+    turn.warnings.map(({ country, chance }) => `${country} at ${chance.toFixed(3)}`),
+  );
   const ended = new Set(turn.peace.map(pair));
   add(
     `Peace rolls, ending below ${String(AI_PEACE_CHANCE)}`,

@@ -14,6 +14,7 @@ import {
   freeTreasury,
   knownGarrison,
   knownTraining,
+  knownWarChance,
   MAX_FORT_LEVEL,
   mayRebel,
   mayVisit,
@@ -81,8 +82,8 @@ interface Tab {
  * that its people rebel, and four tabs, each a number with its facts above them while it is open.
  * One tab is always open, the country at first, and stays open from region to region. The country's
  * tab has its reputation, its welfare and its culture with what a turn does to each, its relations
- * with the player and each reason for them, their open borders or the turns to a new treaty of
- * them, their trade, the turns to peace and its other wars; the people's the part of a foreign
+ * with the player and each reason for them, the chance that it attacks the player where their spies
+ * see it, their open borders or the turns to a new treaty of them, their trade, the turns to peace and its other wars; the people's the part of a foreign
  * region's border that is with the player, and the attitudes towards the countries they like best
  * and towards the player; the army's the garrison, the training of its country's army as far as the
  * player knows it, the orders and the recruitment; the defence's the fort and the factors of a
@@ -144,6 +145,12 @@ interface Tab {
                       <dd>{{ reason.value }}</dd>
                     </div>
                   }
+                }
+                @if (details.warChance; as chance) {
+                  <div class="war-chance">
+                    <dt>{{ 'panel.mayAttack' | transloco }}</dt>
+                    <dd>{{ 'panel.aTurn' | transloco: { chance } }}</dd>
+                  </div>
                 }
                 @if (details.treaty === 'open') {
                   <div class="borders">
@@ -769,6 +776,7 @@ export class RegionPanel {
     const recruits = state.recruits[id];
     const fort = fortLevel(state, id);
     const training = knownTraining(state, country.id);
+    const warChance = knownWarChance(state, world, country.id);
     // Without the training of an army nobody has seen the other factors are the least it can be.
     const strength = strengthOf(
       defenderStrength(state, id, fort, training?.level ?? 0),
@@ -820,6 +828,7 @@ export class RegionPanel {
               value: signed(relations, language),
               reasons: reasonsOf(state, country.id, name, language),
             },
+      warChance: warChance === undefined ? undefined : finePercent(warChance, language),
       treaty: own ? undefined : treatyWith(state, country.id),
       trade: partner && signed(partner.coins, language),
       mission: mayVisit(state, world, state.country, country.id)

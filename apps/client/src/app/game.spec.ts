@@ -132,6 +132,7 @@ describe('GameStore', () => {
       rebelling: {},
       joined: {},
       givenBack: [],
+      warned: { DEU: 2 },
       attitudes: {
         brittany: { FRA: 53 },
         normandy: { FRA: 53, DEU: 2 },
@@ -270,6 +271,7 @@ describe('GameStore', () => {
         },
       ],
       declarations: [],
+      warnings: [],
       destroyed: [],
       peace: [],
       deserters: 0,
@@ -437,6 +439,7 @@ describe('GameStore', () => {
     expect(game.report()).toEqual({
       battles: [],
       declarations: [],
+      warnings: [],
       destroyed: [],
       peace: [],
       deserters: 327_855,
@@ -467,6 +470,7 @@ describe('GameStore', () => {
     expect(game.report()).toEqual({
       battles: [],
       declarations: [{ country: 'DEU', enemy: 'FRA' }],
+      warnings: [],
       destroyed: [],
       peace: [],
       deserters: 0,
@@ -508,6 +512,7 @@ describe('GameStore', () => {
     expect(game.report()).toEqual({
       battles: [],
       declarations: [{ country: 'DEU', enemy: 'AUT' }],
+      warnings: [],
       destroyed: [],
       peace: [],
       deserters: 0,
@@ -590,6 +595,7 @@ describe('GameStore', () => {
     expect(game.report()).toEqual({
       battles: [],
       declarations: [],
+      warnings: [],
       destroyed: ['AUT'],
       peace: [],
       deserters: 0,

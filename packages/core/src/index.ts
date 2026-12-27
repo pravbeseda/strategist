@@ -185,6 +185,8 @@ export {
 } from './record.ts';
 export type { GameRecord, RecordedTurn, RecordPart, ReplayedTurn } from './record.ts';
 export { fromSave, SAVE_VERSION, toSave } from './save.ts';
+export { knownWarChance, warWarnings, WARNING_CHANCE, WARNING_PAUSE } from './warnings.ts';
+export type { Warning } from './warnings.ts';
 export type { SavedGame } from './save.ts';
 export {
   areShares,

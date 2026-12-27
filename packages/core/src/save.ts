@@ -37,7 +37,7 @@ import { BORDERS_PAUSE, maySign } from './treaties.ts';
 import { areShares } from './shares.ts';
 import { WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
 
-/** Raised whenever the shape of a saved game changes; older saves are then dropped. */
+/** Raised whenever a game saved by the last version no longer fits; older saves are then dropped. */
 export const SAVE_VERSION = 29;
 
 /** A game as it is stored on the device. */
@@ -65,6 +65,8 @@ export interface SavedGame {
   readonly rebelling: Readonly<Record<RegionId, CountryId>>;
   readonly joined: Readonly<Record<RegionId, CountryId>>;
   readonly givenBack: readonly RegionId[];
+  /** Left out while it is empty, as by the builds before the warnings. */
+  readonly warned?: GameState['warned'];
   readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
 }
 
@@ -93,6 +95,7 @@ export function toSave(state: GameState): SavedGame {
     rebelling: state.rebelling,
     joined: state.joined,
     givenBack: state.givenBack,
+    ...(Object.keys(state.warned).length > 0 ? { warned: state.warned } : {}),
     attitudes: state.attitudes,
   };
 }
@@ -109,8 +112,8 @@ export function toSave(state: GameState): SavedGame {
  * a welfare or a training out of its bounds or, before a turn has ended, other than the start's,
  * shares of the budget `areShares` refuses, a country's sightings of its own regions or its own
  * training, of a turn not yet played, or of this turn where its spies see nothing or a training is
- * another, an attitude out of its bounds, or values no game can have or keep. Saves come from
- * outside the code.
+ * another, a warning of no country or on no turn there was, an attitude out of its bounds, or
+ * values no game can have or keep. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -163,8 +166,9 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     (region, from) => ownership[region] === country && from !== country,
   );
   const givenBack = readGivenBack(world, { country, ownership }, saved['givenBack']);
+  const warned = readWarned(world, turn, saved['warned'] ?? {});
   if (!recruits || !intel || !seenTraining || !taken || !attitudes) return undefined;
-  if (!rebelling || !joined || !givenBack) return undefined;
+  if (!rebelling || !joined || !givenBack || !warned) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
   const soldiers = [...Object.values(army), ...Object.values(recruits)].reduce(
@@ -195,6 +199,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     rebelling,
     joined,
     givenBack,
+    warned,
     attitudes,
   };
 }
@@ -624,6 +629,15 @@ function readSeenTraining(
     seenTraining[viewer] = seen;
   }
   return seenTraining;
+}
+
+/** The turn, from the first to the game's own, on which each country was told of in a warning. */
+function readWarned(world: World, turn: number, value: unknown): GameState['warned'] | undefined {
+  if (!isRecord(value)) return undefined;
+  const fits = Object.entries(value).every(
+    ([country, told]) => world.countries.has(country) && isCount(told) && told >= 1 && told <= turn,
+  );
+  return fits ? (value as GameState['warned']) : undefined;
 }
 
 /** A whole number from 0 that keeps every unit apart: coins, soldiers, turns. */

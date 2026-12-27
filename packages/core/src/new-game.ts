@@ -63,6 +63,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     rebelling: {},
     joined: {},
     givenBack: [],
+    warned: {},
     attitudes: Object.fromEntries(
       [...world.ownership].map(([region, owner]) => [region, { [owner]: ATTITUDE_START }]),
     ),

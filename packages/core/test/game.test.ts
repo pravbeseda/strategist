@@ -70,6 +70,7 @@ describe('newGame', () => {
       rebelling: {},
       joined: {},
       givenBack: [],
+      warned: {},
       attitudes: {
         brittany: { FRA: 50 },
         normandy: { FRA: 50 },

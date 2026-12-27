@@ -86,6 +86,7 @@ async function render(
       shifts: [],
       rebellions: [],
       declarations: [],
+      warnings: [],
       destroyed: [],
       peace: [],
       deserters: 0,
@@ -131,6 +132,25 @@ const grouped = (language: string, soldiers: number) =>
   new Intl.NumberFormat(language).format(soldiers);
 
 describe('TurnReport', () => {
+  it('tells after the wars on the player those their spies warn of, with the chance a turn', async () => {
+    const { sentences, texts, flags, marks, speakRussian } = await render({
+      declarations: [{ country: 'AUT', enemy: 'FRA' }],
+      warnings: [{ country: 'DEU', chance: 0.0349 }],
+    });
+
+    expect(sentences()).toEqual([
+      'Austria declares war',
+      'Germany may declare war on us: 3% a turn',
+    ]);
+    expect(texts('.warning .row')).toEqual(['Germany may attack: 3% a turn']);
+    expect(flags('.warning')).toEqual([flagOf('DEU')]);
+    expect(marks('.warning')).toEqual([ICONS.espionage.path]);
+
+    await speakRussian();
+    expect(sentences().at(-1)).toBe('Германия: может объявить нам войну, 3\u00a0% за ход');
+    expect(texts('.warning .row')).toEqual(['Германия может напасть: 3\u00a0% за ход']);
+  });
+
   it('tells the deserters first, then the wars on the player, the battles, and last the wars, the peace and the countries destroyed elsewhere', async () => {
     const { element, sentences, speakRussian } = await render(
       {
