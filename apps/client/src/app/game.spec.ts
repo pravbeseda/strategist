@@ -94,7 +94,7 @@ describe('GameStore', () => {
         FRA: {
           treasury: 12_345.6,
           shares: { welfare: 12, espionage: 0, culture: 15, training: 0 },
-          espionagePaid: 600,
+          espionage: 60.5,
           reputation: -12,
           culture: 0,
           welfare: 41.5,
@@ -103,7 +103,7 @@ describe('GameStore', () => {
         DEU: {
           treasury: 78.9,
           shares: NO_SHARES,
-          espionagePaid: 0,
+          espionage: 0,
           reputation: 0,
           culture: 0,
           welfare: 63,
@@ -112,7 +112,7 @@ describe('GameStore', () => {
         AUT: {
           treasury: 0,
           shares: NO_SHARES,
-          espionagePaid: 0,
+          espionage: 0,
           reputation: 0,
           culture: 0,
           welfare: 63,
@@ -387,7 +387,7 @@ describe('GameStore', () => {
     const cultured = {
       treasury: 0,
       shares: { welfare: 0, espionage: 0, culture: 50, training: 0 },
-      espionagePaid: 0,
+      espionage: 0,
       reputation: 0,
       culture: 100,
       welfare: 63,
@@ -420,7 +420,7 @@ describe('GameStore', () => {
           FRA: {
             treasury: 0,
             shares: NO_SHARES,
-            espionagePaid: 0,
+            espionage: 0,
             reputation: 0,
             culture: 0,
             welfare: 63,
@@ -487,7 +487,7 @@ describe('GameStore', () => {
     const poor = {
       treasury: 0,
       shares: NO_SHARES,
-      espionagePaid: 0,
+      espionage: 0,
       reputation: 0,
       culture: 0,
       welfare: 63,
@@ -548,7 +548,7 @@ describe('GameStore', () => {
     const poor = {
       treasury: 0,
       shares: NO_SHARES,
-      espionagePaid: 0,
+      espionage: 0,
       reputation: 0,
       culture: 0,
       welfare: 63,
@@ -636,7 +636,7 @@ describe('GameStore', () => {
     const poor = {
       treasury: 0,
       shares: NO_SHARES,
-      espionagePaid: 0,
+      espionage: 0,
       reputation: 0,
       culture: 0,
       welfare: 63,
@@ -785,13 +785,12 @@ describe('GameStore', () => {
     const historyStorage = TestBed.inject(MemoryHistoryStorage);
     game.start('FRA');
     const first = game.state();
-    expect(game.history()).toEqual(first && startHistory(first, TEST_WORLD));
+    expect(game.history()).toEqual(first && startHistory(first));
 
     game.endTurn();
     await TestBed.inject(ApplicationRef).whenStable();
     const ended = game.state();
-    const history =
-      first && ended && recordFrame(startHistory(first, TEST_WORLD), ended, TEST_WORLD);
+    const history = first && ended && recordFrame(startHistory(first), ended);
     expect(game.history()).toEqual(history);
     expect(historyStorage.saved).toEqual(history);
 
@@ -807,7 +806,7 @@ describe('GameStore', () => {
   ])('%s', async (_, kept, turns) => {
     const fresh = newGame(TEST_WORLD, 'FRA', 3);
     const ended = endTurn(fresh, TEST_WORLD).state;
-    const history = recordFrame(startHistory(fresh, TEST_WORLD), ended, TEST_WORLD);
+    const history = recordFrame(startHistory(fresh), ended);
     TestBed.configureTestingModule({ providers: TEST_DEVICE });
     TestBed.inject(MemoryGameStorage).saved = toSave(ended);
     if (kept) TestBed.inject(MemoryHistoryStorage).saved = JSON.parse(JSON.stringify(history));

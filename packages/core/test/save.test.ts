@@ -75,7 +75,7 @@ const save = {
     FRA: {
       treasury: 1_234.5,
       shares: { welfare: 12, espionage: 5, culture: 35, training: 0 },
-      espionagePaid: 400,
+      espionage: 40.5,
       reputation: -40,
       culture: 30.25,
       welfare: 41.5,
@@ -84,7 +84,7 @@ const save = {
     DEU: {
       treasury: 98_765_432.1,
       shares: NO_SHARES,
-      espionagePaid: 300,
+      espionage: 30,
       reputation: 0,
       culture: 0,
       welfare: 63,
@@ -182,12 +182,12 @@ const germany = (values: Record<string, unknown>) => ({
   ...save,
   countries: { ...save.countries, DEU: { ...save.countries.DEU, ...values } },
 });
-/** The save at its first turn, whose spies no one has paid yet. */
-const unpaidFirstTurn = {
+/** The save at its first turn, with no spies yet. */
+const spylessFirstTurn = {
   ...firstTurn,
   countries: {
-    FRA: { ...firstTurn.countries.FRA, culture: 0, welfare: 63, training: 0, espionagePaid: 0 },
-    DEU: { ...firstTurn.countries.DEU, training: 0, espionagePaid: 0 },
+    FRA: { ...firstTurn.countries.FRA, culture: 0, welfare: 63, training: 0, espionage: 0 },
+    DEU: { ...firstTurn.countries.DEU, training: 0, espionage: 0 },
   },
 };
 
@@ -260,14 +260,14 @@ describe('toSave and fromSave', () => {
   });
 
   it("load a sighting of the game's turn of a region its country's spies see, with its garrison", () => {
-    // France paid 400 coins a border and Germany 300, and Bavaria holds 52,400.
+    // Both have one border, France spies of 40.5 and Germany of 30, and Bavaria holds 52,400.
     const spied = sighting('bavaria', 3, 52_400);
-    // With the sums the other way round, Germany's spies see Normandy's 13,200.
+    // With the levels the other way round, Germany's spies see Normandy's 13,200.
     const german = {
       ...sighting('normandy', 3, 13_200, 'DEU'),
       countries: {
-        FRA: { ...save.countries.FRA, espionagePaid: 300 },
-        DEU: { ...save.countries.DEU, espionagePaid: 400 },
+        FRA: { ...save.countries.FRA, espionage: 30 },
+        DEU: { ...save.countries.DEU, espionage: 40.5 },
       },
     };
 
@@ -320,12 +320,12 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, germany({ shares }))?.countries.DEU?.shares).toEqual(shares);
   });
 
-  it('load every value of the countries, the sums paid to the spies included', () => {
+  it('load every value of the countries, the level of the spies included', () => {
     expect(fromSave(world, save)?.countries).toEqual(save.countries);
   });
 
-  it('load a game of the first turn, whose spies no one has paid yet', () => {
-    expect(fromSave(world, unpaidFirstTurn)?.countries).toEqual(unpaidFirstTurn.countries);
+  it('load a game of the first turn, with no spies yet', () => {
+    expect(fromSave(world, spylessFirstTurn)?.countries).toEqual(spylessFirstTurn.countries);
   });
 
   it('load the reputation of each country, down to the worst', () => {
@@ -561,7 +561,7 @@ describe('toSave and fromSave', () => {
       { ...save, wars: [], missions: { FRA: 'ATL' } },
     ],
     ['a mission of a country not in the scenario', { ...save, wars: [], missions: { ATL: 'FRA' } }],
-    ['relations before any turn has ended', { ...unpaidFirstTurn, relations: save.relations }],
+    ['relations before any turn has ended', { ...spylessFirstTurn, relations: save.relations }],
     ['no sightings', { ...save, intel: undefined }],
     ['sightings that are not an object', { ...save, intel: [] }],
     ['the sightings of a country not in the scenario', sighting('bavaria', 2, 1, 'ATL')],
@@ -580,8 +580,8 @@ describe('toSave and fromSave', () => {
       sighting('bavaria', 3, 1),
     ],
     [
-      "a sighting from the save's turn of a region whose holder paid its spies as much",
-      { ...sighting('bavaria', 3, 52_400), countries: germany({ espionagePaid: 400 }).countries },
+      "a sighting from the save's turn of a region whose holder has as many spies",
+      { ...sighting('bavaria', 3, 52_400), countries: germany({ espionage: 40.5 }).countries },
     ],
     [
       "a sighting from the save's turn of a region away from the border",
@@ -613,10 +613,11 @@ describe('toSave and fromSave', () => {
     ['a treasury of NaN', germany({ treasury: NaN })],
     ['an infinite treasury', germany({ treasury: -Infinity })],
     ['a treasury past the safe integers', germany({ treasury: 2 ** 53 })],
-    ['no sum paid to the spies', germany({ espionagePaid: undefined })],
-    ['a sum paid to the spies below 0', germany({ espionagePaid: -1 })],
-    ['a sum paid to the spies of a fraction of a coin', germany({ espionagePaid: 0.5 })],
-    ['a sum paid to the spies before any turn has ended', firstTurn],
+    ['no level of the spies', germany({ espionage: undefined })],
+    ['a level of the spies that is not a number', germany({ espionage: '0' })],
+    ['a level of the spies below 0', germany({ espionage: -0.1 })],
+    ['an infinite level of the spies', germany({ espionage: Infinity })],
+    ['spies before any turn has ended', firstTurn],
     ['no reputation', germany({ reputation: undefined })],
     ['a reputation that is not a number', germany({ reputation: '0' })],
     ['a reputation above 0', germany({ reputation: 1 })],
@@ -625,10 +626,10 @@ describe('toSave and fromSave', () => {
     [
       'a reputation lost before any turn has ended',
       {
-        ...unpaidFirstTurn,
+        ...spylessFirstTurn,
         countries: {
-          ...unpaidFirstTurn.countries,
-          DEU: { ...unpaidFirstTurn.countries.DEU, reputation: -10 },
+          ...spylessFirstTurn.countries,
+          DEU: { ...spylessFirstTurn.countries.DEU, reputation: -10 },
         },
       },
     ],
@@ -639,10 +640,10 @@ describe('toSave and fromSave', () => {
     [
       "a welfare other than the scenario's before any turn has ended",
       {
-        ...unpaidFirstTurn,
+        ...spylessFirstTurn,
         countries: {
-          ...unpaidFirstTurn.countries,
-          DEU: { ...unpaidFirstTurn.countries.DEU, welfare: 62 },
+          ...spylessFirstTurn.countries,
+          DEU: { ...spylessFirstTurn.countries.DEU, welfare: 62 },
         },
       },
     ],
@@ -652,10 +653,10 @@ describe('toSave and fromSave', () => {
     [
       'a training before any turn has ended',
       {
-        ...unpaidFirstTurn,
+        ...spylessFirstTurn,
         countries: {
-          ...unpaidFirstTurn.countries,
-          DEU: { ...unpaidFirstTurn.countries.DEU, training: 1 },
+          ...spylessFirstTurn.countries,
+          DEU: { ...spylessFirstTurn.countries.DEU, training: 1 },
         },
       },
     ],
@@ -673,10 +674,10 @@ describe('toSave and fromSave', () => {
     [
       'a culture before any turn has ended',
       {
-        ...unpaidFirstTurn,
+        ...spylessFirstTurn,
         countries: {
-          ...unpaidFirstTurn.countries,
-          DEU: { ...unpaidFirstTurn.countries.DEU, culture: 1 },
+          ...spylessFirstTurn.countries,
+          DEU: { ...spylessFirstTurn.countries.DEU, culture: 1 },
         },
       },
     ],

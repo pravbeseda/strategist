@@ -344,7 +344,7 @@ describe('income in endTurn', () => {
 
     // Bavaria's 13,100,000 people pay France, and the 110,000 who took it cost the 11,750 left.
     expect(next.countries.FRA?.treasury).toBe(8_940_000 + 13_100_000 - (45_000 + 11_750) * 10);
-    expect(next.countries.DEU).toMatchObject({ treasury: 0, espionagePaid: 0 });
+    expect(next.countries.DEU).toMatchObject({ treasury: 0, espionage: 0 });
   });
 });
 
@@ -919,7 +919,7 @@ describe('declarations of war in endTurn', () => {
   });
 
   it('looks for targets after the battles, and draws nothing for a country at war', () => {
-    // Alsace's 6,000 fall at Baden. Switzerland's spies, paid more than France's, show it the
+    // Alsace's 6,000 fall at Baden. Switzerland's spies, more than France's, show it the
     // 4,000 left, which half of Basel's 18,000 outnumbers at their strength.
     const outcomes = everySeed(order(onTheRhine({ basel: 18_000 }), 'alsace', 'baden', 6_000));
 
@@ -1278,8 +1278,8 @@ describe('wars between countries in endTurn', () => {
       turn: 5,
       wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
       countries: {
-        FRA: { ...funds(0), shares: { ...NO_SHARES, espionage: 10 }, espionagePaid: 100_000 },
-        DEU: { ...funds(0), shares: { ...NO_SHARES, espionage: 1 }, espionagePaid: 10_000 },
+        FRA: { ...funds(0), shares: { ...NO_SHARES, espionage: 10 }, espionage: 100 },
+        DEU: { ...funds(0), shares: { ...NO_SHARES, espionage: 1 }, espionage: 10 },
         CHE: funds(0),
       },
       intel: {

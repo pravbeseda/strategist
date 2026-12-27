@@ -391,14 +391,14 @@ describe('RegionPanel', () => {
       'Army training: 0',
     ]);
 
-    // Outbid from the next turn, France keeps what its spies saw, dated.
+    // Once Germany's have more a border, France keeps what its spies saw, dated.
     setShare('espionage', 0);
-    game.endTurn();
+    for (let turns = 0; turns < 5; turns++) game.endTurn();
     await fixture.whenStable();
     expect(rows(element, 'dl > div')).toEqual([
       `Army: ${grouped('en', 52_400)}`,
-      'Sighted: turn 2',
-      'Army training: 0 (turn 2)',
+      'Sighted: turn 6',
+      'Army training: 9 (turn 6)',
     ]);
   });
 
@@ -787,7 +787,7 @@ describe('RegionPanel', () => {
       countries: Object.fromEntries(
         Object.entries(start.countries).map(([id, own]) => [
           id,
-          { ...own, espionagePaid: id === 'FRA' ? 10 : 0 },
+          { ...own, espionage: id === 'FRA' ? 10 : 0 },
         ]),
       ),
       army: { ...start.army, bavaria: garrison },

@@ -8,10 +8,11 @@ import {
   countryTotals,
   enemies,
   NO_SHARES,
-  outspies,
+  outspied,
   relationsBetween,
   relationsReasons,
   SHARED_LINES,
+  spiesABorder,
 } from '@strategist/core';
 import type {
   Battle,
@@ -220,7 +221,7 @@ export function describeTurn(
     const { army } = countryTotals(state, country);
     const {
       treasury = 0,
-      espionagePaid = 0,
+      espionage = 0,
       welfare = 0,
       culture = 0,
       training = 0,
@@ -236,7 +237,8 @@ export function describeTurn(
         `, welfare ${count(welfare)} at ${String(shares.welfare)}%` +
         `, culture ${count(culture)} at ${String(shares.culture)}%` +
         `, training ${count(training)} at ${String(shares.training)}%` +
-        (espionagePaid > 0 ? `, spies ${count(espionagePaid)} a border` : '') +
+        `, spies ${count(espionage)} at ${String(shares.espionage)}%` +
+        `, ${spiesABorder(state, world, country).toFixed(1)} a border` +
         (reputation(state, country) < 0
           ? `, reputation ${signed(reputation(state, country))}`
           : '') +
@@ -249,13 +251,10 @@ export function describeTurn(
       borderRegions(state, world, state.country).flatMap((id) => state.ownership[id] ?? []),
     ),
   ].sort();
-  add(
-    'Sees',
-    neighbours.filter((country) => outspies(state, state.country, country)),
-  );
+  add('Sees', [...outspied(state, world, state.country)].sort());
   add(
     'Seen by',
-    neighbours.filter((country) => outspies(state, country, state.country)),
+    neighbours.filter((country) => outspied(state, world, country).has(state.country)),
   );
   return lines;
 }

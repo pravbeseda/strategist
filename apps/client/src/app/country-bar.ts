@@ -17,18 +17,20 @@ import {
   countryTotals,
   cultureAfter,
   enemies,
+  espionageAfter,
   fortifyingCost,
   freeTreasury,
   growthPerTurn,
   heldCulture,
+  heldEspionage,
   heldTraining,
   heldWelfare,
   MISSION_COST,
   nextUpkeep,
-  paidABorder,
   relationsLevel,
   setShares,
   SHARES_LIMIT,
+  spiesABorder,
   taxPerPerson,
   TRADE_BY_LEVEL,
   tradePartners,
@@ -91,10 +93,10 @@ const PARTNERS_LISTED = 5;
  * The treasury is what is left once the recruitment and the forts ordered are paid, and the budget
  * counts the recruits, the levels of the forts, the trade with the partners that bring the most and
  * with the rest and, under it, what the country's reputation withholds and its mission and its army
- * cost. What they leave the treasury's card shares out between welfare, culture and the training of
- * the army, each with its level now and the one its share holds in the end, the spies and the
- * treasury, with a tile each: all of them follow a share as it moves, and the game takes the shares
- * when it is let go.
+ * cost. What they leave the treasury's card shares out between welfare, the spies, culture and the
+ * training of the army, each with its level now and the one its share holds in the end, the spies
+ * also with what falls to a border, and the treasury, with a tile each: all of them follow a share
+ * as it moves, and the game takes the shares when it is let go.
  */
 @Component({
   selector: 'app-country-bar',
@@ -487,9 +489,10 @@ export class CountryBar {
         held: whole.format(Math.round(held)),
       },
     });
-    /** What a soldier costs on average, and one more would; tenths, since a surcharge is finer. */
-    const coins = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
-    const each = coins.format(next.army > 0 ? upkeep / next.army : ARMY.upkeep);
+    /** For what a soldier costs, since a surcharge is finer, and for the spies of a border. */
+    const fine = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
+    /** What a soldier costs on average. */
+    const each = fine.format(next.army > 0 ? upkeep / next.army : ARMY.upkeep);
     const training = own?.training ?? 0;
     // The recruits thin the level before the turn's spending raises it.
     const thinned = recruited.countries[state.country]?.training ?? 0;
@@ -524,6 +527,7 @@ export class CountryBar {
     const forts = fortifyingCost(state);
     const welfare = own?.welfare ?? 0;
     const culture = own?.culture ?? 0;
+    const espionage = own?.espionage ?? 0;
     const foes = enemies(state, state.country).length;
     const part = welfarePart(spent);
     const tiles: ShareLine[] = [
@@ -535,8 +539,13 @@ export class CountryBar {
       shared('espionage', ICONS.espionage.path, {
         key: 'country.espionageBase',
         params: {
+          ...levels(
+            espionage,
+            espionageAfter(espionage, spent.espionage),
+            heldEspionage(spent.espionage),
+          ).params,
           borders: whole.format(borderRegions(state, world, state.country).length),
-          sum: whole.format(paidABorder(state, world, state.country, spent.espionage)),
+          each: fine.format(spiesABorder(state, world, state.country)),
         },
       }),
       shared(
@@ -680,7 +689,7 @@ export class CountryBar {
             key: 'country.upkeepRate',
             params: {
               coins: each,
-              next: coins.format(nextUpkeep(next.army, next.population)),
+              next: fine.format(nextUpkeep(next.army, next.population)),
             },
           },
           value: amount(-upkeep),

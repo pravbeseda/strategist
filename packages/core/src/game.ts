@@ -23,7 +23,7 @@ export const TURNS_PER_YEAR = 4;
  */
 export interface Shares {
   readonly welfare: number;
-  /** For its spies, split evenly between its borders. */
+  /** For its spies. */
   readonly espionage: number;
   readonly culture: number;
   /** For the training of its army. */
@@ -39,8 +39,11 @@ export interface CountryState {
    * ended, with the share for welfare it has chosen for this one.
    */
   readonly shares: Shares;
-  /** The whole coins a border was paid as the last turn ended; the spies work on them this turn. */
-  readonly espionagePaid: number;
+  /**
+   * What its spies have built up by spending on them: a point for each `SPY_PRICE` coins it spent
+   * every turn for long, unrounded, with no upper bound. A region it takes has no network of them.
+   */
+  readonly espionage: number;
   /**
    * What everyone thinks of it: a whole number from the worst `REPUTATION_LIMIT` allows to 0. It
    * withholds its share of the country's taxes and trade.

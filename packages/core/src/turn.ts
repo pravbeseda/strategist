@@ -14,7 +14,7 @@ import { soldiersFor } from './army.ts';
 import { budget, welfarePart } from './budget.ts';
 import { coolTowards, favouriteShifts, spreadCulture, withCulture } from './culture.ts';
 import type { FavouriteShift } from './culture.ts';
-import { paidABorder, spiedRegions } from './espionage.ts';
+import { spiedRegions, withEspionage } from './espionage.ts';
 import {
   countriesAtWar,
   countryTotals,
@@ -34,7 +34,7 @@ import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
 import { unshared, withinBudget, withShare } from './shares.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
-import { trainingOf, withTraining, withTrainingSeen } from './training.ts';
+import { levelsSpied, trainingOf, withTraining, withTrainingSeen } from './training.ts';
 import { treatiesAfter } from './treaties.ts';
 import type { TreatyEvents } from './treaties.ts';
 import { withWelfare } from './welfare.ts';
@@ -155,29 +155,28 @@ interface CountryOrder extends Order {
  * wars as the battles left them, by the relations, the reputation and the welfare the turn began
  * with, and by its shares: those the player set, or those `aiShares` plans from the state as the
  * turn began. Where a treasury cannot pay for shares of more than the budget, the country goes on
- * with what `withinBudget` leaves of them. Its spies are paid what `paidABorder` gives. A treasury
- * this leaves below 0 is cleared by the soldiers it cannot pay, who desert to the people of their
- * regions before the people grow. Then the culture and the welfare the turn began with move the
- * attitudes as `spreadCulture` gives, and `Turn.shifts` lists the regions whose favourite they
- * changed; own land this turn goes by the attitudes it began with. `withWelfare` gives the welfare
- * the regions taken, what was spent on it and the wars fought leave each country, and `withCulture`
- * the culture the regions taken and what was spent on it leave, by the people the deserters leave,
- * and `withTraining` the level of their armies, by the soldiers they leave. Then the spies
- * report: each country gets a sighting of the garrison of each of its border regions whose holder
- * paid less for a border, dated by the turn that begins. `seenTraining` goes with both: a battle
- * shows each side the other's level, as it was in it, a rising or a rebellion that of the garrison
- * alone, and the spies that of every country a garrison of which they see. Last, from the state the
- * turn ended in,
- * the countries `aiDeclarations` picks declare war, by the relations the turn began with and the
- * peace up to its end, calm from the next turn, and then the wars `aiPeace` picks end;
- * `relationsAfter` gives the relations all of this leaves, and `withReputations` every country's
- * reputation. From the state this gives, `rebellions` picks the regions that rebel, to be fought
- * for as the next turn ends. A mission is paid for from the income and adds to the relations unless
- * a war or the loss of a border has ended it, and the very last rolls are those by which
- * `aiMissions` sends and recalls missions for the turn that begins, then those by which `aiWelfare`
- * sets the share every other country spends on welfare in it, its other shares making room as
- * `withShare` gives, in the order of the map, and then those of `treatiesAfter`, by which borders
- * open and close.
+ * with what `withinBudget` leaves of them. A treasury this leaves below 0 is cleared by the
+ * soldiers it cannot pay, who desert to the people of their regions before the people grow. Then
+ * the culture and the welfare the turn began with move the attitudes as `spreadCulture` gives, and
+ * `Turn.shifts` lists the regions whose favourite they changed; own land this turn goes by the
+ * attitudes it began with. `withWelfare` gives the welfare the regions taken, what was spent on it
+ * and the wars fought leave each country, and `withCulture` the culture the regions taken and what
+ * was spent on it leave, by the people the deserters leave, `withTraining` the level of their
+ * armies, by the soldiers they leave, and `withEspionage` that of their spies, by the people in the
+ * regions taken. Then the spies report: each country gets a sighting of the garrison of each of its
+ * border regions whose holder is `outspied`, dated by the turn that begins. `seenTraining` goes
+ * with both: a battle shows each side the other's level, as it was in it, a rising or a rebellion
+ * that of the garrison alone, and the spies that of every country a garrison of which they see.
+ * Last, from the state the turn ended in, the countries `aiDeclarations` picks declare war, by the
+ * relations the turn began with and the peace up to its end, calm from the next turn, and then the
+ * wars `aiPeace` picks end; `relationsAfter` gives the relations all of this leaves, and
+ * `withReputations` every country's reputation. From the state this gives, `rebellions` picks the
+ * regions that rebel, to be fought for as the next turn ends. A mission is paid for from the income
+ * and adds to the relations unless a war or the loss of a border has ended it, and the very last
+ * rolls are those by which `aiMissions` sends and recalls missions for the turn that begins, then
+ * those by which `aiWelfare` sets the share every other country spends on welfare in it, its other
+ * shares making room as `withShare` gives, in the order of the map, and then those of
+ * `treatiesAfter`, by which borders open and close.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const dice = new Dice(state.seed);
@@ -386,6 +385,7 @@ export function endTurn(state: GameState, world: World): Turn {
   const onCulture = new Map<CountryId, number>();
   const onWelfare = new Map<CountryId, number>();
   const onTraining = new Map<CountryId, number>();
+  const onEspionage = new Map<CountryId, number>();
   for (const [country, values] of Object.entries(recruited.countries)) {
     const spending = (shares: Shares) =>
       budget(
@@ -405,12 +405,12 @@ export function endTurn(state: GameState, world: World): Turn {
     onCulture.set(country, paid.culture);
     onWelfare.set(country, welfarePart(paid));
     onTraining.set(country, paid.training);
+    onEspionage.set(country, paid.espionage);
     const treasury = values.treasury + paid.income;
     countries[country] = {
       ...values,
       treasury: Math.max(0, treasury),
       shares,
-      espionagePaid: paidABorder(afterFighting, world, country, paid.espionage),
     };
     if (treasury < 0) {
       const { army: soldiers, population: people } = countryTotals(afterFighting, country);
@@ -427,9 +427,23 @@ export function endTurn(state: GameState, world: World): Turn {
       (all, { region, attacker }) => coolTowards(all, region, attacker),
       spreadCulture({ ownership, attitudes: state.attitudes, countries: state.countries }, world),
     );
-  for (const country of holders) {
-    for (const region of spiedRegions({ countries, ownership }, world, country)) {
-      seenBy(country).set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
+  const land = { ownership, population };
+  const cultured = withCulture(
+    withWelfare(countries, state, { ...land, wars: warsFought }, onWelfare),
+    state,
+    land,
+    onCulture,
+  );
+  const developed = withEspionage(
+    withTraining(cultured, { ...land, army }, onTraining),
+    state,
+    land,
+    onEspionage,
+  );
+  const spied = spiedRegions({ countries: developed, ownership }, world);
+  for (const [viewer, regions] of spied) {
+    for (const region of regions) {
+      seenBy(viewer).set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
     }
   }
   // A country keeps no sighting of a region it holds, and a country destroyed keeps none at all;
@@ -444,16 +458,6 @@ export function endTurn(state: GameState, world: World): Turn {
       .filter(([, seen]) => Object.keys(seen).length > 0),
   );
 
-  const developed = withTraining(
-    withCulture(
-      withWelfare(countries, state, { ownership, population, wars: warsFought }, onWelfare),
-      state,
-      { ownership, population },
-      onCulture,
-    ),
-    { ownership, population, army },
-    onTraining,
-  );
   const looks = [
     ...battles.flatMap(({ attacker, defender, attackerTraining, defenderTraining }) => [
       { viewer: attacker, country: defender, turn: state.turn, level: defenderTraining },
@@ -466,14 +470,7 @@ export function endTurn(state: GameState, world: World): Turn {
       turn: state.turn,
       level: defenderTraining,
     })),
-    ...[...holders].flatMap((viewer) =>
-      spiedRegions({ countries, ownership }, world, viewer).flatMap((region) => {
-        const country = ownership[region];
-        if (country === undefined) return [];
-        const level = trainingOf({ countries: developed }, country);
-        return [{ viewer, country, turn: state.turn + 1, level }];
-      }),
-    ),
+    ...levelsSpied({ countries: developed, ownership }, spied, state.turn + 1),
   ].filter(({ viewer, country }) => viewer !== country);
 
   const ended: GameState = {

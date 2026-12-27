@@ -38,7 +38,7 @@ import { areShares } from './shares.ts';
 import { WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
 
 /** Raised whenever the shape of a saved game changes; older saves are then dropped. */
-export const SAVE_VERSION = 28;
+export const SAVE_VERSION = 29;
 
 /** A game as it is stored on the device. */
 export interface SavedGame {
@@ -105,12 +105,12 @@ export function toSave(state: GameState): SavedGame {
  * open borders to or from a country the player may sign no treaty with, forts of no level there is,
  * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a turn
  * taken not yet begun or whose people rise no more, a rebellion for the holder of its region, a
- * region that joined the player and is not theirs or came from them, spies paid or a reputation
- * lost before a turn has ended, a reputation, a culture, a welfare or a training out of its bounds,
- * one of the last three other than the start's before a turn has ended, shares of the budget
- * `areShares` refuses, a country's sightings of its own regions or its own training, of a turn not
- * yet played, or of this turn where its spies see nothing or a training is another, an attitude out
- * of its bounds, or values no game can have or keep. Saves come from outside the code.
+ * region that joined the player and is not theirs or came from them, spies, a reputation, a culture,
+ * a welfare or a training out of its bounds or, before a turn has ended, other than the start's,
+ * shares of the budget `areShares` refuses, a country's sightings of its own regions or its own
+ * training, of a turn not yet played, or of this turn where its spies see nothing or a training is
+ * another, an attitude out of its bounds, or values no game can have or keep. Saves come from
+ * outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -339,9 +339,9 @@ function readSides(world: World, value: unknown): [CountryId, CountryId] | undef
 }
 
 /**
- * A state for exactly every country of the world, with no spy paid, no reputation lost, no culture,
- * no training and the welfare of the scenario at turn 1, since the spies are first paid and the four
- * first move as it ends, and the shares of its budget. A training below its limit may round to it.
+ * A state for exactly every country of the world, with no spies, no reputation lost, no culture, no
+ * training and the welfare of the scenario at turn 1, since the five first move as it ends, and the
+ * shares of its budget. A training below its limit may round to it.
  */
 function readCountries(
   world: World,
@@ -352,13 +352,15 @@ function readCountries(
   const countries: Record<CountryId, CountryState> = {};
   for (const [country, state] of Object.entries(value)) {
     if (!world.countries.has(country) || !isRecord(state)) return undefined;
-    const { treasury, shares, espionagePaid, reputation, culture, welfare, training } = state;
+    const { treasury, shares, espionage, reputation, culture, welfare, training } = state;
     // Past the safe integers a treasury could no longer count single coins.
     const fits =
       typeof treasury === 'number' &&
       treasury >= 0 &&
       treasury <= Number.MAX_SAFE_INTEGER &&
-      isCount(espionagePaid) &&
+      typeof espionage === 'number' &&
+      espionage >= 0 &&
+      espionage <= Number.MAX_SAFE_INTEGER &&
       typeof reputation === 'number' &&
       Number.isSafeInteger(reputation) &&
       reputation <= 0 &&
@@ -374,7 +376,7 @@ function readCountries(
       training <= TRAINING_LIMIT &&
       areShares(shares) &&
       (turn > 1 ||
-        (espionagePaid === 0 &&
+        (espionage === 0 &&
           reputation === 0 &&
           culture === 0 &&
           training === 0 &&
@@ -383,7 +385,7 @@ function readCountries(
     countries[country] = {
       treasury,
       shares,
-      espionagePaid,
+      espionage,
       reputation,
       culture,
       welfare,
@@ -564,10 +566,11 @@ function readIntel(
   value: unknown,
 ): Record<CountryId, Record<RegionId, Sighting>> | undefined {
   if (!isRecord(value)) return undefined;
+  const spied = spiedRegions(state, world);
   const intel: Record<CountryId, Record<RegionId, Sighting>> = {};
   for (const [country, sightings] of Object.entries(value)) {
     if (!world.countries.has(country) || !isRecord(sightings)) return undefined;
-    const spied = new Set(spiedRegions(state, world, country));
+    const shown = new Set(spied.get(country));
     const seen: Record<RegionId, Sighting> = {};
     for (const [region, sighting] of Object.entries(sightings)) {
       if (!isRecord(sighting)) return undefined;
@@ -579,7 +582,7 @@ function readIntel(
         turn >= 1 &&
         isCount(soldiers) &&
         (turn < state.turn ||
-          (turn === state.turn && spied.has(region) && soldiers === state.army[region]));
+          (turn === state.turn && shown.has(region) && soldiers === state.army[region]));
       if (!fits) return undefined;
       seen[region] = { turn, soldiers };
     }

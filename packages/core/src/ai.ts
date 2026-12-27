@@ -7,8 +7,7 @@ import {
   AI_ESPIONAGE_STEP,
   AI_ESPIONAGE_WAR,
   assumedGarrison,
-  borderRegions,
-  outspies,
+  outspied,
 } from './espionage.ts';
 import {
   AI_PEACE_CHANCE,
@@ -325,13 +324,13 @@ export function aiTraining(
  * `AI_ESPIONAGE_PEACE`, or `AI_ESPIONAGE_WAR` with an enemy next to it.
  */
 export function aiEspionage(state: GameState, world: World, country: CountryId): number {
-  const borders = borderRegions(state, world, country);
-  if (borders.length === 0) return 0;
-  const neighbours = new Set(borders.flatMap((region) => state.ownership[region] ?? []));
+  const neighbours = neighbourCountries(state, world, country);
+  if (neighbours.size === 0) return 0;
   const foes = enemies(state, country).filter((enemy) => neighbours.has(enemy));
   const atWar = foes.length > 0;
   const share = state.countries[country]?.shares.espionage ?? 0;
-  const blind = (atWar ? foes : [...neighbours]).some((other) => !outspies(state, country, other));
+  const seen = outspied(state, world, country);
+  const blind = (atWar ? foes : [...neighbours]).some((other) => !seen.has(other));
   let planned = share;
   if (blind) {
     planned = share > 0 ? Math.ceil(share * (1 + AI_ESPIONAGE_STEP)) : AI_ESPIONAGE_START;

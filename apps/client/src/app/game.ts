@@ -208,7 +208,7 @@ export class GameStore {
     const state = newGame(loaded.world, country, this.drawSeed());
     this.play(state, {
       record: startRecord(state, this.commit),
-      history: startHistory(state, loaded.world),
+      history: startHistory(state),
     });
   }
 
@@ -221,7 +221,7 @@ export class GameStore {
     const turn = endTurn(state, loaded.world);
     this.play(turn.state, {
       record: record && recordTurn(record, state, turn.state),
-      history: history && recordFrame(history, turn.state, loaded.world),
+      history: history && recordFrame(history, turn.state),
       played: state,
     });
     this.lastReport.set(reportOf(state, turn, loaded.world));
@@ -339,7 +339,7 @@ export class GameStore {
     if (restored) {
       this.play(restored, {
         record: resumeRecord(fromRecord(world, savedRecord), restored, this.commit),
-        history: resumeHistory(fromHistory(world, savedHistory), restored, world),
+        history: resumeHistory(fromHistory(world, savedHistory), restored),
       });
       this.lastReport.set(retoldReport(world, savedLastTurn, restored));
       return;

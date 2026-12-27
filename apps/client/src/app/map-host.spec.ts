@@ -248,7 +248,7 @@ describe('MapHost', () => {
 
   it("marks a foreign region the player's spies see this turn without a tilde, an empty one too", async () => {
     const start = newGame(world, 'FRA', 1);
-    /** France at turn 3, having paid its spies more than Germany, which holds `soldiers` in Bavaria. */
+    /** France at turn 3, with more spies a border than Germany, which holds `soldiers` in Bavaria. */
     const spied = (soldiers: number) =>
       toSave({
         ...start,
@@ -257,7 +257,7 @@ describe('MapHost', () => {
           FRA: {
             treasury: 0,
             shares: NO_SHARES,
-            espionagePaid: 2,
+            espionage: 2,
             reputation: 0,
             culture: 0,
             welfare: 63,
@@ -266,7 +266,7 @@ describe('MapHost', () => {
           DEU: {
             treasury: 0,
             shares: NO_SHARES,
-            espionagePaid: 1,
+            espionage: 1,
             reputation: 0,
             culture: 0,
             welfare: 63,
@@ -386,7 +386,7 @@ describe('MapHost', () => {
     const germany = {
       treasury: 0,
       shares: NO_SHARES,
-      espionagePaid: 0,
+      espionage: 0,
       reputation: 0,
       culture: 0,
       welfare: 63,

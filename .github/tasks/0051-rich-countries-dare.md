@@ -29,16 +29,18 @@ The owner's game as Bulgaria went on to turn 1715 and was "not bad, but dull in 
 
 A copy of the core with the rule (the script is not in the repository). The player mans and forts the borders, makes peace as soon as it may and attacks nobody. "Late" is the owner's game from turn 377, 12 games a row; "early" is a new game as Bulgaria, Romania, Czechoslovakia and Austria, 8 games. A turn is empty with no event of the player's and no news of the world.
 
+Measured again with plan 0052: the script of the first figures, by which the owner chose, asked for recruits and forts in the regions across the border and so never manned its own. With them manned the rule does less than those figures said: 12 wars in 100 late turns and not 18, 0.5 of them on the player and not 1.6, and 51 % of the turns empty and not 41 %.
+
 | Per 100 turns                      | Before | Full at 100, from 30 | **Full at 60, from 20** | Full at 40, from 15 |
 | ---------------------------------- | ------ | -------------------- | ----------------------- | ------------------- |
-| Late, turns 101 to 200: wars       | 5      | 13                   | **18**                  | 22                  |
-| wars on the player                 | 0.2    | 0.3                  | **1.6**                 | 3.2                 |
-| empty turns                        | 75 %   | 57 %                 | **41 %**                | 24 %                |
-| the longest run of them, median    | 31     | 19                   | **13**                  | 10                  |
-| Early, turns 1 to 100: wars        | 57     | 58                   | **61**                  | 72                  |
-| Largest AI country, regions (late) | 53     | 57                   | **52**                  | 64                  |
+| Late, turns 101 to 200: wars       | 3      | 12                   | **12**                  | 18                  |
+| wars on the player                 | 0.2    | 0.1                  | **0.5**                 | 1.4                 |
+| empty turns                        | 77 %   | 61 %                 | **51 %**                | 42 %                |
+| the longest run of them, median    | 40     | 19                   | **13**                  | 10                  |
+| Early, turns 1 to 100: wars        | 60     | 60                   | **60**                  | 69                  |
+| Largest AI country, regions (late) | 53     | 57                   | **59**                  | 61                  |
 
-Over 500 late turns, 8 games: 20.6 countries are left against 28.1 before, the largest holds 64 regions against 60, and the player 59 against 30, by the regions that join.
+Over 500 late turns, 8 games: 20.6 countries are left against 28.0 before, the largest of all holds 87 regions against 62, and the player 74 against 30, by the regions that join.
 
 ## Steps
 
@@ -54,5 +56,5 @@ One pull request.
 
 ## Risks
 
-- **A large country is attacked more often.** In turns 301 to 500 of the simulation, with 47 to 59 regions, five wars in 100 turns came to the player against 1.4 before: it has more neighbours, and more of its garrisons are weak. Watch it in the next played game; `AI_HOARD_BOLDNESS` is one number.
+- **A large country is attacked more often.** In turns 301 to 500 of the simulation, with 46 to 74 regions, six wars in 100 turns came to the player against 0.4 before: it has more neighbours, and more of its garrisons are weak. Watch it in the next played game; `AI_HOARD_BOLDNESS` is one number.
 - **Nobody tells the player who is rich** but the ranking by treasury, which gives places alone.

@@ -1,12 +1,15 @@
 import { trainingAfter } from './army.ts';
 import { countryTotals } from './game.ts';
 import type { CountryState, GameState, TrainingSighting } from './game.ts';
-import type { CountryId } from './model.ts';
+import type { CountryId, RegionId } from './model.ts';
 
 /** The level the army of `country` is trained to, none for one `state` does not have. */
 export function trainingOf(state: Pick<GameState, 'countries'>, country: CountryId): number {
   return state.countries[country]?.training ?? 0;
 }
+
+/** What `viewer` saw of the level of the army of `country`. */
+type TrainingLook = TrainingSighting & { readonly viewer: CountryId; readonly country: CountryId };
 
 /** What knowing the level of an army takes. */
 type Known = Pick<GameState, 'turn' | 'country' | 'countries' | 'seenTraining'>;
@@ -55,10 +58,26 @@ export function withTraining(
   );
 }
 
+/** The looks that the regions `spied` of each country give at the levels of their holders, on `turn`. */
+export function levelsSpied(
+  state: Pick<GameState, 'countries' | 'ownership'>,
+  spied: ReadonlyMap<CountryId, readonly RegionId[]>,
+  turn: number,
+): TrainingLook[] {
+  return [...spied].flatMap(([viewer, regions]) =>
+    [...new Set(regions.flatMap((region) => state.ownership[region] ?? []))].map((country) => ({
+      viewer,
+      country,
+      turn,
+      level: trainingOf(state, country),
+    })),
+  );
+}
+
 /** The sightings of `GameState.seenTraining` with those of a turn added, each over an older one. */
 export function withTrainingSeen(
   seen: GameState['seenTraining'],
-  looks: Iterable<{ readonly viewer: CountryId; readonly country: CountryId } & TrainingSighting>,
+  looks: Iterable<TrainingLook>,
 ): Record<CountryId, Record<CountryId, TrainingSighting>> {
   const all = Object.fromEntries(
     Object.entries(seen).map(([viewer, sightings]) => [viewer, { ...sightings }]),
