@@ -278,10 +278,10 @@ describe('toSave and fromSave', () => {
   });
 
   it('load a game of a build that gave no warnings', () => {
-    const { warned, ...older } = save;
+    // As stored: JSON has no undefined.
+    const older: unknown = JSON.parse(JSON.stringify({ ...save, warned: undefined }));
     const loaded = fromSave(world, older);
 
-    expect(warned).toBeDefined();
     expect(loaded?.warned).toEqual({});
     // Saved again it is as that build left it, by which the last turn's report is told again.
     expect(loaded && toSave(loaded)).toEqual(older);

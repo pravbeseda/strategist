@@ -25,7 +25,7 @@ A country builds up its spies as it builds up its culture and the training of it
 - **The panel of a neighbour the spies see tells the chance that it declares war on the player this turn,** the one its roll would be made against (the owner's).
 - **The turn report tells when the chance the player knows of reaches 3 % a turn** (`WARNING_CHANCE`), about 45 % over 20 turns, and for each country once in 20 turns at most (`WARNING_PAUSE`; the owner: only a serious chance, and not often). A chance that stays high is told once. One that the spies see for the first time counts as reached, so the first turn of good spies may tell of several neighbours together.
 - **The chance is the one the roll would have now.** `warRisks` gives what a country weighs, for the roll and for the player alike. The turn still to be played moves it: what the panel tells is within half a point of the roll in 93 to 98 % of the turns, and of the chances from 3 % on up to a tenth come to nothing, since the target got away.
-- **What was told is saved.** `GameState.warned` keeps the turn each country was told of, for the pause. The save leaves it out while it is empty, so a game begun on version 29 still loads, with the report of its last turn, and the version stays.
+- **What was told is saved.** `GameState.warned` keeps the turn each country was told of, for the pause. The save leaves it out while it is empty, so a game begun on version 29 still loads and the version stays. The report of its last turn can be opened again, unless that turn, played by the new rules, gives a warning.
 
 Played by the script of the simulation below, 12 early games of 150 turns and 4 late ones of 200 from the owner's:
 
