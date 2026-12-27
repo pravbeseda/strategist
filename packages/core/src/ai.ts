@@ -98,6 +98,18 @@ export const AI_TRADE_CAUTION = 3;
 /** The least its trade with a country leaves of that chance. */
 export const AI_TRADE_FLOOR = 0.05;
 
+/** The treasury, in turns of its earnings, from which a hoard adds to that chance. */
+export const AI_HOARD_FROM = 20;
+
+/** The treasury, in turns of its earnings, from which a hoard adds the most to it. */
+export const AI_HOARD_FULL = 60;
+
+/** The most times a hoard multiplies that chance. */
+export const AI_HOARD_BOLDNESS = 10;
+
+/** The most that chance comes to, so that no hoard makes a war certain. */
+export const AI_WAR_CHANCE_MOST = 0.5;
+
 /** The least chance that a country the AI plays gives back a region that left another for it. */
 export const AI_GIVE_BACK_LEAST = 0.05;
 
@@ -450,9 +462,13 @@ export interface WarRoll extends Declaration {
   readonly roll: number;
   /**
    * The chance the number was rolled against, which the relations of the two, their trade, and the
-   * reputation and the culture of the country gave.
+   * reputation, the culture and the hoard of the country gave.
    */
   readonly chance: number;
+  /** The percent of its budget the country spent on culture as it rolled, if any. */
+  readonly culture?: number;
+  /** The `turnsSaved` of the country as it rolled, where they made it bolder. */
+  readonly hoard?: number;
 }
 
 /**
@@ -462,8 +478,8 @@ export interface WarRoll extends Declaration {
  * declares war when the roll falls below the chance `declarationChance` gives their relations,
  * `restrained` by its own reputation, less what a betrayal would cost it above any other war, less
  * what is not `uncultured` of it and what its trade with the neighbour takes, as `unbound` gives
- * it, the same against the player as against any other country; a friendly country rolls and never
- * declares.
+ * it, times its `boldness` and never more than `AI_WAR_CHANCE_MOST`, the same against the player as
+ * against any other country; a friendly country rolls and never declares.
  * Pairs roll in the order of the declaring country's id, then the target's, and a war declared
  * counts at once.
  */
@@ -486,17 +502,26 @@ export function aiDeclarations(
     if (country === state.country) continue;
     const reputation = state.countries[country]?.reputation ?? 0;
     const shares = tradeShares(state, world, country);
+    const culture = state.countries[country]?.shares.culture ?? 0;
+    const saved = turnsSaved(state, world, country);
+    const reasons = {
+      ...(culture > 0 ? { culture } : {}),
+      ...(saved > AI_HOARD_FROM ? { hoard: saved } : {}),
+    };
     for (const enemy of targets(state, world, country)) {
       if (atWar(country, enemy)) continue;
       const roll = dice.roll();
-      const chance =
+      const chance = Math.min(
+        AI_WAR_CHANCE_MOST,
         restrained(
           declarationChance(relationsBetween(state, country, enemy)),
           Math.max(-REPUTATION_LIMIT, reputation - betrayalCost(country, enemy)),
         ) *
-        uncultured(state, country) *
-        unbound(shares.get(enemy) ?? 0);
-      rolls.push({ country, enemy, roll, chance });
+          uncultured(state, country) *
+          unbound(shares.get(enemy) ?? 0) *
+          boldness(saved),
+      );
+      rolls.push({ country, enemy, roll, chance, ...reasons });
       if (roll < chance) declarations.push({ country, enemy });
     }
   }
@@ -528,6 +553,24 @@ function uncultured(state: Pick<GameState, 'countries'>, country: CountryId): nu
  */
 function unbound(share: number): number {
   return Math.max(AI_TRADE_FLOOR, 1 - AI_TRADE_CAUTION * share);
+}
+
+/**
+ * The treasury of `country` in turns of its taxes and trade: a large army or a bad reputation, which
+ * leave it less of them, make no hoard of a few coins.
+ */
+function turnsSaved(state: GameState, world: World, country: CountryId): number {
+  const { taxes, trade } = budget(state, world, country);
+  const earned = taxes + trade;
+  return earned > 0 ? (state.countries[country]?.treasury ?? 0) / earned : 0;
+}
+
+/**
+ * What a country's `turnsSaved` multiply its chance to declare war by: from 1 at `AI_HOARD_FROM` to
+ * `AI_HOARD_BOLDNESS` at `AI_HOARD_FULL`.
+ */
+function boldness(saved: number): number {
+  return 1 + (AI_HOARD_BOLDNESS - 1) * between(saved, AI_HOARD_FROM, AI_HOARD_FULL);
 }
 
 /**

@@ -165,7 +165,7 @@ describe('describeTurn', () => {
       'Shares of the budget: welfare 12%; espionage 5%; culture 25%',
       'Battles, in the order fought:',
       '- Basel: FRA 8,000 ×0.95 against CHE 24,000 ×3.125 behind a fort of level 2, held; 18,000 left',
-      'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give: CHE on DEU 0.500 of 0.050 at +2; DEU on FRA 0.130 of 0.200 at +2 declares',
+      'War rolls, declaring below the chance the relations, the trade, the reputation, the culture and the hoard give: CHE on DEU 0.500 of 0.050 at +2; DEU on FRA 0.130 of 0.200 at +2 declares',
       'Declarations: DEU on FRA',
       'Deserters: 1,200',
       'Standing:',
@@ -232,7 +232,7 @@ describe('describeTurn', () => {
       '## Turn 10',
       'Battles, in the order fought:',
       '- Basel: FRA 100,000 against CHE 24,000 ×1.781, captured; 28,000 left',
-      'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give: DEU on FRA 0.500 of 0.200 at +2',
+      'War rolls, declaring below the chance the relations, the trade, the reputation, the culture and the hoard give: DEU on FRA 0.500 of 0.200 at +2',
       'Destroyed: CHE',
       'Standing:',
       '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, welfare 63 at 0%, culture 20 at 0%, training 30 at 0%, at war with DEU',
@@ -364,7 +364,7 @@ describe('describeTurn', () => {
       );
     });
 
-    it('tells beside a war roll the relations of its pair and the reputation of its country as the turn began, its culture and its chance', () => {
+    it('tells beside a war roll the relations of its pair and the reputation of its country as the turn began, its culture, its hoard and its chance', () => {
       const turn: Turn = {
         ...ending(strained.relations),
         warRolls: [
@@ -382,24 +382,24 @@ describe('describeTurn', () => {
       };
 
       expect(describeTurn(world, strained, { played: strained, turn })[1]).toBe(
-        'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give: CHE on DEU 0.040 of 0.038 at +12; DEU on FRA 0.250 of 0.188 at +3',
+        'War rolls, declaring below the chance the relations, the trade, the reputation, the culture and the hoard give: CHE on DEU 0.040 of 0.038 at +12; DEU on FRA 0.250 of 0.188 at +3',
       );
       expect(describeTurn(world, hostile, { played: hostile, turn })[1]).toContain(
         'CHE on DEU 0.040 of 0.038 at +12; DEU on FRA 0.250 of 0.188 at -60, reputation -30',
       );
-      const { state } = turn;
       const cultured: Turn = {
         ...turn,
-        state: {
-          ...state,
-          countries: {
-            ...state.countries,
-            CHE: { treasury: 0, ...plain, shares: { ...NO_SHARES, culture: 35 } },
-          },
-        },
+        warRolls: [{ country: 'CHE', enemy: 'DEU', roll: 0.04, chance: 0.038, culture: 35 }],
       };
       expect(describeTurn(world, strained, { played: strained, turn: cultured })[1]).toContain(
-        'CHE on DEU 0.040 of 0.038 at +12, culture 35%; DEU on FRA 0.250 of 0.188 at +3',
+        'CHE on DEU 0.040 of 0.038 at +12, culture 35%',
+      );
+      const rich: Turn = {
+        ...turn,
+        warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.25, chance: 0.188, hoard: 45.2 }],
+      };
+      expect(describeTurn(world, strained, { played: strained, turn: rich })[1]).toContain(
+        'DEU on FRA 0.250 of 0.188 at +3, hoard 45 turns',
       );
     });
 
@@ -475,7 +475,7 @@ describe('describeTurn', () => {
 
       expect(describeTurn(world, idle, { played: idle, turn })).toEqual([
         '## Turn 10',
-        'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give: DEU on CHE 0.012 of 0.050 at +2 declares',
+        'War rolls, declaring below the chance the relations, the trade, the reputation, the culture and the hoard give: DEU on CHE 0.012 of 0.050 at +2 declares',
         'Declarations: DEU on CHE',
         'Standing:',
         '- FRA: 2 regions, 13,000 soldiers, 3,867,620 coins, 48,937 a turn from trade, welfare 63 at 0%, culture 0 at 0%, training 0 at 0%',
