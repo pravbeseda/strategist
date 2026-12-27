@@ -1,4 +1,5 @@
 export {
+  AI_HOARD_FROM,
   aiDeclarations,
   aiFortify,
   aiMissions,
@@ -8,6 +9,7 @@ export {
   aiShares,
   aiTraining,
   aiWelfare,
+  turnsSaved,
 } from './ai.ts';
 export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 export {

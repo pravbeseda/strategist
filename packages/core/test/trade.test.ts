@@ -178,13 +178,14 @@ describe('trade in endTurn', () => {
 });
 
 describe('aiDeclarations beside trade', () => {
-  /** Germany finds a target in Lorraine; each country has the people given. */
+  /** Germany, its treasury empty, finds a target in Lorraine; each country has the people given. */
   const chance = (people: Readonly<Record<string, number>> = {}): number | undefined => {
     const open = frugalGame(rhine, 'FRA', 7);
     const state = {
       ...open,
       army: { ...open.army, lorraine: 1_000 },
       population: { ...open.population, ...people },
+      countries: { ...open.countries, DEU: funds(0) },
     };
     const { rolls } = aiDeclarations(seeing(state, 'DEU'), rhine, loaded(1));
     return rolls.find(({ country, enemy }) => country === 'DEU' && enemy === 'FRA')?.chance;

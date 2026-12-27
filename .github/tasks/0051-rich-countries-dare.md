@@ -1,0 +1,58 @@
+# 0051 — Rich countries dare more
+
+**Goal:** a country the AI plays declares war the sooner the larger its hoard, so that a long game keeps moving.
+
+## Why
+
+The owner's game as Bulgaria went on to turn 1715 and was "not bad, but dull in the breaks between events". 942 of its 1714 turns had no event of the player's, no news of the world and no action of the player.
+
+- The AI declared 63 wars on each other in the first 100 turns, 20 in the next, and 0 to 8 in every 100 after them. Four wars came to the player in the whole game.
+- The median relations of two countries were 30, the most that years of peace give, which leaves a quarter of `WAR_CHANCE`; reputation, culture and trade only take off more.
+- The median treasury of the AI grew from 36 turns of its revenue on turn 378 to about 120, and Egypt held 328 billion coins with 6 regions. The best war of the game came from such a hoard: Greece, with 8 regions, took 16 of the player's in 9 turns.
+
+## Scope
+
+**In:** the chance of the AI to declare war; the replay tool.
+
+**Out:** a button that plays on to the next event and events with a choice, which the owner weighed against this step on 2026-12-27; what the AI spends a hoard on in peace; a sign of a neighbour's hoard for the player beyond the ranking by treasury.
+
+## Decisions
+
+- **A hoard multiplies the chance to declare war, up to 10 times (the owner's).** Rejected: up to 20 times, a war on the player every 30 turns or so.
+- **It stays a matter of chance (the owner's).** Each pair rolls every turn as before: a rich country need not attack, and a poor one still may. No chance passes `AI_WAR_CHANCE_MOST`, an even one, since 10 times the chance at the worst relations would be a certainty. A friendly country still never declares.
+- **A hoard is counted in turns of the taxes and the trade.** What the army leaves of them, by which `surplus` goes, would make a hoard of the few coins of a bankrupt country, and what the sanctions leave would make one of a pariah's.
+- **It counts from 20 turns and in full at 60.** The first 100 turns are lively already, and this leaves them almost as they were. `surplus`, full at 30 turns of the budget, brought them half as many wars again.
+- **The replay tool names the hoard beside a war roll** once it adds to the chance.
+- **The versions stay.** Neither the save nor the record changes its shape; a game goes on by the new rule from its next turn.
+
+## Simulation
+
+A copy of the core with the rule (the script is not in the repository). The player mans and forts the borders, makes peace as soon as it may and attacks nobody. "Late" is the owner's game from turn 377, 12 games a row; "early" is a new game as Bulgaria, Romania, Czechoslovakia and Austria, 8 games. A turn is empty with no event of the player's and no news of the world.
+
+| Per 100 turns                      | Before | Full at 100, from 30 | **Full at 60, from 20** | Full at 40, from 15 |
+| ---------------------------------- | ------ | -------------------- | ----------------------- | ------------------- |
+| Late, turns 101 to 200: wars       | 5      | 13                   | **18**                  | 22                  |
+| wars on the player                 | 0.2    | 0.3                  | **1.6**                 | 3.2                 |
+| empty turns                        | 75 %   | 57 %                 | **41 %**                | 24 %                |
+| the longest run of them, median    | 31     | 19                   | **13**                  | 10                  |
+| Early, turns 1 to 100: wars        | 57     | 58                   | **61**                  | 72                  |
+| Largest AI country, regions (late) | 53     | 57                   | **52**                  | 64                  |
+
+Over 500 late turns, 8 games: 20.6 countries are left against 28.1 before, the largest holds 64 regions against 60, and the player 59 against 30, by the regions that join.
+
+## Steps
+
+One pull request.
+
+1. Core: `turnsSaved`, `boldness` and the cap in `aiDeclarations`.
+2. The replay tool.
+
+## Testing plan
+
+- **Core:** the chance at no hoard, at both ends, half way and far beyond; the cap at the worst relations; none on a friend; no hoard of a few coins beside an army that eats the budget.
+- **Replay tool:** the hoard beside a roll, and none below `AI_HOARD_FROM`.
+
+## Risks
+
+- **A large country is attacked more often.** In turns 301 to 500 of the simulation, with 47 to 59 regions, five wars in 100 turns came to the player against 1.4 before: it has more neighbours, and more of its garrisons are weak. Watch it in the next played game; `AI_HOARD_BOLDNESS` is one number.
+- **Nobody tells the player who is rich** but the ranking by treasury, which gives places alone.

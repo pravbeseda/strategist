@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   AI_GARRISON_SHARE,
+  AI_HOARD_BOLDNESS,
+  AI_HOARD_FROM,
+  AI_HOARD_FULL,
   AI_RESTRAINT_FLOOR,
+  AI_WAR_CHANCE_MOST,
   aiCulture,
   aiEspionage,
   cultureAim,
@@ -932,6 +936,42 @@ describe('aiDeclarations', () => {
     expect(chance({ shares })).toBeCloseTo(WAR_CHANCE * 0.6 ** 2);
     expect(chance({ shares, reputation: -50 })).toBeCloseTo((WAR_CHANCE / 4) * 0.6 ** 2);
     expect(chance({ shares: { ...NO_SHARES, culture: 100 } })).toBe(0);
+  });
+
+  describe('of a country with a hoard', () => {
+    /** The chance Germany rolls against with a treasury of so many turns of its taxes. */
+    const chance = (turns: number, relations: number, from = open): number | undefined => {
+      const state = related(from, [['DEU', 'FRA'], relations]);
+      const treasury = turns * budget(state, rhine, 'DEU').taxes;
+      const countries = { ...state.countries, DEU: funds(treasury) };
+      return aiDeclarations({ ...state, countries }, rhine, loaded(1)).rolls[0]?.chance;
+    };
+
+    it('rises with the hoard from AI_HOARD_FROM turns of its taxes to AI_HOARD_BOLDNESS times at AI_HOARD_FULL', () => {
+      const usual = declarationChance(20);
+
+      expect(chance(0, 20)).toBe(usual);
+      expect(chance(AI_HOARD_FROM, 20)).toBeCloseTo(usual, 12);
+      expect(chance((AI_HOARD_FROM + AI_HOARD_FULL) / 2, 20)).toBeCloseTo(
+        (usual * (1 + AI_HOARD_BOLDNESS)) / 2,
+        12,
+      );
+      expect(chance(AI_HOARD_FULL, 20)).toBeCloseTo(usual * AI_HOARD_BOLDNESS, 12);
+      expect(chance(10 * AI_HOARD_FULL, 20)).toBeCloseTo(usual * AI_HOARD_BOLDNESS, 12);
+    });
+
+    it('leaves a war to chance at the worst relations, and none on a friend', () => {
+      expect(declarationChance(-100) * AI_HOARD_BOLDNESS).toBeGreaterThan(AI_WAR_CHANCE_MOST);
+      expect(chance(AI_HOARD_FULL, -100)).toBe(AI_WAR_CHANCE_MOST);
+      expect(chance(AI_HOARD_FULL, 50)).toBe(0);
+    });
+
+    it('takes no few coins beside an army that eats the budget for a hoard', () => {
+      const armed = { ...open, army: { ...open.army, saarland: 500_000 } };
+
+      expect(budget(armed, rhine, 'DEU').disposable).toBeLessThan(0);
+      expect(chance(1, 20, armed)).toBe(declarationChance(20));
+    });
   });
 
   it('declares war on another neighbour when its draw falls below WAR_CHANCE, as on the player', () => {

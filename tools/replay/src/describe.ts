@@ -1,4 +1,5 @@
 import {
+  AI_HOARD_FROM,
   AI_PEACE_CHANCE,
   assumedGarrison,
   borderRegions,
@@ -12,6 +13,7 @@ import {
   relationsBetween,
   relationsReasons,
   SHARED_LINES,
+  turnsSaved,
 } from '@strategist/core';
 import type {
   Battle,
@@ -51,7 +53,8 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * battles of the rebels, with the soldiers that went over to them, the regions whose favourite the
  * turn changed, the war rolls of every pair, each with the chance it was rolled against, the
  * relations of the pair as it was rolled, a reputation below 0 of the country that rolled as the
- * turn began, and the share of its budget that country spent on culture, if any, the declarations,
+ * turn began, the share of its budget that country spent on culture, if any, and the turns of its
+ * earnings in its treasury once they make it bolder, the declarations,
  * the peace rolls of every war between two other countries, the wars they ended, the answers to the
  * player's offers of open borders, the borders opened and closed, the offers to the player, the
  * countries destroyed, the shares of the budget the treasury could not pay for, the deserters, the
@@ -146,16 +149,18 @@ export function describeTurn(
   const rolled = { ...played, turn: turn.state.turn };
   const declared = new Set(turn.declarations.map(declaration));
   add(
-    'War rolls, declaring below the chance the relations, the trade, the reputation and the culture give',
+    'War rolls, declaring below the chance the relations, the trade, the reputation, the culture and the hoard give',
     turn.warRolls.map((roll) => {
       const named = declaration(roll);
       const relations = relationsBetween(rolled, roll.country, roll.enemy);
       const reputation = played.countries[roll.country]?.reputation ?? 0;
       const culture = turn.state.countries[roll.country]?.shares.culture ?? 0;
+      const saved = turnsSaved(turn.state, world, roll.country);
       return (
         `${named} ${roll.roll.toFixed(3)} of ${roll.chance.toFixed(3)} at ${signed(relations)}` +
         (reputation < 0 ? `, reputation ${signed(reputation)}` : '') +
         (culture > 0 ? `, culture ${String(culture)}%` : '') +
+        (saved > AI_HOARD_FROM ? `, hoard ${count(saved)} turns` : '') +
         (declared.has(named) ? ' declares' : '')
       );
     }),

@@ -46,6 +46,8 @@ Decided by the owner, 2026-12-21: the peaceful stages first. Rejected: war first
 
 **Events with a choice** (after Crusader Kings) give a quiet turn a decision. They depend on no stage and can follow any.
 
+**Rich countries dare more** (plan 0051), taken before the investments of step 4 by the owner's decision of 2026-12-27: in the owner's game of 1714 turns more than half of them told nothing and asked for nothing, since the AI hoarded and never declared a war.
+
 ## Why this order
 
 - **Influence comes before any repair of the rebellions,** since they go by the largest nation of a region, which step 1 takes away from culture abroad.
