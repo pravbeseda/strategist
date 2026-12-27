@@ -387,19 +387,12 @@ describe('describeTurn', () => {
       expect(describeTurn(world, hostile, { played: hostile, turn })[1]).toContain(
         'CHE on DEU 0.040 of 0.038 at +12; DEU on FRA 0.250 of 0.188 at -60, reputation -30',
       );
-      const { state } = turn;
       const cultured: Turn = {
         ...turn,
-        state: {
-          ...state,
-          countries: {
-            ...state.countries,
-            CHE: { treasury: 0, ...plain, shares: { ...NO_SHARES, culture: 35 } },
-          },
-        },
+        warRolls: [{ country: 'CHE', enemy: 'DEU', roll: 0.04, chance: 0.038, culture: 35 }],
       };
       expect(describeTurn(world, strained, { played: strained, turn: cultured })[1]).toContain(
-        'CHE on DEU 0.040 of 0.038 at +12, culture 35%; DEU on FRA 0.250 of 0.188 at +3',
+        'CHE on DEU 0.040 of 0.038 at +12, culture 35%',
       );
       const rich: Turn = {
         ...turn,

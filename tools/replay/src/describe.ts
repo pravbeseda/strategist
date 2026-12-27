@@ -152,11 +152,10 @@ export function describeTurn(
       const named = declaration(roll);
       const relations = relationsBetween(rolled, roll.country, roll.enemy);
       const reputation = played.countries[roll.country]?.reputation ?? 0;
-      const culture = turn.state.countries[roll.country]?.shares.culture ?? 0;
       return (
         `${named} ${roll.roll.toFixed(3)} of ${roll.chance.toFixed(3)} at ${signed(relations)}` +
         (reputation < 0 ? `, reputation ${signed(reputation)}` : '') +
-        (culture > 0 ? `, culture ${String(culture)}%` : '') +
+        (roll.culture === undefined ? '' : `, culture ${String(roll.culture)}%`) +
         (roll.hoard === undefined ? '' : `, hoard ${count(roll.hoard)} turns`) +
         (declared.has(named) ? ' declares' : '')
       );

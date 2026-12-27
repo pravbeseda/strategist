@@ -927,12 +927,15 @@ describe('aiDeclarations', () => {
   });
 
   it('rolls against what its share of culture leaves of the chance', () => {
-    const chance = (values: Partial<CountryState>): number | undefined => {
+    const rolled = (values: Partial<CountryState>) => {
       const countries = { ...open.countries, DEU: { ...funds(0), ...values } };
-      return aiDeclarations({ ...open, countries }, rhine, loaded(1)).rolls[0]?.chance;
+      return aiDeclarations({ ...open, countries }, rhine, loaded(1)).rolls[0];
     };
+    const chance = (values: Partial<CountryState>) => rolled(values)?.chance;
 
     const shares = { ...NO_SHARES, culture: 40 };
+    expect(rolled({ shares })?.culture).toBe(40);
+    expect(rolled({})).not.toHaveProperty('culture');
     expect(chance({ shares })).toBeCloseTo(WAR_CHANCE * 0.6 ** 2);
     expect(chance({ shares, reputation: -50 })).toBeCloseTo((WAR_CHANCE / 4) * 0.6 ** 2);
     expect(chance({ shares: { ...NO_SHARES, culture: 100 } })).toBe(0);

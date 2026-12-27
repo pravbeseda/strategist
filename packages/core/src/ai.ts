@@ -465,6 +465,8 @@ export interface WarRoll extends Declaration {
    * reputation, the culture and the hoard of the country gave.
    */
   readonly chance: number;
+  /** The percent of its budget the country spent on culture as it rolled, if any. */
+  readonly culture?: number;
   /** The `turnsSaved` of the country as it rolled, where they made it bolder. */
   readonly hoard?: number;
 }
@@ -500,7 +502,12 @@ export function aiDeclarations(
     if (country === state.country) continue;
     const reputation = state.countries[country]?.reputation ?? 0;
     const shares = tradeShares(state, world, country);
+    const culture = state.countries[country]?.shares.culture ?? 0;
     const saved = turnsSaved(state, world, country);
+    const reasons = {
+      ...(culture > 0 ? { culture } : {}),
+      ...(saved > AI_HOARD_FROM ? { hoard: saved } : {}),
+    };
     for (const enemy of targets(state, world, country)) {
       if (atWar(country, enemy)) continue;
       const roll = dice.roll();
@@ -514,8 +521,7 @@ export function aiDeclarations(
           unbound(shares.get(enemy) ?? 0) *
           boldness(saved),
       );
-      const hoard = saved > AI_HOARD_FROM ? { hoard: saved } : {};
-      rolls.push({ country, enemy, roll, chance, ...hoard });
+      rolls.push({ country, enemy, roll, chance, ...reasons });
       if (roll < chance) declarations.push({ country, enemy });
     }
   }
