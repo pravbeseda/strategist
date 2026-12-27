@@ -532,7 +532,8 @@ test('builds more spies a border than a neighbour and sees its garrison', async 
   await expect(panel.locator('.garrison dd')).toHaveText('unknown');
 
   // Czechoslovakia has nine borders; Germany starts at a hundredth of its budget over its fifteen.
-  await bar.getByRole('button', { name: /^Treasury: / }).click();
+  const treasury = bar.getByRole('button', { name: /^Treasury: / });
+  await treasury.click();
   await bar.getByRole('slider', { name: 'Espionage: share of the budget' }).fill('30');
   await expect(bar.locator('[data-line="espionage"]')).toContainText(/Borders: 9 × 0.*30%/);
 
@@ -540,6 +541,7 @@ test('builds more spies a border than a neighbour and sees its garrison', async 
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
   await expect(panel.locator('.garrison dd')).toHaveText('15,104');
   await expect(panel.locator('.sighted')).toHaveCount(0);
+  await treasury.click();
   await expect(bar.locator('[data-line="espionage"]')).toContainText(/Borders: 9 × [\d.]*[1-9]/);
 });
 
