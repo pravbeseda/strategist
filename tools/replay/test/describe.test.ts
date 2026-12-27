@@ -372,7 +372,6 @@ describe('describeTurn', () => {
     it('tells beside a war roll the relations of its pair and the reputation of its country as the turn began, its culture, its hoard and its chance', () => {
       const turn: Turn = {
         ...ending(strained.relations),
-        warnings: [],
         warRolls: [
           { country: 'CHE', enemy: 'DEU', roll: 0.04, chance: 0.038 },
           { country: 'DEU', enemy: 'FRA', roll: 0.25, chance: 0.188 },
@@ -395,7 +394,6 @@ describe('describeTurn', () => {
       );
       const cultured: Turn = {
         ...turn,
-        warnings: [],
         warRolls: [{ country: 'CHE', enemy: 'DEU', roll: 0.04, chance: 0.038, culture: 35 }],
       };
       expect(describeTurn(world, strained, { played: strained, turn: cultured })[1]).toContain(
@@ -403,7 +401,6 @@ describe('describeTurn', () => {
       );
       const rich: Turn = {
         ...turn,
-        warnings: [],
         warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.25, chance: 0.188, hoard: 45.2 }],
       };
       expect(describeTurn(world, strained, { played: strained, turn: rich })[1]).toContain(
@@ -479,7 +476,6 @@ describe('describeTurn', () => {
       const turn = quiet({
         state: { ...idle, turn: 11, wars: [{ sides: ['CHE', 'DEU'], calmSince: 11 }] },
         declarations: [{ country: 'DEU', enemy: 'CHE' }],
-        warnings: [],
         warRolls: [{ country: 'DEU', enemy: 'CHE', roll: 0.0123, chance: 0.05 }],
       });
 

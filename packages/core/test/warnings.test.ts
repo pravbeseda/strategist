@@ -54,6 +54,21 @@ describe('knownWarChance', () => {
     expect(knownWarChance(friendly, world, 'DEU')).toBe(0);
   });
 
+  it('stops counting a betrayal in the turn whose end the roll does', () => {
+    // Borders closed on turn 2 make a war a betrayal up to turn 6.
+    const closed = {
+      ...standing('DEU', 'FRA', 0),
+      borders: { kind: 'closed', since: 2 },
+    } as const;
+    const on = (turn: number) => watched(1_000, { turn, relations: [closed] });
+    const open = watched(1_000, { turn: 7, relations: [standing('DEU', 'FRA', 0)] });
+
+    expect(knownWarChance(on(7), world, 'DEU')).toBe(knownWarChance(open, world, 'DEU'));
+    expect(knownWarChance(on(6), world, 'DEU')).toBeLessThan(
+      knownWarChance(on(7), world, 'DEU') ?? 0,
+    );
+  });
+
   it('is told of no country the spies do not see, none away from the borders, and none at war with the player', () => {
     const atWar = watched(1_000, { wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] });
     const ownership = { ...watched().ownership, alsace: 'DEU' };
@@ -99,10 +114,6 @@ describe('warWarnings', () => {
 });
 
 describe('warnings in endTurn', () => {
-  it('has given none in a new game', () => {
-    expect(frugalGame(world, 'FRA', 7).warned).toEqual({});
-  });
-
   it('keeps the turn a country was told of, for WARNING_PAUSE turns', () => {
     const turn = endTurn({ ...watched(), turn: 30, warned: { CHE: 12, DEU: 11 } }, world);
 

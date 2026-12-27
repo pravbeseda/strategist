@@ -278,7 +278,14 @@ describe('toSave and fromSave', () => {
   });
 
   it('load a game of a build that gave no warnings', () => {
-    expect(fromSave(world, { ...save, warned: undefined })?.warned).toEqual({});
+    const { warned, ...older } = save;
+    const loaded = fromSave(world, older);
+
+    expect(warned).toBeDefined();
+    expect(loaded?.warned).toEqual({});
+    // Saved again it is as that build left it, by which the last turn's report is told again.
+    expect(loaded && toSave(loaded)).toEqual(older);
+    expect(loaded && Object.keys(toSave(loaded))).not.toContain('warned');
   });
 
   it('load the turn each region began to rise in, the one being played included', () => {

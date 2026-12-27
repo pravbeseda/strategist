@@ -475,7 +475,7 @@ export interface WarRoll extends WarRisk {
 }
 
 /**
- * The wars `country` weighs as `state` stands: on each neighbour at peace with it on which its
+ * The wars `country` weighs as `state` stands, to declare them in `turn`: on each neighbour at peace with it on which its
  * attacks find a target, a region whose garrison what one of its own may send `outnumbers` as far
  * as it knows, at the chance `declarationChance` gives their relations, `restrained` by its own
  * reputation, less what a betrayal would cost it above any other war, less what is not
@@ -483,9 +483,13 @@ export interface WarRoll extends WarRisk {
  * `boldness` and never more than `AI_WAR_CHANCE_MOST`, the same against the player as against any
  * other country; none against a friend. In the order of the ids.
  */
-export function warRisks(state: GameState, world: World, country: CountryId): WarRisk[] {
-  // The turn a war is declared in is the one that has just ended.
-  const ending = { turn: state.turn - 1, relations: state.relations };
+export function warRisks(
+  state: GameState,
+  world: World,
+  country: CountryId,
+  turn: number,
+): WarRisk[] {
+  const declaring = { turn, relations: state.relations };
   const reputation = state.countries[country]?.reputation ?? 0;
   const shares = tradeShares(state, world, country);
   const culture = state.countries[country]?.shares.culture ?? 0;
@@ -494,7 +498,7 @@ export function warRisks(state: GameState, world: World, country: CountryId): Wa
     .filter((enemy) => !warBetween(state, country, enemy))
     .map((enemy) => {
       // No war is weighed by its own cost, a betrayal by what it costs above that.
-      const betrayalCost = warCost(ending, country, enemy) - REPUTATION_WAR_COST;
+      const betrayalCost = warCost(declaring, country, enemy) - REPUTATION_WAR_COST;
       const chance = Math.min(
         AI_WAR_CHANCE_MOST,
         restrained(
@@ -530,7 +534,8 @@ export function aiDeclarations(
   const rolls: WarRoll[] = [];
   for (const country of [...world.countries.keys()].sort()) {
     if (country === state.country) continue;
-    for (const risk of warRisks(state, world, country)) {
+    // The turn a war is declared in is the one that has just ended.
+    for (const risk of warRisks(state, world, country, state.turn - 1)) {
       const { enemy, chance } = risk;
       if (declarations.some((war) => war.country === enemy && war.enemy === country)) continue;
       const roll = dice.roll();

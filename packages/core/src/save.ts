@@ -37,7 +37,7 @@ import { BORDERS_PAUSE, maySign } from './treaties.ts';
 import { areShares } from './shares.ts';
 import { WELFARE_LEAST, WELFARE_LIMIT } from './welfare.ts';
 
-/** Raised whenever the shape of a saved game changes; older saves are then dropped. */
+/** Raised whenever a game saved by the last version no longer fits; older saves are then dropped. */
 export const SAVE_VERSION = 29;
 
 /** A game as it is stored on the device. */
@@ -65,7 +65,7 @@ export interface SavedGame {
   readonly rebelling: Readonly<Record<RegionId, CountryId>>;
   readonly joined: Readonly<Record<RegionId, CountryId>>;
   readonly givenBack: readonly RegionId[];
-  /** Left out by the builds before the warnings. */
+  /** Left out while it is empty, as by the builds before the warnings. */
   readonly warned?: GameState['warned'];
   readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
 }
@@ -95,7 +95,7 @@ export function toSave(state: GameState): SavedGame {
     rebelling: state.rebelling,
     joined: state.joined,
     givenBack: state.givenBack,
-    warned: state.warned,
+    ...(Object.keys(state.warned).length > 0 ? { warned: state.warned } : {}),
     attitudes: state.attitudes,
   };
 }

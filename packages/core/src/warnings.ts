@@ -16,19 +16,25 @@ export interface Warning {
   readonly chance: number;
 }
 
+/** The chance that `country` declares war on the player this turn, as `state` stands. */
+function chanceOfWar(state: GameState, world: World, country: CountryId): number {
+  const risks = warRisks(state, world, country, state.turn);
+  return risks.find(({ enemy }) => enemy === state.country)?.chance ?? 0;
+}
+
 /**
- * The chance a turn that `country` declares war on the player, by what it weighs as `state` stands;
- * nothing for a country their spies do not see or at war with them already.
+ * That chance as far as the player knows it: nothing for a country their spies do not see, or one
+ * at war with them already.
  */
 export function knownWarChance(
   state: GameState,
   world: World,
   country: CountryId,
 ): number | undefined {
-  const player = state.country;
-  if (warBetween(state, country, player)) return undefined;
-  if (!outspied(state, world, player).has(country)) return undefined;
-  return warRisks(state, world, country).find(({ enemy }) => enemy === player)?.chance ?? 0;
+  const known =
+    !warBetween(state, country, state.country) &&
+    outspied(state, world, state.country).has(country);
+  return known ? chanceOfWar(state, world, country) : undefined;
 }
 
 /**
@@ -37,14 +43,12 @@ export function knownWarChance(
  * less than `WARNING_PAUSE` turns ago.
  */
 export function warWarnings(before: GameState, after: GameState, world: World): Warning[] {
-  const known = (state: GameState, country: CountryId) =>
-    knownWarChance(state, world, country) ?? 0;
+  const seen = outspied(before, world, before.country);
   return [...outspied(after, world, after.country)].sort().flatMap((country) => {
     if (after.turn - (before.warned[country] ?? -Infinity) < WARNING_PAUSE) return [];
-    const chance = known(after, country);
-    return chance >= WARNING_CHANCE && known(before, country) < WARNING_CHANCE
-      ? [{ country, chance }]
-      : [];
+    const last = seen.has(country) ? chanceOfWar(before, world, country) : 0;
+    const chance = chanceOfWar(after, world, country);
+    return chance >= WARNING_CHANCE && last < WARNING_CHANCE ? [{ country, chance }] : [];
   });
 }
 
