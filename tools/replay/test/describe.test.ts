@@ -1,4 +1,4 @@
-import { budget, loadWorld, newGame, NO_SHARES, startRecord } from '@strategist/core';
+import { loadWorld, newGame, NO_SHARES, startRecord } from '@strategist/core';
 import type { GameState, Relation, Shares, Turn } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
@@ -401,18 +401,13 @@ describe('describeTurn', () => {
       expect(describeTurn(world, strained, { played: strained, turn: cultured })[1]).toContain(
         'CHE on DEU 0.040 of 0.038 at +12, culture 35%; DEU on FRA 0.250 of 0.188 at +3',
       );
-      const earned = budget(state, world, 'DEU').taxes + budget(state, world, 'DEU').trade;
-      const rich = (turns: number): Turn => ({
+      const rich: Turn = {
         ...turn,
-        state: {
-          ...state,
-          countries: { ...state.countries, DEU: { ...plain, treasury: turns * earned } },
-        },
-      });
-      const told = (turns: number) =>
-        describeTurn(world, strained, { played: strained, turn: rich(turns) })[1];
-      expect(told(45)).toContain('DEU on FRA 0.250 of 0.188 at +3, hoard 45 turns');
-      expect(told(15)).not.toContain('turns');
+        warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.25, chance: 0.188, hoard: 45.2 }],
+      };
+      expect(describeTurn(world, strained, { played: strained, turn: rich })[1]).toContain(
+        'DEU on FRA 0.250 of 0.188 at +3, hoard 45 turns',
+      );
     });
 
     it("tells the player's mission and that of each country in the standing", () => {

@@ -1,5 +1,4 @@
 import {
-  AI_HOARD_FROM,
   AI_PEACE_CHANCE,
   assumedGarrison,
   borderRegions,
@@ -13,7 +12,6 @@ import {
   relationsBetween,
   relationsReasons,
   SHARED_LINES,
-  turnsSaved,
 } from '@strategist/core';
 import type {
   Battle,
@@ -155,12 +153,11 @@ export function describeTurn(
       const relations = relationsBetween(rolled, roll.country, roll.enemy);
       const reputation = played.countries[roll.country]?.reputation ?? 0;
       const culture = turn.state.countries[roll.country]?.shares.culture ?? 0;
-      const saved = turnsSaved(turn.state, world, roll.country);
       return (
         `${named} ${roll.roll.toFixed(3)} of ${roll.chance.toFixed(3)} at ${signed(relations)}` +
         (reputation < 0 ? `, reputation ${signed(reputation)}` : '') +
         (culture > 0 ? `, culture ${String(culture)}%` : '') +
-        (saved > AI_HOARD_FROM ? `, hoard ${count(saved)} turns` : '') +
+        (roll.hoard === undefined ? '' : `, hoard ${count(roll.hoard)} turns`) +
         (declared.has(named) ? ' declares' : '')
       );
     }),

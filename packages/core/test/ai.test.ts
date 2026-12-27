@@ -939,13 +939,14 @@ describe('aiDeclarations', () => {
   });
 
   describe('of a country with a hoard', () => {
-    /** The chance Germany rolls against with a treasury of so many turns of its taxes. */
-    const chance = (turns: number, relations: number, from = open): number | undefined => {
+    /** Germany's roll with a treasury of so many turns of its taxes. */
+    const rolled = (turns: number, relations: number, from = open) => {
       const state = related(from, [['DEU', 'FRA'], relations]);
       const treasury = turns * budget(state, rhine, 'DEU').taxes;
       const countries = { ...state.countries, DEU: funds(treasury) };
-      return aiDeclarations({ ...state, countries }, rhine, loaded(1)).rolls[0]?.chance;
+      return aiDeclarations({ ...state, countries }, rhine, loaded(1)).rolls[0];
     };
+    const chance = (...given: Parameters<typeof rolled>) => rolled(...given)?.chance;
 
     it('rises with the hoard from AI_HOARD_FROM turns of its taxes to AI_HOARD_BOLDNESS times at AI_HOARD_FULL', () => {
       const usual = declarationChance(20);
@@ -964,6 +965,11 @@ describe('aiDeclarations', () => {
       expect(declarationChance(-100) * AI_HOARD_BOLDNESS).toBeGreaterThan(AI_WAR_CHANCE_MOST);
       expect(chance(AI_HOARD_FULL, -100)).toBe(AI_WAR_CHANCE_MOST);
       expect(chance(AI_HOARD_FULL, 50)).toBe(0);
+    });
+
+    it('comes with the hoard it was raised by, and with none where nothing raised it', () => {
+      expect(rolled(AI_HOARD_FROM + 5, 20)?.hoard).toBeCloseTo(AI_HOARD_FROM + 5, 9);
+      expect(rolled(AI_HOARD_FROM - 5, 20)).not.toHaveProperty('hoard');
     });
 
     it('takes no few coins beside an army that eats the budget for a hoard', () => {

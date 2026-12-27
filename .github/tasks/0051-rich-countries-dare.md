@@ -22,7 +22,7 @@ The owner's game as Bulgaria went on to turn 1715 and was "not bad, but dull in 
 - **It stays a matter of chance (the owner's).** Each pair rolls every turn as before: a rich country need not attack, and a poor one still may. No chance passes `AI_WAR_CHANCE_MOST`, an even one, since 10 times the chance at the worst relations would be a certainty. A friendly country still never declares.
 - **A hoard is counted in turns of the taxes and the trade.** What the army leaves of them, by which `surplus` goes, would make a hoard of the few coins of a bankrupt country, and what the sanctions leave would make one of a pariah's.
 - **It counts from 20 turns and in full at 60.** The first 100 turns are lively already, and this leaves them almost as they were. `surplus`, full at 30 turns of the budget, brought them half as many wars again.
-- **The replay tool names the hoard beside a war roll** once it adds to the chance.
+- **The replay tool names the hoard beside a war roll** once it adds to the chance. The roll itself carries it: the wars and treaties of the same turn change the trade, so the state the turn leaves gives another number.
 - **The versions stay.** Neither the save nor the record changes its shape; a game goes on by the new rule from its next turn.
 
 ## Simulation
@@ -49,8 +49,8 @@ One pull request.
 
 ## Testing plan
 
-- **Core:** the chance at no hoard, at both ends, half way and far beyond; the cap at the worst relations; none on a friend; no hoard of a few coins beside an army that eats the budget.
-- **Replay tool:** the hoard beside a roll, and none below `AI_HOARD_FROM`.
+- **Core:** the chance at no hoard, at both ends, half way and far beyond; the cap at the worst relations; none on a friend; no hoard of a few coins beside an army that eats the budget; the hoard on the roll it raised, and on no other.
+- **Replay tool:** the hoard beside a roll that carries one.
 
 ## Risks
 

@@ -465,6 +465,8 @@ export interface WarRoll extends Declaration {
    * reputation, the culture and the hoard of the country gave.
    */
   readonly chance: number;
+  /** The `turnsSaved` of the country as it rolled, where they made it bolder. */
+  readonly hoard?: number;
 }
 
 /**
@@ -498,7 +500,7 @@ export function aiDeclarations(
     if (country === state.country) continue;
     const reputation = state.countries[country]?.reputation ?? 0;
     const shares = tradeShares(state, world, country);
-    const bold = boldness(state, world, country);
+    const saved = turnsSaved(state, world, country);
     for (const enemy of targets(state, world, country)) {
       if (atWar(country, enemy)) continue;
       const roll = dice.roll();
@@ -510,9 +512,10 @@ export function aiDeclarations(
         ) *
           uncultured(state, country) *
           unbound(shares.get(enemy) ?? 0) *
-          bold,
+          boldness(saved),
       );
-      rolls.push({ country, enemy, roll, chance });
+      const hoard = saved > AI_HOARD_FROM ? { hoard: saved } : {};
+      rolls.push({ country, enemy, roll, chance, ...hoard });
       if (roll < chance) declarations.push({ country, enemy });
     }
   }
@@ -550,19 +553,18 @@ function unbound(share: number): number {
  * The treasury of `country` in turns of its taxes and trade: a large army or a bad reputation, which
  * leave it less of them, make no hoard of a few coins.
  */
-export function turnsSaved(state: GameState, world: World, country: CountryId): number {
+function turnsSaved(state: GameState, world: World, country: CountryId): number {
   const { taxes, trade } = budget(state, world, country);
   const earned = taxes + trade;
   return earned > 0 ? (state.countries[country]?.treasury ?? 0) / earned : 0;
 }
 
 /**
- * What the hoard of `country` multiplies its chance to declare war by: from 1 at `AI_HOARD_FROM` of
- * its `turnsSaved` to `AI_HOARD_BOLDNESS` at `AI_HOARD_FULL`.
+ * What a country's `turnsSaved` multiply its chance to declare war by: from 1 at `AI_HOARD_FROM` to
+ * `AI_HOARD_BOLDNESS` at `AI_HOARD_FULL`.
  */
-function boldness(state: GameState, world: World, country: CountryId): number {
-  const hoard = between(turnsSaved(state, world, country), AI_HOARD_FROM, AI_HOARD_FULL);
-  return 1 + (AI_HOARD_BOLDNESS - 1) * hoard;
+function boldness(saved: number): number {
+  return 1 + (AI_HOARD_BOLDNESS - 1) * between(saved, AI_HOARD_FROM, AI_HOARD_FULL);
 }
 
 /**
