@@ -92,7 +92,7 @@ interface Pair {
 /**
  * What the turn just ended tells the player, over the map, in marks, flags and numbers: the shares
  * of the budget lowered as the treasury ran out, the soldiers deserted unpaid, the wars declared on
- * the player, the treaties of open borders a partner ended, the answers to the player's offers and
+ * the player, those the player's spies warn of, the treaties of open borders a partner ended, the answers to the player's offers and
  * the offers of others with the button to accept, the rebellions broken off or begun for the player
  * or in a region of the player's, the battles, risings and rebellions fought for each region under
  * a head that tells what they came to and the garrison the turn left there, each a bar of its two
@@ -124,6 +124,7 @@ interface Pair {
             view.cuts.length > 0 ||
             view.deserters ||
             view.declared.length > 0 ||
+            view.warnings.length > 0 ||
             view.treaties.length > 0 ||
             view.brokenOff.length > 0 ||
             view.rebellions.length > 0
@@ -169,6 +170,27 @@ interface Pair {
                       <app-country-flag [country]="country.id" />{{ country.name }}
                     </span>
                     <span class="tag">{{ 'report.warOnYou' | transloco }}</span>
+                  </span>
+                </li>
+              }
+              @for (warning of view.warnings; track warning.country.id) {
+                <li class="warning">
+                  <span class="unseen">{{
+                    'report.warning'
+                      | transloco: { country: warning.country.name, chance: warning.chance }
+                  }}</span>
+                  <span class="row" aria-hidden="true">
+                    <span class="disk">
+                      <svg viewBox="0 0 512 512"><path [attr.d]="icons.espionage.path" /></svg>
+                    </span>
+                    <span>
+                      <span class="who">
+                        <app-country-flag [country]="warning.country.id" />{{
+                          warning.country.name
+                        }}
+                      </span>
+                      {{ 'report.mayAttack' | transloco: { chance: warning.chance } }}
+                    </span>
                   </span>
                 </li>
               }
@@ -507,6 +529,7 @@ interface Pair {
       grid-template-columns: 30px minmax(0, 1fr) auto;
       gap: 10px;
     }
+    .warning .row,
     .treaty .row,
     .rebellion .row {
       grid-template-columns: 30px minmax(0, 1fr);
@@ -545,7 +568,8 @@ interface Pair {
       border-radius: 50%;
     }
     .cut .disk,
-    .deserters .disk {
+    .deserters .disk,
+    .warning .disk {
       background: color-mix(in srgb, var(--war) 16%, transparent);
       color: var(--war);
     }
@@ -862,6 +886,10 @@ export class TurnReport {
       declared: report.declarations
         .filter(({ enemy }) => enemy === player)
         .map(({ country }) => named(country)),
+      warnings: report.warnings.map(({ country, chance }) => ({
+        country: named(country),
+        chance: percent.format(chance),
+      })),
       treaties: [
         ...report.closed.map((country) => ({ country, kind: 'closed' as const })),
         ...report.answers.map(({ country, agreed }) => ({

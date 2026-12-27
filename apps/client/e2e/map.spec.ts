@@ -543,6 +543,11 @@ test('builds more spies a border than a neighbour and sees its garrison', async 
   await expect(panel.locator('.sighted')).toHaveCount(0);
   await treasury.click();
   await expect(bar.locator('[data-line="espionage"]')).toContainText(/Borders: 9 × [\d.]*[1-9]/);
+
+  // The spies that see the garrison also tell how likely an attack is.
+  await treasury.click();
+  await openTab(page, 'country');
+  await expect(panel.locator('.war-chance dd')).toHaveText(/^\d+(\.\d+)?% a turn$/);
 });
 
 test('raises the welfare of the country by its share of the budget, the others keeping theirs', async ({

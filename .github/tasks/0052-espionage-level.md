@@ -23,7 +23,19 @@ A country builds up its spies as it builds up its culture and the training of it
 ### The chance of an attack (the second pull request)
 
 - **The panel of a neighbour the spies see tells the chance that it declares war on the player this turn,** the one its roll would be made against (the owner's).
-- **The turn report tells when the chance the player knows of reaches 3 % a turn,** about 45 % over 20 turns, and for each country once in 20 turns at most (the owner: only a serious chance, and not often). Were every neighbour seen, that would be 3.0 messages in 100 turns early in a game and 1.0 late in the owner's, ahead of 47 of 87 and 5 of 9 wars, early by 9 turns at the median. At 2 % there are 4.5 and 1.2 messages; at 5 % 0.3 and 0.5, and nearly every war comes unannounced.
+- **The turn report tells when the chance the player knows of reaches 3 % a turn** (`WARNING_CHANCE`), about 45 % over 20 turns, and for each country once in 20 turns at most (`WARNING_PAUSE`; the owner: only a serious chance, and not often). A chance that stays high is told once. One that the spies see for the first time counts as reached, so the first turn of good spies may tell of several neighbours together.
+- **The chance is the one the roll would have now.** `warRisks` gives what a country weighs, for the roll and for the player alike. The turn still to be played moves it: what the panel tells is within half a point of the roll in 93 to 98 % of the turns, and of the chances from 3 % on up to a tenth come to nothing, since the target got away.
+- **What was told is saved.** `GameState.warned` keeps the turn each country was told of, for the pause. The save may leave it out, so a game begun on version 29 still loads and the version stays.
+
+Played by the script of the simulation below, 12 early games of 150 turns and 4 late ones of 200 from the owner's:
+
+| Per 100 turns                      | Early, 5 % on spies | Early, 15 % | Late, 5 % | Late, 15 % |
+| ---------------------------------- | ------------------- | ----------- | --------- | ---------- |
+| Warnings                           | 0.8                 | 3.4         | 1.1       | 1.1        |
+| Wars on the player                 | 1.3                 | 2.3         | 2.4       | 3.2        |
+| Wars told of, up to 40 turns ahead | 6 of 23             | 16 of 36    | 3 of 19   | 6 of 26    |
+
+Most wars come from a lower chance, which the panel shows and the report does not. A third to two thirds of the warnings are followed by a war within 40 turns. A lower threshold would tell of more wars, more often.
 
 ## Simulation
 
@@ -45,13 +57,14 @@ The world stays as it was, with a calmer picture of who sees whom. The median le
 Each step is one pull request: checks green, self-review, `/ali-review-pr-duo`, then the owner merges.
 
 1. **The level.** `espionage.ts`: the level, `withEspionage`, `captureEspionage`, `outspied`. `mixing.ts`: what a region brings, apart from what its holder has. `turn.ts`, `ai.ts`, `ranking.ts`, `save.ts`; the card, the dialog, both languages; the replay tool. It also corrects the figures of plan 0051, whose script never manned a border.
-2. **The chance of an attack.** The chance `aiDeclarations` rolls against as a function of its own, the line of the panel, the message in the turn report and what it needs to stay rare.
+2. **The chance of an attack.** `ai.ts`: `warRisks` out of `aiDeclarations`. `warnings.ts`: `knownWarChance`, `warWarnings` and the pause. `turn.ts`, `save.ts`; the line of the panel, the message in the turn report, both languages; the replay tool.
 
 ## Testing plan
 
 - **Core:** the level a spending holds, the pace, the wear; a region that thins it, and one lost that does not; the comparison by borders, which follows them at once, and equal ones; no level where the army leaves nothing; the sightings; the save's bounds; the ranking.
-- **Client:** the note of the card, the dialog's line, both languages.
-- **Smoke:** the share for spies raised, the turn ended, a neighbour's garrison seen and the level risen.
+- **Core, the warnings:** the chance known only of a neighbour the spies see and not at war; a warning as the chance reaches the threshold, none while it stays, the pause; the save with and without what was told.
+- **Client:** the note of the card, the dialog's line, the line of the panel, the message of the report, both languages.
+- **Smoke:** the share for spies raised, the turn ended, a neighbour's garrison seen, the level risen and the chance of an attack told.
 
 ## Risks
 

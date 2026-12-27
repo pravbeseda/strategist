@@ -809,6 +809,34 @@ describe('RegionPanel', () => {
     expect(unseen.unrest()).toBe('Rebellion to join us, militia: 68,947');
   });
 
+  it('tells the chance that a country attacks the player only while their spies see it', async () => {
+    const spying = (espionage: number) => (start: GameState) => ({
+      countries: {
+        ...start.countries,
+        FRA: {
+          treasury: 0,
+          reputation: 0,
+          culture: 0,
+          welfare: 63,
+          training: 0,
+          shares: NO_SHARES,
+          espionage,
+        },
+      },
+    });
+    const line = (element: HTMLElement) => rows(element, 'dl > .war-chance');
+
+    const seen = await renderChanged('bavaria', spying(10));
+    expect(line(seen.element)).toEqual(['May attack us: 4.8% a turn']);
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    TestBed.inject(Preferences).setLanguage('ru');
+    await seen.fixture.whenStable();
+    expect(line(seen.element)).toEqual(['Может напасть: 4,8 % за ход']);
+    TestBed.resetTestingModule();
+    const unseen = await renderChanged('bavaria', spying(0));
+    expect(line(unseen.element)).toEqual([]);
+  });
+
   it('gives a region that has just joined the player back once confirmed', async () => {
     stubDialogs();
     const { fixture, element } = await renderChanged('bavaria', (start) => ({

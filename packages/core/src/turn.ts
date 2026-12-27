@@ -37,6 +37,8 @@ import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts
 import { levelsSpied, trainingOf, withTraining, withTrainingSeen } from './training.ts';
 import { treatiesAfter } from './treaties.ts';
 import type { TreatyEvents } from './treaties.ts';
+import { warWarnings, withWarnings } from './warnings.ts';
+import type { Warning } from './warnings.ts';
 import { withWelfare } from './welfare.ts';
 
 // shortcut: one rate for all; once the growth formula exists, rates are computed per country from
@@ -103,6 +105,8 @@ export interface Turn extends TreatyEvents {
   readonly declarations: readonly Declaration[];
   /** The roll of each pair that weighed a declaration, in the order rolled. */
   readonly warRolls: readonly WarRoll[];
+  /** What the player's spies warn of as the next turn begins, in the order of the ids. */
+  readonly warnings: readonly Warning[];
   /** The wars between two countries the AI plays that ended in peace at the end of the turn. */
   readonly peace: readonly War['sides'][];
   /** The roll of each war that weighed peace, in the order rolled. */
@@ -176,7 +180,8 @@ interface CountryOrder extends Order {
  * rolls are those by which `aiMissions` sends and recalls missions for the turn that begins, then
  * those by which `aiWelfare` sets the share every other country spends on welfare in it, its other
  * shares making room as `withShare` gives, in the order of the map, and then those of
- * `treatiesAfter`, by which borders open and close.
+ * `treatiesAfter`, by which borders open and close. From the state all of this gives, `warWarnings`
+ * tells the player of the wars their spies see coming.
  */
 export function endTurn(state: GameState, world: World): Turn {
   const dice = new Dice(state.seed);
@@ -546,16 +551,18 @@ export function endTurn(state: GameState, world: World): Turn {
     ]),
   );
   const { relations, offered, ...treaties } = treatiesAfter(state, left, world, dice);
+  const next: GameState = {
+    ...left,
+    relations,
+    offered,
+    countries: planned,
+    missions,
+    rebelling: Object.fromEntries(rebelled.map(({ region, country }) => [region, country])),
+    seed: dice.seed,
+  };
+  const warnings = warWarnings(state, next, world);
   return {
-    state: {
-      ...left,
-      relations,
-      offered,
-      countries: planned,
-      missions,
-      rebelling: Object.fromEntries(rebelled.map(({ region, country }) => [region, country])),
-      seed: dice.seed,
-    },
+    state: { ...next, warned: withWarnings(state, warnings, next.turn) },
     battles,
     risings,
     rebelBattles,
@@ -563,6 +570,7 @@ export function endTurn(state: GameState, world: World): Turn {
     rebellions: rebelled,
     declarations: declared.declarations,
     warRolls: declared.rolls,
+    warnings,
     peace: peace.peace,
     peaceRolls: peace.rolls,
     ...treaties,

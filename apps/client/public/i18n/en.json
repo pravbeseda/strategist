@@ -49,6 +49,8 @@
     "fortifying": "Fortifying to level {{level}}",
     "cancelFortify": "Cancel the fort",
     "partisans": "Partisans: {{partisans}} a turn · turns left: {{turns}}",
+    "mayAttack": "May attack us",
+    "aTurn": "{{chance}} a turn",
     "mayRebelForUs": "May rebel to join us: {{chance}} a turn",
     "mayRebel": "May rebel to join {{country}}: {{chance}} a turn",
     "rebelsForUs": "Rebellion to join us, militia: {{militia}}",
@@ -297,6 +299,8 @@
     "deserted": "Unpaid soldiers deserted: {{soldiers}}",
     "deserters": "Deserters",
     "cut": "The treasury ran out. {{line}}: {{from}} → {{to}} of the budget",
+    "warning": "{{country}} may declare war on us: {{chance}} a turn",
+    "mayAttack": "may attack: {{chance}} a turn",
     "warOnYou": "war on you",
     "garrison": "Army: {{soldiers}}"
   },

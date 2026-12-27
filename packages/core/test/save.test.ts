@@ -110,6 +110,7 @@ const save = {
   rebelling: {},
   joined: {},
   givenBack: [],
+  warned: { DEU: 2 },
   attitudes: {
     brittany: { FRA: 52.5 },
     normandy: { FRA: 52.5, DEU: 1.9 },
@@ -163,6 +164,7 @@ const firstTurn = {
   relations: [],
   intel: {},
   seenTraining: {},
+  warned: {},
   countries: { ...save.countries, FRA: { ...save.countries.FRA, reputation: 0 } },
 };
 /** The save with Germany holding Normandy since `taken`. */
@@ -273,6 +275,10 @@ describe('toSave and fromSave', () => {
 
     expect(fromSave(world, spied)?.intel).toEqual(spied.intel);
     expect(fromSave(world, german)?.intel).toEqual(german.intel);
+  });
+
+  it('load a game of a build that gave no warnings', () => {
+    expect(fromSave(world, { ...save, warned: undefined })?.warned).toEqual({});
   });
 
   it('load the turn each region began to rise in, the one being played included', () => {
@@ -701,6 +707,10 @@ describe('toSave and fromSave', () => {
     ['no regions told to have joined', { ...save, joined: undefined }],
     ['a region that joined from the player', { ...save, joined: { normandy: 'FRA' } }],
     ['a region that joined another country', { ...save, joined: { bavaria: 'DEU' } }],
+    ['warnings that are not an object', { ...save, warned: [] }],
+    ['a warning of a country not in the scenario', { ...save, warned: { ATL: 2 } }],
+    ['a warning on turn 0', { ...save, warned: { DEU: 0 } }],
+    ["a warning on a turn after the save's", { ...save, warned: { DEU: 4 } }],
     ['no regions told to be given back', { ...save, givenBack: undefined }],
     ['a region given back that is not on the map', { ...save, givenBack: ['atlantis'] }],
     ['a region given back that the player holds', { ...save, givenBack: ['normandy'] }],

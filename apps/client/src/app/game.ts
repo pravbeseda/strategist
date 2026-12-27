@@ -89,8 +89,8 @@ export interface ShareCut {
 }
 
 /**
- * What a turn tells the player: the shares of the budget that gave way, the wars declared, the
- * player's battles, the risings against the player's garrisons and those of the player's partisans
+ * What a turn tells the player: the shares of the budget that gave way, the wars declared, those
+ * the player's spies warn of, the player's battles, the risings against the player's garrisons and those of the player's partisans
  * that won a region, the regions of the player's or next to one, as the turn left them, whose
  * favourite changed, the rebellions for the player or in a region of the player's as they begin and
  * their battles, the countries destroyed, the wars ended in peace, the answers to the player's
@@ -113,6 +113,7 @@ export type Report = {
   | 'shifts'
   | 'rebellions'
   | 'declarations'
+  | 'warnings'
   | 'destroyed'
   | 'peace'
   | 'answers'
@@ -387,7 +388,7 @@ export class GameStore {
 
 /** What `turn`, played from `played`, tells the player, if anything. */
 function reportOf(played: GameState, turn: Turn, world: World): Report | undefined {
-  const { state, declarations, destroyed, peace, answers, deserters } = turn;
+  const { state, declarations, warnings, destroyed, peace, answers, deserters } = turn;
   const ofPlayer = ({ attacker, defender }: Battle) => [attacker, defender].includes(state.country);
   const battles = turn.battles.filter(ofPlayer);
   const rebelBattles = turn.rebelBattles.filter(ofPlayer);
@@ -417,6 +418,7 @@ function reportOf(played: GameState, turn: Turn, world: World): Report | undefin
     shifts,
     rebellions,
     declarations,
+    warnings,
     destroyed,
     peace,
     answers,

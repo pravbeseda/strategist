@@ -165,6 +165,8 @@ export interface GameState {
   readonly joined: Readonly<Record<RegionId, CountryId>>;
   /** The regions of these the player has given back this turn, in the order given. */
   readonly givenBack: readonly RegionId[];
+  /** The turn each country the player was lately warned of was told on, as `warWarnings` tells. */
+  readonly warned: Readonly<Record<CountryId, number>>;
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
   /** The sightings each country has of the levels of other countries' armies. */

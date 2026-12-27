@@ -456,31 +456,70 @@ export interface Declaration {
   readonly enemy: CountryId;
 }
 
-/** The number a country rolled to decide whether to declare war on a neighbour at peace with it. */
-export interface WarRoll extends Declaration {
-  readonly roll: number;
+/** What a country weighs before it may declare war on a neighbour at peace with it. */
+export interface WarRisk extends Declaration {
   /**
-   * The chance the number was rolled against, which the relations of the two, their trade, and the
+   * The chance that it does in a turn, which the relations of the two, their trade, and the
    * reputation, the culture and the hoard of the country gave.
    */
   readonly chance: number;
-  /** The percent of its budget the country spent on culture as it rolled, if any. */
+  /** The percent of its budget the country spends on culture, if any. */
   readonly culture?: number;
-  /** The `turnsSaved` of the country as it rolled, where they made it bolder. */
+  /** The `turnsSaved` of the country, where they make it bolder. */
   readonly hoard?: number;
+}
+
+/** The number a country rolled to decide on a war, which it declares below the chance. */
+export interface WarRoll extends WarRisk {
+  readonly roll: number;
+}
+
+/**
+ * The wars `country` weighs as `state` stands: on each neighbour at peace with it on which its
+ * attacks find a target, a region whose garrison what one of its own may send `outnumbers` as far
+ * as it knows, at the chance `declarationChance` gives their relations, `restrained` by its own
+ * reputation, less what a betrayal would cost it above any other war, less what is not
+ * `uncultured` of it and what its trade with the neighbour takes, as `unbound` gives it, times its
+ * `boldness` and never more than `AI_WAR_CHANCE_MOST`, the same against the player as against any
+ * other country; none against a friend. In the order of the ids.
+ */
+export function warRisks(state: GameState, world: World, country: CountryId): WarRisk[] {
+  // The turn a war is declared in is the one that has just ended.
+  const ending = { turn: state.turn - 1, relations: state.relations };
+  const reputation = state.countries[country]?.reputation ?? 0;
+  const shares = tradeShares(state, world, country);
+  const culture = state.countries[country]?.shares.culture ?? 0;
+  const saved = turnsSaved(state, world, country);
+  return targets(state, world, country)
+    .filter((enemy) => !warBetween(state, country, enemy))
+    .map((enemy) => {
+      // No war is weighed by its own cost, a betrayal by what it costs above that.
+      const betrayalCost = warCost(ending, country, enemy) - REPUTATION_WAR_COST;
+      const chance = Math.min(
+        AI_WAR_CHANCE_MOST,
+        restrained(
+          declarationChance(relationsBetween(state, country, enemy)),
+          Math.max(-REPUTATION_LIMIT, reputation - betrayalCost),
+        ) *
+          uncultured(state, country) *
+          unbound(shares.get(enemy) ?? 0) *
+          boldness(saved),
+      );
+      return {
+        country,
+        enemy,
+        chance,
+        ...(culture > 0 ? { culture } : {}),
+        ...(saved > AI_HOARD_FROM ? { hoard: saved } : {}),
+      };
+    });
 }
 
 /**
  * The declarations of war the AI makes as `state` stands, and the rolls that decided. Each country
- * other than the player's rolls for each neighbour at peace with it on which its attacks find a
- * target, a region whose garrison what one of its own may send `outnumbers` as far as it knows, and
- * declares war when the roll falls below the chance `declarationChance` gives their relations,
- * `restrained` by its own reputation, less what a betrayal would cost it above any other war, less
- * what is not `uncultured` of it and what its trade with the neighbour takes, as `unbound` gives
- * it, times its `boldness` and never more than `AI_WAR_CHANCE_MOST`, the same against the player as
- * against any other country; a friendly country rolls and never declares.
- * Pairs roll in the order of the declaring country's id, then the target's, and a war declared
- * counts at once.
+ * other than the player's rolls for each war `warRisks` gives it and declares it when the roll
+ * falls below the chance; a friendly country rolls and never declares. Pairs roll in the order of
+ * the declaring country's id, then the target's, and a war declared counts at once.
  */
 export function aiDeclarations(
   state: GameState,
@@ -489,38 +528,13 @@ export function aiDeclarations(
 ): { declarations: Declaration[]; rolls: WarRoll[] } {
   const declarations: Declaration[] = [];
   const rolls: WarRoll[] = [];
-  const atWar = (country: CountryId, enemy: CountryId) =>
-    warBetween(state, country, enemy) !== undefined ||
-    declarations.some((declared) => declared.country === enemy && declared.enemy === country);
-  // The turn a war is declared in is the one that has just ended.
-  const ending = { turn: state.turn - 1, relations: state.relations };
-  // No war is weighed by its own cost, a betrayal by what it costs above that.
-  const betrayalCost = (country: CountryId, enemy: CountryId) =>
-    warCost(ending, country, enemy) - REPUTATION_WAR_COST;
   for (const country of [...world.countries.keys()].sort()) {
     if (country === state.country) continue;
-    const reputation = state.countries[country]?.reputation ?? 0;
-    const shares = tradeShares(state, world, country);
-    const culture = state.countries[country]?.shares.culture ?? 0;
-    const saved = turnsSaved(state, world, country);
-    const reasons = {
-      ...(culture > 0 ? { culture } : {}),
-      ...(saved > AI_HOARD_FROM ? { hoard: saved } : {}),
-    };
-    for (const enemy of targets(state, world, country)) {
-      if (atWar(country, enemy)) continue;
+    for (const risk of warRisks(state, world, country)) {
+      const { enemy, chance } = risk;
+      if (declarations.some((war) => war.country === enemy && war.enemy === country)) continue;
       const roll = dice.roll();
-      const chance = Math.min(
-        AI_WAR_CHANCE_MOST,
-        restrained(
-          declarationChance(relationsBetween(state, country, enemy)),
-          Math.max(-REPUTATION_LIMIT, reputation - betrayalCost(country, enemy)),
-        ) *
-          uncultured(state, country) *
-          unbound(shares.get(enemy) ?? 0) *
-          boldness(saved),
-      );
-      rolls.push({ country, enemy, roll, chance, ...reasons });
+      rolls.push({ ...risk, roll });
       if (roll < chance) declarations.push({ country, enemy });
     }
   }
