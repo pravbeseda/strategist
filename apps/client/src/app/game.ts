@@ -31,6 +31,7 @@ import {
   resumeHistory,
   resumeRecord,
   setMission,
+  setDisbanding,
   setRecruitment,
   setShares,
   SHARED_LINES,
@@ -255,6 +256,12 @@ export class GameStore {
   recruit(region: RegionId, size: number): void {
     const state = this.game();
     if (state) this.play(setRecruitment(state, region, size));
+  }
+
+  /** Sends `size` soldiers of the player's `region` home, 0 cancelling it, as `disbandable` allows. */
+  disband(region: RegionId, size: number): void {
+    const state = this.game();
+    if (state) this.play(setDisbanding(state, region, size));
   }
 
   /** Orders the fort of the player's `region` to rise a level, as `nextFort` and the treasury allow. */

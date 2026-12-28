@@ -26,6 +26,7 @@ import {
   heldTraining,
   heldWelfare,
   MISSION_COST,
+  mustered,
   nextUpkeep,
   relationsLevel,
   setShares,
@@ -38,7 +39,6 @@ import {
   unshared,
   welfareAfter,
   welfarePart,
-  withRecruits,
 } from '@strategist/core';
 import type { CountryId, RelationsLevel, SharedLine } from '@strategist/core';
 
@@ -457,7 +457,7 @@ export class CountryBar {
     const plus = new Intl.NumberFormat(language, { signDisplay: 'exceptZero' });
     const amount = (value: number) => plus.format(Math.round(value));
     const totals = countryTotals(state, state.country);
-    const recruited = withRecruits(state, state.recruits);
+    const recruited = mustered(state);
     const next = countryTotals(recruited, state.country);
     const percent = new Intl.NumberFormat(language, { style: 'percent' });
     const { world } = loaded;
@@ -524,6 +524,7 @@ export class CountryBar {
         : undefined;
     const reputation = own?.reputation ?? 0;
     const recruits = Object.values(state.recruits).reduce((sum, size) => sum + size, 0);
+    const disbanding = Object.values(state.disbanding).reduce((sum, size) => sum + size, 0);
     const forts = fortifyingCost(state);
     const welfare = own?.welfare ?? 0;
     const culture = own?.culture ?? 0;
@@ -681,6 +682,9 @@ export class CountryBar {
       army: [
         ...(recruits > 0
           ? [{ key: 'recruits', label: 'country.recruits', value: amount(recruits) }]
+          : []),
+        ...(disbanding > 0
+          ? [{ key: 'disbanding', label: 'country.disbanding', value: amount(-disbanding) }]
           : []),
         {
           key: 'upkeep',

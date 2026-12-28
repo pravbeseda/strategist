@@ -25,7 +25,7 @@ import {
   SHARED_ENEMY_GAIN,
   TURNS_PER_YEAR,
   WAR_GRIEVANCE,
-  withRecruits,
+  mustered,
 } from '../src/index.ts';
 import type {
   Battle,
@@ -465,7 +465,7 @@ describe('recruitment in endTurn', () => {
 
   it('moves the recruits from the people into the garrison, pays for them and clears the order', () => {
     const next = play(setRecruitment(rich, 'brittany', 30_000));
-    const recruited = withRecruits(rich, { brittany: 30_000 });
+    const recruited = mustered(rich, { brittany: 30_000 });
 
     expect(next.army.brittany).toBe(43_600);
     expect(next.population.brittany).toBeCloseTo(3_370_000 + growthPerTurn(3_370_000), 6);
@@ -610,7 +610,7 @@ describe('war in endTurn', () => {
     // Half of Saarland and of Baden outnumbers no region of the player's, and half of Alsace and of
     // Lorraine none of Germany's: no battle and no fort.
     const guarded = onTheRhine({ alsace: 23_000, lorraine: 23_000 }, ['DEU']);
-    const recruited = withRecruits(guarded, { saarland: 900, baden: 2_520 });
+    const recruited = mustered(guarded, { saarland: 900, baden: 2_520 });
 
     const turn = endTurn(guarded, rhine);
 

@@ -766,6 +766,28 @@ test('recruits soldiers in a region, who join its garrison at the end of the tur
   expect(await garrison(page)).toBe(before + 5_000);
 });
 
+test('disbands soldiers of a region, who go home at the end of the turn', async ({
+  page,
+  isMobile,
+}) => {
+  const panel = page.locator('app-region-panel');
+  await pick(page, 'bohemia', isMobile);
+  await expect(panel.locator('.region')).toHaveText('Bohemia');
+  const before = await garrison(page);
+
+  await panel.getByRole('button', { name: 'Disband' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('slider').fill('2000');
+  await dialog.getByRole('button', { name: 'Disband' }).click();
+
+  await openTab(page, 'army');
+  await expect(panel.locator('.disbanding b')).toHaveText((2_000).toLocaleString('en'));
+
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await expect(panel.locator('.disbanding')).toHaveCount(0);
+  expect(await garrison(page)).toBe(before - 2_000);
+});
+
 test.describe('on a wide screen', () => {
   test.use({ viewport: { width: 3000, height: 1200 } });
 

@@ -465,6 +465,19 @@ describe('CountryBar', () => {
     expect(lines()[9]?.[0]).toBe('Набор Рекрутов: 1 000 × 1 000');
   });
 
+  it('shows the soldiers disbanded in the army card, and the upkeep they leave', async () => {
+    const { fixture, stat, click, lines } = await render();
+    TestBed.inject(GameStore).disband('brittany', 1_800);
+    await fixture.whenStable();
+
+    await click(stat('army'));
+    expect(lines()).toEqual([
+      ['Disbanding', '-1,800'],
+      ['Upkeep per turn 10 a soldier on average, the next one 10', '-250,000'],
+      ['Training 0 a turn', '0'],
+    ]);
+  });
+
   it('shows the treasury less the forts ordered, and their levels in the treasury card', async () => {
     const { fixture, stat, click, card, lines } = await render();
     const game = TestBed.inject(GameStore);

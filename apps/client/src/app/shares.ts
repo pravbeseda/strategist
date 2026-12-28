@@ -4,9 +4,9 @@ import {
   freeTreasury,
   fromSave,
   mostShare,
+  mustered,
   NO_SHARES,
   SHARED_LINES,
-  withRecruits,
 } from '@strategist/core';
 import type { SharedLine, Shares } from '@strategist/core';
 
@@ -51,7 +51,7 @@ export class SharesStore {
     const world = this.world.loaded()?.world;
     const kept = this.kept();
     if (!state || !world) return kept;
-    const { disposable } = budget(withRecruits(state, state.recruits), world, state.country);
+    const { disposable } = budget(mustered(state), world, state.country);
     const most = (line: SharedLine) => mostShare(kept, line, disposable, freeTreasury(state));
     return {
       welfare: most('welfare'),

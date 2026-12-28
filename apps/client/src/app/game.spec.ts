@@ -124,6 +124,7 @@ describe('GameStore', () => {
       army: { brittany: 13_600, normandy: 13_200, bavaria: 52_400, tyrol: 30_000 },
       orders: [],
       recruits: { normandy: 12 },
+      disbanding: { brittany: 34 },
       forts: { normandy: 2, bavaria: 1 },
       fortifying: [],
       intel: { FRA: { bavaria: { turn: 3, soldiers: 40_000 } } },

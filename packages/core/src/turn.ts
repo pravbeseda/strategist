@@ -18,10 +18,10 @@ import { spiedRegions, withEspionage } from './espionage.ts';
 import {
   countriesAtWar,
   countryTotals,
+  mustered,
   sidesOf,
   TURNS_PER_YEAR,
   withForts,
-  withRecruits,
 } from './game.ts';
 import type { CountryState, GameState, Order, Shares, Sighting, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -152,9 +152,10 @@ interface CountryOrder extends Order {
  * last battle for a region deciding; a region taken in any loses the sightings of every other
  * country, a country keeps none of a region it holds, and a country destroyed keeps none, save the
  * player. Before the queues run, the forts the player ordered and those `aiFortify` plans for every
- * other country from the state as the turn began rise a level, paid for; then the recruits of the
- * player and of every other country, which `aiRecruits` plans from the state those forts leave,
- * join their garrisons, so they defend but march from the next turn. Once the risings are over,
+ * other country from the state as the turn began rise a level, paid for; then the soldiers the
+ * player disbands go home, and the recruits of the player and of every other country, which
+ * `aiRecruits` plans from the state those forts leave, join their garrisons, so they defend but
+ * march from the next turn. Once the risings are over,
  * every country adds to its treasury the income `budget` gives for the regions it holds, by the
  * wars as the battles left them, by the relations, the reputation and the welfare the turn began
  * with, and by its shares: those the player set, or those `aiShares` plans from the state as the
@@ -204,7 +205,7 @@ export function endTurn(state: GameState, world: World): Turn {
     (all, country) => ({ ...all, ...aiRecruits(fortified, world, country, dice) }),
     state.recruits,
   );
-  const recruited = withRecruits(fortified, recruits);
+  const recruited = mustered(fortified, recruits);
   const army = { ...recruited.army };
   const forts = new Map(Object.entries(recruited.forts));
   const ownership = { ...state.ownership };
@@ -497,6 +498,7 @@ export function endTurn(state: GameState, world: World): Turn {
     army,
     orders: [],
     recruits: {},
+    disbanding: {},
     forts: Object.fromEntries(forts),
     fortifying: [],
     intel,

@@ -9,7 +9,16 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ARMY, recruitable, withRecruits } from '@strategist/core';
+import {
+  ARMY,
+  armyUpkeep,
+  countryTotals,
+  disbandable,
+  mustered,
+  recruitable,
+  setDisbanding,
+  setRecruitment,
+} from '@strategist/core';
 import type { GameState } from '@strategist/core';
 
 import { openModal } from './dialog';
@@ -20,7 +29,8 @@ import { WorldStore } from './world';
 
 /**
  * Sets a region's recruitment with a slider, from 0, which cancels it, to the most the region may
- * recruit: at the recruitment ordered, or at half the most for a new one.
+ * recruit: at the recruitment ordered, or at half the most for a new one. It sets a disbanding the
+ * same way, with what the army costs before and after it.
  */
 @Component({
   selector: 'app-recruit-dialog',
@@ -28,8 +38,12 @@ import { WorldStore } from './world';
   template: `
     <dialog #dialog aria-labelledby="recruit-title" (close)="closed(dialog.returnValue)">
       @if (details(); as details) {
-        <h2 id="recruit-title">{{ 'recruit.title' | transloco: { region: details.region } }}</h2>
-        <p class="price">{{ 'recruit.price' | transloco: { coins: grouped(price) } }}</p>
+        <h2 id="recruit-title">
+          {{ details.muster + '.title' | transloco: { region: details.region } }}
+        </h2>
+        @if (details.muster === 'recruit') {
+          <p class="price">{{ 'recruit.price' | transloco: { coins: grouped(price) } }}</p>
+        }
         <label class="size">
           <input
             type="range"
@@ -42,7 +56,12 @@ import { WorldStore } from './world';
             'recruit.size' | transloco: { soldiers: grouped(size()), most: grouped(details.most) }
           }}</span>
         </label>
-        <p class="cost">{{ 'recruit.cost' | transloco: { coins: grouped(size() * price) } }}</p>
+        @if (details.muster === 'recruit') {
+          <p class="cost">{{ 'recruit.cost' | transloco: { coins: grouped(size() * price) } }}</p>
+        }
+        @if (upkeep(); as costs) {
+          <p class="upkeep">{{ 'disband.upkeep' | transloco: costs }}</p>
+        }
         @if (training(); as levels) {
           <p class="training">{{ 'recruit.training' | transloco: levels }}</p>
         }
@@ -50,8 +69,8 @@ import { WorldStore } from './world';
           <button type="button" (click)="dialog.close('cancel')">
             {{ 'recruit.cancel' | transloco }}
           </button>
-          <button #confirm type="button" class="confirm" (click)="dialog.close('recruit')">
-            {{ 'recruit.confirm' | transloco }}
+          <button #confirm type="button" class="confirm" (click)="dialog.close('set')">
+            {{ details.muster + '.confirm' | transloco }}
           </button>
         </div>
       }
@@ -61,6 +80,7 @@ import { WorldStore } from './world';
   styles: `
     .price,
     .cost,
+    .upkeep,
     .training {
       font-variant-numeric: tabular-nums;
     }
@@ -85,22 +105,42 @@ export class RecruitDialog {
     const state = this.game.state();
     const region = id === undefined ? undefined : this.world.loaded()?.world.regions.get(id);
     if (!state || !region) return undefined;
-    return {
-      region: region.names[this.preferences.language()],
-      most: recruitable(state, region.id),
-      ordered: state.recruits[region.id],
-    };
+    const muster = this.recruiting.muster();
+    const [most, ordered] =
+      muster === 'recruit'
+        ? [recruitable(state, region.id), state.recruits[region.id]]
+        : [disbandable(state, region.id), state.disbanding[region.id]];
+    return { region: region.names[this.preferences.language()], muster, most, ordered };
   });
 
   /** The level of the army, and the one all the recruits ordered leave it, unless it has none. */
   protected readonly training = computed(() => {
     const id = this.recruiting.region();
     const state = this.game.state();
-    if (!state || id === undefined) return undefined;
+    const details = this.details();
+    if (!state || id === undefined || details?.muster !== 'recruit') return undefined;
     const level = (of: GameState) => Math.round(of.countries[of.country]?.training ?? 0);
     const before = level(state);
-    const after = level(withRecruits(state, { ...state.recruits, [id]: this.size() }));
+    // Between two regions the slider may still stand past what the new one recruits.
+    const size = Math.min(this.size(), details.most);
+    const after = level(mustered(setRecruitment(state, id, size)));
     return before > 0 ? { before: String(before), after: String(after) } : undefined;
+  });
+
+  /** What the army costs a turn without the disbanding being set, and with it. */
+  protected readonly upkeep = computed(() => {
+    const id = this.recruiting.region();
+    const state = this.game.state();
+    const details = this.details();
+    if (!state || id === undefined || details?.muster !== 'disband') return undefined;
+    const cost = (size: number) => {
+      const { army, population } = countryTotals(
+        mustered(setDisbanding(state, id, size)),
+        state.country,
+      );
+      return this.grouped(Math.round(armyUpkeep(army, population)));
+    };
+    return { before: cost(0), after: cost(Math.min(this.size(), details.most)) };
   });
 
   constructor() {
@@ -126,7 +166,7 @@ export class RecruitDialog {
   }
 
   protected closed(returnValue: string): void {
-    if (returnValue === 'recruit') this.recruiting.set(this.size());
+    if (returnValue === 'set') this.recruiting.set(this.size());
     else this.recruiting.cancel();
   }
 }

@@ -2,13 +2,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   attitudesIn,
-  borderShare,
   BORDERS_PAUSE,
+  borderShare,
   bordersOf,
   budget,
   countryTotals,
   cultureAfter,
   defenderStrength,
+  disbandable,
   enemies,
   fortLevel,
   freeTreasury,
@@ -19,6 +20,7 @@ import {
   mayRebel,
   mayVisit,
   missionCost,
+  mustered,
   nextFort,
   orderedOut,
   ordersAgainst,
@@ -35,7 +37,6 @@ import {
   uprising,
   welfareAfter,
   welfarePart,
-  withRecruits,
 } from '@strategist/core';
 import type {
   CountryId,
@@ -86,10 +87,10 @@ interface Tab {
  * see it, their open borders or the turns to a new treaty of them, their trade, the turns to peace and its other wars; the people's the part of a foreign
  * region's border that is with the player, and the attitudes towards the countries they like best
  * and towards the player; the army's the garrison, the training of its country's army as far as the
- * player knows it, the orders and the recruitment; the defence's the fort and the factors of a
- * defender's strength. Under the tabs come the player's
- * actions: `Move`, `Recruit` and `Fortify` with the next level's price and strength, disabled while
- * the free treasury does not pay for it, or `Make peace` once the country agrees to it, or what the
+ * player knows it, the orders and the recruitment or the disbanding; the defence's the fort and the
+ * factors of a defender's strength. Under the tabs come the player's actions: `Move`, `Recruit`,
+ * `Disband` and `Fortify` with the next level's price and strength, disabled while the free
+ * treasury does not pay for it, or `Make peace` once the country agrees to it, or what the
  * player's one mission may do there with its cost, what `OpenBorders` gives for a treaty with the
  * country, or `Give back` for a region that has just joined the player. Hidden while no region is
  * selected.
@@ -274,6 +275,21 @@ interface Tab {
                   </button>
                 </p>
               }
+              @if (details.disbanding; as soldiers) {
+                <p class="order disbanding">
+                  <span class="place" aria-hidden="true">−</span>
+                  <span class="what">{{ 'panel.disbanding' | transloco }}</span>
+                  <b>{{ soldiers }}</b>
+                  <button
+                    type="button"
+                    class="call-back"
+                    [attr.aria-label]="'panel.cancelDisbanding' | transloco"
+                    (click)="game.disband(details.id, 0)"
+                  >
+                    ✕
+                  </button>
+                </p>
+              }
             }
             @case ('defence') {
               <dl>
@@ -366,7 +382,9 @@ interface Tab {
           <div class="actions">
             <button type="button" (click)="move.cancel()">{{ 'move.cancel' | transloco }}</button>
           </div>
-        } @else if (details.canMove || details.canRecruit || details.nextFort) {
+        } @else if (
+          details.canMove || details.canRecruit || details.canDisband || details.nextFort
+        ) {
           <div class="actions">
             @if (details.canMove) {
               <button type="button" class="move" (click)="move.start(details.id)">
@@ -376,6 +394,11 @@ interface Tab {
             @if (details.canRecruit) {
               <button type="button" (click)="recruiting.start(details.id)">
                 {{ 'panel.recruit' | transloco }}
+              </button>
+            }
+            @if (details.canDisband) {
+              <button type="button" (click)="recruiting.start(details.id, 'disband')">
+                {{ 'panel.disband' | transloco }}
               </button>
             }
             @if (details.nextFort; as next) {
@@ -674,7 +697,7 @@ interface Tab {
       gap: 8px;
       margin-top: 8px;
     }
-    /* Three actions fit a 320 px phone at 13.5 px; in a wider font the last takes a row of its own. */
+    /* Three actions fit a 320 px phone at 13.5 px; a fourth, or a wider font, starts a new row. */
     .actions app-open-borders {
       flex: 1 1 0;
     }
@@ -751,7 +774,7 @@ export class RegionPanel {
     const own = country.id === state.country;
     const relations = own ? undefined : relationsBetween(state, state.country, country.id);
     // By the people the recruitment ordered leaves, as the treasury card counts it.
-    const recruited = withRecruits(state, state.recruits);
+    const recruited = mustered(state);
     const partner = tradePartners(recruited, world, state.country).find(
       (other) => other.country === country.id,
     );
@@ -774,6 +797,7 @@ export class RegionPanel {
         : [],
     );
     const recruits = state.recruits[id];
+    const disbanding = state.disbanding[id];
     const fort = fortLevel(state, id);
     const training = knownTraining(state, country.id);
     const warChance = knownWarChance(state, world, country.id);
@@ -801,7 +825,8 @@ export class RegionPanel {
         name: 'panel.garrison',
         value: soldiers,
         mark: garrison?.turn === undefined ? undefined : 'sighted',
-        ordered: orders.length + (recruits ? 1 : 0),
+        // A region either recruits or disbands.
+        ordered: orders.length + (recruits || disbanding ? 1 : 0),
       },
       {
         id: 'defence',
@@ -863,6 +888,8 @@ export class RegionPanel {
       moving: this.move.from() === id,
       recruiting: recruits ? grouped(recruits) : undefined,
       canRecruit: recruitable(state, id) > 0,
+      disbanding: disbanding ? grouped(disbanding) : undefined,
+      canDisband: disbandable(state, id) > 0,
       fort,
       strength,
       unrest:
@@ -1070,7 +1097,7 @@ function partisansLine(
   grouped: (count: number) => string,
 ): Line | undefined {
   // The player's recruits leave the people before the partisans rise.
-  const rising = uprising(withRecruits(state, state.recruits), region);
+  const rising = uprising(mustered(state), region);
   return (
     rising && {
       key: 'panel.partisans',
@@ -1095,7 +1122,7 @@ function levelLines(
   const { welfare = 0, culture = 0, training = 0 } = state.countries[country] ?? {};
 
   // The player's recruits are soldiers to pay by the time the turn ends.
-  const recruited = withRecruits(state, state.recruits);
+  const recruited = mustered(state);
   const spent = budget(recruited, world, country);
   const foes = enemies(state, country).length;
   const { population, army } = countryTotals(recruited, country);
@@ -1140,7 +1167,7 @@ function rebelsLine(
   percent: Intl.NumberFormat,
 ): Line | undefined {
   // The player's recruits leave the people before the rebels rise.
-  const recruited = withRecruits(state, state.recruits);
+  const recruited = mustered(state);
   const rebels = rebelsOf(recruited, region);
   if (!rebels) return undefined;
   const { country, militia } = rebels;
