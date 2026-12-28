@@ -199,10 +199,7 @@ export function orderedOut(state: Pick<GameState, 'orders'>, region: RegionId): 
  * The soldiers of `region` its orders and its disbanding leave free: the most a further order from
  * it may take.
  */
-export function availableSoldiers(
-  state: Pick<GameState, 'army' | 'orders' | 'disbanding'>,
-  region: RegionId,
-): number {
+export function availableSoldiers(state: GameState, region: RegionId): number {
   return (state.army[region] ?? 0) - orderedOut(state, region) - (state.disbanding[region] ?? 0);
 }
 
@@ -352,15 +349,15 @@ export function setRecruitment(state: GameState, region: RegionId, size: number)
 }
 
 /**
- * The most soldiers the player's `region` may disband this turn, its own disbanding counted back:
- * those not ordered out; 0 for a region not theirs.
+ * The most soldiers the player's `region` may disband this turn: those not ordered out; 0 for a
+ * region not theirs.
  */
 export function disbandable(
-  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'orders' | 'disbanding'>,
+  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'orders'>,
   region: RegionId,
 ): number {
   if (state.ownership[region] !== state.country) return 0;
-  return availableSoldiers(state, region) + (state.disbanding[region] ?? 0);
+  return (state.army[region] ?? 0) - orderedOut(state, region);
 }
 
 /**

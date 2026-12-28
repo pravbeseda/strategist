@@ -261,6 +261,10 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
   if (strange !== undefined) {
     throw new ReplayError(state.turn, `${strange} is not at war with ${state.country}`);
   }
+  const both = Object.keys(entry.disbanding ?? {}).find((region) => region in entry.recruits);
+  if (both !== undefined) {
+    throw new ReplayError(state.turn, `"${both}" recruits and disbands at once`);
+  }
   try {
     let played = enemies(state, state.country)
       .filter((country) => !entry.wars.includes(country))

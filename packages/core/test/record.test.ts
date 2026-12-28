@@ -144,6 +144,17 @@ describe('the game record', () => {
     expect(play().part.turns[0]).not.toHaveProperty('disbanding');
   });
 
+  it('refuses to replay a turn whose region recruits and disbands at once', () => {
+    const played = setDisbanding(start, 'alsace', 300);
+    const record = recordTurn(startRecord(start, 'abc123'), played, endTurn(played, rhine).state);
+    const [part] = record.parts;
+    const [entry] = part?.turns ?? [];
+    if (!part || !entry) throw new Error('the record has a turn');
+    const both = { ...part, turns: [{ ...entry, recruits: { alsace: 100 } }] };
+
+    expect(() => [...replay(rhine, both)]).toThrow(ReplayError);
+  });
+
   it('adds a turn to the last part only', () => {
     const { record, state } = play();
     const resumed = resumeRecord(record, state, 'def456');

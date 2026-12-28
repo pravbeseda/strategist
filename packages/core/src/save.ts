@@ -582,7 +582,7 @@ function readDisbanding(
   const disbanding: Record<RegionId, number> = {};
   for (const [region, size] of Object.entries(value)) {
     if (!isCount(size) || size < 1 || state.recruits[region] !== undefined) return undefined;
-    if (size > disbandable({ ...state, disbanding: {} }, region)) return undefined;
+    if (size > disbandable(state, region)) return undefined;
     disbanding[region] = size;
   }
   return disbanding;

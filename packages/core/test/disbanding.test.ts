@@ -25,7 +25,7 @@ describe('disbandable', () => {
     expect(disbandable(marching, 'brittany')).toBe(10_000);
   });
 
-  it("counts the region's own disbanding back", () => {
+  it("is the same with the region's own disbanding ordered", () => {
     expect(disbandable(setDisbanding(marching, 'brittany', 4_000), 'brittany')).toBe(10_000);
   });
 
