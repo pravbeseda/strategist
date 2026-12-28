@@ -540,12 +540,14 @@ describe('a region that joins the player', () => {
         size: 1,
       }),
       recruits: { normandy: 5, brittany: 6 },
+      disbanding: { normandy: 7, corsica: 8 },
       fortifying: ['normandy', 'brittany'],
     };
     const back = giveBack(ordered, world, 'normandy');
 
     expect(back.orders).toEqual([]);
     expect(back.recruits).toEqual({ brittany: 6 });
+    expect(back.disbanding).toEqual({ corsica: 8 });
     expect(back.fortifying).toEqual(['brittany']);
     expect(knownGarrison(back, 'normandy')).toEqual({ soldiers, turn: 3 });
     expect(back.intel['DEU']?.['normandy']).toBeUndefined();

@@ -39,6 +39,8 @@
     "cancelOrder": "Вернуть отряд, идущий в регион {{region}}",
     "recruiting": "Набор",
     "cancelRecruitment": "Отменить набор",
+    "disbanding": "Роспуск",
+    "cancelDisbanding": "Отменить роспуск",
     "defence": "Защита",
     "fortLevel": "Уровень укрепления",
     "fortLevelOf": "{{level}} из {{max}}",
@@ -59,6 +61,7 @@
     "rebelsOdds": "Восстание за страну {{country}}, ополчение: {{militia}}, шанс победы: {{odds}}",
     "move": "Отправить",
     "recruit": "Набрать",
+    "disband": "Распустить",
     "fortify": "Укрепить",
     "fortifyTo": "Укрепить до {{level}}-го уровня за {{price}}, сила защитника ×{{strength}}",
     "makePeace": "Заключить мир",
@@ -169,6 +172,7 @@
     "upkeep": "Содержание за ход",
     "upkeepRate": "в среднем {{coins}} на солдата, следующий: {{next}}",
     "recruits": "Рекруты",
+    "disbanding": "Роспуск",
     "byRegion": "По регионам",
     "close": "Закрыть подробности"
   },
@@ -248,6 +252,11 @@
     "training": "Выучка армии: {{before}} → {{after}}",
     "cancel": "Отмена",
     "confirm": "Набрать"
+  },
+  "disband": {
+    "title": "Роспуск: {{region}}",
+    "upkeep": "Содержание за ход: {{before}} → {{after}}",
+    "confirm": "Распустить"
   },
   "report": {
     "title": "Итоги хода",

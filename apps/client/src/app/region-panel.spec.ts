@@ -578,6 +578,47 @@ describe('RegionPanel', () => {
     expect(TestBed.inject(RecruitStore).region()).toBe('brittany');
   });
 
+  it("offers to disband in a region of the player's while soldiers stand there not ordered out", async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const selection = TestBed.inject(SelectionStore);
+    const game = TestBed.inject(GameStore);
+
+    selection.pick('bavaria');
+    await fixture.whenStable();
+    expect(button(element, en.panel.disband)).toBeUndefined();
+
+    selection.pick('brittany');
+    await fixture.whenStable();
+    button(element, en.panel.disband)?.click();
+    const recruiting = TestBed.inject(RecruitStore);
+    expect([recruiting.region(), recruiting.muster()]).toEqual(['brittany', 'disband']);
+
+    game.order({ from: 'brittany', to: 'normandy', size: game.state()?.army['brittany'] ?? 0 });
+    await fixture.whenStable();
+    expect(button(element, en.panel.disband)).toBeUndefined();
+  });
+
+  it("shows the region's disbanding, and cancels it with its ✕", async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const game = TestBed.inject(GameStore);
+    TestBed.inject(SelectionStore).pick('brittany');
+    game.disband('brittany', 1_000);
+    await fixture.whenStable();
+    expect(textOf(element.querySelector('[data-tab="army"] .badge'))).toBe('orders given: 1');
+    await open(fixture, 'army');
+    expect(textOf(element.querySelector('.disbanding'))).toContain(
+      `Disbanding${grouped('en', 1_000)}`,
+    );
+
+    button(element, en.panel.cancelDisbanding)?.click();
+    await fixture.whenStable();
+
+    expect(game.state()?.disbanding).toEqual({});
+    expect(element.querySelector('.disbanding')).toBeNull();
+  });
+
   it("shows the region's recruitment, and cancels it with its ✕", async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;

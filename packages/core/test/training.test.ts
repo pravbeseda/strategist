@@ -18,7 +18,7 @@ import {
   setRecruitment,
   setShares,
   soldierStrength,
-  withRecruits,
+  mustered,
 } from '../src/index.ts';
 import type { CountryId, GameState } from '../src/index.ts';
 import { france as world, frugalGame, funds, loaded, seeing } from './worlds.ts';
@@ -84,7 +84,7 @@ describe('training in endTurn', () => {
   it('thins the level by the recruits before the battles, on both sides', () => {
     // France holds 45,000 soldiers, and 5,000 recruits leave its level of 50 at 45.
     const ordered = setRecruitment(trained(50, 0), 'brittany', 5_000);
-    expect(level(withRecruits(ordered, ordered.recruits), 'FRA')).toBe(45);
+    expect(level(mustered(ordered), 'FRA')).toBe(45);
 
     const armed = { ...ordered, army: { ...ordered.army, normandy: 40_000, corsica: 1_400 } };
     const spread = { ...armed, army: { ...armed.army, alsace: 0, brittany: 3_600 } };

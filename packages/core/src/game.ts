@@ -147,6 +147,8 @@ export interface GameState {
   readonly orders: readonly Order[];
   /** The soldiers each region of the player's recruits at the end of the turn; recruiting ones only. */
   readonly recruits: Readonly<Record<RegionId, number>>;
+  /** The soldiers each region of the player's sends home as the turn ends; none where it recruits. */
+  readonly disbanding: Readonly<Record<RegionId, number>>;
   /** The fort level of each region that has a fort, from 1 to `MAX_FORT_LEVEL`. */
   readonly forts: Readonly<Record<RegionId, number>>;
   /** The player's regions whose fort rises a level at the end of the turn, in the order ordered. */
@@ -193,9 +195,15 @@ export function orderedOut(state: Pick<GameState, 'orders'>, region: RegionId): 
   return state.orders.reduce((sum, { from, size }) => (from === region ? sum + size : sum), 0);
 }
 
-/** The soldiers of `region` its orders leave free: the most a further order from it may take. */
-export function availableSoldiers(state: GameState, region: RegionId): number {
-  return (state.army[region] ?? 0) - orderedOut(state, region);
+/**
+ * The soldiers of `region` its orders and its disbanding leave free: the most a further order from
+ * it may take.
+ */
+export function availableSoldiers(
+  state: Pick<GameState, 'army' | 'orders' | 'disbanding'>,
+  region: RegionId,
+): number {
+  return (state.army[region] ?? 0) - orderedOut(state, region) - (state.disbanding[region] ?? 0);
 }
 
 /** The regions a detachment of the player's can march to from `from` this turn. */
@@ -310,8 +318,24 @@ export function recruitLimit(state: Pick<GameState, 'population'>, region: Regio
 }
 
 /**
- * Orders the recruitment of the player's `region`, replacing the one ordered; 0 cancels it. Throws
- * `RangeError` for a region not theirs or a size beyond `recruitable`.
+ * `sizes` with that of `region` replaced by `size`, or dropped for 0; `sizes` itself where that
+ * changes nothing.
+ */
+function withSize(
+  sizes: Readonly<Record<RegionId, number>>,
+  region: RegionId,
+  size: number,
+): Readonly<Record<RegionId, number>> {
+  if (size === (sizes[region] ?? 0)) return sizes;
+  return Object.fromEntries(
+    Object.entries({ ...sizes, [region]: size }).filter(([, other]) => other > 0),
+  );
+}
+
+/**
+ * Orders the recruitment of the player's `region`, replacing the one ordered, and the disbanding
+ * there too; 0 cancels it. Throws `RangeError` for a region not theirs or a size beyond
+ * `recruitable`.
  */
 export function setRecruitment(state: GameState, region: RegionId, size: number): GameState {
   if (state.ownership[region] !== state.country) {
@@ -321,24 +345,60 @@ export function setRecruitment(state: GameState, region: RegionId, size: number)
   if (!Number.isSafeInteger(size) || size < 0 || size > most) {
     throw new RangeError(`${String(size)} recruits in "${region}" exceed ${String(most)}`);
   }
-  if (size === (state.recruits[region] ?? 0)) return state;
-  const recruits = Object.fromEntries(
-    Object.entries({ ...state.recruits, [region]: size }).filter(([, recruited]) => recruited > 0),
-  );
-  return { ...state, recruits };
+  const recruits = withSize(state.recruits, region, size);
+  if (recruits === state.recruits) return state;
+  const disbanding = size > 0 ? withSize(state.disbanding, region, 0) : state.disbanding;
+  return { ...state, recruits, disbanding };
 }
 
 /**
- * The state once `recruits` have left the people of their regions for the garrisons, each paid for
- * by its region's owner, whose army they leave `dilutedTraining`.
+ * The most soldiers the player's `region` may disband this turn, its own disbanding counted back:
+ * those not ordered out; 0 for a region not theirs.
  */
-export function withRecruits(
+export function disbandable(
+  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'orders' | 'disbanding'>,
+  region: RegionId,
+): number {
+  if (state.ownership[region] !== state.country) return 0;
+  return availableSoldiers(state, region) + (state.disbanding[region] ?? 0);
+}
+
+/**
+ * Orders the player's `region` to send `size` soldiers home, replacing the disbanding ordered, and
+ * the recruitment there too; 0 cancels it. Throws `RangeError` for a region not theirs or a size
+ * beyond `disbandable`.
+ */
+export function setDisbanding(state: GameState, region: RegionId, size: number): GameState {
+  if (state.ownership[region] !== state.country) {
+    throw new RangeError(`No soldiers to disband in "${region}" for ${state.country}`);
+  }
+  const most = disbandable(state, region);
+  if (!Number.isSafeInteger(size) || size < 0 || size > most) {
+    throw new RangeError(`${String(size)} to disband in "${region}" exceed ${String(most)}`);
+  }
+  const disbanding = withSize(state.disbanding, region, size);
+  if (disbanding === state.disbanding) return state;
+  const recruits = size > 0 ? withSize(state.recruits, region, 0) : state.recruits;
+  return { ...state, recruits, disbanding };
+}
+
+/**
+ * The state once the soldiers the player disbands have gone home to the people of their regions,
+ * and `recruits`, the player's unless given, have left the people of theirs for the garrisons, each
+ * paid for by its region's owner, whose army they leave `dilutedTraining`.
+ */
+export function mustered(
   state: GameState,
-  recruits: Readonly<Record<RegionId, number>>,
+  recruits: Readonly<Record<RegionId, number>> = state.recruits,
 ): GameState {
   const population = { ...state.population };
   const army = { ...state.army };
   const countries = { ...state.countries };
+  for (const [region, size] of Object.entries(state.disbanding)) {
+    population[region] = (population[region] ?? 0) + size;
+    army[region] = (army[region] ?? 0) - size;
+  }
+  const remaining = { ...state, army: { ...army } };
   const joining = new Map<CountryId, number>();
   for (const [region, size] of Object.entries(recruits)) {
     const owner = state.ownership[region];
@@ -352,7 +412,7 @@ export function withRecruits(
   for (const [country, size] of joining) {
     const own = countries[country];
     if (!own) continue;
-    const soldiers = countryTotals(state, country).army;
+    const soldiers = countryTotals(remaining, country).army;
     countries[country] = { ...own, training: dilutedTraining(own.training, soldiers, size) };
   }
   return { ...state, population, army, countries };

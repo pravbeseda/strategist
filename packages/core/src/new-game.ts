@@ -55,6 +55,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     ...regions,
     orders: [],
     recruits: {},
+    disbanding: {},
     forts: {},
     fortifying: [],
     intel: {},

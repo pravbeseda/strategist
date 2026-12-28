@@ -93,6 +93,10 @@ export function describeTurn(
     'Recruits',
     Object.entries(played.recruits).map(([id, size]) => `${region(id)} ${count(size)}`),
   );
+  add(
+    'Disbanding',
+    Object.entries(played.disbanding).map(([id, size]) => `${region(id)} ${count(size)}`),
+  );
   add('Fortifying', played.fortifying.map(region));
   const shares = played.countries[played.country]?.shares ?? NO_SHARES;
   add(

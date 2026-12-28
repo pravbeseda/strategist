@@ -7,10 +7,11 @@ import { GameStore } from './game';
 import { Preferences } from './preferences';
 import { RecruitDialog } from './recruit-dialog';
 import { RecruitStore } from './recruit';
+import type { Muster } from './recruit';
 import { playTestGame, setShare, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
-/** Opens the dialog for Brittany, after `before` has shaped the game. */
-async function render(before: () => void = () => undefined) {
+/** Opens the dialog to set the `muster` of Brittany, after `before` has shaped the game. */
+async function render(before: () => void = () => undefined, muster: Muster = 'recruit') {
   stubDialogs();
   TestBed.configureTestingModule({
     imports: [RecruitDialog, TEST_TRANSLOCO],
@@ -20,7 +21,7 @@ async function render(before: () => void = () => undefined) {
   before();
   const fixture = TestBed.createComponent(RecruitDialog);
   const recruiting = TestBed.inject(RecruitStore);
-  recruiting.start('brittany');
+  recruiting.start('brittany', muster);
   await fixture.whenStable();
   const element = fixture.nativeElement as HTMLElement;
   const button = (text: string) => {
@@ -56,7 +57,7 @@ describe('RecruitDialog', () => {
 
     expect(dialog()?.open).toBe(true);
     const title = document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '');
-    expect(title?.textContent).toBe('Recruit in Brittany');
+    expect(title?.textContent.trim()).toBe('Recruit in Brittany');
     expect(document.activeElement?.textContent.trim()).toBe(en.recruit.confirm);
     // France's first treasury, 6,194,085 coins, pays for 6,194 soldiers.
     expect([slider()?.min, slider()?.max, slider()?.value]).toEqual(['0', '6194', '3097']);
@@ -123,6 +124,41 @@ describe('RecruitDialog', () => {
 
     expect(recruits()).toEqual({ brittany: 1_000 });
     expect(recruiting.region()).toBeUndefined();
+  });
+
+  it('disbands up to the soldiers not ordered out, and tells what the army costs without them', async () => {
+    const { fixture, button, dialog, slide, slider, text } = await render(() => {
+      TestBed.inject(GameStore).order({ from: 'brittany', to: 'normandy', size: 3_600 });
+    }, 'disband');
+
+    expect(text('h2')).toBe('Disband in Brittany');
+    expect(document.activeElement?.textContent.trim()).toBe(en.disband.confirm);
+    expect([slider()?.min, slider()?.max, slider()?.value]).toEqual(['0', '10000', '5000']);
+    expect(text('.price')).toBeUndefined();
+    expect(text('.cost')).toBeUndefined();
+    expect(text('.upkeep')).toBe('Upkeep per turn: 268,000 → 218,000');
+
+    await slide(1_800);
+    expect(text('.upkeep')).toBe('Upkeep per turn: 268,000 → 250,000');
+    button(en.disband.confirm).click();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(GameStore).state()?.disbanding).toEqual({ brittany: 1_800 });
+    expect(dialog()?.open).toBe(false);
+  });
+
+  it('reopens at the disbanding ordered, and cancels it with 0', async () => {
+    const { fixture, button, slide, slider, text } = await render(() => {
+      TestBed.inject(GameStore).disband('brittany', 1_800);
+    }, 'disband');
+
+    expect(slider()?.value).toBe('1800');
+    expect(text('.upkeep')).toBe('Upkeep per turn: 268,000 → 250,000');
+    await slide(0);
+    button(en.disband.confirm).click();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(GameStore).state()?.disbanding).toEqual({});
   });
 
   it('speaks the chosen language', async () => {

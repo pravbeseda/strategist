@@ -163,6 +163,7 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     givenBack: [...state.givenBack, region],
     rebelling: state.rebelling[region] === former ? without(state.rebelling) : state.rebelling,
     recruits: without(state.recruits),
+    disbanding: without(state.disbanding),
     missions: standingMissions({ ...state, ownership }, world),
     offers: state.offers.filter(signing),
     offered: state.offered.filter(signing),

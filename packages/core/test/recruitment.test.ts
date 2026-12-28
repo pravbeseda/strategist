@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { budget, freeTreasury, recruitable, setRecruitment, withRecruits } from '../src/index.ts';
+import { budget, freeTreasury, recruitable, setRecruitment, mustered } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
 import { france as world, frugalGame, funds } from './worlds.ts';
 
@@ -89,9 +89,9 @@ describe('setRecruitment', () => {
   });
 });
 
-describe('withRecruits', () => {
+describe('mustered', () => {
   it("moves the recruits from the people to the garrison, each paid by its region's owner", () => {
-    const next = withRecruits(start, { brittany: 1_000, bavaria: 500 });
+    const next = mustered(start, { brittany: 1_000, bavaria: 500 });
 
     expect(next.population.brittany).toBe(3_399_000);
     expect(next.army.brittany).toBe(14_600);
@@ -104,7 +104,7 @@ describe('withRecruits', () => {
   });
 
   it('gives the budget of the next turn: the people the recruits leave, the soldiers they become', () => {
-    expect(budget(withRecruits(start, { brittany: 1_000 }), world, 'FRA')).toEqual({
+    expect(budget(mustered(start, { brittany: 1_000 }), world, 'FRA')).toEqual({
       taxes: 8_939_000,
       trade: 0,
       sanctions: 0,

@@ -95,6 +95,7 @@ describe('describeTurn', () => {
     wars: [{ sides: ['CHE', 'FRA'], calmSince: 3 }],
     orders: [{ from: 'alsace', to: 'basel', size: 8_000 }],
     recruits: { lorraine: 500 },
+    disbanding: { alsace: 300 },
     fortifying: ['lorraine'],
   };
   const turn: Turn = {
@@ -119,6 +120,7 @@ describe('describeTurn', () => {
       army: { alsace: 2_000, lorraine: 3_500, saarland: 8_000, basel: 18_000 },
       orders: [],
       recruits: {},
+      disbanding: {},
     },
     battles: [
       {
@@ -162,6 +164,7 @@ describe('describeTurn', () => {
       'Peace: DEU',
       'Orders: Alsace → Basel 8,000',
       'Recruits: Lorraine 500',
+      'Disbanding: Alsace 300',
       'Fortifying: Lorraine',
       'Shares of the budget: welfare 12%; espionage 5%; culture 25%',
       'Battles, in the order fought:',
@@ -228,6 +231,7 @@ describe('describeTurn', () => {
       countries: before.countries,
       orders: [],
       recruits: {},
+      disbanding: {},
       fortifying: [],
     };
 

@@ -1,4 +1,12 @@
-import { enemies, fortify, giveOrder, makePeace, setRecruitment, warBetween } from './game.ts';
+import {
+  enemies,
+  fortify,
+  giveOrder,
+  makePeace,
+  setDisbanding,
+  setRecruitment,
+  warBetween,
+} from './game.ts';
 import type { GameState, Order, Shares } from './game.ts';
 import { setMission } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -32,6 +40,8 @@ export interface RecordedTurn {
   readonly offers: readonly CountryId[];
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
+  /** The soldiers the player disbanded in each region; left out without any. */
+  readonly disbanding?: Readonly<Record<RegionId, number>>;
   /** The regions whose fort the player ordered to rise, in the order ordered. */
   readonly fortifying: readonly RegionId[];
   /** What the player set to spend of their budget. */
@@ -77,7 +87,7 @@ export function startRecord(state: GameState, commit: string): GameRecord {
 export function recordTurn(record: GameRecord, played: GameState, ended: GameState): GameRecord {
   const last = record.parts.at(-1);
   if (!last) throw new RangeError('A game record has no part');
-  const { givenBack, offers, orders, recruits, fortifying } = played;
+  const { givenBack, offers, orders, recruits, disbanding, fortifying } = played;
   const mission = played.missions[played.country];
   const shares = played.countries[played.country]?.shares ?? NO_SHARES;
   const sharesLeft = ended.countries[played.country]?.shares ?? shares;
@@ -89,6 +99,7 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     offers,
     orders,
     recruits,
+    ...(Object.keys(disbanding).length > 0 && { disbanding }),
     fortifying,
     shares,
     ...(SHARED_LINES.some((line) => sharesLeft[line] !== shares[line]) && { sharesLeft }),
@@ -163,7 +174,7 @@ function isStart(world: World, value: unknown): value is RecordPart['start'] {
 function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
   const { seed, wars, givenBack, closed, offers, orders, recruits, fortifying } = value;
-  const { shares, sharesLeft, mission } = value;
+  const { disbanding, shares, sharesLeft, mission } = value;
   return (
     isSeed(seed) &&
     areShares(shares) &&
@@ -183,10 +194,8 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
         world.regions.has(order['to']) &&
         isSoldiers(order['size']),
     ) &&
-    isObject(recruits) &&
-    Object.entries(recruits).every(
-      ([region, size]) => world.regions.has(region) && isSoldiers(size),
-    ) &&
+    isByRegion(world, recruits) &&
+    (disbanding === undefined || isByRegion(world, disbanding)) &&
     areAmong(world.regions, fortifying)
   );
 }
@@ -194,6 +203,11 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
 /** Whether `value` is a list of the keys of `known`. */
 const areAmong = (known: ReadonlyMap<string, unknown>, value: unknown): boolean =>
   Array.isArray(value) && value.every((id) => typeof id === 'string' && known.has(id));
+
+/** Whether `value` gives some soldiers of regions of `world`. */
+const isByRegion = (world: World, value: unknown): boolean =>
+  isObject(value) &&
+  Object.entries(value).every(([region, size]) => world.regions.has(region) && isSoldiers(size));
 
 const isSoldiers = (value: unknown): boolean =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
@@ -219,8 +233,8 @@ export class ReplayError extends Error {
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
  * peace with every country no longer at war, gives back the regions given back in theirs, closes
  * the borders closed and offers open ones in their order, gives the orders in theirs, orders the
- * forts in theirs and sets the mission, the recruits and the shares of the budget, through the
- * rules the client plays by, then ends the turn. Throws `ReplayError` at the first turn whose seed
+ * forts in theirs and sets the mission, the recruits, the soldiers disbanded and the shares of the
+ * budget, through the rules the client plays by, then ends the turn. Throws `ReplayError` at the first turn whose seed
  * differs from the recorded one, which means the rules differ from those it was played by, or whose
  * input the rules forbid.
  */
@@ -229,7 +243,7 @@ export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn,
   if (!state) throw new ReplayError(part.start.turn, 'the start does not fit the world');
   for (const entry of part.turns) {
     const played = playInput(
-      { ...state, offers: [], orders: [], recruits: {}, fortifying: [] },
+      { ...state, offers: [], orders: [], recruits: {}, disbanding: {}, fortifying: [] },
       world,
       entry,
     );
@@ -265,6 +279,10 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
     played = entry.fortifying.reduce((now, region) => fortify(now, region), played);
     played = Object.entries(entry.recruits).reduce(
       (now, [region, size]) => setRecruitment(now, region, size),
+      played,
+    );
+    played = Object.entries(entry.disbanding ?? {}).reduce(
+      (now, [region, size]) => setDisbanding(now, region, size),
       played,
     );
     return setShares(played, entry.shares);

@@ -2,6 +2,7 @@ import { TRAINING_LIMIT } from './army.ts';
 import { ATTITUDE_LIMIT } from './culture.ts';
 import { spiedRegions } from './espionage.ts';
 import {
+  disbandable,
   freeTreasury,
   isOrderRoute,
   MAX_FORT_LEVEL,
@@ -57,6 +58,8 @@ export interface SavedGame {
   readonly army: Readonly<Record<RegionId, number>>;
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
+  /** Left out while it is empty, as by the builds before the disbanding. */
+  readonly disbanding?: GameState['disbanding'];
   readonly forts: Readonly<Record<RegionId, number>>;
   readonly fortifying: readonly RegionId[];
   readonly intel: Readonly<Record<CountryId, Readonly<Record<RegionId, Sighting>>>>;
@@ -87,6 +90,7 @@ export function toSave(state: GameState): SavedGame {
     army: state.army,
     orders: state.orders,
     recruits: state.recruits,
+    ...(Object.keys(state.disbanding).length > 0 ? { disbanding: state.disbanding } : {}),
     forts: state.forts,
     fortifying: state.fortifying,
     intel: state.intel,
@@ -106,7 +110,8 @@ export function toSave(state: GameState): SavedGame {
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, a mission to a country its sender may not visit, an offer of
  * open borders to or from a country the player may sign no treaty with, forts of no level there is,
- * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a turn
+ * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a
+ * disbanding outside it, where it recruits or of more than its orders leave there, a turn
  * taken not yet begun or whose people rise no more, a rebellion for the holder of its region, a
  * region that joined the player and is not theirs or came from them, spies, a reputation, a culture,
  * a welfare or a training out of its bounds or, before a turn has ended, other than the start's,
@@ -155,6 +160,10 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     { country, countries, ownership, population, forts, fortifying },
     saved['recruits'],
   );
+  const disbanding = readDisbanding(
+    { country, ownership, army, orders, recruits: recruits ?? {} },
+    saved['disbanding'] ?? {},
+  );
   const intel = readIntel(world, { turn, countries, ownership, army }, saved['intel']);
   const seenTraining = readSeenTraining(world, { turn, countries }, saved['seenTraining']);
   const taken = readTaken(world, turn, saved['taken']);
@@ -167,7 +176,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   );
   const givenBack = readGivenBack(world, { country, ownership }, saved['givenBack']);
   const warned = readWarned(world, turn, saved['warned'] ?? {});
-  if (!recruits || !intel || !seenTraining || !taken || !attitudes) return undefined;
+  if (!recruits || !disbanding || !intel || !seenTraining || !taken || !attitudes) return undefined;
   if (!rebelling || !joined || !givenBack || !warned) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
@@ -191,6 +200,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     army,
     orders,
     recruits,
+    disbanding,
     forts,
     fortifying,
     intel,
@@ -558,6 +568,24 @@ function readRecruits(
     if (most > 0) recruits[region] = Math.min(size, most);
   }
   return recruits;
+}
+
+/**
+ * Soldiers to disband in regions of the player's that recruit none, each of a whole number of those
+ * its orders leave there.
+ */
+function readDisbanding(
+  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'orders' | 'recruits'>,
+  value: unknown,
+): Record<RegionId, number> | undefined {
+  if (!isRecord(value)) return undefined;
+  const disbanding: Record<RegionId, number> = {};
+  for (const [region, size] of Object.entries(value)) {
+    if (!isCount(size) || size < 1 || state.recruits[region] !== undefined) return undefined;
+    if (size > disbandable({ ...state, disbanding: {} }, region)) return undefined;
+    disbanding[region] = size;
+  }
+  return disbanding;
 }
 
 /**

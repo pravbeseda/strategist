@@ -17,6 +17,7 @@ import {
   ReplayError,
   resumeRecord,
   SAVE_VERSION,
+  setDisbanding,
   setMission,
   setRecruitment,
   setShares,
@@ -128,6 +129,19 @@ describe('the game record', () => {
     expect(paid?.shares).toEqual(over);
     expect(paid).not.toHaveProperty('sharesLeft');
     expect(fromRecord(rhine, JSON.parse(JSON.stringify(record)))).toEqual(record);
+  });
+
+  it('adds the soldiers the player disbands, only where there are any, and disbands them again', () => {
+    const played = setDisbanding(start, 'alsace', 300);
+    const ended = endTurn(played, rhine);
+    const record = recordTurn(startRecord(start, 'abc123'), played, ended.state);
+    const part = record.parts[0];
+    if (!part) throw new Error('the record has a part');
+
+    expect(part.turns[0]?.disbanding).toEqual({ alsace: 300 });
+    expect(fromRecord(rhine, JSON.parse(JSON.stringify(record)))).toEqual(record);
+    expect([...replay(rhine, part)]).toEqual([{ played, turn: ended }]);
+    expect(play().part.turns[0]).not.toHaveProperty('disbanding');
   });
 
   it('adds a turn to the last part only', () => {
@@ -348,6 +362,8 @@ describe('fromRecord', () => {
     ).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ recruits: { rome: 500 } }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ recruits: { alsace: 0.5 } }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ disbanding: { rome: 500 } }))).toBeUndefined();
+    expect(fromRecord(rhine, withEntry({ disbanding: { alsace: 0 } }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ givenBack: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ givenBack: ['rome'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ closed: undefined }))).toBeUndefined();

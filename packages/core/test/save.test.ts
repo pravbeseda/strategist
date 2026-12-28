@@ -288,6 +288,17 @@ describe('toSave and fromSave', () => {
     expect(loaded && Object.keys(toSave(loaded))).not.toContain('warned');
   });
 
+  it('load a disbanding of the soldiers not ordered out, and a game of a build that had none', () => {
+    const saved = { ...save, disbanding: { normandy: 13_200 } };
+    const loaded = fromSave(world, saved);
+    const older = fromSave(world, save);
+
+    expect(loaded?.disbanding).toEqual({ normandy: 13_200 });
+    expect(loaded && toSave(loaded)).toEqual(saved);
+    expect(older?.disbanding).toEqual({});
+    expect(older && Object.keys(toSave(older))).not.toContain('disbanding');
+  });
+
   it('load the turn each region began to rise in, the one being played included', () => {
     expect(fromSave(world, occupied(1))?.taken).toEqual({ normandy: 1 });
     expect(fromSave(world, occupied(2))?.taken).toEqual({ normandy: 2 });
@@ -478,6 +489,16 @@ describe('toSave and fromSave', () => {
     ['a recruitment in a region not on the map', recruiting(1e9, { atlantis: 1 })],
     ['a recruitment of no soldiers', recruiting(1e9, { brittany: 0 })],
     ['a recruitment of a fraction of a soldier', recruiting(1e9, { brittany: 1.5 })],
+    ['a disbanding that is not an object', { ...save, disbanding: [] }],
+    ['a disbanding in a foreign region', { ...save, disbanding: { bavaria: 1 } }],
+    ['a disbanding of no soldiers', { ...save, disbanding: { normandy: 0 } }],
+    ['a disbanding of a fraction of a soldier', { ...save, disbanding: { normandy: 1.5 } }],
+    ['a disbanding of more than the garrison', { ...save, disbanding: { normandy: 13_201 } }],
+    ['a disbanding of soldiers ordered out', { ...save, disbanding: { brittany: 1 } }],
+    [
+      'a disbanding where the region recruits',
+      { ...recruiting(1e9, { normandy: 1 }), disbanding: { normandy: 1 } },
+    ],
     ['no forts', { ...save, forts: undefined }],
     ['forts that are not an object', { ...save, forts: ['normandy'] }],
     ['a fort of a region not on the map', { ...save, forts: { atlantis: 1 } }],
