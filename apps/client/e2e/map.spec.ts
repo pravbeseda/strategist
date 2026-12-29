@@ -1015,10 +1015,11 @@ test.describe('on a narrow phone', () => {
     });
     await card.getByRole('button', { name: /^Saxony/ }).click();
     for (const part of ['.parts', '.tile', '.level', '.row', '.fight', '.ends']) {
+      // The measuring waits for nothing, and would find no part of a row still opening.
+      await expect(card.locator(part).first()).toBeVisible();
       const cuts = await card
         .locator(part)
         .evaluateAll((found) => found.map((element) => element.scrollWidth - element.clientWidth));
-      expect(cuts, part).not.toEqual([]);
       expect(Math.max(...cuts), part).toBeLessThanOrEqual(0);
     }
   });
