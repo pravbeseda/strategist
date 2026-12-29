@@ -173,7 +173,7 @@ export interface RegionNews {
       </div>
     }
   `,
-  styleUrl: './unseen.css',
+  styleUrls: ['./tone.css', './unseen.css'],
   styles: `
     /* Holds its sentences, which would not scroll with a row they are not placed in. */
     :host {
@@ -209,15 +209,6 @@ export interface RegionNews {
     app-country-flag {
       width: 18px;
       height: 18px;
-    }
-    .heart[data-tone='good'] {
-      color: var(--good);
-    }
-    .heart[data-tone='war'] {
-      color: var(--war);
-    }
-    .heart[data-tone='muted'] {
-      color: var(--muted);
     }
     .name {
       min-width: 0;

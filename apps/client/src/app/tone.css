@@ -1,0 +1,10 @@
+/* The colour of what goes the player's way, of what goes against it, and of what does neither. */
+[data-tone='good'] {
+  color: var(--good);
+}
+[data-tone='war'] {
+  color: var(--war);
+}
+[data-tone='muted'] {
+  color: var(--muted);
+}

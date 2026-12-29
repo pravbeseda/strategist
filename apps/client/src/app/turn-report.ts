@@ -11,6 +11,7 @@ import type { Icon } from './icons';
 import { MoveStore } from './move';
 import { OpenBorders } from './open-borders';
 import { Preferences } from './preferences';
+import { ReportNumbers } from './report-numbers';
 import { ReportRow } from './report-row';
 import type { Country, Fight, RegionNews, Sentence, Tone } from './report-row';
 import { SelectionStore } from './selection';
@@ -64,19 +65,19 @@ interface Pair {
 }
 
 /**
- * What the turn just ended tells the player, over the map. First, a line each: the shares of the
- * budget lowered as the treasury ran out, the soldiers deserted unpaid, the wars declared on the
- * player, those the player's spies warn of, the treaties of open borders a partner ended, the
- * answers to the player's offers and the offers of others with the button to accept. Then the
- * regions, under a heading for each of the `OUTCOMES`: those fought for, and the rebellions broken
- * off or begun for the player or in a region of the player's. Then the regions near the player
- * whose favourite changed, each with a heart, and last the other countries' wars, peace and
- * destruction. A region's row opens on a tap, and its button there closes the card and shows the
- * region on the map.
+ * What the turn just ended tells the player, over the map. First, what it changed in the country.
+ * Then, a line each: the shares of the budget lowered as the treasury ran out, the soldiers
+ * deserted unpaid, the wars declared on the player, those the player's spies warn of, the treaties
+ * of open borders a partner ended, the answers to the player's offers and the offers of others with
+ * the button to accept. Then the regions, under a heading for each of the `OUTCOMES`: those fought
+ * for, and the rebellions broken off or begun for the player or in a region of the player's. Then
+ * the regions near the player whose favourite changed, each with a heart, and last the other
+ * countries' wars, peace and destruction. A region's row opens on a tap, and its button there
+ * closes the card and shows the region on the map.
  */
 @Component({
   selector: 'app-turn-report',
-  imports: [CountryFlag, OpenBorders, ReportRow, TranslocoPipe],
+  imports: [CountryFlag, OpenBorders, ReportNumbers, ReportRow, TranslocoPipe],
   template: `
     <div class="card">
       <div class="head">
@@ -92,6 +93,7 @@ interface Pair {
       </div>
       @if (view(); as view) {
         <div class="parts">
+          <app-report-numbers [changes]="view.changes" />
           @if (view.news.length > 0) {
             <ul class="news">
               @for (line of view.news; track $index) {
@@ -137,6 +139,9 @@ interface Pair {
               }
             </ul>
           }
+          @if (view.quiet) {
+            <p class="quiet">{{ 'report.quiet' | transloco }}</p>
+          }
           @if (view.pairs.length > 0 || view.destroyed.length > 0) {
             <ul class="world">
               @for (pair of view.pairs; track $index) {
@@ -175,7 +180,7 @@ interface Pair {
       }
     </div>
   `,
-  styleUrls: ['./card.css', './unseen.css'],
+  styleUrls: ['./card.css', './tone.css', './unseen.css'],
   styles: `
     /* A column, so that the card ends where the host does and its parts scroll inside it. */
     :host {
@@ -208,6 +213,16 @@ interface Pair {
       scrollbar-width: thin;
       scrollbar-gutter: stable;
     }
+    /* What the turn changed, set apart from what happened in it. */
+    app-report-numbers {
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .quiet {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
     ul {
       margin: 0;
       padding: 0;
@@ -222,15 +237,6 @@ interface Pair {
       width: 18px;
       height: 18px;
       fill: currentColor;
-    }
-    [data-tone='good'] {
-      color: var(--good);
-    }
-    [data-tone='war'] {
-      color: var(--war);
-    }
-    [data-tone='muted'] {
-      color: var(--muted);
     }
     app-country-flag {
       width: 18px;
@@ -510,7 +516,7 @@ export class TurnReport {
         ? { key: 'report.peace', params: { one: one.name, other: other.name } }
         : { key: 'report.war', params: { country: one.name, enemy: other.name } },
     });
-    return {
+    const parts = {
       news: [
         ...report.cuts.map(({ line: share, from, to }) =>
           line(`cuts.${share}`, share === 'training' ? ICONS.army : ICONS[share], 'war', {
@@ -561,6 +567,11 @@ export class TurnReport {
         ...report.peace.map(([one, other]) => pair(true, named(one), named(other))),
       ],
       destroyed: report.destroyed.map(named),
+    };
+    return {
+      changes: report.changes,
+      ...parts,
+      quiet: Object.values(parts).every((part) => part.length === 0),
     };
   });
 

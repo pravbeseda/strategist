@@ -53,6 +53,12 @@ export async function openGame(page: Page, game: GameState): Promise<void> {
   await openMap(page);
 }
 
+/** Ends the turn and closes its report, which lies over the map. */
+export async function passTurn(page: Page): Promise<void> {
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await page.locator('app-turn-report').getByRole('button', { name: 'Close the report' }).click();
+}
+
 /** Shares the game record with `button`, and gives the name and the content of the file. */
 export async function shareRecord(
   page: Page,

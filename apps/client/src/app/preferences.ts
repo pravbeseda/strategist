@@ -4,6 +4,10 @@ import type { Locale } from '@strategist/core';
 
 export type Theme = 'light' | 'dark';
 
+/** The tiles of the turn report that open to their causes. */
+export const REPORT_TILES = ['treasury', 'population', 'army'] as const;
+export type ReportTile = (typeof REPORT_TILES)[number];
+
 export interface SystemPreferences {
   /** A BCP 47 tag such as `ru-RU`. */
   readonly language: string;
@@ -47,7 +51,10 @@ const isLocale = (value: string | null): value is Locale =>
   SUPPORTED_LOCALES.some((locale) => locale === value);
 const isTheme = (value: string | null): value is Theme => value === 'light' || value === 'dark';
 
-/** The player's language and theme: the system defaults until the player picks one explicitly. */
+/**
+ * The player's language and theme, the system defaults until the player picks one explicitly, and
+ * the tile of the turn report they left open.
+ */
 @Injectable({ providedIn: 'root' })
 export class Preferences {
   private readonly storage = inject(PREFERENCE_STORAGE);
@@ -55,6 +62,9 @@ export class Preferences {
 
   readonly language = signal<Locale>(this.initialLanguage());
   readonly theme = signal<Theme>(this.initialTheme());
+  readonly reportTile = signal<ReportTile | undefined>(
+    REPORT_TILES.find((tile) => tile === this.storage.get('report-tile')),
+  );
 
   setLanguage(language: Locale): void {
     this.language.set(language);
@@ -64,6 +74,11 @@ export class Preferences {
   setTheme(theme: Theme): void {
     this.theme.set(theme);
     this.storage.set('theme', theme);
+  }
+
+  setReportTile(tile: ReportTile | undefined): void {
+    this.reportTile.set(tile);
+    this.storage.set('report-tile', tile ?? '');
   }
 
   private initialLanguage(): Locale {

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, toSave } from '@strategist/core';
-import type { Battle, GameState, RebelBattle } from '@strategist/core';
+import type { Battle, GameState, RebelBattle, TurnChanges } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import { GameStore } from './game';
@@ -51,18 +51,38 @@ const defence = (changes: Partial<Battle>): Battle =>
 const compact = (language: string, soldiers: number) =>
   new Intl.NumberFormat(language, { notation: 'compact' }).format(soldiers);
 
+/** A turn that changed nothing. */
+const changes: TurnChanges = {
+  treasury: { before: 1, after: 1, causes: { budget: 0, recruits: 0, forts: 0 } },
+  population: {
+    before: 1,
+    after: 1,
+    causes: { growth: 0, gained: 0, lost: 0, army: 0, rebels: 0 },
+  },
+  army: {
+    before: 1,
+    after: 1,
+    causes: { recruited: 0, joined: 0, killed: 0, wentOver: 0, deserted: 0, disbanded: 0 },
+  },
+  levels: {
+    welfare: { before: 1, after: 1 },
+    culture: { before: 1, after: 1 },
+    training: { before: 1, after: 1 },
+  },
+};
+
 const flagOf = (country: string) => `data/scenarios/europe-modern/flags/${country}.svg`;
 
 /**
  * Shows the player of France `report`, its parts not given empty, or no report at all, in a game
  * whose garrisons are the test world's but for those of `army`, and otherwise its start but for
- * `changes`, and counts the times the report
+ * `state`, and counts the times the report
  * asks to close.
  */
 async function render(
   report?: Partial<Report>,
   army?: Readonly<Record<string, number>>,
-  changes: Partial<GameState> = {},
+  state: Partial<GameState> = {},
 ) {
   TestBed.configureTestingModule({ imports: [TurnReport, TEST_TRANSLOCO], providers: TEST_DEVICE });
   if (army) {
@@ -70,7 +90,7 @@ async function render(
     TestBed.inject(MemoryGameStorage).saved = toSave({
       ...fresh,
       army: { ...fresh.army, ...army },
-      ...changes,
+      ...state,
     });
     await loadTestWorld();
   } else {
@@ -80,6 +100,7 @@ async function render(
   fixture.componentRef.setInput(
     'report',
     report && {
+      changes,
       battles: [],
       risings: [],
       rebelBattles: [],
@@ -218,7 +239,7 @@ describe('TurnReport', () => {
     ]);
     expect(
       [...element.querySelectorAll('.parts > *')].map((part) => part.className || part.tagName),
-    ).toEqual(['news', ...Array<string>(6).fill('group'), 'hearts', 'world']);
+    ).toEqual(['APP-REPORT-NUMBERS', 'news', ...Array<string>(6).fill('group'), 'hearts', 'world']);
     expect(element.querySelector('h2')?.textContent).toBe('Turn report');
 
     await speakRussian();
@@ -908,7 +929,7 @@ describe('TurnReport', () => {
     const { element } = await render({ deserters: 2_000 });
 
     expect(element.hidden).toBe(false);
-    expect(element.querySelectorAll('.parts > *')).toHaveLength(1);
+    expect(element.querySelector('.quiet')).toBeNull();
   });
 
   it('shows any region it names on the map from its open row, closes, and ends a move in the making', async () => {
@@ -955,7 +976,17 @@ describe('TurnReport', () => {
     expect(closed()).toBe(0);
   });
 
-  it('stays hidden with nothing to report', async () => {
+  it('tells what a quiet turn changed, and that nothing happened in it', async () => {
+    const { element, speakRussian } = await render({});
+
+    expect(element.hidden).toBe(false);
+    expect(element.querySelectorAll('app-report-numbers button')).toHaveLength(3);
+    expect(element.querySelector('.quiet')?.textContent).toBe('No events');
+    await speakRussian();
+    expect(element.querySelector('.quiet')?.textContent).toBe('Событий нет');
+  });
+
+  it('stays hidden before the first turn has ended', async () => {
     const { element } = await render();
 
     expect(element.hidden).toBe(true);

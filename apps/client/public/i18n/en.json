@@ -271,6 +271,42 @@
     "title": "Turn report",
     "close": "Close the report",
     "showOnMap": "Show on the map",
+    "quiet": "No events",
+    "numbers": {
+      "unmoved": "no change",
+      "treasury": {
+        "title": "Treasury",
+        "income": "income",
+        "incomeChange": "income, against the last turn",
+        "budgetIn": "left to the treasury",
+        "budgetOut": "taken from the treasury",
+        "recruits": "recruits",
+        "forts": "forts"
+      },
+      "population": {
+        "title": "Population",
+        "growth": "growth",
+        "gained": "regions won",
+        "lost": "regions lost",
+        "armyIn": "back from the army",
+        "armyOut": "left for the army",
+        "rebels": "joined the rebels"
+      },
+      "army": {
+        "title": "Army",
+        "recruited": "recruited",
+        "joined": "came over to us",
+        "killed": "killed",
+        "wentOver": "went over to the rebels",
+        "deserted": "deserted",
+        "disbanded": "disbanded"
+      },
+      "levels": {
+        "welfare": "welfare",
+        "culture": "culture",
+        "training": "training"
+      }
+    },
     "treasuryEmpty": "The treasury is empty",
     "news": {
       "cuts": {

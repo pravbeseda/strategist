@@ -28,7 +28,7 @@ The owner chose the look from live pages on the data of that game, in four round
   | Army     | recruited; came over to us; killed; went over to rebels; deserted; disbanded                                       |
 
 - **The open tile stays open from turn to turn (the owner's),** also after a restart: `Preferences` keeps it, as it keeps the theme.
-- **The causes add up to the change.** They run from the state the player ended the turn in to the one it left, so a region given back between two turns is in neither.
+- **The causes add up to the change.** They run from the state the player ended the turn in to the one it left, so a region given back between two turns is in neither. The turn does not say where its deserters went home, so those of a region just won count among its people.
 - **The report opens after every turn (the owner's),** so its button is disabled only before the first. Rejected: staying as the player left it, and opening on events alone. This revises plan 0035.
 
 ### The events
@@ -64,7 +64,7 @@ The owner chose the look from live pages on the data of that game, in four round
 A pull request each. The events come first: over today's rows the tiles would push the battles out of sight.
 
 1. **The events.** `TurnReport` with the groups, the rows that open and the hearts; `Report.shifts` already holds `previous`; the icon; the strings. The bars keep their sentences for a screen reader; the headings and the rows are words already.
-2. **The numbers.** `turnChanges(played, turn)` in the core, a pure function beside `endTurn`; `reportOf` adds it and always gives a report; the income of the turn before comes from the history, and its change is left out where the history has none; the tiles in a component of their own; the tile in `Preferences`.
+2. **The numbers.** `turnChanges(played, turn)` in the core, a pure function beside `endTurn`; `reportOf` adds it and always gives a report; the income of the last two turns comes from the history, and what the history lacks is left out; the tiles in a component of their own, `ReportNumbers`, under them `No events` after a turn without any; the tile in `Preferences`.
 
 ## Testing plan
 
@@ -74,7 +74,7 @@ A pull request each. The events come first: over today's rows the tiles would pu
 
 ## Figures
 
-The breakdown replayed over the 1,029 turns: the causes missed the change of the army by 0, of the people and of the coins by less than 0.000001. Heights in Russian at 360 px, of the 587 px a 720 px screen leaves, rows closed: 214 on a quiet turn, 340 on a usual one, 517 on the fullest of the four sampled. An invented turn with every kind of event takes about 1,000 and scrolls.
+The breakdown replayed over the 1,029 turns: the causes missed the change of the army by 0, of the people and of the coins by less than 0.000001. Heights in the built client in Russian at 360 px, of the 587 px a 720 px screen leaves, the rows and the tiles closed: 210 on a quiet turn and 504 on the fullest of the five sampled; an open tile adds 50 to 90. An invented turn with every kind of event takes about 1,000 and scrolls.
 
 ## Risks
 

@@ -24,6 +24,7 @@ import {
   openMap,
   openSettings,
   openTab,
+  passTurn,
   pick,
   playCzechoslovakia,
   visibleMarkers,
@@ -182,7 +183,7 @@ test('fills the treasury by the income its card showed at the end of the turn', 
 
   await treasury.click();
   const income = coins(await bar.locator('.details [data-line="income"] .number').textContent());
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
 
   // The game starts with the first turn's income already collected.
   expect(before).toBe(income);
@@ -299,7 +300,7 @@ test('queues half of a garrison for a neighbour, which it joins at the end of th
   await expect(panel.locator('.ordered-out dd')).toHaveText(half.toLocaleString('en'));
   expect(await garrison(page)).toBe(bohemia);
 
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
   await expect(panel.locator('.ordered-out')).toHaveCount(0);
   expect(await garrison(page)).toBe(bohemia - half);
   await pick(page, 'moravia', isMobile);
@@ -329,7 +330,7 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   await expect(dialog).toContainText('Defenders: unknown');
   await expect(dialog).toContainText('Capture: reputation −2');
   await dialog.getByRole('button', { name: 'Send' }).click();
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
 
   // Bohemia's panel, its attitudes mixed by the turn, reaches over Upper Austria on a phone.
   await pick(page, 'bohemia', isMobile);
@@ -462,7 +463,7 @@ test('switches the language and the theme in the settings', async ({ page, isMob
 });
 
 test('charts the budget in the statistics, and tells its lines', async ({ page }) => {
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
   await page.getByRole('button', { name: 'Statistics' }).click();
   const statistics = page.locator('app-statistics-dialog dialog');
@@ -511,7 +512,7 @@ test('restores the past turns of the budget of a game begun before the history k
 test('charts the countries in the statistics, and ranks them with values where they are public', async ({
   page,
 }) => {
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
   await page.getByRole('button', { name: 'Statistics' }).click();
   const statistics = page.locator('app-statistics-dialog dialog');
@@ -591,7 +592,7 @@ test('builds more spies a border than a neighbour and sees its garrison', async 
   await bar.getByRole('slider', { name: 'Espionage: share of the budget' }).fill('30');
   await expect(bar.locator('[data-line="espionage"]')).toContainText(/Borders: 9 × 0.*30%/);
 
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
   await expect(panel.locator('.garrison dd')).toHaveText('15,104');
   await expect(panel.locator('.sighted')).toHaveCount(0);
@@ -623,7 +624,7 @@ test('raises the welfare of the country by its share of the budget, the others k
   await expect(bar.locator('[data-line="welfare"]')).toContainText(/holds 96.*50%/);
   await expect(welfare).toHaveText('68 (+0.7 a turn)');
 
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
   await expect(welfare).toHaveText('69 (+0.7 a turn)');
 });
@@ -718,7 +719,7 @@ test('builds up the culture of the country by its share of the budget', async ({
   await expect(bar.locator('[data-line="culture"]')).toContainText(/holds \d+.*60%/);
   await expect(culture).toHaveText(/^0 \(\+\d(\.\d)? a turn\)$/);
 
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
   await expect(culture).toHaveText(/^[1-9] \(\+\d(\.\d)? a turn\)$/);
 });
@@ -735,7 +736,7 @@ test('trains the army of the country by its share of the budget', async ({ page,
   await expect(bar.locator('[data-line="training"]')).toContainText(/holds \d+.*40%/);
   await expect(training).toHaveText(/^0 \(\+\d(\.\d)? a turn\)$/);
 
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
   await expect(training).toHaveText(/^[1-9] \(\+\d(\.\d)? a turn\)$/);
 });
@@ -748,7 +749,7 @@ test('sends a mission to a neighbour, which the next turn counts in the relation
   await pick(page, 'saxony', isMobile);
   await panel.getByRole('button', { name: 'Send a mission' }).click();
   await expect(panel.getByRole('button', { name: 'Recall the mission' })).toBeVisible();
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
   await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
 
   await expect(panel.locator('.reason')).toHaveText(/Your mission\s*\+1/);
@@ -773,6 +774,29 @@ test('ends a turn and grows the population', async ({ page, isMobile }) => {
 
   await expect(turnBar).toContainText('Turn 2');
   expect(await people()).toBeGreaterThan(before);
+});
+
+test('tells after every turn what it changed, and keeps a tile open for the next', async ({
+  page,
+}) => {
+  const report = page.locator('app-turn-report');
+  const nextTurn = page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' });
+  const people = report.getByRole('button', { name: /^Population/ });
+  const growth = report.locator('.causes li', { hasText: 'growth' });
+  await expect(report).toBeHidden();
+
+  await nextTurn.click();
+  await expect(people).toHaveAttribute('aria-expanded', 'false');
+  await people.click();
+  await expect(growth).toContainText(/\+\d/);
+
+  await nextTurn.click();
+  await expect(page.locator('app-turn-bar')).toContainText('Turn 3');
+  await expect(growth).toContainText(/\+\d/);
+
+  await page.reload();
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Turn report' }).click();
+  await expect(people).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('hides the region panel when the selected region is picked again', async ({
@@ -812,7 +836,7 @@ test('recruits soldiers in a region, who join its garrison at the end of the tur
     `Treasury: ${(coins - 5_000 * ARMY.recruitPrice).toLocaleString('en')}`,
   );
 
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
   await expect(panel.locator('.recruiting')).toHaveCount(0);
   expect(await garrison(page)).toBe(before + 5_000);
 });
@@ -834,7 +858,7 @@ test('disbands soldiers of a region, who go home at the end of the turn', async 
   await openTab(page, 'army');
   await expect(panel.locator('.disbanding b')).toHaveText((2_000).toLocaleString('en'));
 
-  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await passTurn(page);
   await expect(panel.locator('.disbanding')).toHaveCount(0);
   expect(await garrison(page)).toBe(before - 2_000);
 });
@@ -990,11 +1014,12 @@ test.describe('on a narrow phone', () => {
       content: 'app-turn-report .parts { padding-right: 21px !important }',
     });
     await card.getByRole('button', { name: /^Saxony/ }).click();
-    for (const part of ['.parts', '.row', '.fight', '.ends']) {
+    for (const part of ['.parts', '.tile', '.level', '.row', '.fight', '.ends']) {
       const cut = await card
         .locator(part)
-        .first()
-        .evaluate((element) => element.scrollWidth - element.clientWidth);
+        .evaluateAll((found) =>
+          Math.max(...found.map((element) => element.scrollWidth - element.clientWidth)),
+        );
       expect(cut, part).toBeLessThanOrEqual(0);
     }
   });

@@ -32,6 +32,8 @@ export {
   welfarePart,
 } from './budget.ts';
 export type { Budget, BudgetState } from './budget.ts';
+export { turnChanges } from './changes.ts';
+export type { Change, TurnChanges } from './changes.ts';
 export {
   ATTITUDE_WEAR,
   attitudeOf,
