@@ -18,11 +18,15 @@ export const HISTORY_VERSION = 1;
 const HISTORY_RECENT = 100;
 const HISTORY_STEP = 5;
 
-/** What a history keeps of a budget, in this order: where its coins came from and where they went. */
+/**
+ * What a history keeps of a budget, in this order: where its coins came from and where they went.
+ * What was collected is among them, since the rounded lines before it need not leave it exactly.
+ */
 export const BUDGET_LINES = [
   'taxes',
   'trade',
   'sanctions',
+  'collected',
   'mission',
   'upkeep',
   'welfare',

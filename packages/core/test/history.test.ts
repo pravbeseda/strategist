@@ -13,6 +13,7 @@ import {
   placeIn,
   RANKED_STATS,
   recordFrame,
+  REPUTATION_LIMIT,
   resumeHistory,
   startHistory,
   valueIn,
@@ -89,6 +90,19 @@ describe('the budget of a frame', () => {
       upkeep: +upkeep.toPrecision(6),
     });
     expect(second && budgetIn(second)).toBeUndefined();
+  });
+
+  it('has nothing collected when the sanctions withhold everything, however the lines round', () => {
+    const outcast: GameState = {
+      ...start,
+      population: { ...start.population, normandy: 3_404_242.3718 },
+      countries: { ...start.countries, FRA: { ...funds(0), reputation: -REPUTATION_LIMIT } },
+    };
+
+    const kept = budgetIn(withBudget(frameOf(outcast), budget(outcast, world, 'FRA')));
+
+    expect(kept?.taxes).toBeGreaterThan(0);
+    expect(kept?.collected).toBe(0);
   });
 
   it('is the one given of a turn still being played', () => {

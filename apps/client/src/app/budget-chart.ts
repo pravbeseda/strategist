@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { SOURCES, SPENDING } from './budget-figures';
@@ -19,7 +19,8 @@ const TALL = 90;
  * down, a band of its colour for each source and each line of the spending. A dark line runs along
  * what came in, on both sides: bands below its lower one were paid by the treasury. A hatched
  * outline over the upper one is what the sanctions withheld. It fills the box it is given, and
- * `pointed` is the turn under the pointer.
+ * `pointed` is the turn under the pointer. To the keyboard and a screen reader it is a slider along
+ * the turns, which points at one until it loses the focus.
  */
 @Component({
   selector: 'app-budget-chart',
@@ -101,6 +102,19 @@ const TALL = 90;
         />
       }
     </svg>
+    @let last = turns().length - 1;
+    <input
+      type="range"
+      min="0"
+      [max]="last"
+      [value]="picked() ?? last"
+      [attr.aria-label]="'statistics.turnShown' | transloco"
+      [attr.aria-valuetext]="
+        'statistics.turn' | transloco: { turn: turns()[picked() ?? last]?.turn }
+      "
+      (input)="pick($event)"
+      (blur)="picked.set(undefined)"
+    />
   `,
   hostDirectives: [ChartBox],
   styleUrl: './chart.css',
@@ -132,6 +146,21 @@ const TALL = 90;
     .side {
       font-weight: 600;
     }
+    /* Only the keyboard and a screen reader move it: a pointer picks a turn on the chart itself. */
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+    :host:has(input:focus-visible) {
+      border-radius: 4px;
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
   `,
 })
 export class BudgetChart {
@@ -146,11 +175,20 @@ export class BudgetChart {
   protected readonly size = this.box.size;
   protected readonly plot = computed(() => plot(this.turns(), this.size()));
 
-  /** The turn nearest to the pointer. */
+  /** The place among `turns` of the one the slider points at. */
+  protected readonly picked = signal<number | undefined>(undefined);
+
+  /** The turn nearest to the pointer, or the one the slider points at. */
   readonly pointed = computed(() => {
     const at = this.box.at();
-    return at === undefined ? undefined : nearestTo(this.turns(), at, this.plot().x);
+    if (at !== undefined) return nearestTo(this.turns(), at, this.plot().x);
+    const picked = this.picked();
+    return picked === undefined ? undefined : this.turns()[picked];
   });
+
+  protected pick({ target }: Event): void {
+    this.picked.set(Number((target as HTMLInputElement).value));
+  }
 }
 
 /** The bands and the marks of the chart in a box of `width` by `height`, in pixels. */

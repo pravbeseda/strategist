@@ -42,8 +42,7 @@ export function budgetTurn(frame: HistoryFrame): BudgetTurn | undefined {
   const lines = budgetIn(frame);
   if (!lines) return undefined;
   const earned = lines.taxes + lines.trade;
-  const received = earned - lines.sanctions;
-  const part = earned > 0 ? received / earned : 0;
+  const part = earned > 0 ? lines.collected / earned : 0;
   const coins = {
     ...lines,
     taxes: lines.taxes * part,
@@ -53,7 +52,7 @@ export function budgetTurn(frame: HistoryFrame): BudgetTurn | undefined {
   return {
     turn: frame.turn,
     coins,
-    received,
+    received: lines.collected,
     spent: SPENDING.reduce((sum, line) => sum + coins[line], 0),
     withheld: lines.sanctions,
     fromTreasury: Math.max(0, -lines.income),

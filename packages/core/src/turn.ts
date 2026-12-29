@@ -90,7 +90,10 @@ export interface RebelBattle extends Battle {
 /** A turn played: the state it ended in and the battles fought, in the order they were fought. */
 export interface Turn extends TreatyEvents {
   readonly state: GameState;
-  /** The budget the player's country was paid by, its shares as the turn left them. */
+  /**
+   * The budget the player's country was paid by, its shares as the turn left them, and its upkeep
+   * without what deserters were owed.
+   */
   readonly paid: Budget | undefined;
   readonly battles: readonly Battle[];
   /**
@@ -391,7 +394,7 @@ export function endTurn(state: GameState, world: World): Turn {
   };
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
-  const budgets = new Map<CountryId, Budget>();
+  let paidByPlayer: Budget | undefined;
   const onCulture = new Map<CountryId, number>();
   const onWelfare = new Map<CountryId, number>();
   const onTraining = new Map<CountryId, number>();
@@ -412,7 +415,6 @@ export function endTurn(state: GameState, world: World): Turn {
       shares = withinBudget(shares);
       paid = spending(shares);
     }
-    budgets.set(country, paid);
     onCulture.set(country, paid.culture);
     onWelfare.set(country, welfarePart(paid));
     onTraining.set(country, paid.training);
@@ -426,6 +428,15 @@ export function endTurn(state: GameState, world: World): Turn {
     if (treasury < 0) {
       const { army: soldiers, population: people } = countryTotals(afterFighting, country);
       unpaid.push([country, soldiers - soldiersFor(paid.upkeep + treasury, people)]);
+    }
+    if (country === player) {
+      const debt = Math.max(0, -treasury);
+      paidByPlayer = {
+        ...paid,
+        upkeep: paid.upkeep - debt,
+        disposable: paid.disposable + debt,
+        income: paid.income + debt,
+      };
     }
   }
   for (const [country, deserters] of unpaid) {
@@ -570,7 +581,7 @@ export function endTurn(state: GameState, world: World): Turn {
   const warnings = warWarnings(state, next, world);
   return {
     state: { ...next, warned: withWarnings(state, warnings, next.turn) },
-    paid: budgets.get(player),
+    paid: paidByPlayer,
     battles,
     risings,
     rebelBattles,

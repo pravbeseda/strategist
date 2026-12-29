@@ -7,9 +7,11 @@ import type { BudgetTurn } from './budget-figures';
 import { BudgetTable } from './budget-table';
 import { frameWithBudget, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
 
-/** The budget of `turn` with these lines, nothing on the others. */
+/** The budget of `turn` with these lines, nothing on the others, and what they leave collected. */
 function turnOf(turn: number, lines: Parameters<typeof frameWithBudget>[1]): BudgetTurn {
-  const budget = budgetTurn(frameWithBudget(turn, lines));
+  const { taxes = 0, trade = 0, sanctions = 0 } = lines;
+  const collected = taxes + trade - sanctions;
+  const budget = budgetTurn(frameWithBudget(turn, { collected, ...lines }));
   if (!budget) throw new Error('the frame has a budget');
   return budget;
 }
@@ -100,6 +102,25 @@ describe('BudgetChart', () => {
     expect(fixture.componentInstance.pointed()).toBe(TURNS[1]);
     expect(element.querySelector('.cross')?.getAttribute('x1')).toBe('172');
   });
+
+  it('points at a turn by the keyboard too, until it leaves the chart', async () => {
+    const { fixture, element } = await chart(TURNS);
+    const slider = element.querySelector('input');
+    if (!slider) throw new Error('the chart has a slider');
+    expect(slider.value).toBe('2');
+    expect(slider.getAttribute('aria-valuetext')).toBe('turn 3');
+
+    slider.value = '0';
+    slider.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(fixture.componentInstance.pointed()).toBe(TURNS[0]);
+    expect(slider.getAttribute('aria-valuetext')).toBe('turn 1');
+
+    slider.dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+    expect(fixture.componentInstance.pointed()).toBeUndefined();
+    expect(slider.value).toBe('2');
+  });
 });
 
 describe('BudgetTable', () => {
@@ -126,6 +147,25 @@ describe('BudgetTable', () => {
       'Welfare 63% 50',
       'To the treasury 0% 0',
       'From the treasury  10',
+    ]);
+  });
+
+  it('gives no part of an income of nothing, when the sanctions withhold all of it', async () => {
+    const outcast = turnOf(4, {
+      taxes: 8_940_000,
+      trade: 162_329,
+      sanctions: 9_102_330,
+      collected: 0,
+      upkeep: 40,
+      income: -40,
+    });
+
+    expect(await table([outcast], outcast)).toEqual([
+      'Income 0',
+      'Lost to sanctions  9102330',
+      'Spending 40',
+      'Army upkeep 0% 40',
+      'From the treasury  40',
     ]);
   });
 });

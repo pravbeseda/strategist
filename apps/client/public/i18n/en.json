@@ -116,6 +116,7 @@
     "chart": "{{name}} by turns",
     "noChart": "The chart begins with the next turn",
     "budget": "Budget",
+    "turnShown": "Turn the numbers are of",
     "budgetChart": "Income and spending by turns",
     "income": "Income",
     "spending": "Spending",

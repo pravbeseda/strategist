@@ -458,6 +458,21 @@ describe('desertion in endTurn', () => {
     expect(turn.state.countries.FRA?.treasury).toBe(0);
   });
 
+  it('tells as paid the upkeep the coins there were covered, and not what the deserters were owed', () => {
+    const saved = { ...armed, countries: { ...broke, FRA: funds(10_005) } };
+
+    expect(endTurn(armed, world).paid).toMatchObject({
+      upkeep: 8_940_000,
+      disposable: 0,
+      income: 0,
+    });
+    expect(endTurn(saved, world).paid).toMatchObject({
+      upkeep: 8_950_005,
+      disposable: -10_005,
+      income: -10_005,
+    });
+  });
+
   it("lets every country in debt lose its own soldiers, and counts the player's only", () => {
     const germanArmy = { ...start, countries: broke, army: { ...start.army, bavaria: 2_000_000 } };
 
