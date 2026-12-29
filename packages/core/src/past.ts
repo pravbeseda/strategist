@@ -23,8 +23,8 @@ export function lacksPast(history: GameHistory, record: GameRecord): boolean {
 /**
  * The frames of the turns of `record`, played again; `onTurn` is told each turn as it is done. By
  * today's rules a part played by others may come out differently without its seeds telling at once,
- * so a part counts only when it ends with the people and the coins the next one begins with. One
- * that does not, or that cannot be played again, is left out.
+ * so a part counts only when it ends with the people and the coins the next one begins with. The
+ * past begins after the last that does not, or that cannot be played again, so that it has no gap.
  */
 export function pastOf(
   world: World,
@@ -33,7 +33,9 @@ export function pastOf(
 ): HistoryFrame[] {
   const frames = new Map<number, HistoryFrame>();
   for (const [index, part] of record.parts.entries()) {
-    for (const frame of framesOf(world, part, record.parts[index + 1], onTurn)) {
+    const played = framesOf(world, part, record.parts[index + 1], onTurn);
+    if (!played) frames.clear();
+    for (const frame of played ?? []) {
       // Two parts share a turn, which the later may begin with regions given back already.
       frames.set(frame.turn, { ...frame, ...frames.get(frame.turn) });
     }
@@ -41,14 +43,15 @@ export function pastOf(
   return [...frames.values()];
 }
 
+/** The frames of `part`, or `undefined` when today's rules do not play it to where `next` begins. */
 function framesOf(
   world: World,
   part: RecordPart,
   next: RecordPart | undefined,
   onTurn: (turn: number) => void,
-): readonly HistoryFrame[] {
+): readonly HistoryFrame[] | undefined {
   let state = fromSave(world, part.start);
-  if (!state) return [];
+  if (!state) return undefined;
   let history = startHistory(state);
   try {
     for (const { played, turn } of replay(world, part)) {
@@ -57,11 +60,11 @@ function framesOf(
       onTurn(played.turn);
     }
   } catch (error) {
-    if (error instanceof ReplayError) return [];
+    if (error instanceof ReplayError) return undefined;
     throw error;
   }
   const begun = next && fromSave(world, next.start);
-  return next && !(begun && isSameTurn(state, begun)) ? [] : history.frames;
+  return next && !(begun && isSameTurn(state, begun)) ? undefined : history.frames;
 }
 
 /** Whether two states are of one turn of one game: what a player does within it changes neither. */

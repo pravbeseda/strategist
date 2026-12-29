@@ -97,6 +97,20 @@ describe('the past of a record', () => {
   });
 });
 
+describe('a past with a part left out', () => {
+  it('begins after it, so that no turns are missing in between', () => {
+    const { record } = play(play(play(begin(), 3, 'first'), 3, 'second'), 3, 'third');
+    const [first, second, third] = record.parts;
+    if (!first || !second || !third) throw new Error('the record has three parts');
+    const astray = { ...second, turns: second.turns.map((turn) => ({ ...turn, seed: 1 })) };
+
+    const past = pastOf(world, { ...record, parts: [first, astray, third] });
+
+    expect(past.map(({ turn }) => turn)).toEqual([7, 8, 9, 10]);
+    expect(turnsWithBudget(past)).toEqual([7, 8, 9]);
+  });
+});
+
 describe('a history given its past', () => {
   it('keeps the turns played since, and is thinned as if it had kept them all', () => {
     const early = play(begin(), 30, 'first');

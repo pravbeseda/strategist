@@ -118,7 +118,7 @@ const PERIODS = [
             </div>
             @let charted = shown.turns.length > 1;
             @if (restored(); as percent) {
-              <p class="restoring" [class]="charted ? 'note' : 'none'">
+              <p [class]="charted ? 'note' : 'none'">
                 {{ 'statistics.restoring' | transloco: { percent } }}
               </p>
             } @else if (!charted) {
