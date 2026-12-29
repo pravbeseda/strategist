@@ -130,6 +130,30 @@ describe('turnChanges', () => {
     expect(untold(changes)).toEqual([0, 0, 0]);
   });
 
+  it('counts the partisans who won a region back in the turn it was lost as gone to the army, not to rebels', () => {
+    const start = frugalGame(france, 'FRA', 7);
+    // Half of Bavaria's garrison takes Normandy and is no match for the 3,300 who rise there.
+    const attacked = seeing(
+      {
+        ...start,
+        turn: 2,
+        countries: { FRA: funds(0), DEU: funds(0) },
+        army: { ...start.army, normandy: 10, bavaria: 4_000 },
+        wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }],
+      },
+      'DEU',
+    );
+    const { turn, changes } = played(attacked);
+    const [rising] = turn.risings;
+
+    expect(turn.battles).toMatchObject([{ region: 'normandy', captured: true }]);
+    expect(rising).toMatchObject({ region: 'normandy', attacker: 'FRA', captured: true });
+    expect(changes.army.causes).toMatchObject({ joined: rising?.attackersLeft, killed: -10 });
+    expect(changes.population.causes).toMatchObject({ rebels: 0, gained: 0, lost: 0 });
+    expect(changes.population.causes.army).toBeCloseTo(-(rising?.attackers ?? 0), 3);
+    expect(untold(changes)).toEqual([0, 0, 0]);
+  });
+
   it('sends the deserters back to the people, whose upkeep the budget leaves out', () => {
     const start = rich();
     const { turn, changes } = played({
@@ -246,6 +270,17 @@ describe('turnChanges', () => {
           expect(untold(changes), `turn ${String(state.turn)}, seed ${String(seed)}`).toEqual([
             0, 0, 0,
           ]);
+          // The sum of the people cannot fail, since those gone to the army are what is left of it.
+          const { recruited, disbanded } = changes.army.causes;
+          const rose = turn.risings
+            .filter(
+              ({ region, attacker }) =>
+                attacker === country && holds(state, region) && holds(turn.state, region),
+            )
+            .reduce((sum, { attackers }) => sum + attackers, 0);
+          const back = changes.population.causes.army + recruited + disbanded + rose;
+          expect(back).toBeGreaterThan(-0.001);
+          expect(back).toBeLessThan(turn.deserters + 0.001);
           for (const { causes } of [changes.treasury, changes.population, changes.army]) {
             for (const [cause, value] of Object.entries(causes)) if (value !== 0) seen.add(cause);
           }
@@ -260,11 +295,11 @@ describe('turnChanges', () => {
   });
 });
 
+const holds = (state: GameState, region: string) => state.ownership[region] === state.country;
+
 /** `state` with orders drawn by `dice`: recruits, forts, soldiers sent home and marches anywhere. */
 function withOrders(state: GameState, world: World, dice: Dice): GameState {
-  const own = Object.keys(state.ownership).filter(
-    (region) => state.ownership[region] === state.country,
-  );
+  const own = Object.keys(state.ownership).filter((region) => holds(state, region));
   return own.reduce((next, region) => {
     const roll = dice.roll();
     const some = (most: number) => Math.floor(dice.roll() * (most + 1));

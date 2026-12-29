@@ -17,8 +17,9 @@ export interface TurnChanges {
   /** What the budget left the treasury or took from it, and what the orders of the turn cost. */
   readonly treasury: Change<'budget' | 'recruits' | 'forts'>;
   /**
-   * The people: their growth, those of the regions won and lost, those who left for the army less
-   * those who came back from it, and those who took up arms in the regions the player kept.
+   * The people: their growth, those of the regions won and lost, those who left for the army, or
+   * rose for the player, less those who came back from it, and those who rose against the player,
+   * the last two in the regions the player kept.
    */
   readonly population: Change<'growth' | 'gained' | 'lost' | 'army' | 'rebels'>;
   /**
@@ -79,7 +80,7 @@ function levelChange(
 const GROWN = growthPerTurn(1) / (1 + growthPerTurn(1));
 
 function peopleChange(
-  { population, recruits, disbanding }: GameState,
+  { country, population, recruits, disbanding }: GameState,
   { state, risings, rebelBattles }: Turn,
   was: ReadonlySet<RegionId>,
   now: ReadonlySet<RegionId>,
@@ -90,13 +91,9 @@ function peopleChange(
   const kept = [...was].filter((region) => now.has(region));
   const lost = [...was].filter((region) => !now.has(region));
   const rebels = total(
-    [
-      ...risings.map(({ region, attackers }) => ({ region, militia: attackers })),
-      ...rebelBattles.map(({ region, attackers, wentOver }) => ({
-        region,
-        militia: attackers - wentOver,
-      })),
-    ].map(({ region, militia }) => (was.has(region) && now.has(region) ? militia : 0)),
+    [...risings.map((rising) => ({ ...rising, wentOver: 0 })), ...rebelBattles]
+      .filter(({ attacker, region }) => attacker !== country && was.has(region) && now.has(region))
+      .map(({ attackers, wentOver }) => attackers - wentOver),
   );
   const people = total([...now].map(after));
   return {

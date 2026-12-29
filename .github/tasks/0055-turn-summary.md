@@ -21,11 +21,11 @@ The owner chose the look from live pages on the data of that game, in four round
 - **Six tiles in two rows.** The treasury, the people and the army, each with its change and what it came to; under them the welfare, the culture and the army's training, each with its level and its change. Rejected: rows with every cause in sight, losses and gains as bars, one table of causes and events, the changes under the numbers of the country bar.
 - **A tap on one of the first three opens its causes under them,** one tile at a time, and a cause of nothing is left out:
 
-  | Tile     | Causes                                                                                                             |
-  | -------- | ------------------------------------------------------------------------------------------------------------------ |
-  | Treasury | the income and its change from the turn before; what the budget left the treasury or took from it; recruits; forts |
-  | People   | growth; regions won; regions lost; into the army or back from it; into a rebellion against us                      |
-  | Army     | recruited; came over to us; killed; went over to rebels; deserted; disbanded                                       |
+  | Tile     | Causes                                                                                                                |
+  | -------- | --------------------------------------------------------------------------------------------------------------------- |
+  | Treasury | the income and its change from the turn before; what the budget left the treasury or took from it; recruits; forts    |
+  | People   | growth; regions won; regions lost; into the army, or risen for us, or back from the army; into a rebellion against us |
+  | Army     | recruited; came over to us; killed; went over to rebels; deserted; disbanded                                          |
 
 - **The open tile stays open from turn to turn (the owner's),** also after a restart: `Preferences` keeps it, as it keeps the theme.
 - **The causes add up to the change.** They run from the state the player ended the turn in to the one it left, so a region given back between two turns is in neither. The turn does not say where its deserters went home, so those of a region just won count among its people.

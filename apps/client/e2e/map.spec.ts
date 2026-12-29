@@ -1015,12 +1015,11 @@ test.describe('on a narrow phone', () => {
     });
     await card.getByRole('button', { name: /^Saxony/ }).click();
     for (const part of ['.parts', '.tile', '.level', '.row', '.fight', '.ends']) {
-      const cut = await card
+      const cuts = await card
         .locator(part)
-        .evaluateAll((found) =>
-          Math.max(...found.map((element) => element.scrollWidth - element.clientWidth)),
-        );
-      expect(cut, part).toBeLessThanOrEqual(0);
+        .evaluateAll((found) => found.map((element) => element.scrollWidth - element.clientWidth));
+      expect(cuts, part).not.toEqual([]);
+      expect(Math.max(...cuts), part).toBeLessThanOrEqual(0);
     }
   });
 });

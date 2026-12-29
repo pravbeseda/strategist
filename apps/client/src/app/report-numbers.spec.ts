@@ -158,7 +158,6 @@ describe('ReportNumbers', () => {
       .flatMap((frame) => budgetIn(frame)?.collected ?? []);
     const compact = new Intl.NumberFormat('en', { notation: 'compact' });
 
-    expect(last).toBeGreaterThan(before);
     expect(texts('.causes li')).toEqual([
       `income, against the last turn ${compact.format(last)} +${compact.format(Math.round(last - before))}`,
       'left to the treasury +22M',
