@@ -39,7 +39,7 @@ test('makes the peace an enemy offers in the turn report', async ({ page }) => {
   const report = page.locator('app-turn-report');
   const offer = report.locator('.news li', { hasText: 'offers peace' });
   await expect(offer).toContainText('Hungary');
-  await expect(offer).toContainText(/With peace welfare would hold at \d+, now at \d+/);
+  await expect(offer).toContainText('Welfare a turn: now −0.3, after peace 0');
 
   await offer.getByRole('button', { name: 'Make peace' }).click();
   const question = page.getByRole('dialog');

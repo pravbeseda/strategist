@@ -323,7 +323,7 @@
       "closed": "closes its borders with us",
       "offered": "offers open borders"
     },
-    "peaceGain": "With peace welfare would hold at {{peace}}, now at {{war}}",
+    "peaceGain": "Welfare a turn: now {{now}}, after peace {{after}}",
     "outcomes": {
       "lost": "Lost",
       "captured": "Captured",

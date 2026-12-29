@@ -3,12 +3,12 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import {
   budget,
   enemies,
-  heldWelfare,
   makePeace,
   mayRebel,
   mustered,
   SHARES_LIMIT,
   turnsToPeace,
+  welfareAfter,
   welfarePart,
 } from '@strategist/core';
 import type {
@@ -34,6 +34,7 @@ import { ReportNumbers } from './report-numbers';
 import { ReportRow } from './report-row';
 import type { Country, Fight, RegionNews, Sentence, Tone } from './report-row';
 import { SelectionStore } from './selection';
+import { signed, tenths } from './signed';
 import { WorldStore } from './world';
 
 /** News told in a line without a heading. */
@@ -89,7 +90,7 @@ interface Pair {
  * What the turn just ended tells the player, over the map. First, what it changed in the country.
  * Then, a line each: the shares of the budget lowered as the treasury ran out, the soldiers
  * deserted unpaid, the wars declared on the player, those the player's spies warn of, the peace an
- * enemy offers with the welfare it would hold, the treaties of open borders a partner ended, the
+ * enemy offers with what it does to the welfare, the treaties of open borders a partner ended, the
  * answers to the player's offers and the offers of others; an offer has the button to accept it.
  * Then the regions, under a heading for each of the `OUTCOMES`: those fought for, and the
  * rebellions broken off or begun for the player or in a region of the player's. Then the regions
@@ -586,7 +587,7 @@ export class TurnReport {
             {},
             country,
             'peace',
-            world && gainOfPeace(state, world, country),
+            world && gainOfPeace(state, world, country, language),
           ),
         ),
         ...report.closed.map((country) => line('closed', ICONS.closedBorders, 'war', {}, country)),
@@ -641,20 +642,29 @@ export class TurnReport {
 }
 
 /**
- * The welfare that the shares of the player's budget would hold at peace with `country`, its trade
- * back, beside what they hold now; nothing unless it agrees to peace, or where peace would hold the
- * same.
+ * What a turn does to the player's welfare as things stand, and what it would do after peace with
+ * `country`, its trade back and the other wars going on; nothing unless it agrees to peace, or where
+ * peace changes nothing.
  */
-function gainOfPeace(state: GameState, world: World, country: CountryId): Sentence | undefined {
+function gainOfPeace(
+  state: GameState,
+  world: World,
+  country: CountryId,
+  language: string,
+): Sentence | undefined {
   if (turnsToPeace(state, country) !== 0) return undefined;
-  const held = (of: GameState) => {
+  const changeIn = (of: GameState) => {
+    const welfare = of.countries[of.country]?.welfare ?? 0;
     const part = welfarePart(budget(mustered(of), world, of.country));
-    return Math.round(heldWelfare(part, enemies(of, of.country).length));
+    return tenths(welfareAfter(welfare, part, enemies(of, of.country).length) - welfare);
   };
-  const war = held(state);
-  const peace = held(makePeace(state, country));
-  return peace > war
-    ? { key: 'report.peaceGain', params: { peace: String(peace), war: String(war) } }
+  const now = changeIn(state);
+  const after = changeIn(makePeace(state, country));
+  return after > now
+    ? {
+        key: 'report.peaceGain',
+        params: { now: signed(now, language), after: signed(after, language) },
+      }
     : undefined;
 }
 
