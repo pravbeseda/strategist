@@ -2,17 +2,23 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  budget,
   frameOf,
   freeTreasury,
   isPublicStat,
+  mustered,
   placeIn,
   RANKED_STATS,
   rankedValue,
   ranking,
   valueIn,
+  withBudget,
 } from '@strategist/core';
 import type { CountryId, HistoryFrame, RankedStat } from '@strategist/core';
 
+import { BudgetChart } from './budget-chart';
+import { budgetTurn } from './budget-figures';
+import { BudgetTable } from './budget-table';
 import { CountryFlag } from './country-flag';
 import { ClosesOutside } from './dialog';
 import { GameStore } from './game';
@@ -41,15 +47,19 @@ const PERIODS = [
 ] as const;
 
 /**
- * The statistics, opened from the country bar: a tab for each indicator with the player's place;
- * under the open one a chart of it over the period the player picks, and the countries from the
- * first place, with their values where the ranking gives them and how their places moved over the
- * period. A country pressed in the list has its line drawn beside the player's, the leader at first.
+ * The statistics, opened from the country bar: a tab for the player's budget and one for each
+ * indicator with the player's place. The budget's has a chart of what came in and where it went over
+ * the period the player picks, and the numbers of the turn under the pointer, or of the one being
+ * played. An indicator's has a chart of it over that period, and the countries from the first place,
+ * with their values where the ranking gives them and how their places moved over the period. A
+ * country pressed in the list has its line drawn beside the player's, the leader at first.
  * All of it renders only while the window is open; its ✕, a press beside it or Esc closes it.
  */
 @Component({
   selector: 'app-statistics-dialog',
   imports: [
+    BudgetChart,
+    BudgetTable,
     ClosesOutside,
     CountryFlag,
     NgTemplateOutlet,
@@ -71,22 +81,52 @@ const PERIODS = [
           ✕
         </button>
       </div>
-      @if (shown(); as shown) {
-        @let name = 'country.' + stat() | transloco;
+      @if (tabs(); as tabs) {
         <div class="tabs" appSidewaysScroll>
-          @for (tab of shown.tabs; track tab.stat) {
+          <button
+            type="button"
+            data-stat="budget"
+            [attr.aria-pressed]="tab() === 'budget'"
+            (click)="tab.set('budget')"
+          >
+            <svg viewBox="0 0 512 512" aria-hidden="true"><path [attr.d]="budgetIcon" /></svg>
+            <span class="name">{{ 'statistics.budget' | transloco }}</span>
+          </button>
+          @for (choice of tabs; track choice.stat) {
             <button
               type="button"
-              [attr.data-stat]="tab.stat"
-              [attr.aria-pressed]="stat() === tab.stat"
-              (click)="stat.set(tab.stat)"
+              [attr.data-stat]="choice.stat"
+              [attr.aria-pressed]="tab() === choice.stat"
+              (click)="tab.set(choice.stat)"
             >
-              <svg viewBox="0 0 512 512" aria-hidden="true"><path [attr.d]="tab.icon" /></svg>
-              <span class="name">{{ 'country.' + tab.stat | transloco }}</span>
-              <b>{{ tab.place ? ('statistics.nth' | transloco: tab) : '—' }}</b>
+              <svg viewBox="0 0 512 512" aria-hidden="true"><path [attr.d]="choice.icon" /></svg>
+              <span class="name">{{ 'country.' + choice.stat | transloco }}</span>
+              <b>{{ choice.place ? ('statistics.nth' | transloco: choice) : '—' }}</b>
             </button>
           }
         </div>
+      }
+      @if (spending(); as shown) {
+        @let turn = pointed() ?? shown.now;
+        <div class="body">
+          <div class="graph">
+            <div class="caption">
+              <b>{{ 'statistics.budget' | transloco }}</b>
+              <span>{{ 'statistics.turn' | transloco: { turn: turn.turn } }}</span>
+              <b class="own">{{ shown.format(turn.received) }}</b>
+            </div>
+            @if (shown.turns.length > 1) {
+              <app-budget-chart [turns]="shown.turns" [format]="shown.format" />
+            } @else {
+              <p class="none">{{ 'statistics.noChart' | transloco }}</p>
+            }
+            <ng-container [ngTemplateOutlet]="periodChoice" />
+          </div>
+          <app-budget-table [turns]="shown.turns" [turn]="turn" [format]="shown.format" />
+        </div>
+      }
+      @if (standings(); as shown) {
+        @let name = 'country.' + shown.stat | transloco;
         <div class="body">
           <div class="graph">
             <div class="caption">
@@ -100,7 +140,7 @@ const PERIODS = [
             @if (shown.frames.length > 1) {
               <app-statistics-chart
                 [frames]="shown.frames"
-                [stat]="stat()"
+                [stat]="shown.stat"
                 [lines]="shown.lines"
                 [format]="shown.format"
                 [label]="'statistics.chart' | transloco: { name }"
@@ -108,18 +148,7 @@ const PERIODS = [
             } @else {
               <p class="none">{{ 'statistics.noChart' | transloco }}</p>
             }
-            <div class="group" role="group" [attr.aria-label]="'statistics.period' | transloco">
-              @for (choice of periods; track choice.name) {
-                <button
-                  type="button"
-                  [attr.data-period]="choice.name"
-                  [attr.aria-pressed]="period() === choice"
-                  (click)="period.set(choice)"
-                >
-                  {{ 'statistics.' + choice.name | transloco }}
-                </button>
-              }
-            </div>
+            <ng-container [ngTemplateOutlet]="periodChoice" />
           </div>
           <div class="countries">
             <p class="note">
@@ -156,6 +185,21 @@ const PERIODS = [
         </div>
       }
     </dialog>
+
+    <ng-template #periodChoice>
+      <div class="group" role="group" [attr.aria-label]="'statistics.period' | transloco">
+        @for (choice of periods; track choice.name) {
+          <button
+            type="button"
+            [attr.data-period]="choice.name"
+            [attr.aria-pressed]="period() === choice"
+            (click)="period.set(choice)"
+          >
+            {{ 'statistics.' + choice.name | transloco }}
+          </button>
+        }
+      </div>
+    </ng-template>
 
     <ng-template #cells let-row="row">
       <span class="key" [style.background]="row.colour"></span>
@@ -233,6 +277,7 @@ const PERIODS = [
       display: flex;
       flex-direction: column;
       align-items: center;
+      justify-content: center;
       gap: 2px;
       min-width: 0;
       padding: 6px 1px 5px;
@@ -295,6 +340,9 @@ const PERIODS = [
     .none {
       height: 170px;
     }
+    app-budget-chart {
+      height: 186px;
+    }
     .none {
       display: grid;
       place-items: center;
@@ -317,6 +365,13 @@ const PERIODS = [
       flex-direction: column;
       min-width: 0;
       min-height: 0;
+    }
+    app-budget-table {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     .note {
       margin: 0 0 4px;
@@ -412,6 +467,7 @@ const PERIODS = [
         min-width: 0;
       }
       app-statistics-chart,
+      app-budget-chart,
       .none {
         flex: 1;
         height: auto;
@@ -420,7 +476,8 @@ const PERIODS = [
       .group {
         margin-bottom: 0;
       }
-      .note {
+      .note,
+      app-budget-table {
         margin-top: 10px;
       }
     }
@@ -440,17 +497,57 @@ export class StatisticsDialog {
   private readonly preferences = inject(Preferences);
   protected readonly periods = PERIODS;
   protected readonly opened = signal(false);
-  protected readonly stat = signal<RankedStat>('population');
+  protected readonly budgetIcon = ICONS.budget.path;
+  protected readonly tab = signal<RankedStat | 'budget'>('budget');
   protected readonly period = signal<(typeof PERIODS)[number]>(PERIODS[2]);
   /** The countries whose lines the player has picked, the longest shown first; none picked yet. */
   private readonly picked = signal<readonly Picked[] | undefined>(undefined);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly budgetChart = viewChild(BudgetChart);
+  /** The turn of the budget's chart under the pointer. */
+  protected readonly pointed = computed(() => this.budgetChart()?.pointed());
+
+  /** The game while the window is open, with the turn being played, as the player has changed it. */
+  private readonly playing = computed(() => {
+    const state = this.game.state();
+    const world = this.world.loaded()?.world;
+    const history = this.game.history();
+    if (!this.opened() || !state || !world || !history) return undefined;
+    const now = withBudget(frameOf(state), budget(mustered(state), world, state.country));
+    const since = state.turn - this.period().turns;
+    const frames = [...history.frames.slice(0, -1).filter(({ turn }) => turn >= since), now];
+    return { state, world, now, frames };
+  });
+
+  protected readonly tabs = computed(() => {
+    const playing = this.playing();
+    if (!playing) return undefined;
+    return RANKED_STATS.map((stat) => ({
+      stat,
+      icon: ICONS[stat].path,
+      place: placeIn(playing.now, playing.state.country, stat),
+    }));
+  });
+
+  /** What the budget's tab tells: the budgets the history has of the period, and the present one. */
+  protected readonly spending = computed(() => {
+    const playing = this.playing();
+    if (!playing || this.tab() !== 'budget') return undefined;
+    const turns = playing.frames.flatMap((frame) => budgetTurn(frame) ?? []);
+    const now = turns.at(-1);
+    if (!now) return undefined;
+    const compact = new Intl.NumberFormat(this.preferences.language(), {
+      notation: 'compact',
+      maximumSignificantDigits: 3,
+    });
+    return { turns, now, format: (coins: number) => compact.format(coins) };
+  });
 
   /** The countries by the indicator shown, from the first place. */
   private readonly ranked = computed(() => {
     const state = this.game.state();
-    const loaded = this.world.loaded();
-    return state && loaded ? ranking(state, this.stat()) : [];
+    const tab = this.tab();
+    return state && this.world.loaded() && tab !== 'budget' ? ranking(state, tab) : [];
   });
 
   /** The countries drawn beside the player: those picked, or the first of the others. */
@@ -463,13 +560,12 @@ export class StatisticsDialog {
     return this.picked()?.filter(({ country }) => others.includes(country)) ?? leader;
   });
 
-  protected readonly shown = computed(() => {
-    const state = this.game.state();
-    const loaded = this.world.loaded();
-    const history = this.game.history();
-    if (!this.opened() || !state || !loaded || !history) return undefined;
-    const { world } = loaded;
-    const stat = this.stat();
+  /** What the tab of an indicator tells. */
+  protected readonly standings = computed(() => {
+    const playing = this.playing();
+    const stat = this.tab();
+    if (!playing || stat === 'budget') return undefined;
+    const { state, world, now, frames } = playing;
     const player = state.country;
     const language = this.preferences.language();
     const compact = new Intl.NumberFormat(language, { notation: 'compact' });
@@ -478,10 +574,6 @@ export class StatisticsDialog {
       stat === 'reputation' ? signed(value, language) : compact.format(value);
     const name = (country: CountryId) => world.countries.get(country)?.names[language] ?? country;
 
-    // The turn being played, as the player has changed it so far.
-    const now = frameOf(state);
-    const since = state.turn - this.period().turns;
-    const frames = [...history.frames.slice(0, -1).filter(({ turn }) => turn >= since), now];
     const moving = toldApart(frames, stat);
     const standing = (country: CountryId) => ({
       place: placeIn(now, country, stat),
@@ -497,17 +589,13 @@ export class StatisticsDialog {
     });
     return {
       ...standing(player),
+      stat,
       // The treasury as the country bar tells it, less what is ordered.
       value: amount(stat === 'treasury' ? freeTreasury(state) : rankedValue(state, player, stat)),
       secret,
       frames,
       format: secret ? (place: number) => compact.format(place) : amount,
       lines: [player, ...this.beside().map(({ country }) => country)].map(line),
-      tabs: RANKED_STATS.map((tab) => ({
-        stat: tab,
-        icon: ICONS[tab].path,
-        place: placeIn(now, player, tab),
-      })),
       rows: this.ranked().map(({ country, value }) => ({
         ...standing(country),
         country,

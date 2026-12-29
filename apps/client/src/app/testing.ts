@@ -3,8 +3,8 @@ import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SwUpdate } from '@angular/service-worker';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { ARMY, loadWorld } from '@strategist/core';
-import type { ArmyRules, SharedLine } from '@strategist/core';
+import { ARMY, BUDGET_LINES, loadWorld } from '@strategist/core';
+import type { ArmyRules, BudgetLine, HistoryFrame, SharedLine } from '@strategist/core';
 import type { Topology } from '@strategist/map-render';
 
 import en from '../../public/i18n/en.json';
@@ -210,4 +210,12 @@ export function stubDialogs(): void {
     this.open = false;
     this.dispatchEvent(new Event('close'));
   };
+}
+
+/** A frame of a history that holds a budget with these lines, 0 on the others, and no country. */
+export function frameWithBudget(
+  turn: number,
+  lines: Readonly<Partial<Record<BudgetLine, number>>>,
+): HistoryFrame {
+  return { turn, countries: {}, budget: BUDGET_LINES.map((line) => lines[line] ?? 0) };
 }

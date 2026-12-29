@@ -122,6 +122,7 @@ describe('describeTurn', () => {
       recruits: {},
       disbanding: {},
     },
+    paid: undefined,
     battles: [
       {
         region: 'basel',
@@ -225,6 +226,7 @@ describe('describeTurn', () => {
       opened: [],
       destroyed: ['CHE'],
       deserters: 0,
+      paid: undefined,
     };
     const idle = {
       ...played,
@@ -276,6 +278,7 @@ describe('describeTurn', () => {
       opened: [],
       destroyed: [],
       deserters: 0,
+      paid: undefined,
     });
 
     it('tells those that fell, each country with its new value, and not those that mended', () => {
@@ -334,6 +337,7 @@ describe('describeTurn', () => {
       opened: [],
       destroyed: [],
       deserters: 0,
+      paid: undefined,
     });
 
     it('tells those that moved, each country with its new value, before the standing', () => {
@@ -460,6 +464,7 @@ describe('describeTurn', () => {
       opened: [],
       destroyed: [],
       deserters: 0,
+      paid: undefined,
       ...changes,
     });
 

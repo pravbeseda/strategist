@@ -114,7 +114,15 @@
     "choose": "Pick a country to draw its line",
     "placesOnly": "Only the places are known, not the values",
     "chart": "{{name}} by turns",
-    "noChart": "The chart begins with the next turn"
+    "noChart": "The chart begins with the next turn",
+    "budget": "Budget",
+    "turnShown": "Turn the numbers are of",
+    "budgetChart": "Income and spending by turns",
+    "income": "Income",
+    "spending": "Spending",
+    "withheld": "Lost to sanctions",
+    "toTreasury": "To the treasury",
+    "fromTreasury": "From the treasury"
   },
   "turn": {
     "number": "Turn {{turn}}",

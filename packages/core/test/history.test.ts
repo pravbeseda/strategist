@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  budget,
+  BUDGET_LINES,
+  budgetIn,
   endTurn,
   fromHistory,
   frameOf,
   HISTORY_VERSION,
+  mustered,
   newGame,
   placeIn,
   RANKED_STATS,
   recordFrame,
+  REPUTATION_LIMIT,
   resumeHistory,
   startHistory,
   valueIn,
+  withBudget,
 } from '../src/index.ts';
 import type { GameHistory, GameState } from '../src/index.ts';
 import { funds, rhine as world } from './worlds.ts';
@@ -24,7 +30,7 @@ const later = (turns: number): GameState => ({ ...start, turn: start.turn + turn
 /** The history of a game `turns` turns long. */
 const historyOf = (turns: number): GameHistory =>
   Array.from({ length: turns }, (_, index) => later(index + 1)).reduce(
-    (history, state) => recordFrame(history, state),
+    (history, state) => recordFrame(history, { state, paid: undefined }),
     startHistory(start),
   );
 
@@ -73,10 +79,45 @@ describe('the frames of a history', () => {
   });
 });
 
+describe('the budget of a frame', () => {
+  it('is what the turn paid, to six digits, once the turn has ended', () => {
+    const turn = endTurn(start, world);
+    const [first, second] = recordFrame(startHistory(start), turn).frames;
+    const { taxes = 0, upkeep = 0 } = turn.paid ?? {};
+
+    expect(first && budgetIn(first)).toMatchObject({
+      taxes: +taxes.toPrecision(6),
+      upkeep: +upkeep.toPrecision(6),
+    });
+    expect(second && budgetIn(second)).toBeUndefined();
+  });
+
+  it('has nothing collected when the sanctions withhold everything, however the lines round', () => {
+    const outcast: GameState = {
+      ...start,
+      population: { ...start.population, normandy: 3_404_242.3718 },
+      countries: { ...start.countries, FRA: { ...funds(0), reputation: -REPUTATION_LIMIT } },
+    };
+
+    const kept = budgetIn(withBudget(frameOf(outcast), budget(outcast, world, 'FRA')));
+
+    expect(kept?.taxes).toBeGreaterThan(0);
+    expect(kept?.collected).toBe(0);
+  });
+
+  it('is the one given of a turn still being played', () => {
+    const planned = budget(mustered(start), world, 'FRA');
+    const frame = withBudget(frameOf(start), planned);
+
+    expect(budgetIn(frame)?.trade).toBe(+planned.trade.toPrecision(6));
+    expect(frame.countries).toEqual(frameOf(start).countries);
+  });
+});
+
 describe('a history', () => {
   it('adds a frame a turn', () => {
     const turn = endTurn(start, world);
-    const history = recordFrame(startHistory(start), turn.state);
+    const history = recordFrame(startHistory(start), turn);
 
     expect(turnsOf(history)).toEqual([1, 2]);
     expect(history.frames[1]).toEqual(frameOf(turn.state));
@@ -101,12 +142,20 @@ describe('a history', () => {
 });
 
 describe('a stored history', () => {
-  const history = historyOf(2);
+  const history = recordFrame(historyOf(1), {
+    state: later(2),
+    paid: budget(start, world, 'FRA'),
+  });
   const stored = () => JSON.parse(JSON.stringify(history)) as Record<string, unknown>;
   const [first, second, third] = history.frames;
   const standing = RANKED_STATS.map(() => 1);
 
-  it('loads as it was', () => {
+  it('loads as it was, with the budgets it has', () => {
+    expect(history.frames.map((frame) => budgetIn(frame) !== undefined)).toEqual([
+      false,
+      true,
+      false,
+    ]);
     expect(fromHistory(world, stored())).toEqual(history);
   });
 
@@ -128,6 +177,11 @@ describe('a stored history', () => {
     [
       'a value that is no number',
       { ...stored(), frames: [{ turn: 1, countries: { FRA: RANKED_STATS.map(() => null) } }] },
+    ],
+    ['a budget short', { ...stored(), frames: [{ ...first, budget: [1] }] }],
+    [
+      'a budget that is no number',
+      { ...stored(), frames: [{ ...first, budget: BUDGET_LINES.map(() => null) }] },
     ],
   ])('is dropped with %s', (_, value) => {
     expect(fromHistory(world, value)).toBeUndefined();
