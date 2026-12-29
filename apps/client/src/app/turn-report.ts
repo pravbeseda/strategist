@@ -4,9 +4,11 @@ import {
   budget,
   enemies,
   heldWelfare,
+  makePeace,
   mayRebel,
   mustered,
   SHARES_LIMIT,
+  turnsToPeace,
   welfarePart,
 } from '@strategist/core';
 import type {
@@ -342,7 +344,7 @@ interface Pair {
     role: 'status',
     '[hidden]': '!report()',
     // Only while the card holds the focus: an Escape meant for a dialog or the menu leaves it open.
-    '(keydown.escape)': 'closed.emit()',
+    '(keydown.escape)': 'escape($event)',
   },
 })
 export class TurnReport {
@@ -625,6 +627,11 @@ export class TurnReport {
     };
   });
 
+  /** Closes the card, but for an Escape that cancels a question asked on it. */
+  protected escape({ target }: Event): void {
+    if (!(target as Element).closest('dialog')) this.closed.emit();
+  }
+
   /** Ends a move in the making too, whose targets the map would highlight instead. */
   protected showRegion(region: RegionId): void {
     this.move.cancel();
@@ -634,15 +641,18 @@ export class TurnReport {
 }
 
 /**
- * The welfare that the shares of the player's budget would hold at peace with `country`, beside what
- * they hold now; nothing at peace with it, or where peace would hold the same.
+ * The welfare that the shares of the player's budget would hold at peace with `country`, its trade
+ * back, beside what they hold now; nothing unless it agrees to peace, or where peace would hold the
+ * same.
  */
 function gainOfPeace(state: GameState, world: World, country: CountryId): Sentence | undefined {
-  const foes = enemies(state, state.country);
-  if (!foes.includes(country)) return undefined;
-  const part = welfarePart(budget(mustered(state), world, state.country));
-  const war = Math.round(heldWelfare(part, foes.length));
-  const peace = Math.round(heldWelfare(part, foes.length - 1));
+  if (turnsToPeace(state, country) !== 0) return undefined;
+  const held = (of: GameState) => {
+    const part = welfarePart(budget(mustered(of), world, of.country));
+    return Math.round(heldWelfare(part, enemies(of, of.country).length));
+  };
+  const war = held(state);
+  const peace = held(makePeace(state, country));
   return peace > war
     ? { key: 'report.peaceGain', params: { peace: String(peace), war: String(war) } }
     : undefined;

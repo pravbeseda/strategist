@@ -19,7 +19,7 @@ The answers are the owner's, 2026-12-29.
 - **Told as peace opens, then once in 20 turns** (`PEACE_OFFER_PAUSE`) while the war goes on, the pause of the spies' warnings. Rejected: every turn, which nobody reads after a while, and once, which the game above would have missed just the same. The turn peace opened follows from `War.calmSince`, so the save stays as it is.
 - **An offer, not a notice:** `offers peace` / `предлагает заключить мир`, as a neighbour offers open borders.
 - **The report has the button,** with the question the region panel asks. One component serves both. Rejected: peace at once by a tap, and the words alone.
-- **The gain is told as an outcome:** `With peace welfare would hold at 88, now at 59`, at the shares of the budget as they stand and with one enemy less. It is left out where peace changes nothing, as with no coins for welfare. Rejected: the toll of 0.25 a turn, which looks like nothing, and a line in the treasury card.
+- **The gain is told as an outcome:** `With peace welfare would hold at 88, now at 59`, at the shares of the budget as they stand, with one enemy less and the trade with it back. It is left out where peace changes nothing, as with no coins for welfare. Rejected: the toll of 0.25 a turn, which looks like nothing, and a line in the treasury card.
 - **A country that attacked in the same turn offers too.** Such an attack has always failed, since a region taken starts the calm again. Rejected: putting the offer off, which needs a field in the save, and starting the calm again on any attack, which makes wars longer.
 - **Once peace is made** the line stays in the report without its button and its gain. Between two offers peace is made from the region panel, as before.
 

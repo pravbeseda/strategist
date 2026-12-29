@@ -1,6 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
-import { newGame, toSave } from '@strategist/core';
+import {
+  budget,
+  heldWelfare,
+  makePeace,
+  mustered,
+  newGame,
+  toSave,
+  welfarePart,
+} from '@strategist/core';
 import type { Battle, GameState, RebelBattle, TurnChanges } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
@@ -950,6 +958,39 @@ describe('TurnReport', () => {
     expect(texts('.news .line')).toEqual(['Германия : предлагает заключить мир']);
     expect(element.querySelector('.make-peace')).toBeNull();
     expect(element.querySelector('.gain')).toBeNull();
+  });
+
+  it('counts the trade that peace brings back in its gain', async () => {
+    // An army that eats a third of the income, so that a little more of it shows.
+    const { texts } = await render(
+      { peaceOffers: ['DEU'] },
+      { normandy: 200_000 },
+      {
+        ...atWar(5),
+        wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+      },
+    );
+    const war = TestBed.inject(GameStore).state();
+    if (!war) throw new Error('the game is on');
+    const held = (state: GameState) =>
+      Math.round(heldWelfare(welfarePart(budget(mustered(state), TEST_WORLD, 'FRA')), 0));
+    const peace = held(makePeace(war, 'DEU'));
+
+    expect(peace).toBeGreaterThan(held(war));
+    expect(texts('.gain')).toEqual([`With peace welfare would hold at ${String(peace)}, now at 1`]);
+  });
+
+  it('stays open for an Escape that cancels the question of peace', async () => {
+    stubDialogs();
+    const { fixture, element, closed } = await render({ peaceOffers: ['DEU'] }, {}, atWar(30));
+    element.querySelector<HTMLButtonElement>('.make-peace')?.click();
+    await fixture.whenStable();
+
+    element
+      .querySelector('app-make-peace dialog button')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(closed()).toBe(0);
   });
 
   it('tells no gain where peace would hold the same welfare', async () => {

@@ -17,7 +17,6 @@ import {
   orderTargets,
   ordersAgainst,
   PEACE_CALM_TURNS,
-  PEACE_OFFER_PAUSE,
   peaceOffers,
   setRecruitment,
   turnsToPeace,
@@ -257,7 +256,6 @@ describe('peaceOffers', () => {
       (turn) => peaceOffers({ ...calm, turn }).length > 0,
     );
 
-    expect(PEACE_OFFER_PAUSE).toBe(20);
     expect(offered).toEqual([7, 27, 47]);
     expect(peaceOffers({ ...calm, turn: 7 })).toEqual(['DEU']);
   });

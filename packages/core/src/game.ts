@@ -506,7 +506,7 @@ export const WAR_CHANCE = 0.05;
 export const PEACE_CALM_TURNS = 2;
 
 /** The turns between two offers of peace by an enemy that agrees to it. */
-export const PEACE_OFFER_PAUSE = 20;
+const PEACE_OFFER_PAUSE = 20;
 
 /** The chance a turn gives a war between two countries the AI plays, calm long enough, to end. */
 export const AI_PEACE_CHANCE = 0.2;
@@ -558,11 +558,11 @@ export function turnsToPeace(
  * agree to it, and once in `PEACE_OFFER_PAUSE` turns after that.
  */
 export function peaceOffers(state: Pick<GameState, 'turn' | 'country' | 'wars'>): CountryId[] {
-  return enemies(state, state.country).filter((country) => {
-    const war = warBetween(state, state.country, country);
-    const agreed = war ? state.turn - war.calmSince - PEACE_CALM_TURNS : -1;
+  const wars = state.wars.filter(({ calmSince }) => {
+    const agreed = state.turn - calmSince - PEACE_CALM_TURNS;
     return agreed >= 0 && agreed % PEACE_OFFER_PAUSE === 0;
   });
+  return enemies({ wars }, state.country);
 }
 
 /** The player's orders into the regions of `country`. */
