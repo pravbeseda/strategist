@@ -31,11 +31,8 @@ export interface Fight {
   readonly ours: number;
   readonly foes: number;
   readonly won: boolean;
-  /**
-   * Both sides, each with its strength unless it is 1, and the player's survivors, as the language
-   * writes them.
-   */
-  readonly sides: Readonly<Record<'ours' | 'enemy' | 'survived', string>>;
+  /** Both sides, each with its strength unless it is 1, as the language writes them. */
+  readonly sides: Readonly<Record<Side, string>>;
   /** The level each side's army was trained to, but for people in arms, who have none. */
   readonly training:
     | { readonly levels: Readonly<Partial<Record<Side, string>>>; readonly sentence: Sentence }
@@ -140,7 +137,7 @@ export interface RegionNews {
                   ><svg viewBox="0 0 512 512"><path [attr.d]="icons.partisans.path" /></svg
                 ></span>
               }
-              {{ fight.sides.enemy }}</span
+              {{ fight.sides.foes }}</span
             >
           </span>
           @if (fight.training; as training) {

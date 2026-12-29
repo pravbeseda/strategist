@@ -598,7 +598,7 @@ test('builds more spies a border than a neighbour and sees its garrison', async 
   await treasury.click();
   await expect(bar.locator('[data-line="espionage"]')).toContainText(/Borders: 9 × [\d.]*[1-9]/);
 
-  // The spies that see the garrison also tell how likely an attack is.
+  // The spies that see the garrison also tell how likely a war is.
   await treasury.click();
   await openTab(page, 'country');
   await expect(panel.locator('.war-chance dd')).toHaveText(/^\d+(\.\d+)?% a turn$/);

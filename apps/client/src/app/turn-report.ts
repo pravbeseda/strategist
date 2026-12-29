@@ -195,13 +195,15 @@ interface Pair {
       flex: none;
       justify-content: space-between;
     }
-    /* The scrollbar has a place of its own, where it covers no row and shifts none as it comes. */
+    /* The padding leaves room for the focus rings of the buttons as wide as the list. The scrollbar
+       has a place of its own, where it covers no row and shifts none as it comes. */
     .parts {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 8px;
       min-height: 0;
-      padding: 6px 6px 0 0;
+      margin-left: -6px;
+      padding: 6px 6px 0;
       overflow-y: auto;
       scrollbar-width: thin;
       scrollbar-gutter: stable;
@@ -368,11 +370,8 @@ export class TurnReport {
             battle.defenderStrength,
             battle.attackerStrength,
           ];
-      const sides = {
-        ours: side(ours, ourStrength),
-        enemy: side(foes, foeStrength),
-        survived: grouped.format(left),
-      };
+      const sides = { ours: side(ours, ourStrength), foes: side(foes, foeStrength) };
+      const words = { ours: sides.ours, enemy: sides.foes, survived: grouped.format(left) };
       const key = `report.sides${people && attacked ? 'Our' : ''}${people ?? ''}`;
       return {
         enemy: named(attacked ? battle.defender : battle.attacker),
@@ -389,8 +388,8 @@ export class TurnReport {
         },
         sentence:
           battle.fort > 0
-            ? { key: `${key}Fort`, params: { ...sides, fort: String(battle.fort) } }
-            : { key, params: sides },
+            ? { key: `${key}Fort`, params: { ...words, fort: String(battle.fort) } }
+            : { key, params: words },
       };
     };
     // In the order the first fight for each region was fought, the risings after the battles.

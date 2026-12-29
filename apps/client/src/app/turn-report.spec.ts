@@ -166,7 +166,7 @@ describe('TurnReport', () => {
       'The treasury is empty : army training 30% → 25%',
       `The treasury is empty : deserted ${grouped('en', 2_000)}`,
       'Austria : declares war on us',
-      'Germany : may attack, 3% a turn',
+      'Germany : may declare war on us, 3% a turn',
     ]);
     expect(flags('.news')).toEqual([flagOf('AUT'), flagOf('DEU')]);
     expect(marks('.news')).toEqual(
@@ -181,7 +181,7 @@ describe('TurnReport', () => {
       'Казна пуста : выучка армии 30\u00a0% → 25\u00a0%',
       `Казна пуста : дезертировали ${grouped('ru', 2_000)}`,
       'Австрия : объявляет нам войну',
-      'Германия : может напасть, 3\u00a0% за ход',
+      'Германия : может объявить нам войну, 3\u00a0% за ход',
     ]);
   });
 
