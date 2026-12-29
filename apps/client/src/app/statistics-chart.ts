@@ -1,8 +1,9 @@
-import { Component, computed, DestroyRef, ElementRef, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { isPublicStat, placeIn, valueIn } from '@strategist/core';
 import type { CountryId, HistoryFrame, RankedStat } from '@strategist/core';
 
+import { ChartBox, nearestTo, ticksBetween, turnMarks } from './chart-box';
 import { flagUrl } from './world';
 
 /** A country whose line stands out on the chart. */
@@ -95,31 +96,11 @@ const PLACE_TICKS = [1, 5, 10, 20, 40];
       </div>
     }
   `,
-  host: {
-    '(pointerdown)': 'point($event)',
-    '(pointermove)': 'point($event)',
-    '(pointerleave)': 'at.set(undefined)',
-  },
+  hostDirectives: [ChartBox],
+  styleUrl: './chart.css',
   styles: `
-    :host {
-      position: relative;
-      display: block;
-      min-width: 0;
-      /* A finger drawn along the turns reads them; drawn up or down it scrolls what holds the chart. */
-      touch-action: pan-y;
-    }
-    svg {
-      position: absolute;
-      display: block;
-      overflow: visible;
-    }
-    .grid {
-      stroke: var(--border);
-    }
     path {
       fill: none;
-      stroke-linejoin: round;
-      stroke-linecap: round;
     }
     .rest {
       stroke: var(--line-rest);
@@ -132,19 +113,6 @@ const PLACE_TICKS = [1, 5, 10, 20, 40];
     }
     .lead {
       stroke-width: 1.5;
-    }
-    .cross {
-      stroke: var(--muted);
-    }
-    text {
-      fill: var(--muted);
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-      /* Keeps the numbers readable over the lines. */
-      paint-order: stroke;
-      stroke: var(--solid);
-      stroke-width: 3px;
-      stroke-linejoin: round;
     }
     .tip {
       position: absolute;
@@ -193,11 +161,8 @@ export class StatisticsChart {
 
   protected readonly flagSize = FLAG;
   protected readonly ceiling = TOP;
-  /** The size of the box, a phone's until it is measured. */
-  protected readonly size = signal({ width: 300, height: 170 });
-  /** Where the pointer is, in pixels from the left. */
-  protected readonly at = signal<number | undefined>(undefined);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly box = inject(ChartBox);
+  protected readonly size = this.box.size;
 
   protected readonly plot = computed(() => {
     const { width, height } = this.size();
@@ -206,13 +171,10 @@ export class StatisticsChart {
 
   /** The turn nearest to the pointer, with what each line stood at, from the first place. */
   protected readonly pointed = computed(() => {
-    const at = this.at();
+    const at = this.box.at();
     if (at === undefined) return undefined;
     const { x: across, width } = this.plot();
-    const distance = ({ turn }: HistoryFrame) => Math.abs(across(turn) - at);
-    const frame = this.frames().reduce((nearest, other) =>
-      distance(other) < distance(nearest) ? other : nearest,
-    );
+    const frame = nearestTo(this.frames(), at, across);
     const x = across(frame.turn);
     const stat = this.stat();
     const place = ({ country }: ChartLine) => placeIn(frame, country, stat) ?? 0;
@@ -230,20 +192,6 @@ export class StatisticsChart {
         }),
     };
   });
-
-  constructor() {
-    const resize = new ResizeObserver(() => {
-      this.size.set({ width: this.host.clientWidth, height: this.host.clientHeight });
-    });
-    resize.observe(this.host);
-    inject(DestroyRef).onDestroy(() => {
-      resize.disconnect();
-    });
-  }
-
-  protected point({ clientX }: PointerEvent): void {
-    this.at.set(clientX - this.host.getBoundingClientRect().left);
-  }
 }
 
 /** The lines and the marks of the chart in a box of `width` by `height`, in pixels. */
@@ -299,7 +247,6 @@ function plot(
     FLAG + 1,
     floor - FLAG / 2,
   );
-  const middle = Math.round((first + last) / 2);
   return {
     x,
     width,
@@ -321,26 +268,8 @@ function plot(
       centre: (flags[index] ?? end.y) + FLAG / 2,
       flag: flagUrl(end.country),
     })),
-    turns: [
-      { turn: first, x: 0, anchor: 'start' },
-      ...(last - first > 3 ? [{ turn: middle, x: x(middle), anchor: 'middle' }] : []),
-      ...(last > first ? [{ turn: last, x: width, anchor: 'end' }] : []),
-    ],
+    turns: turnMarks(first, last, x),
   };
-}
-
-/** Round values from `low` to `high`, 0 left out, a few of them. */
-function ticksBetween(low: number, high: number): number[] {
-  const span = high - low;
-  const power = 10 ** Math.floor(Math.log10(span));
-  const digits = span / power;
-  const step = power * (digits <= 2 ? 0.5 : digits <= 4 ? 1 : 2);
-  const from = Math.ceil(low / step);
-  const count = Math.floor(high / step + 1e-9) - from + 1;
-  return Array.from(
-    { length: count },
-    (_, index) => +((from + index) * step).toPrecision(6),
-  ).filter((value) => value !== 0);
 }
 
 /** The ascending `places` moved apart by at least `gap`, none past `end`. */

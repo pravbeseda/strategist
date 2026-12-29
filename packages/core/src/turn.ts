@@ -12,6 +12,7 @@ import {
 import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
 import { soldiersFor } from './army.ts';
 import { budget, welfarePart } from './budget.ts';
+import type { Budget } from './budget.ts';
 import { coolTowards, favouriteShifts, spreadCulture, withCulture } from './culture.ts';
 import type { FavouriteShift } from './culture.ts';
 import { spiedRegions, withEspionage } from './espionage.ts';
@@ -89,6 +90,8 @@ export interface RebelBattle extends Battle {
 /** A turn played: the state it ended in and the battles fought, in the order they were fought. */
 export interface Turn extends TreatyEvents {
   readonly state: GameState;
+  /** The budget the player's country was paid by, its shares as the turn left them. */
+  readonly paid: Budget | undefined;
   readonly battles: readonly Battle[];
   /**
    * The risings that followed the battles, in the order of the map: each a battle of the region's
@@ -388,6 +391,7 @@ export function endTurn(state: GameState, world: World): Turn {
   };
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
+  const budgets = new Map<CountryId, Budget>();
   const onCulture = new Map<CountryId, number>();
   const onWelfare = new Map<CountryId, number>();
   const onTraining = new Map<CountryId, number>();
@@ -408,6 +412,7 @@ export function endTurn(state: GameState, world: World): Turn {
       shares = withinBudget(shares);
       paid = spending(shares);
     }
+    budgets.set(country, paid);
     onCulture.set(country, paid.culture);
     onWelfare.set(country, welfarePart(paid));
     onTraining.set(country, paid.training);
@@ -565,6 +570,7 @@ export function endTurn(state: GameState, world: World): Turn {
   const warnings = warWarnings(state, next, world);
   return {
     state: { ...next, warned: withWarnings(state, warnings, next.turn) },
+    paid: budgets.get(player),
     battles,
     risings,
     rebelBattles,

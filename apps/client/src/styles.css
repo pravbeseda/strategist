@@ -26,6 +26,10 @@
   --share-culture: #b86e00;
   --share-training: #b0413e;
   --share-income: #2f6fb0;
+  --share-upkeep: #00838f;
+  --share-mission: #8a949e;
+  --share-taxes: #9c2f77;
+  --share-trade: #d96fae;
 }
 
 :root[data-theme='dark'] {
@@ -55,6 +59,10 @@
   --share-culture: #eeb155;
   --share-training: #ee918c;
   --share-income: #6aa6e8;
+  --share-upkeep: #4cc3cf;
+  --share-mission: #7d8a96;
+  --share-taxes: #c55c9c;
+  --share-trade: #f0b3d8;
 }
 
 html,

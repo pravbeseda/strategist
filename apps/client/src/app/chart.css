@@ -1,0 +1,33 @@
+/* What the charts of the statistics share: the box they fill, the grid and the words on it. */
+:host {
+  position: relative;
+  display: block;
+  min-width: 0;
+  /* A finger drawn along the turns reads them; drawn up or down it scrolls what holds the chart. */
+  touch-action: pan-y;
+}
+svg {
+  position: absolute;
+  display: block;
+  overflow: visible;
+}
+.grid {
+  stroke: var(--border);
+}
+path {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.cross {
+  stroke: var(--muted);
+}
+text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  /* Keeps the numbers readable over the lines. */
+  paint-order: stroke;
+  stroke: var(--solid);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}

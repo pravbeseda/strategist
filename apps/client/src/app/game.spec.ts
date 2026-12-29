@@ -796,8 +796,8 @@ describe('GameStore', () => {
 
     game.endTurn();
     await TestBed.inject(ApplicationRef).whenStable();
-    const ended = game.state();
-    const history = first && ended && recordFrame(startHistory(first), ended);
+    expect(game.history()?.frames.map(({ turn }) => turn)).toEqual([1, 2]);
+    const history = first && recordFrame(startHistory(first), endTurn(first, TEST_WORLD));
     expect(game.history()).toEqual(history);
     expect(historyStorage.saved).toEqual(history);
 
@@ -812,10 +812,10 @@ describe('GameStore', () => {
     ['starts a history on the turn of a game stored without one', false, [2]],
   ])('%s', async (_, kept, turns) => {
     const fresh = newGame(TEST_WORLD, 'FRA', 3);
-    const ended = endTurn(fresh, TEST_WORLD).state;
-    const history = recordFrame(startHistory(fresh), ended);
+    const turn = endTurn(fresh, TEST_WORLD);
+    const history = recordFrame(startHistory(fresh), turn);
     TestBed.configureTestingModule({ providers: TEST_DEVICE });
-    TestBed.inject(MemoryGameStorage).saved = toSave(ended);
+    TestBed.inject(MemoryGameStorage).saved = toSave(turn.state);
     if (kept) TestBed.inject(MemoryHistoryStorage).saved = JSON.parse(JSON.stringify(history));
 
     await loadTestWorld();

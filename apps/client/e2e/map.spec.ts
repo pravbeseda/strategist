@@ -447,6 +447,25 @@ test('switches the language and the theme in the settings', async ({ page, isMob
   await expect(settings).toBeHidden();
 });
 
+test('charts the budget in the statistics, and tells its lines', async ({ page }) => {
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  await expect(page.locator('app-turn-bar')).toContainText('Turn 2');
+  await page.getByRole('button', { name: 'Statistics' }).click();
+  const statistics = page.locator('app-statistics-dialog dialog');
+  const chart = statistics.locator('app-budget-chart');
+
+  await expect(chart.locator('[data-band="taxes"]')).toBeVisible();
+  await expect(chart.locator('[data-band="upkeep"]')).toBeVisible();
+  await expect(statistics.locator('.caption')).toContainText('turn 2');
+  await expect(statistics.getByRole('row', { name: /^Taxes \d+% / })).toBeVisible();
+
+  // The turn under the pointer is told in place of the one being played.
+  const box = await chart.boundingBox();
+  if (!box) throw new Error('the chart is not on screen');
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await expect(statistics.locator('.caption')).toContainText('turn 1');
+});
+
 test('charts the countries in the statistics, and ranks them with values where they are public', async ({
   page,
 }) => {
@@ -456,6 +475,7 @@ test('charts the countries in the statistics, and ranks them with values where t
   const statistics = page.locator('app-statistics-dialog dialog');
   const rows = statistics.locator('ol .row');
   const lines = statistics.locator('app-statistics-chart .line');
+  await statistics.getByRole('button', { name: /^Population/ }).click();
 
   await expect(rows).toHaveCount(51);
   await expect(statistics.locator('.player')).toContainText('Czechoslovakia');
@@ -493,20 +513,12 @@ test('closes the statistics and the settings on a press beside them', async ({ p
   await expect(settings).toBeHidden();
 });
 
-test('scrolls the tabs of the statistics sideways once there are more than seven', async ({
+test('scrolls the tabs of the statistics sideways, since there are more than seven', async ({
   page,
 }) => {
   await page.getByRole('button', { name: 'Statistics' }).click();
   const tabs = page.locator('app-statistics-dialog .tabs');
-  await expect(tabs.getByRole('button')).toHaveCount(7);
-  expect(await tabs.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(true);
-  await expect(tabs).not.toHaveClass(/after/);
-
-  // Three indicators the game does not have yet.
-  await tabs.evaluate((row) => {
-    for (let more = 0; more < 3; more++) row.append(row.lastElementChild?.cloneNode(true) ?? '');
-    row.dispatchEvent(new Event('scroll'));
-  });
+  await expect(tabs.getByRole('button')).toHaveCount(8);
   await expect(tabs).toHaveClass(/after/);
   // Half of the eighth is in sight.
   const seen = await tabs.evaluate((row) => {
@@ -888,18 +900,18 @@ test.describe('on a narrow phone', () => {
     await settings.getByRole('button', { name: 'Закрыть' }).click();
     await page.getByRole('button', { name: 'Статистика' }).click();
     const statistics = page.locator('app-statistics-dialog dialog');
+    const fits = (part: string) =>
+      statistics.locator(part).evaluate((element) => element.scrollWidth <= element.clientWidth);
+    expect(await fits('.caption')).toBe(true);
+    expect(await fits('app-budget-table')).toBe(true);
+
     // The longest name an indicator has.
     await statistics.getByRole('button', { name: /^Благосостояние/ }).click();
     await expect(statistics.locator('ol .row')).toHaveCount(51);
 
-    // Nothing sticks out of the window, its tabs or its list, and only the list scrolls.
-    for (const part of ['.tabs', '.caption', 'ol']) {
-      expect(
-        await statistics
-          .locator(part)
-          .evaluate((element) => element.scrollWidth <= element.clientWidth),
-      ).toBe(true);
-    }
+    // Nothing sticks out of the window or its list, and only the list scrolls down.
+    expect(await fits('.caption')).toBe(true);
+    expect(await fits('ol')).toBe(true);
     expect(
       await statistics.evaluate(
         (element) =>

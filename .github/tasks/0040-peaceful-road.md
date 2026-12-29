@@ -52,6 +52,8 @@ Decided by the owner, 2026-12-21: the peaceful stages first. Rejected: war first
 
 **Disbanding soldiers** (plan 0053), the owner's idea of 2026-12-28: until then an army shrank only in battle or by bankruptcy.
 
+**The budget over the turns** (plan 0054), the owner's request of 2026-12-28: a chart of where the income comes from and where it goes.
+
 ## Why this order
 
 - **Influence comes before any repair of the rebellions,** since they go by the largest nation of a region, which step 1 takes away from culture abroad.

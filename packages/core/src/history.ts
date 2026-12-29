@@ -1,3 +1,4 @@
+import type { Budget } from './budget.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, World } from './model.ts';
 import { isSeed } from './random.ts';
@@ -5,13 +6,33 @@ import type { Seed } from './random.ts';
 import { isPublicStat, RANKED_STATS, ranking } from './ranking.ts';
 import type { RankedStat } from './ranking.ts';
 import { isRecord as isObject } from './save.ts';
+import type { Turn } from './turn.ts';
 
-/** Raised whenever the shape of a history or `RANKED_STATS` changes; older histories are dropped. */
+/**
+ * Raised whenever older histories no longer fit the shape, `RANKED_STATS` or `BUDGET_LINES`; they
+ * are then dropped.
+ */
 export const HISTORY_VERSION = 1;
 
 /** The last turns a history keeps in full; of those before it keeps one in `HISTORY_STEP`. */
 const HISTORY_RECENT = 100;
 const HISTORY_STEP = 5;
+
+/** What a history keeps of a budget, in this order: where its coins came from and where they went. */
+export const BUDGET_LINES = [
+  'taxes',
+  'trade',
+  'sanctions',
+  'mission',
+  'upkeep',
+  'welfare',
+  'espionage',
+  'culture',
+  'training',
+  'income',
+] as const satisfies readonly (keyof Budget)[];
+
+export type BudgetLine = (typeof BUDGET_LINES)[number];
 
 /** Where the countries stood on a turn. */
 export interface HistoryFrame {
@@ -21,6 +42,11 @@ export interface HistoryFrame {
    * of it, the value where that is for everyone to see and the place where it is not.
    */
   readonly countries: Readonly<Record<CountryId, readonly number[]>>;
+  /**
+   * The budget the player's country was paid by as the turn ended, a number for each of
+   * `BUDGET_LINES`; left out until then, and of a turn played before the history kept them.
+   */
+  readonly budget?: readonly number[];
 }
 
 /** Where the countries stood on the turns of a game, for the charts of the statistics. */
@@ -37,10 +63,26 @@ export function frameOf(state: GameState): HistoryFrame {
   const countries: Record<CountryId, number[]> = {};
   for (const stat of RANKED_STATS) {
     for (const { country, place, value } of ranking(state, stat)) {
-      (countries[country] ??= []).push(value === undefined ? place : +value.toPrecision(6));
+      (countries[country] ??= []).push(value === undefined ? place : sixDigits(value));
     }
   }
   return { turn: state.turn, countries };
+}
+
+const sixDigits = (value: number): number => +value.toPrecision(6);
+
+/** The frame with the player's budget of its turn, to six digits. */
+export function withBudget(frame: HistoryFrame, budget: Budget): HistoryFrame {
+  return { ...frame, budget: BUDGET_LINES.map((line) => sixDigits(budget[line])) };
+}
+
+/** What `frame` holds of the player's budget, if it does. */
+export function budgetIn({
+  budget,
+}: HistoryFrame): Readonly<Record<BudgetLine, number>> | undefined {
+  if (!budget) return undefined;
+  const lines = BUDGET_LINES.map((line, index) => [line, budget[index] ?? 0]);
+  return Object.fromEntries(lines) as Record<BudgetLine, number>;
 }
 
 /** What `frame` holds of `country`: its value by a public `stat`, its place by a secret one. */
@@ -71,9 +113,18 @@ export function startHistory(state: GameState): GameHistory {
   return { version: HISTORY_VERSION, seed: state.seed, frames: [frameOf(state)] };
 }
 
-/** The history with the turn `state` begins, its older turns thinned out. */
-export function recordFrame(history: GameHistory, state: GameState): GameHistory {
-  const frames = [...history.frames, frameOf(state)].filter(
+/**
+ * The history once a turn has ended in `state`: with what was `paid` in it, and with the turn
+ * `state` begins, its older turns thinned out.
+ */
+export function recordFrame(
+  history: GameHistory,
+  { state, paid }: Pick<Turn, 'state' | 'paid'>,
+): GameHistory {
+  const played = history.frames.map((frame) =>
+    paid && frame.turn === state.turn - 1 ? withBudget(frame, paid) : frame,
+  );
+  const frames = [...played, frameOf(state)].filter(
     ({ turn }) => turn > state.turn - HISTORY_RECENT || (turn - 1) % HISTORY_STEP === 0,
   );
   return { ...history, seed: state.seed, frames };
@@ -90,8 +141,8 @@ export function resumeHistory(history: GameHistory | undefined, state: GameState
 
 /**
  * The history a stored value holds, or `undefined` when it does not fit: another version, no seed,
- * no frame, frames out of order, or a frame without a number for each indicator of each of its
- * countries, all of the world.
+ * no frame, frames out of order, a frame without a number for each indicator of each of its
+ * countries, all of the world, or one with a budget without a number for each of its lines.
  */
 export function fromHistory(world: World, value: unknown): GameHistory | undefined {
   if (!isObject(value) || value['version'] !== HISTORY_VERSION) return undefined;
@@ -105,15 +156,16 @@ export function fromHistory(world: World, value: unknown): GameHistory | undefin
 
 function isFrame(world: World, value: unknown): value is HistoryFrame {
   if (!isObject(value) || !Number.isSafeInteger(value['turn'])) return false;
-  const { countries } = value;
+  const { countries, budget } = value;
   return (
     isObject(countries) &&
     Object.entries(countries).every(
       ([country, standing]) =>
-        world.countries.has(country) &&
-        Array.isArray(standing) &&
-        standing.length === RANKED_STATS.length &&
-        standing.every(Number.isFinite),
-    )
+        world.countries.has(country) && areNumbers(standing, RANKED_STATS.length),
+    ) &&
+    (budget === undefined || areNumbers(budget, BUDGET_LINES.length))
   );
 }
+
+const areNumbers = (value: unknown, count: number): boolean =>
+  Array.isArray(value) && value.length === count && value.every(Number.isFinite);

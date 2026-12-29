@@ -223,7 +223,7 @@ export class GameStore {
     const turn = endTurn(state, loaded.world);
     this.play(turn.state, {
       record: record && recordTurn(record, state, turn.state),
-      history: history && recordFrame(history, turn.state),
+      history: history && recordFrame(history, turn),
       played: state,
     });
     this.lastReport.set(reportOf(state, turn, loaded.world));

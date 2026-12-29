@@ -346,6 +346,19 @@ describe('income in endTurn', () => {
     expect(next.countries.FRA?.treasury).toBe(8_940_000 + 13_100_000 - (45_000 + 11_750) * 10);
     expect(next.countries.DEU).toMatchObject({ treasury: 0, espionage: 0 });
   });
+
+  it("tells the budget the player's country was paid by, once the battles are over", () => {
+    const armed = { ...start, countries: broke, army: { ...start.army, normandy: 110_000 } };
+
+    const { state, paid } = endTurn(
+      giveOrder(armed, world, { from: 'normandy', to: 'bavaria', size: 110_000 }),
+      world,
+    );
+
+    expect(paid?.taxes).toBe(8_940_000 + 13_100_000);
+    expect(paid?.upkeep).toBe((45_000 + 11_750) * 10);
+    expect(paid?.income).toBe(state.countries.FRA?.treasury);
+  });
 });
 
 describe('a deficit in endTurn', () => {
@@ -379,6 +392,7 @@ describe('a deficit in endTurn', () => {
     const spent = spending(disposable * 0.2, left);
 
     expect(turn.state.countries.FRA).toEqual(spent.state.countries.FRA);
+    expect(turn.paid).toEqual(spent.paid);
     expect(turn.state.countries.FRA).toMatchObject({
       treasury: disposable * 0.2,
       shares: left,

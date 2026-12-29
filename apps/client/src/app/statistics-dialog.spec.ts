@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
@@ -31,7 +32,7 @@ async function render() {
   const fixture = TestBed.createComponent(StatisticsDialog);
   await fixture.whenStable();
   const element = fixture.nativeElement as HTMLElement;
-  const open = async () => {
+  const openBudget = async () => {
     fixture.componentInstance.open();
     await fixture.whenStable();
   };
@@ -41,6 +42,7 @@ async function render() {
     button.click();
     await fixture.whenStable();
   };
+  const pick = (stat: string) => click(`.tabs [data-stat="${stat}"]`);
   const cells = (row: Element) =>
     ['.place', '.name', '.moved', '.value']
       .map((cell) => textOf(row.querySelector(cell)))
@@ -48,10 +50,17 @@ async function render() {
   return {
     fixture,
     element,
-    open,
+    openBudget,
+    /** Opens the window on the population, or on the indicator picked last. */
+    open: async () => {
+      await openBudget();
+      if (element.querySelector('.tabs [data-stat="budget"][aria-pressed="true"]')) {
+        await pick('population');
+      }
+    },
     click,
     game: TestBed.inject(GameStore),
-    pick: (stat: string) => click(`.tabs [data-stat="${stat}"]`),
+    pick,
     rows: () => [...element.querySelectorAll('ol .row')].map(cells),
     caption: () => textOf(element.querySelector('.caption')),
     drawn: () =>
@@ -87,13 +96,72 @@ describe('StatisticsDialog', () => {
     expect(rows()).toEqual([]);
   });
 
-  it("has a tab for each indicator with its icon, its name and the player's place", async () => {
+  it('opens on the budget of the turn being played, as the player has set it', async () => {
+    const { fixture, element, openBudget, caption } = await render();
+    const lines = () => [...element.querySelectorAll('app-budget-table tr')].map(textOf);
+
+    await openBudget();
+
+    expect(caption()).toBe('Budget turn 1 6.86M');
+    expect(textOf(element.querySelector('.none'))).toBe(en.statistics.noChart);
+    expect(lines()).toEqual([
+      'Income 6.86M',
+      'Trade 2% 157K',
+      'Taxes 98% 6.7M',
+      'Spending 6.86M',
+      'Army upkeep 4% 268K',
+      'Welfare 6% 395K',
+      'To the treasury 90% 6.19M',
+    ]);
+
+    setShare('culture', 50);
+    await fixture.whenStable();
+    expect(lines()).toContain('Culture 48% 3.29M');
+  });
+
+  it('charts the budgets of the turns played and tells that of the one pointed at', async () => {
+    const { fixture, element, openBudget, caption, game } = await render();
+    setShare('culture', 100);
+    game.endTurn();
+    setShare('culture', 0);
+    game.endTurn();
+    await openBudget();
+    expect(element.querySelector('.none')).toBeNull();
+    expect(caption()).toMatch(/^Budget turn 3 /);
+    const culture = () => textOf(element.querySelector('app-budget-table [data-line="culture"]'));
+    expect(culture()).toBe('Culture 0% 0');
+
+    const chart = element.querySelector('app-budget-chart');
+    chart?.dispatchEvent(new MouseEvent('pointermove', { clientX: 0 }));
+    await fixture.whenStable();
+    expect(caption()).toMatch(/^Budget turn 1 /);
+    expect(culture()).toMatch(/^Culture 96% 6.\d+M$/);
+
+    chart?.dispatchEvent(new MouseEvent('pointerleave'));
+    await fixture.whenStable();
+    expect(caption()).toMatch(/^Budget turn 3 /);
+  });
+
+  it('charts the budget from the first turn its history has one of', async () => {
+    const { element, openBudget, game } = await render();
+    for (let turn = 1; turn <= 104; turn++) game.endTurn();
+    await openBudget();
+    const turns = () => [...element.querySelectorAll('app-budget-chart .turn')].map(textOf);
+    expect(turns()).toEqual(['turn 1', '53', '105']);
+
+    element.querySelector<HTMLButtonElement>('[data-period="last100"]')?.click();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(turns()).toEqual(['turn 6', '56', '105']);
+  });
+
+  it("has a tab for the budget and one for each indicator with its icon, its name and the player's place", async () => {
     const { element, open } = await render();
 
     await open();
 
     const tabs = [...element.querySelectorAll('.tabs button')];
     expect(tabs.map(textOf)).toEqual([
+      en.statistics.budget,
       `${en.country.treasury} #2`,
       `${en.country.population} #2`,
       `${en.country.army} #3`,
@@ -104,18 +172,21 @@ describe('StatisticsDialog', () => {
     ]);
     expect(tabs.map((tab) => tab.querySelector('path')?.getAttribute('d'))).toEqual(
       (
-        ['treasury', 'population', 'army', 'welfare', 'culture', 'espionage', 'reputation'] as const
+        [
+          'budget',
+          'treasury',
+          'population',
+          'army',
+          'welfare',
+          'culture',
+          'espionage',
+          'reputation',
+        ] as const
       ).map((stat) => ICONS[stat].path),
     );
-    expect(tabs.map((tab) => tab.getAttribute('aria-pressed') === 'true')).toEqual([
-      false,
-      true,
-      false,
-      false,
-      false,
-      false,
-      false,
-    ]);
+    expect(
+      tabs.flatMap((tab, index) => (tab.getAttribute('aria-pressed') === 'true' ? [index] : [])),
+    ).toEqual([2]);
   });
 
   it('ranks the countries by population, each by its flag and with its people, the player marked', async () => {

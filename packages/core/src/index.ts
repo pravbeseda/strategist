@@ -112,6 +112,8 @@ export type {
   War,
 } from './game.ts';
 export {
+  BUDGET_LINES,
+  budgetIn,
   frameOf,
   fromHistory,
   HISTORY_VERSION,
@@ -120,8 +122,9 @@ export {
   resumeHistory,
   startHistory,
   valueIn,
+  withBudget,
 } from './history.ts';
-export type { GameHistory, HistoryFrame } from './history.ts';
+export type { BudgetLine, GameHistory, HistoryFrame } from './history.ts';
 export { loadWorld, WorldValidationError } from './load-world.ts';
 export { mayVisit, setMission, standingMissions } from './missions.ts';
 export { newGame } from './new-game.ts';
