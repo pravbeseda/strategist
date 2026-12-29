@@ -139,6 +139,36 @@ describe('BudgetChart', () => {
     expect(element.querySelector('input')?.value).toBe('1');
   });
 
+  it('keeps the turn of a press begun on the chart alone, by the main button', async () => {
+    const { fixture, element } = await chart(TURNS);
+    const { pointed } = fixture.componentInstance;
+    const point = (type: string, clientX: number, button = 0) =>
+      element.dispatchEvent(new MouseEvent(type, { clientX, button }));
+    point('pointerdown', 172);
+    point('pointerup', 172);
+    point('pointerleave', 172);
+    expect(pointed()).toBe(TURNS[1]);
+
+    // Pressed beside the chart and released over it.
+    point('pointermove', 44);
+    point('pointerup', 44);
+    point('pointerleave', 44);
+    expect(pointed()).toBe(TURNS[1]);
+
+    // Pressed on the chart and released beside it, then the other way round.
+    point('pointerdown', 44);
+    point('pointerleave', 44);
+    point('pointermove', 44);
+    point('pointerup', 44);
+    point('pointerleave', 44);
+    expect(pointed()).toBe(TURNS[1]);
+
+    point('pointerdown', 44, 2);
+    point('pointerup', 44, 2);
+    point('pointerleave', 44);
+    expect(pointed()).toBe(TURNS[1]);
+  });
+
   it('points at a turn by the keyboard too, also once it has left the chart', async () => {
     const { fixture, element } = await chart(TURNS);
     const slider = element.querySelector('input');

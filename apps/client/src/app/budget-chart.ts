@@ -114,7 +114,11 @@ const TALL = 90;
     />
   `,
   hostDirectives: [ChartBox],
-  host: { '(pointerup)': 'pressed.set(pointed()?.turn)' },
+  host: {
+    '(pointerdown)': 'pressing = $event.button === 0',
+    '(pointerup)': 'release()',
+    '(pointerleave)': 'pressing = false',
+  },
   styleUrl: './chart.css',
   styles: `
     .band {
@@ -173,8 +177,10 @@ export class BudgetChart {
   protected readonly size = this.box.size;
   protected readonly plot = computed(() => plot(this.turns(), this.size()));
 
+  /** Whether a press by the main button began on the chart and has not left it. */
+  protected pressing = false;
   /** The number of the turn pressed last, or moved to on the slider. */
-  protected readonly pressed = signal<number | undefined>(undefined);
+  private readonly pressed = signal<number | undefined>(undefined);
   /** The place of that turn among `turns`, none in a period without it. */
   protected readonly kept = computed(() => {
     const place = this.turns().findIndex(({ turn }) => turn === this.pressed());
@@ -188,6 +194,11 @@ export class BudgetChart {
     const kept = this.kept();
     return kept === undefined ? undefined : this.turns()[kept];
   });
+
+  protected release(): void {
+    if (this.pressing) this.pressed.set(this.pointed()?.turn);
+    this.pressing = false;
+  }
 
   protected pick({ target }: Event): void {
     this.pressed.set(this.turns()[Number((target as HTMLInputElement).value)]?.turn);
