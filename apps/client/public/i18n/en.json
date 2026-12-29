@@ -270,21 +270,52 @@
   "report": {
     "title": "Turn report",
     "close": "Close the report",
-    "onMap": "{{region}} on the map",
-    "declared": "{{country}} declares war",
-    "war": "War: {{country}} – {{enemy}}",
-    "treaties": {
+    "showOnMap": "Show on the map",
+    "treasuryEmpty": "The treasury is empty",
+    "news": {
+      "cuts": {
+        "welfare": "welfare {{from}} → {{to}}",
+        "culture": "culture {{from}} → {{to}}",
+        "espionage": "espionage {{from}} → {{to}}",
+        "training": "army training {{from}} → {{to}}"
+      },
+      "deserted": "deserted {{soldiers}}",
+      "declared": "declares war on us",
+      "warning": "may attack, {{chance}} a turn",
       "agreed": "opens its borders with us",
       "refused": "refuses to open its borders",
       "closed": "closes its borders with us",
       "offered": "offers open borders"
     },
-    "captured": "{{region}} captured",
-    "repelled": "Attack on {{region}} repelled",
-    "lost": "{{region}} lost to {{country}}",
-    "held": "{{region}} held against {{country}}",
-    "returned": "Partisans returned {{region}}",
-    "joined": "Partisans won {{region}} for us",
+    "outcomes": {
+      "lost": "Lost",
+      "captured": "Captured",
+      "joined": "Rose and joined us",
+      "returned": "Partisans won back for us",
+      "givenBack": "Rose, but given back to us",
+      "gaveBack": "Rose for us, given back",
+      "held": "Attack beaten off",
+      "putDown": "Rebellion put down",
+      "repelled": "Our attack failed",
+      "crushed": "Rebellion for us put down",
+      "brokenOff": "Rebellion broken off",
+      "leaving": "Rose to leave us",
+      "joining": "Rose to join us"
+    },
+    "likes": {
+      "won": "They like us best now, {{country}} before",
+      "lost": "They like {{country}} best now, us before",
+      "others": "They like {{country}} best now, {{previous}} before"
+    },
+    "follows": {
+      "safe": "They will not rise against us",
+      "mayLeave": "They may rise to leave us",
+      "mayJoin": "They may rise to join us",
+      "noMore": "They will not rise for us"
+    },
+    "decides": "The fight at the end of this turn decides it",
+    "rebellionTaken": "The region was captured and now belongs to {{country}}",
+    "war": "War: {{country}} – {{enemy}}",
     "sides": "Ours: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
     "training": "Training: ours {{ours}}, theirs {{enemy}}",
     "trainingOurs": "Our training: {{ours}}",
@@ -296,31 +327,17 @@
     "sidesRebelsFort": "Ours: {{ours}} · rebels: {{enemy}} · fort {{fort}} · survived: {{survived}}",
     "sidesOurRebels": "Our rebels: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
     "sidesOurRebelsFort": "Our rebels: {{ours}} · enemy: {{enemy}} · fort {{fort}} · survived: {{survived}}",
-    "rebels": {
-      "joined": "Has risen and joined us",
-      "crushed": "Its rebellion to join us was put down",
-      "held": "Its rebellion was put down",
-      "lost": "Has risen and left to join {{country}}",
-      "givenBack": "Has risen, but {{country}} gives it back to us",
-      "gaveBack": "Has risen to join us, and we gave it back to {{country}}"
-    },
     "wentOver": "Went over to the rebels: {{soldiers}}",
     "sidesOurPartisans": "Our partisans: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",
     "sidesOurPartisansFort": "Our partisans: {{ours}} · enemy: {{enemy}} · fort {{fort}} · survived: {{survived}}",
     "destroyed": "{{country}} is destroyed",
-    "rebellionTaken": "Its rebellion to join us is over: the region was captured and now belongs to {{country}}",
-    "rebellionOrphaned": "Its rebellion is over: {{country}} is destroyed",
-    "rebelledForUs": "Have risen to join us",
-    "rebelledAgainstUs": "Have risen to join {{country}}",
-    "shift": "{{region}}: now likes {{country}} best",
     "peace": "Peace: {{one}} – {{other}}",
-    "deserted": "Unpaid soldiers deserted: {{soldiers}}",
-    "deserters": "Deserters",
-    "cut": "The treasury ran out. {{line}}: {{from}} → {{to}} of the budget",
-    "warning": "{{country}} may declare war on us: {{chance}} a turn",
-    "mayAttack": "may attack: {{chance}} a turn",
-    "warOnYou": "war on you",
-    "garrison": "Army: {{soldiers}}"
+    "garrison": "Army: {{soldiers}}",
+    "trained": "training {{level}}",
+    "people": {
+      "partisans": "partisans",
+      "rebels": "rebels"
+    }
   },
   "gameOver": {
     "fallen": {

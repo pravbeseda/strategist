@@ -270,21 +270,52 @@
   "report": {
     "title": "Итоги хода",
     "close": "Закрыть сводку",
-    "onMap": "{{region}} на карте",
-    "declared": "{{country}}: мы объявляем вам войну",
-    "war": "Война: {{country}} — {{enemy}}",
-    "treaties": {
+    "showOnMap": "Показать на карте",
+    "treasuryEmpty": "Казна пуста",
+    "news": {
+      "cuts": {
+        "welfare": "благосостояние {{from}} → {{to}}",
+        "culture": "культура {{from}} → {{to}}",
+        "espionage": "шпионаж {{from}} → {{to}}",
+        "training": "выучка армии {{from}} → {{to}}"
+      },
+      "deserted": "дезертировали {{soldiers}}",
+      "declared": "объявляет нам войну",
+      "warning": "может напасть, {{chance}} за ход",
       "agreed": "открывает с нами границы",
       "refused": "отказывается открыть границы",
       "closed": "закрывает с нами границы",
       "offered": "предлагает открыть границы"
     },
-    "captured": "Регион {{region}} захвачен",
-    "repelled": "Атака на регион {{region}} отбита",
-    "lost": "Регион {{region}} потерян, противник: {{country}}",
-    "held": "Регион {{region}} удержан, противник: {{country}}",
-    "returned": "Партизаны вернули регион {{region}}",
-    "joined": "Партизаны присоединили регион {{region}}",
+    "outcomes": {
+      "lost": "Потеряли",
+      "captured": "Захватили",
+      "joined": "Восстали и перешли к нам",
+      "returned": "Партизаны вернули нам",
+      "givenBack": "Восстали, но нам их вернули",
+      "gaveBack": "Восстали за нас, мы вернули",
+      "held": "Отбили атаку",
+      "putDown": "Подавили восстание",
+      "repelled": "Наша атака не удалась",
+      "crushed": "Восстание за нас подавлено",
+      "brokenOff": "Восстание прервано",
+      "leaving": "Восстали, хотят уйти от нас",
+      "joining": "Восстали, хотят к нам"
+    },
+    "likes": {
+      "won": "Любимая страна теперь мы, раньше {{country}}",
+      "lost": "Любимая страна теперь {{country}}, раньше были мы",
+      "others": "Любимая страна теперь {{country}}, раньше {{previous}}"
+    },
+    "follows": {
+      "safe": "Восстание здесь больше не грозит",
+      "mayLeave": "Могут восстать и уйти от нас",
+      "mayJoin": "Могут восстать и перейти к нам",
+      "noMore": "За нас здесь больше не восстанут"
+    },
+    "decides": "Исход решит бой в конце этого хода",
+    "rebellionTaken": "Регион захвачен, теперь его страна — {{country}}",
+    "war": "Война: {{country}} — {{enemy}}",
     "sides": "Наши: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
     "training": "Выучка: наша {{ours}}, противника {{enemy}}",
     "trainingOurs": "Наша выучка: {{ours}}",
@@ -296,31 +327,17 @@
     "sidesRebelsFort": "Наши: {{ours}} · повстанцы: {{enemy}} · укрепление: {{fort}} · уцелело: {{survived}}",
     "sidesOurRebels": "Наши повстанцы: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
     "sidesOurRebelsFort": "Наши повстанцы: {{ours}} · противник: {{enemy}} · укрепление: {{fort}} · уцелело: {{survived}}",
-    "rebels": {
-      "joined": "Регион восстал и присоединился к нам",
-      "crushed": "Восстание за нас подавлено",
-      "held": "Восстание подавлено",
-      "lost": "Регион восстал и ушёл к стране {{country}}",
-      "givenBack": "Регион восстал, но {{country}} возвращает его нам",
-      "gaveBack": "Регион восстал за нас, мы вернули его стране {{country}}"
-    },
     "wentOver": "Перешли к повстанцам: {{soldiers}}",
     "sidesOurPartisans": "Наши партизаны: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",
     "sidesOurPartisansFort": "Наши партизаны: {{ours}} · противник: {{enemy}} · укрепление: {{fort}} · уцелело: {{survived}}",
     "destroyed": "Страна уничтожена: {{country}}",
-    "rebellionTaken": "Восстание за нас прервано: регион захвачен, теперь его страна — {{country}}",
-    "rebellionOrphaned": "Восстание прервано: уничтожена страна {{country}}",
-    "rebelledForUs": "Восстали и хотят к нам",
-    "rebelledAgainstUs": "Восстали за страну {{country}}",
-    "shift": "{{region}}: любимая страна теперь {{country}}",
     "peace": "Мир: {{one}} — {{other}}",
-    "deserted": "Дезертировали без жалованья: {{soldiers}}",
-    "deserters": "Дезертиры",
-    "cut": "Казна исчерпана. {{line}}: {{from}} → {{to}} бюджета",
-    "warning": "{{country}}: может объявить нам войну, {{chance}} за ход",
-    "mayAttack": "может напасть: {{chance}} за ход",
-    "warOnYou": "война с вами",
-    "garrison": "Гарнизон: {{soldiers}}"
+    "garrison": "Гарнизон: {{soldiers}}",
+    "trained": "выучка {{level}}",
+    "people": {
+      "partisans": "партизаны",
+      "rebels": "повстанцы"
+    }
   },
   "gameOver": {
     "fallen": {

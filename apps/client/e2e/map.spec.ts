@@ -216,7 +216,7 @@ test('signs a treaty of open borders from the panel, which the report and the pa
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 
   const report = page.locator('app-turn-report');
-  await expect(report).toContainText('Germany opens its borders with us');
+  await expect(report).toContainText('Germany: opens its borders with us');
   await report.getByRole('button', { name: 'Close the report' }).click();
   await expect(panel.locator('.borders dd')).toHaveText('open');
   await expect(panel.getByRole('button', { name: 'Close the borders' })).toBeVisible();
@@ -360,10 +360,11 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   const report = page.locator('app-turn-report');
   await expect(report).toBeHidden();
   await page.locator('app-turn-bar').getByRole('button', { name: 'Turn report' }).click();
-  await expect(report).toContainText('Upper Austria captured');
+  await expect(report.locator('[data-outcome="captured"] .name')).toHaveText('Upper Austria');
 
-  // Its region closes the report and moves to the middle of the map.
-  await report.getByRole('button', { name: 'Upper Austria captured' }).click();
+  // Its row leads to the region, which closes the report and moves it to the middle of the map.
+  await report.getByRole('button', { name: /^Upper Austria/ }).click();
+  await report.getByRole('button', { name: 'Show on the map' }).click();
   await expect(report).toBeHidden();
   const offCentre = () =>
     page.evaluate(() => {
@@ -391,7 +392,10 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await pick(page, 'saxony', isMobile);
   await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click();
   await nextTurn.click();
-  await expect(report).toContainText('Attack on Saxony repelled');
+  const repelled = report.locator('[data-outcome="repelled"]');
+  await expect(repelled.locator('.name')).toHaveText('Saxony');
+  await expect(repelled.locator('.fight')).toHaveCount(0);
+  await repelled.getByRole('button', { name: /^Saxony/ }).click();
   // Each of Saxony's defenders is worth 1.5 × 1.25 attackers on German land.
   await expect(report).toContainText('Ours: 13,251 · enemy: 15,104 ×1.88 · survived: 0');
   await expect(report.locator('.fight .ours')).toHaveText('13,251');
@@ -405,7 +409,7 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(report).toBeHidden();
   const readAgain = page.locator('app-turn-bar').getByRole('button', { name: 'Turn report' });
   await readAgain.click();
-  await expect(report).toContainText('Attack on Saxony repelled');
+  await expect(repelled.locator('.name')).toHaveText('Saxony');
   await readAgain.click();
   await expect(report).toBeHidden();
   await pick(page, 'saxony', isMobile);
@@ -437,7 +441,7 @@ test('answers an attack with a war, and reports the battles of each turn', async
   // Bohemia has left with 35,140.
   await nextTurn.click();
   await nextTurn.click();
-  await expect(report).toContainText('Bohemia lost to Germany');
+  await expect(report.locator('[data-outcome="lost"] .name')).toHaveText('Bohemia');
 });
 
 test('switches the language and the theme in the settings', async ({ page, isMobile }) => {
@@ -687,14 +691,11 @@ test('pays for shares beyond the budget until the treasury runs out, then lowers
   await spend('Army training', '45');
   await expect(percent('income')).toHaveText('-90%');
   await endTurn('Turn 2');
-  await expect(page.locator('app-turn-report .cut')).toHaveCount(0);
+  const cuts = page.locator('app-turn-report .news li', { hasText: 'The treasury is empty' });
+  await expect(cuts).toHaveCount(0);
 
   await endTurn('Turn 3');
-  await expect(page.locator('app-turn-report .cut b')).toHaveText([
-    '6% → 0%',
-    '45% → 0%',
-    '94% → 55%',
-  ]);
+  await expect(cuts).toHaveText([/6% → 0%/, /45% → 0%/, /94% → 55%/]);
   await treasury.click();
   await expect(percent('welfare')).toHaveText('0%');
   await expect(percent('espionage')).toHaveText('0%');
@@ -974,7 +975,7 @@ test.describe('on a narrow phone', () => {
     await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 
     const card = page.locator('app-turn-report');
-    await expect(card).toContainText('Attack on Saxony repelled');
+    await expect(card.locator('[data-outcome="repelled"] .name')).toHaveText('Saxony');
     const [report, bar] = await Promise.all([
       card.boundingBox(),
       page.locator('app-country-bar .bar').boundingBox(),
@@ -983,6 +984,19 @@ test.describe('on a narrow phone', () => {
     expect(report.x).toBeGreaterThanOrEqual(12);
     expect(report.x + report.width).toBeLessThanOrEqual(320 - 12);
     expect(report.y).toBeGreaterThan(bar.y + bar.height);
+
+    // The browsers of these tests hide the scrollbar, so its room is taken from the list by hand.
+    await page.addStyleTag({
+      content: 'app-turn-report .parts { padding-right: 21px !important }',
+    });
+    await card.getByRole('button', { name: /^Saxony/ }).click();
+    for (const part of ['.parts', '.row', '.fight', '.ends']) {
+      const cut = await card
+        .locator(part)
+        .first()
+        .evaluate((element) => element.scrollWidth - element.clientWidth);
+      expect(cut, part).toBeLessThanOrEqual(0);
+    }
   });
 });
 

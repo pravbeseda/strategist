@@ -23,7 +23,7 @@ test('reports a declaration of war, a turn before the region it threatens is att
   await expect(page.locator('app-turn-bar')).toContainText('Turn 1');
 
   await nextTurn.click();
-  await expect(report).toContainText('Poland declares war');
+  await expect(report).toContainText('Poland: declares war on us');
   await report.getByRole('button', { name: 'Close the report' }).click();
 
   await pick(page, 'czech-silesia', isMobile);
@@ -44,7 +44,8 @@ test('reports a declaration of war, a turn before the region it threatens is att
   // Half of Polish Silesia's 46,624, at the 0.95 Poland's declaration left it, falls short of the 5,730
   // and 6,000 recruits at 2 × 1.25 behind the fort, and would have taken the region from them at
   // the 1.5 × 1.25 of none.
-  await expect(report).toContainText('Czech Silesia held against Poland');
+  const held = report.locator('[data-outcome="held"]');
+  await held.getByRole('button', { name: /^Czech Silesia .*Poland$/ }).click();
   await expect(report).toContainText(
     'Ours: 11,730 ×2.5 · enemy: 23,312 ×0.95 · fort 1 · survived: 2,872',
   );
