@@ -121,6 +121,22 @@ describe('BudgetChart', () => {
     expect(fixture.componentInstance.pointed()).toBeUndefined();
     expect(slider.value).toBe('2');
   });
+
+  it('points where the keyboard or the pointer moved last', async () => {
+    const { fixture, element } = await chart(TURNS);
+    const slider = element.querySelector('input');
+    if (!slider) throw new Error('the chart has a slider');
+    const { pointed } = fixture.componentInstance;
+    element.dispatchEvent(new MouseEvent('pointermove', { clientX: 300 }));
+    expect(pointed()).toBe(TURNS[2]);
+
+    slider.value = '0';
+    slider.dispatchEvent(new Event('input'));
+    expect(pointed()).toBe(TURNS[0]);
+
+    element.dispatchEvent(new MouseEvent('pointermove', { clientX: 172 }));
+    expect(pointed()).toBe(TURNS[1]);
+  });
 });
 
 describe('BudgetTable', () => {

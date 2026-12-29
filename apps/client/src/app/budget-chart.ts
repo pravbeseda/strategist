@@ -188,6 +188,8 @@ export class BudgetChart {
 
   protected pick({ target }: Event): void {
     this.picked.set(Number((target as HTMLInputElement).value));
+    // A pointer left lying on the chart no longer points until it moves.
+    this.box.at.set(undefined);
   }
 }
 

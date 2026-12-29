@@ -464,9 +464,9 @@ test('charts the budget in the statistics, and tells its lines', async ({ page }
   if (!box) throw new Error('the chart is not on screen');
   await page.mouse.move(box.x + 60, box.y + box.height / 2);
   await expect(statistics.locator('.caption')).toContainText('turn 1');
-  await page.mouse.move(box.x + 60, box.y - 40);
+  await page.mouse.move(box.x + box.width - 5, box.y + box.height / 2);
   await expect(statistics.locator('.caption')).toContainText('turn 2');
-  // The keyboard goes along the turns too.
+  // The keyboard goes along the turns too, from under a pointer left on the chart.
   await chart.getByRole('slider').focus();
   await page.keyboard.press('ArrowLeft');
   await expect(statistics.locator('.caption')).toContainText('turn 1');
