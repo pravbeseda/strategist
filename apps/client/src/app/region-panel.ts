@@ -149,7 +149,7 @@ interface Tab {
                 }
                 @if (details.warChance; as chance) {
                   <div class="war-chance">
-                    <dt>{{ 'panel.mayAttack' | transloco }}</dt>
+                    <dt>{{ 'panel.mayDeclareWar' | transloco }}</dt>
                     <dd>{{ 'panel.aTurn' | transloco: { chance } }}</dd>
                   </div>
                 }
@@ -527,6 +527,9 @@ interface Tab {
     }
     .reason.against dd {
       color: var(--war);
+    }
+    .war-chance dd {
+      flex: none;
     }
     .wars dd {
       display: flex;

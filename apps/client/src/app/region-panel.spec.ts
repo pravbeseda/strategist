@@ -850,7 +850,7 @@ describe('RegionPanel', () => {
     expect(unseen.unrest()).toBe('Rebellion to join us, militia: 68,947');
   });
 
-  it('tells the chance that a country attacks the player only while their spies see it', async () => {
+  it('tells the chance that a country declares war on the player only while their spies see it', async () => {
     const spying = (espionage: number) => (start: GameState) => ({
       countries: {
         ...start.countries,
@@ -868,11 +868,11 @@ describe('RegionPanel', () => {
     const line = (element: HTMLElement) => rows(element, 'dl > .war-chance');
 
     const seen = await renderChanged('bavaria', spying(10));
-    expect(line(seen.element)).toEqual(['May attack us: 4.8% a turn']);
+    expect(line(seen.element)).toEqual(['May declare war on us: 4.8% a turn']);
     TestBed.inject(TranslocoService).setActiveLang('ru');
     TestBed.inject(Preferences).setLanguage('ru');
     await seen.fixture.whenStable();
-    expect(line(seen.element)).toEqual(['Может напасть: 4,8 % за ход']);
+    expect(line(seen.element)).toEqual(['Может объявить войну: 4,8 % за ход']);
     TestBed.resetTestingModule();
     const unseen = await renderChanged('bavaria', spying(0));
     expect(line(unseen.element)).toEqual([]);

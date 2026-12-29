@@ -33,7 +33,7 @@ test('reports the last country destroyed, then the victory, shares its record an
   await dialog.getByRole('button', { name: 'Send' }).click();
   await nextTurn.click();
 
-  await expect(report).toContainText('Upper Austria captured');
+  await expect(report.locator('[data-outcome="captured"] .name')).toHaveText('Upper Austria');
   await expect(report).toContainText('Austria is destroyed');
   await report.getByRole('button', { name: 'Close the report' }).click();
 
