@@ -130,6 +130,7 @@ export { mayVisit, setMission, standingMissions } from './missions.ts';
 export { newGame } from './new-game.ts';
 export { PARTISAN_RATE, PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './partisans.ts';
 export type { Uprising } from './partisans.ts';
+export { lacksPast, pastOf, withPast } from './past.ts';
 export { Dice } from './random.ts';
 export type { Seed } from './random.ts';
 export { isPublicStat, RANKED_STATS, rankedValue, ranking } from './ranking.ts';

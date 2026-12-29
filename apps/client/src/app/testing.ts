@@ -3,7 +3,7 @@ import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SwUpdate } from '@angular/service-worker';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { ARMY, BUDGET_LINES, loadWorld } from '@strategist/core';
+import { ARMY, BUDGET_LINES, loadWorld, pastOf } from '@strategist/core';
 import type { ArmyRules, BudgetLine, HistoryFrame, SharedLine } from '@strategist/core';
 import type { Topology } from '@strategist/map-render';
 
@@ -12,6 +12,8 @@ import ru from '../../public/i18n/ru.json';
 import { DRAW_SEED, GameStore } from './game';
 import { GAME_STORAGE, HISTORY_STORAGE, LAST_TURN_STORAGE, RECORD_STORAGE } from './game-storage';
 import type { GameStorage } from './game-storage';
+import { SEEK_PAST } from './past';
+import type { SeekPast } from './past';
 import { PREFERENCE_STORAGE, SYSTEM_PREFERENCES } from './preferences';
 import { SharesStore } from './shares';
 import { WorldStore } from './world';
@@ -149,6 +151,8 @@ export class MemoryHistoryStorage extends MemoryGameStorage {}
 /** The seed every test game starts with, so that its turns come out the same. */
 export const TEST_SEED = 2;
 
+const seekAtOnce: SeekPast = ({ world, record }) => Promise.resolve(pastOf(world, record));
+
 /** A device in British English with a light theme, nothing saved and no service worker. */
 export const TEST_DEVICE: Provider[] = [
   { provide: DRAW_SEED, useValue: () => TEST_SEED },
@@ -162,6 +166,8 @@ export const TEST_DEVICE: Provider[] = [
   { provide: LAST_TURN_STORAGE, useExisting: MemoryLastTurnStorage },
   MemoryHistoryStorage,
   { provide: HISTORY_STORAGE, useExisting: MemoryHistoryStorage },
+  // jsdom has no workers, so the past is played again on the spot.
+  { provide: SEEK_PAST, useValue: seekAtOnce },
   { provide: SwUpdate, useValue: { isEnabled: false } },
 ];
 
