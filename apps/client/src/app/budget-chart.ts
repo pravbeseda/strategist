@@ -19,8 +19,8 @@ const TALL = 90;
  * down, a band of its colour for each source and each line of the spending. A dark line runs along
  * what came in, on both sides: bands below its lower one were paid by the treasury. A hatched
  * outline over the upper one is what the sanctions withheld. It fills the box it is given, and
- * `pointed` is the turn under the pointer. To the keyboard and a screen reader it is a slider along
- * the turns, which points at one until it loses the focus.
+ * `pointed` is the turn under the pointer, or else the one pressed last. To the keyboard and a
+ * screen reader it is a slider along the turns, which moves the one pressed.
  */
 @Component({
   selector: 'app-budget-chart',
@@ -107,16 +107,14 @@ const TALL = 90;
       type="range"
       min="0"
       [max]="last"
-      [value]="picked() ?? last"
+      [value]="kept() ?? last"
       [attr.aria-label]="'statistics.turnShown' | transloco"
-      [attr.aria-valuetext]="
-        'statistics.turn' | transloco: { turn: turns()[picked() ?? last]?.turn }
-      "
+      [attr.aria-valuetext]="'statistics.turn' | transloco: { turn: turns()[kept() ?? last]?.turn }"
       (input)="pick($event)"
-      (blur)="picked.set(undefined)"
     />
   `,
   hostDirectives: [ChartBox],
+  host: { '(pointerup)': 'pressed.set(pointed()?.turn)' },
   styleUrl: './chart.css',
   styles: `
     .band {
@@ -175,19 +173,24 @@ export class BudgetChart {
   protected readonly size = this.box.size;
   protected readonly plot = computed(() => plot(this.turns(), this.size()));
 
-  /** The place among `turns` of the one the slider points at. */
-  protected readonly picked = signal<number | undefined>(undefined);
+  /** The number of the turn pressed last, or moved to on the slider. */
+  protected readonly pressed = signal<number | undefined>(undefined);
+  /** The place of that turn among `turns`, none in a period without it. */
+  protected readonly kept = computed(() => {
+    const place = this.turns().findIndex(({ turn }) => turn === this.pressed());
+    return place < 0 ? undefined : place;
+  });
 
-  /** The turn nearest to the pointer, or the one the slider points at. */
+  /** The turn nearest to the pointer, or the one kept while no pointer is over the chart. */
   readonly pointed = computed(() => {
     const at = this.box.at();
     if (at !== undefined) return nearestTo(this.turns(), at, this.plot().x);
-    const picked = this.picked();
-    return picked === undefined ? undefined : this.turns()[picked];
+    const kept = this.kept();
+    return kept === undefined ? undefined : this.turns()[kept];
   });
 
   protected pick({ target }: Event): void {
-    this.picked.set(Number((target as HTMLInputElement).value));
+    this.pressed.set(this.turns()[Number((target as HTMLInputElement).value)]?.turn);
     // A pointer left lying on the chart no longer points until it moves.
     this.box.at.set(undefined);
   }
