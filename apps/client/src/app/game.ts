@@ -39,6 +39,7 @@ import {
   startHistory,
   startRecord,
   toSave,
+  turnChanges,
   withdrawOffer,
   withPast,
 } from '@strategist/core';
@@ -55,6 +56,7 @@ import type {
   SharedLine,
   Shares,
   Turn,
+  TurnChanges,
   World,
 } from '@strategist/core';
 
@@ -94,15 +96,16 @@ export interface ShareCut {
 }
 
 /**
- * What a turn tells the player: the shares of the budget that gave way, the wars declared, those
- * the player's spies warn of, the player's battles, the risings against the player's garrisons and those of the player's partisans
- * that won a region, the regions of the player's or next to one, as the turn left them, whose
- * favourite changed, the rebellions for the player or in a region of the player's as they begin and
- * their battles, the countries destroyed, the wars ended in peace, the answers to the player's
- * offers of open borders, the countries that closed theirs or offer to open them, the soldiers
- * deserted.
+ * What a turn tells the player: what it changed, the shares of the budget that gave way, the wars
+ * declared, those the player's spies warn of, the player's battles, the risings against the
+ * player's garrisons and those of the player's partisans that won a region, the regions of the
+ * player's or next to one, as the turn left them, whose favourite changed, the rebellions for the
+ * player or in a region of the player's as they begin and their battles, the countries destroyed,
+ * the wars ended in peace, the answers to the player's offers of open borders, the countries that
+ * closed theirs or offer to open them, the soldiers deserted.
  */
 export type Report = {
+  readonly changes: TurnChanges;
   readonly brokenOff: readonly BrokenRebellion[];
   /** The countries that closed their borders with the player. */
   readonly closed: readonly CountryId[];
@@ -188,11 +191,11 @@ export class GameStore {
     // Only a battle changes the map, so an order or a turn without one keeps the renderer's borders.
     { equal: sameOwners },
   );
-  /** Whether the last turn had anything to tell. */
+  /** Whether a turn has ended whose report can be told. */
   readonly hasReport = computed(() => this.lastReport() !== undefined);
   /**
-   * What the last turn has to tell, if anything, while the player reads it: from the turn's end, or
-   * from opening it again, until they close it.
+   * What the last turn has to tell while the player reads it: from the turn's end, or from opening
+   * it again, until they close it.
    */
   readonly report = computed(() => (this.readingReport() ? this.lastReport() : undefined));
   /**
@@ -436,8 +439,8 @@ export class GameStore {
   }
 }
 
-/** What `turn`, played from `played`, tells the player, if anything. */
-function reportOf(played: GameState, turn: Turn, world: World): Report | undefined {
+/** What `turn`, played from `played`, tells the player. */
+function reportOf(played: GameState, turn: Turn, world: World): Report {
   const { state, declarations, warnings, destroyed, peace, answers, deserters } = turn;
   const ofPlayer = ({ attacker, defender }: Battle) => [attacker, defender].includes(state.country);
   const battles = turn.battles.filter(ofPlayer);
@@ -455,7 +458,8 @@ function reportOf(played: GameState, turn: Turn, world: World): Report | undefin
   );
   const planned = played.countries[played.country]?.shares ?? NO_SHARES;
   const left = state.countries[state.country]?.shares ?? NO_SHARES;
-  const parts = {
+  return {
+    changes: turnChanges(played, turn),
     cuts: SHARED_LINES.filter((line) => left[line] < planned[line]).map((line) => ({
       line,
       from: planned[line],
@@ -476,9 +480,8 @@ function reportOf(played: GameState, turn: Turn, world: World): Report | undefin
       .filter(({ partner }) => partner === state.country)
       .map(({ country }) => country),
     offered: state.offered,
+    deserters,
   };
-  const told = deserters > 0 || Object.values(parts).some((part) => part.length > 0);
-  return told ? { ...parts, deserters } : undefined;
 }
 
 /**

@@ -256,7 +256,7 @@ describe('GameStore', () => {
     game.order({ from: 'normandy', to: 'bavaria', size: 13_200 });
 
     game.endTurn();
-    expect(game.report()).toEqual({
+    expect(game.report()).toMatchObject({
       battles: [
         {
           region: 'bavaria',
@@ -416,7 +416,7 @@ describe('GameStore', () => {
     ]);
   });
 
-  it("reports the player's deserters, and nothing after a quiet turn", async () => {
+  it("reports the player's deserters, and after a quiet turn what it changed alone", async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const { game } = await start(
       toSave({
@@ -440,13 +440,13 @@ describe('GameStore', () => {
 
     // 6,857,452 coins of taxes and trade against 10,136,000 of upkeep: 327,855 soldiers go unpaid.
     game.endTurn();
-    expect(game.report()).toEqual({
+    const quiet = {
       battles: [],
       declarations: [],
       warnings: [],
       destroyed: [],
       peace: [],
-      deserters: 327_855,
+      deserters: 0,
       cuts: [],
       risings: [],
       rebelBattles: [],
@@ -456,11 +456,14 @@ describe('GameStore', () => {
       answers: [],
       shifts: [],
       rebellions: [],
-    });
+    };
+    expect(game.report()).toMatchObject({ ...quiet, deserters: 327_855 });
+    expect(game.report()?.changes.army.causes.deserted).toBe(-327_855);
 
     game.closeReport();
     game.endTurn();
-    expect(game.report()).toBeUndefined();
+    expect(game.report()).toMatchObject(quiet);
+    expect(game.report()?.changes.army.causes.deserted).toBe(0);
   });
 
   it('reports a declaration of war on a turn without battles', async () => {
@@ -471,7 +474,7 @@ describe('GameStore', () => {
     );
 
     game.endTurn();
-    expect(game.report()).toEqual({
+    expect(game.report()).toMatchObject({
       battles: [],
       declarations: [{ country: 'DEU', enemy: 'FRA' }],
       warnings: [],
@@ -513,7 +516,7 @@ describe('GameStore', () => {
     );
 
     game.endTurn();
-    expect(game.report()).toEqual({
+    expect(game.report()).toMatchObject({
       battles: [],
       declarations: [{ country: 'DEU', enemy: 'AUT' }],
       warnings: [],
@@ -596,7 +599,7 @@ describe('GameStore', () => {
 
     game.endTurn();
     expect(game.state()?.ownership.tyrol).toBe('DEU');
-    expect(game.report()).toEqual({
+    expect(game.report()).toMatchObject({
       battles: [],
       declarations: [],
       warnings: [],

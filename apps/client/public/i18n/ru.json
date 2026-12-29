@@ -271,6 +271,42 @@
     "title": "Итоги хода",
     "close": "Закрыть сводку",
     "showOnMap": "Показать на карте",
+    "quiet": "Событий нет",
+    "numbers": {
+      "unmoved": "без изменений",
+      "treasury": {
+        "title": "Казна",
+        "income": "доход",
+        "incomeChange": "доход, к прошлому ходу",
+        "budgetIn": "в казну",
+        "budgetOut": "из казны",
+        "recruits": "набор",
+        "forts": "укрепления"
+      },
+      "population": {
+        "title": "Население",
+        "growth": "прирост",
+        "gained": "новые земли",
+        "lost": "потери земель",
+        "armyIn": "вернулись из армии",
+        "armyOut": "ушли в армию",
+        "rebels": "ушли в повстанцы"
+      },
+      "army": {
+        "title": "Армия",
+        "recruited": "набрано",
+        "joined": "перешло к нам",
+        "killed": "убито",
+        "wentOver": "ушло к повстанцам",
+        "deserted": "дезертировало",
+        "disbanded": "распущено"
+      },
+      "levels": {
+        "welfare": "благосостояние",
+        "culture": "культура",
+        "training": "выучка"
+      }
+    },
     "treasuryEmpty": "Казна пуста",
     "news": {
       "cuts": {

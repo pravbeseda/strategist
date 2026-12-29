@@ -48,6 +48,32 @@ describe('Preferences', () => {
     expect(storage.saved).toEqual({ language: 'ru', theme: 'dark' });
   });
 
+  it('remembers the open tile of the turn report, and that none is', () => {
+    const { service, storage } = preferences({ language: 'en-GB', prefersDark: false });
+    expect(service.reportTile()).toBeUndefined();
+
+    service.setReportTile('army');
+    expect(service.reportTile()).toBe('army');
+    expect(storage.saved).toEqual({ 'report-tile': 'army' });
+
+    service.setReportTile(undefined);
+    expect(service.reportTile()).toBeUndefined();
+    expect(storage.saved).toEqual({ 'report-tile': '' });
+  });
+
+  it.each([
+    ['army', 'army'],
+    ['', undefined],
+    ['spies', undefined],
+  ])('starts from the remembered tile "%s" as %s', (stored, tile) => {
+    const { service } = preferences(
+      { language: 'en-GB', prefersDark: false },
+      { 'report-tile': stored },
+    );
+
+    expect(service.reportTile()).toBe(tile);
+  });
+
   it('restores a remembered choice over the system defaults', () => {
     const { service } = preferences(
       { language: 'en-GB', prefersDark: false },
