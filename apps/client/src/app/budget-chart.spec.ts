@@ -103,7 +103,73 @@ describe('BudgetChart', () => {
     expect(element.querySelector('.cross')?.getAttribute('x1')).toBe('172');
   });
 
-  it('points at a turn by the keyboard too, until it leaves the chart', async () => {
+  it('goes on pointing at the turn pressed once the pointer has left', async () => {
+    const { fixture, element } = await chart(TURNS.slice(1));
+    const { pointed } = fixture.componentInstance;
+    const point = (type: string, clientX: number) =>
+      element.dispatchEvent(new MouseEvent(type, { clientX }));
+
+    // A finger put down on turn 3 and lifted on turn 2.
+    point('pointerdown', 300);
+    point('pointermove', 60);
+    point('pointerup', 60);
+    point('pointerleave', 60);
+    await fixture.whenStable();
+    expect(pointed()).toBe(TURNS[1]);
+    expect(element.querySelector('.cross')?.getAttribute('x1')).toBe('44');
+    expect(element.querySelector('input')?.value).toBe('0');
+
+    // Moving over the chart without a press points only until the pointer leaves.
+    point('pointermove', 300);
+    expect(pointed()).toBe(TURNS[2]);
+    point('pointerleave', 300);
+    expect(pointed()).toBe(TURNS[1]);
+
+    // Past turns restored before it move its place, not the turn.
+    fixture.componentRef.setInput('turns', TURNS);
+    await fixture.whenStable();
+    expect(pointed()).toBe(TURNS[1]);
+    expect(element.querySelector('input')?.value).toBe('1');
+
+    // A period without the turn points at none.
+    fixture.componentRef.setInput('turns', [TURNS[0], TURNS[2]]);
+    await fixture.whenStable();
+    expect(pointed()).toBeUndefined();
+    expect(element.querySelector('.cross')).toBeNull();
+    expect(element.querySelector('input')?.value).toBe('1');
+  });
+
+  it('keeps the turn of a press begun on the chart alone, by the main button', async () => {
+    const { fixture, element } = await chart(TURNS);
+    const { pointed } = fixture.componentInstance;
+    const point = (type: string, clientX: number, button = 0) =>
+      element.dispatchEvent(new MouseEvent(type, { clientX, button }));
+    point('pointerdown', 172);
+    point('pointerup', 172);
+    point('pointerleave', 172);
+    expect(pointed()).toBe(TURNS[1]);
+
+    // Pressed beside the chart and released over it.
+    point('pointermove', 44);
+    point('pointerup', 44);
+    point('pointerleave', 44);
+    expect(pointed()).toBe(TURNS[1]);
+
+    // Pressed on the chart and released beside it, then the other way round.
+    point('pointerdown', 44);
+    point('pointerleave', 44);
+    point('pointermove', 44);
+    point('pointerup', 44);
+    point('pointerleave', 44);
+    expect(pointed()).toBe(TURNS[1]);
+
+    point('pointerdown', 44, 2);
+    point('pointerup', 44, 2);
+    point('pointerleave', 44);
+    expect(pointed()).toBe(TURNS[1]);
+  });
+
+  it('points at a turn by the keyboard too, also once it has left the chart', async () => {
     const { fixture, element } = await chart(TURNS);
     const slider = element.querySelector('input');
     if (!slider) throw new Error('the chart has a slider');
@@ -118,8 +184,8 @@ describe('BudgetChart', () => {
 
     slider.dispatchEvent(new Event('blur'));
     await fixture.whenStable();
-    expect(fixture.componentInstance.pointed()).toBeUndefined();
-    expect(slider.value).toBe('2');
+    expect(fixture.componentInstance.pointed()).toBe(TURNS[0]);
+    expect(slider.value).toBe('0');
   });
 
   it('points where the keyboard or the pointer moved last', async () => {

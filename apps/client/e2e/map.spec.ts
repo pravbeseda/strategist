@@ -481,10 +481,17 @@ test('charts the budget in the statistics, and tells its lines', async ({ page }
   await expect(statistics.locator('.caption')).toContainText('turn 1');
   await page.mouse.move(box.x + box.width - 5, box.y + box.height / 2);
   await expect(statistics.locator('.caption')).toContainText('turn 2');
-  // The keyboard goes along the turns too, from under a pointer left on the chart.
-  await chart.getByRole('slider').focus();
-  await page.keyboard.press('ArrowLeft');
+  // The turn pressed is told again once the pointer has left the chart.
+  await page.mouse.click(box.x + 60, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width - 5, box.y + box.height / 2);
+  await expect(statistics.locator('.caption')).toContainText('turn 2');
+  await page.mouse.move(box.x + 60, box.y - 60);
   await expect(statistics.locator('.caption')).toContainText('turn 1');
+  // The keyboard goes along the turns too, from under a pointer left on the chart.
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await chart.getByRole('slider').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(statistics.locator('.caption')).toContainText('turn 2');
 });
 
 test('restores the past turns of the budget of a game begun before the history kept them', async ({

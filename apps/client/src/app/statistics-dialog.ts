@@ -49,7 +49,7 @@ const PERIODS = [
 /**
  * The statistics, opened from the country bar: a tab for the player's budget and one for each
  * indicator with the player's place. The budget's has a chart of what came in and where it went over
- * the period the player picks, the numbers of the turn under the pointer, or of the one being
+ * the period the player picks, the numbers of the turn pointed at on it, or of the one being
  * played, and, while past turns are restored, how far that is. An indicator's has a chart of it over
  * that period, and the countries from the first place, with their values where the ranking gives them
  * and how their places moved over the period. A country pressed in the list has its line drawn beside
@@ -513,7 +513,7 @@ export class StatisticsDialog {
   private readonly picked = signal<readonly Picked[] | undefined>(undefined);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly budgetChart = viewChild(BudgetChart);
-  /** The turn of the budget's chart under the pointer. */
+  /** The turn pointed at on the budget's chart. */
   protected readonly pointed = computed(() => this.budgetChart()?.pointed());
 
   /** The game while the window is open, with the turn being played, as the player has changed it. */
