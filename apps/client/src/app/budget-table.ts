@@ -71,7 +71,6 @@ interface Row {
       /* The longest line fits a 320 px phone at 13 px. */
       font-size: min(14px, 4.1vw);
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
     }
     th,
     td {
@@ -84,6 +83,11 @@ interface Row {
     }
     td {
       padding-left: 8px;
+      white-space: nowrap;
+    }
+    /* A name too long for a narrow phone goes on under itself, clear of its key. */
+    [scope='row'] {
+      padding-left: 18px;
     }
     .coins,
     .sum > * {
@@ -99,12 +103,11 @@ interface Row {
       color: var(--muted);
     }
     .key {
-      display: inline-block;
+      float: left;
       width: 12px;
       height: 12px;
-      margin-right: 6px;
+      margin: 3px 0 0 -18px;
       border-radius: 3px;
-      vertical-align: -1px;
     }
     .withheld {
       background: repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 4px);
