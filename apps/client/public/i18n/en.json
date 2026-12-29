@@ -115,6 +115,7 @@
     "placesOnly": "Only the places are known, not the values",
     "chart": "{{name}} by turns",
     "noChart": "The chart begins with the next turn",
+    "restoring": "Restoring past turns: {{percent}}%",
     "budget": "Budget",
     "turnShown": "Turn the numbers are of",
     "budgetChart": "Income and spending by turns",

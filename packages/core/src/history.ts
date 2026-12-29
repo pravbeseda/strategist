@@ -60,6 +60,8 @@ export interface GameHistory {
   readonly seed: Seed;
   /** From the oldest; never empty. */
   readonly frames: readonly HistoryFrame[];
+  /** Set once the turns it lacked were looked for in the record of the game. */
+  readonly pastSought?: true;
 }
 
 /** Where the countries stand now, the values to six digits. */
@@ -128,10 +130,15 @@ export function recordFrame(
   const played = history.frames.map((frame) =>
     paid && frame.turn === state.turn - 1 ? withBudget(frame, paid) : frame,
   );
-  const frames = [...played, frameOf(state)].filter(
-    ({ turn }) => turn > state.turn - HISTORY_RECENT || (turn - 1) % HISTORY_STEP === 0,
+  return { ...history, seed: state.seed, frames: thinned([...played, frameOf(state)]) };
+}
+
+/** Of `frames`, from the oldest, those a history keeps. */
+export function thinned(frames: readonly HistoryFrame[]): readonly HistoryFrame[] {
+  const last = frames.at(-1)?.turn ?? 0;
+  return frames.filter(
+    ({ turn }) => turn > last - HISTORY_RECENT || (turn - 1) % HISTORY_STEP === 0,
   );
-  return { ...history, seed: state.seed, frames };
 }
 
 /**
@@ -150,12 +157,17 @@ export function resumeHistory(history: GameHistory | undefined, state: GameState
  */
 export function fromHistory(world: World, value: unknown): GameHistory | undefined {
   if (!isObject(value) || value['version'] !== HISTORY_VERSION) return undefined;
-  const { seed, frames } = value;
+  const { seed, frames, pastSought } = value;
   if (!isSeed(seed) || !Array.isArray(frames) || frames.length === 0) return undefined;
   const read = frames as readonly unknown[];
   if (!read.every((frame): frame is HistoryFrame => isFrame(world, frame))) return undefined;
   if (read.some(({ turn }, index) => turn <= (read[index - 1]?.turn ?? 0))) return undefined;
-  return { version: HISTORY_VERSION, seed, frames: read };
+  return {
+    version: HISTORY_VERSION,
+    seed,
+    frames: read,
+    ...(pastSought === true && { pastSought }),
+  };
 }
 
 function isFrame(world: World, value: unknown): value is HistoryFrame {

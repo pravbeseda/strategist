@@ -22,6 +22,7 @@ import {
   giveOrder,
   isDefeated,
   isVictorious,
+  lacksPast,
   makePeace,
   newGame,
   NO_SHARES,
@@ -39,6 +40,7 @@ import {
   startRecord,
   toSave,
   withdrawOffer,
+  withPast,
 } from '@strategist/core';
 import type {
   Battle,
@@ -47,6 +49,7 @@ import type {
   GameRecord,
   GameState,
   Order,
+  RecordPart,
   RegionId,
   Seed,
   SharedLine,
@@ -56,6 +59,7 @@ import type {
 } from '@strategist/core';
 
 import { GAME_STORAGE, HISTORY_STORAGE, LAST_TURN_STORAGE, RECORD_STORAGE } from './game-storage';
+import { SEEK_PAST } from './past';
 import { WorldStore } from './world';
 
 /** Draws the seed of a new game; a token so that tests can play the same game every time. */
@@ -124,7 +128,8 @@ export type Report = {
 /**
  * The game in progress: resumed from storage when a world loads, started once the player has chosen
  * a country, and saved after every change; its record and its history, saved after every turn; and
- * the report of its last turn, told again on resuming by playing that turn again.
+ * the report of its last turn, told again on resuming by playing that turn again. A history that
+ * lacks turns its record has gets them while the player plays on.
  */
 @Injectable({ providedIn: 'root' })
 export class GameStore {
@@ -137,6 +142,7 @@ export class GameStore {
   private readonly pendingTasks = inject(PendingTasks);
   private readonly errorHandler = inject(ErrorHandler);
   private readonly drawSeed = inject(DRAW_SEED);
+  private readonly seekPast = inject(SEEK_PAST);
   private readonly game = signal<GameState | undefined>(undefined);
   private readonly gameRecord = signal<GameRecord | undefined>(undefined);
   private readonly gameHistory = signal<GameHistory | undefined>(undefined);
@@ -144,6 +150,9 @@ export class GameStore {
   private readonly readingReport = signal(false);
   private readonly askingForCountry = signal(false);
   private readonly dropped = signal(false);
+  private readonly seeking = signal<
+    { readonly game: RecordPart['start']; readonly percent: number } | undefined
+  >(undefined);
   /** The saves in flight, one after another, so that a slow storage cannot keep an older game. */
   private saving = Promise.resolve();
 
@@ -158,6 +167,11 @@ export class GameStore {
    * turn it was resumed on when no history of it was kept.
    */
   readonly history = this.gameHistory.asReadonly();
+  /** How many percent of the turns its history lacks are played again, while they are. */
+  readonly restored = computed(() => {
+    const seeking = this.seeking();
+    return seeking && this.isStillOn(seeking.game) ? seeking.percent : undefined;
+  });
   /** The country the player governs, while a game is on. */
   readonly country = computed(() => {
     const id = this.game()?.country;
@@ -350,10 +364,39 @@ export class GameStore {
         history: resumeHistory(fromHistory(world, savedHistory), restored),
       });
       this.lastReport.set(retoldReport(world, savedLastTurn, restored));
+      void this.restorePast(world);
       return;
     }
     this.askingForCountry.set(true);
     this.dropped.set(saved !== undefined);
+  }
+
+  /** Gives the history of the game the turns it lacks, once, from the record of the game. */
+  private async restorePast(world: World): Promise<void> {
+    const record = this.gameRecord();
+    const history = this.gameHistory();
+    if (!record || !history || !lacksPast(history, record)) return;
+    const game = record.parts[0]?.start;
+    if (!game) return;
+    try {
+      this.seeking.set({ game, percent: 0 });
+      const past = await this.seekPast({ world, record }, (percent) => {
+        this.seeking.set({ game, percent });
+      });
+      // The player may have gone on meanwhile, or left the game for another.
+      const state = this.game();
+      const now = this.gameHistory();
+      if (state && now && this.isStillOn(game)) this.play(state, { history: withPast(now, past) });
+    } catch (error) {
+      this.errorHandler.handleError(error);
+    } finally {
+      this.seeking.set(undefined);
+    }
+  }
+
+  /** Whether the record of the game being played begins with `start`, that very object. */
+  private isStillOn(start: RecordPart['start']): boolean {
+    return this.gameRecord()?.parts[0]?.start === start;
   }
 
   /**

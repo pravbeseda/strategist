@@ -24,22 +24,26 @@ The look is the owner's choice from live pages on the data of that game.
 - **The bands wear the colours of the treasury card's tiles.** Their order keeps neighbours apart for the colour-blind: culture beside welfare, or training beside it, would not.
 - **The core tells what was paid.** `Turn.paid` is the budget `endTurn` used, after the battles; one worked out before the turn would miss the regions taken in it. Of a turn that ends in desertion it leaves out what the deserters were owed: nobody paid that.
 - **The history holds it.** A frame has the player's budget of its turn once the turn has ended, eleven numbers to six digits, optional, so `HISTORY_VERSION` stays and the histories of games under way go on. It adds 29 KB to the 334 KB of that game's history.
-- **The past comes from the record** (step 2). The record plays the same game again, each turn checked by its seed, so what it gives is exact; a part played by other rules stops at its first turn, and the chart begins after it. All of the 1,029 turns of the owner's game replay by today's rules.
+- **The past comes from the record** (step 2), over a chart that begins empty in a game under way. The record plays the same game again, so what it gives is exact. It gives whole frames, so a history that was lost comes back too.
+- **Only what today's rules play to the same end counts.** A seed tells that a turn drew as many chances as before, not that it paid the same coins, so a part of the record also has to end with the people and the coins the next part begins with. One that does not is left out, and the chart begins after it. Both parts of the owner's game pass.
+- **In a worker.** The 1,029 turns take 24 seconds in Chrome and in the desktop app on a Mac. In slices between frames they would hold up the map of a phone for minutes; in a worker the game goes on, and the tab tells the percent done. The turns ended meanwhile stay.
+- **Once.** The history remembers that its past was sought, whatever came of it. A page closed before the end starts it again.
 
 ## Steps
 
 1. **The tab:** the core and the client, for the turns played from then on.
-2. **The past:** a game whose history lacks budgets gets them from its record, once, while the player plays on. 1,029 turns take about 24 seconds on a Mac, so it runs in the background; a phone is still to be measured.
+2. **The past:** a game whose history lacks turns or budgets gets them from its record, once, while the player plays on.
 
 A pull request each.
 
 ## Testing plan
 
 - **Core:** the budget a turn paid, after battles and after shares gave way; a frame with it, without it and malformed.
+- **The past:** the frames of a record over two builds, a part other rules played, a start that does not fit; turns ended, or a new game begun, while it is sought.
 - **Client:** the bands, the line of the income, the outline of the sanctions, a turn the treasury paid for; the numbers of the turn being played and of the one pointed at; the periods.
-- **Smoke:** the tab after a turn on both screens; that it fits a phone of 320 by 640.
+- **Smoke:** the tab after a turn on both screens; that it fits a phone of 320 by 640; a past restored by the worker.
 
 ## Risks
 
-- **An empty chart** in a game under way until step 2.
+- **The time on a phone** is not measured; the game stays quick meanwhile, but the phone warms up for longer than the Mac's 24 seconds.
 - **Eight tabs** scroll sideways: the reputation is half in sight at first.

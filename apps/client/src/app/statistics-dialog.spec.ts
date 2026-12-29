@@ -1,14 +1,29 @@
 import { ApplicationRef } from '@angular/core';
+import type { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
+import { endTurn, newGame, recordTurn, startHistory, startRecord, toSave } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
 import { GameStore } from './game';
 import { ICONS } from './icons';
+import { SEEK_PAST } from './past';
+import type { SeekPast } from './past';
 import { Preferences } from './preferences';
 import { StatisticsDialog } from './statistics-dialog';
-import { playTestGame, setShare, stubDialogs, TEST_DEVICE, TEST_TRANSLOCO } from './testing';
+import {
+  loadTestWorld,
+  MemoryGameStorage,
+  MemoryHistoryStorage,
+  MemoryRecordStorage,
+  playTestGame,
+  setShare,
+  stubDialogs,
+  TEST_DEVICE,
+  TEST_TRANSLOCO,
+  TEST_WORLD,
+} from './testing';
 
 /** The words of `element`, those of its parts told apart as their boxes are on the screen. */
 function textOf(element: Element | null | undefined): string {
@@ -21,14 +36,14 @@ function textOf(element: Element | null | undefined): string {
     .replace(/\s+/g, ' ');
 }
 
-/** The window over a game of France, and what the player sees and does in it. */
-async function render() {
+/** The window over a game of France, or the one `begin` opens, and what the player does in it. */
+async function render(begin = playTestGame, providers: Provider[] = []) {
   stubDialogs();
   TestBed.configureTestingModule({
     imports: [StatisticsDialog, TEST_TRANSLOCO],
-    providers: TEST_DEVICE,
+    providers: [...TEST_DEVICE, ...providers],
   });
-  await playTestGame();
+  await begin();
   const fixture = TestBed.createComponent(StatisticsDialog);
   await fixture.whenStable();
   const element = fixture.nativeElement as HTMLElement;
@@ -152,6 +167,36 @@ describe('StatisticsDialog', () => {
     element.querySelector<HTMLButtonElement>('[data-period="last100"]')?.click();
     await TestBed.inject(ApplicationRef).whenStable();
     expect(turns()).toEqual(['turn 6', '56', '105']);
+  });
+
+  it('tells how far the past turns of the budget are restored', async () => {
+    const seek: SeekPast = (_, onPercent) => {
+      onPercent(40);
+      return new Promise(() => undefined);
+    };
+    const { fixture, element, openBudget, game } = await render(async () => {
+      const state = newGame(TEST_WORLD, 'FRA', 3);
+      const turn = endTurn(state, TEST_WORLD);
+      TestBed.inject(MemoryGameStorage).saved = toSave(turn.state);
+      TestBed.inject(MemoryRecordStorage).saved = recordTurn(
+        startRecord(state, 'dev'),
+        state,
+        turn.state,
+      );
+      TestBed.inject(MemoryHistoryStorage).saved = startHistory(turn.state);
+      await loadTestWorld();
+    }, [{ provide: SEEK_PAST, useValue: seek }]);
+
+    await openBudget();
+
+    expect(textOf(element.querySelector('.none'))).toBe('Restoring past turns: 40%');
+
+    // The chart begins without waiting for them.
+    game.endTurn();
+    await fixture.whenStable();
+    expect(textOf(element.querySelector('.note'))).toBe('Restoring past turns: 40%');
+    expect(element.querySelector('app-budget-chart')).not.toBeNull();
+    expect(element.querySelector('.none')).toBeNull();
   });
 
   it("has a tab for the budget and one for each indicator with its icon, its name and the player's place", async () => {

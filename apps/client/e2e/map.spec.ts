@@ -2,7 +2,17 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
-import { ARMY, fromSave, giveOrder, newGame, PARTISAN_RATE, uprising } from '@strategist/core';
+import {
+  ARMY,
+  endTurn,
+  fromSave,
+  giveOrder,
+  newGame,
+  PARTISAN_RATE,
+  recordTurn,
+  startRecord,
+  uprising,
+} from '@strategist/core';
 import type { GameState } from '@strategist/core';
 
 import {
@@ -470,6 +480,28 @@ test('charts the budget in the statistics, and tells its lines', async ({ page }
   await chart.getByRole('slider').focus();
   await page.keyboard.press('ArrowLeft');
   await expect(statistics.locator('.caption')).toContainText('turn 1');
+});
+
+test('restores the past turns of the budget of a game begun before the history kept them', async ({
+  page,
+}) => {
+  let state = newGame(world, 'CSK', 96);
+  let record = startRecord(state, 'dev');
+  for (let played = 0; played < 6; played++) {
+    const turn = endTurn(state, world);
+    record = recordTurn(record, state, turn.state);
+    state = turn.state;
+  }
+  await page.addInitScript((stored) => {
+    localStorage.setItem('strategist.record', stored);
+  }, JSON.stringify(record));
+  await openGame(page, state);
+
+  await page.getByRole('button', { name: 'Statistics' }).click();
+
+  const chart = page.locator('app-budget-chart');
+  await expect(chart.locator('.turn')).toHaveText(['turn 1', '4', '7']);
+  await expect(chart.locator('[data-band="taxes"]')).toBeVisible();
 });
 
 test('charts the countries in the statistics, and ranks them with values where they are public', async ({

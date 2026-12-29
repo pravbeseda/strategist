@@ -49,10 +49,11 @@ const PERIODS = [
 /**
  * The statistics, opened from the country bar: a tab for the player's budget and one for each
  * indicator with the player's place. The budget's has a chart of what came in and where it went over
- * the period the player picks, and the numbers of the turn under the pointer, or of the one being
- * played. An indicator's has a chart of it over that period, and the countries from the first place,
- * with their values where the ranking gives them and how their places moved over the period. A
- * country pressed in the list has its line drawn beside the player's, the leader at first.
+ * the period the player picks, the numbers of the turn under the pointer, or of the one being
+ * played, and, while past turns are restored, how far that is. An indicator's has a chart of it over
+ * that period, and the countries from the first place, with their values where the ranking gives them
+ * and how their places moved over the period. A country pressed in the list has its line drawn beside
+ * the player's, the leader at first.
  * All of it renders only while the window is open; its ✕, a press beside it or Esc closes it.
  */
 @Component({
@@ -115,10 +116,16 @@ const PERIODS = [
               <span>{{ 'statistics.turn' | transloco: { turn: turn.turn } }}</span>
               <b class="own">{{ shown.format(turn.received) }}</b>
             </div>
-            @if (shown.turns.length > 1) {
-              <app-budget-chart [turns]="shown.turns" [format]="shown.format" />
-            } @else {
+            @let charted = shown.turns.length > 1;
+            @if (restored(); as percent) {
+              <p class="restoring" [class]="charted ? 'note' : 'none'">
+                {{ 'statistics.restoring' | transloco: { percent } }}
+              </p>
+            } @else if (!charted) {
               <p class="none">{{ 'statistics.noChart' | transloco }}</p>
+            }
+            @if (charted) {
+              <app-budget-chart [turns]="shown.turns" [format]="shown.format" />
             }
             <ng-container [ngTemplateOutlet]="periodChoice" />
           </div>
@@ -498,6 +505,8 @@ export class StatisticsDialog {
   protected readonly periods = PERIODS;
   protected readonly opened = signal(false);
   protected readonly budgetIcon = ICONS.budget.path;
+  /** The percent of the past turns restored, while they are: a text, since 0 counts too. */
+  protected readonly restored = computed(() => this.game.restored()?.toString());
   protected readonly tab = signal<RankedStat | 'budget'>('budget');
   protected readonly period = signal<(typeof PERIODS)[number]>(PERIODS[2]);
   /** The countries whose lines the player has picked, the longest shown first; none picked yet. */

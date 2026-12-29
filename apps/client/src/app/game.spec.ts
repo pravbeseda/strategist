@@ -6,6 +6,7 @@ import {
   giveOrder,
   newGame,
   NO_SHARES,
+  pastOf,
   recordFrame,
   recordTurn,
   SAVE_VERSION,
@@ -19,6 +20,8 @@ import { describe, expect, it } from 'vitest';
 
 import { GameStore } from './game';
 import { GAME_STORAGE } from './game-storage';
+import { SEEK_PAST } from './past';
+import type { SeekPast } from './past';
 import {
   loadTestWorld,
   MemoryGameStorage,
@@ -823,5 +826,98 @@ describe('GameStore', () => {
     const resumed = TestBed.inject(GameStore).history();
     expect(resumed?.frames.map(({ turn }) => turn)).toEqual(turns);
     expect(resumed?.frames.at(-1)).toEqual(history.frames.at(-1));
+  });
+
+  describe('with a history that lacks turns of its record', () => {
+    /** France three turns on, its history as a build that kept no budgets left it. */
+    const stored = () => {
+      let state = newGame(TEST_WORLD, 'FRA', 3);
+      let record = startRecord(state, 'dev');
+      let whole = startHistory(state);
+      for (let played = 0; played < 3; played++) {
+        const turn = endTurn(state, TEST_WORLD);
+        record = recordTurn(record, state, turn.state);
+        whole = recordFrame(whole, turn);
+        state = turn.state;
+      }
+      const frames = whole.frames.map(({ turn, countries }) => ({ turn, countries }));
+      return { state, record, whole, history: { ...whole, frames } };
+    };
+
+    /** Resumes that game, its past sought by `seek`. */
+    const resume = async (seek: SeekPast) => {
+      const { state, record, whole, history } = stored();
+      TestBed.configureTestingModule({
+        providers: [...TEST_DEVICE, { provide: SEEK_PAST, useValue: seek }],
+      });
+      TestBed.inject(MemoryGameStorage).saved = toSave(state);
+      TestBed.inject(MemoryRecordStorage).saved = JSON.parse(JSON.stringify(record));
+      TestBed.inject(MemoryHistoryStorage).saved = JSON.parse(JSON.stringify(history));
+      await loadTestWorld();
+      return { game: TestBed.inject(GameStore), whole };
+    };
+
+    /** A search that waits to be told how far it is and when it is over. */
+    const slowly = () => {
+      const { promise, resolve } = Promise.withResolvers<undefined>();
+      let tell: (percent: number) => void = () => undefined;
+      const seek: SeekPast = async ({ world, record }, onPercent) => {
+        tell = onPercent;
+        await promise;
+        return pastOf(world, record);
+      };
+      const finish = async () => {
+        resolve(undefined);
+        await new Promise((done) => setTimeout(done));
+        await TestBed.inject(ApplicationRef).whenStable();
+      };
+      return {
+        seek,
+        finish,
+        tell: (percent: number) => {
+          tell(percent);
+        },
+      };
+    };
+
+    it('gives it them, and stores it so that they are sought no more', async () => {
+      const { seek, finish, tell } = slowly();
+      const { game, whole } = await resume(seek);
+      expect(game.restored()).toBe(0);
+      tell(40);
+      expect(game.restored()).toBe(40);
+
+      await finish();
+
+      expect(game.restored()).toBeUndefined();
+      expect(game.history()?.frames).toEqual(whole.frames);
+      expect(TestBed.inject(MemoryHistoryStorage).saved).toEqual({ ...whole, pastSought: true });
+    });
+
+    it('keeps the turns the player has ended meanwhile', async () => {
+      const { seek, finish } = slowly();
+      const { game, whole } = await resume(seek);
+      game.endTurn();
+      const [, last] = game.history()?.frames.slice(-2) ?? [];
+
+      await finish();
+
+      expect(game.history()?.frames.slice(0, 3)).toEqual(whole.frames.slice(0, 3));
+      expect(game.history()?.frames.at(-1)).toEqual(last);
+      expect(game.history()?.frames.every(({ budget }, index) => budget || index === 4)).toBe(true);
+    });
+
+    it('gives none of them to another game begun meanwhile', async () => {
+      const { seek, finish } = slowly();
+      const { game } = await resume(seek);
+      game.newGame();
+      game.start('DEU');
+      const history = game.history();
+      expect(game.restored()).toBeUndefined();
+
+      await finish();
+
+      expect(game.history()).toBe(history);
+    });
   });
 });
