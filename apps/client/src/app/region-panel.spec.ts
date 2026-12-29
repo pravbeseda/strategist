@@ -1399,7 +1399,7 @@ describe('RegionPanel', () => {
 
     expect(element.querySelector('.war')?.textContent.trim()).toBe(en.panel.atWar);
     expect(element.querySelector('.peace')).toBeNull();
-    expect(makePeace()?.textContent.trim()).toBe(en.panel.makePeace);
+    expect(makePeace()?.textContent.trim()).toBe(en.peace.confirm);
   });
 
   it('asks before making peace, naming the country and saying each side keeps its regions', async () => {

@@ -1,13 +1,30 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { mayRebel, SHARES_LIMIT } from '@strategist/core';
-import type { Battle, CountryId, FavouriteShift, RebelBattle, RegionId } from '@strategist/core';
+import {
+  budget,
+  enemies,
+  heldWelfare,
+  mayRebel,
+  mustered,
+  SHARES_LIMIT,
+  welfarePart,
+} from '@strategist/core';
+import type {
+  Battle,
+  CountryId,
+  FavouriteShift,
+  GameState,
+  RebelBattle,
+  RegionId,
+  World,
+} from '@strategist/core';
 
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import type { Report } from './game';
 import { ICONS } from './icons';
 import type { Icon } from './icons';
+import { MakePeace } from './make-peace';
 import { MoveStore } from './move';
 import { OpenBorders } from './open-borders';
 import { Preferences } from './preferences';
@@ -24,8 +41,10 @@ interface NewsLine {
   readonly icon: Icon;
   readonly tone: Tone;
   readonly sentence: Sentence;
-  /** Whether the country offers open borders, which the player may accept. */
-  readonly offered: boolean;
+  /** What the country offers, which the player may accept. */
+  readonly offer: 'borders' | 'peace' | undefined;
+  /** What accepting it would give. */
+  readonly gain: Sentence | undefined;
 }
 
 /**
@@ -67,17 +86,18 @@ interface Pair {
 /**
  * What the turn just ended tells the player, over the map. First, what it changed in the country.
  * Then, a line each: the shares of the budget lowered as the treasury ran out, the soldiers
- * deserted unpaid, the wars declared on the player, those the player's spies warn of, the treaties
- * of open borders a partner ended, the answers to the player's offers and the offers of others with
- * the button to accept. Then the regions, under a heading for each of the `OUTCOMES`: those fought
- * for, and the rebellions broken off or begun for the player or in a region of the player's. Then
- * the regions near the player whose favourite changed, each with a heart, and last the other
- * countries' wars, peace and destruction. A region's row opens on a tap, and its button there
- * closes the card and shows the region on the map.
+ * deserted unpaid, the wars declared on the player, those the player's spies warn of, the peace an
+ * enemy offers with the welfare it would hold, the treaties of open borders a partner ended, the
+ * answers to the player's offers and the offers of others; an offer has the button to accept it.
+ * Then the regions, under a heading for each of the `OUTCOMES`: those fought for, and the
+ * rebellions broken off or begun for the player or in a region of the player's. Then the regions
+ * near the player whose favourite changed, each with a heart, and last the other countries' wars,
+ * peace and destruction. A region's row opens on a tap, and its button there closes the card and
+ * shows the region on the map.
  */
 @Component({
   selector: 'app-turn-report',
-  imports: [CountryFlag, OpenBorders, ReportNumbers, ReportRow, TranslocoPipe],
+  imports: [CountryFlag, MakePeace, OpenBorders, ReportNumbers, ReportRow, TranslocoPipe],
   template: `
     <div class="card">
       <div class="head">
@@ -110,8 +130,18 @@ interface Pair {
                       {{ line.sentence.key | transloco: line.sentence.params }}
                     </span>
                   </span>
-                  @if (line.offered && line.country) {
-                    <app-open-borders [country]="line.country.id" />
+                  @if (line.gain; as gain) {
+                    <p class="gain">{{ gain.key | transloco: gain.params }}</p>
+                  }
+                  @if (line.country; as country) {
+                    @switch (line.offer) {
+                      @case ('borders') {
+                        <app-open-borders [country]="country.id" />
+                      }
+                      @case ('peace') {
+                        <app-make-peace [country]="country.id" />
+                      }
+                    }
                   }
                 </li>
               }
@@ -252,7 +282,13 @@ interface Pair {
     b {
       font-weight: 600;
     }
-    app-open-borders {
+    .gain {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    app-open-borders,
+    app-make-peace {
       margin: 4px 0;
     }
     h3 {
@@ -500,12 +536,15 @@ export class TurnReport {
       tone: Tone,
       params: Sentence['params'],
       country?: CountryId,
+      offer?: NewsLine['offer'],
+      gain?: Sentence,
     ): NewsLine => ({
       country: country === undefined ? undefined : named(country),
       icon,
       tone,
       sentence: { key: `report.news.${key}`, params },
-      offered: key === 'offered',
+      offer,
+      gain,
     });
 
     const pair = (peace: boolean, one: Country, other: Country): Pair => ({
@@ -537,6 +576,17 @@ export class TurnReport {
         ...report.warnings.map(({ country, chance }) =>
           line('warning', ICONS.espionage, 'war', { chance: percent.format(chance) }, country),
         ),
+        ...report.peaceOffers.map((country) =>
+          line(
+            'peaceOffered',
+            ICONS.peace,
+            'good',
+            {},
+            country,
+            'peace',
+            world && gainOfPeace(state, world, country),
+          ),
+        ),
         ...report.closed.map((country) => line('closed', ICONS.closedBorders, 'war', {}, country)),
         ...report.answers.map(({ country, agreed }) =>
           agreed
@@ -544,7 +594,7 @@ export class TurnReport {
             : line('refused', ICONS.closedBorders, 'muted', {}, country),
         ),
         ...report.offered.map((country) =>
-          line('offered', ICONS.openBorders, 'muted', {}, country),
+          line('offered', ICONS.openBorders, 'muted', {}, country, 'borders'),
         ),
       ],
       groups: (Object.keys(OUTCOMES) as Outcome[]).flatMap((outcome) => {
@@ -581,6 +631,21 @@ export class TurnReport {
     this.selection.showRegion(region);
     this.closed.emit();
   }
+}
+
+/**
+ * The welfare that the shares of the player's budget would hold at peace with `country`, beside what
+ * they hold now; nothing at peace with it, or where peace would hold the same.
+ */
+function gainOfPeace(state: GameState, world: World, country: CountryId): Sentence | undefined {
+  const foes = enemies(state, state.country);
+  if (!foes.includes(country)) return undefined;
+  const part = welfarePart(budget(mustered(state), world, state.country));
+  const war = Math.round(heldWelfare(part, foes.length));
+  const peace = Math.round(heldWelfare(part, foes.length - 1));
+  return peace > war
+    ? { key: 'report.peaceGain', params: { peace: String(peace), war: String(war) } }
+    : undefined;
 }
 
 /** What the battle of a rebellion came to for `player`, who holds the region now when `ours`. */

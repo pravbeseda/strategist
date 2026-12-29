@@ -65,6 +65,7 @@ import { WorldStore } from './world';
       }
     }
   `,
+  styleUrl: './action.css',
   styles: `
     :host {
       display: block;
@@ -74,25 +75,10 @@ import { WorldStore } from './world';
       display: none;
     }
     button {
-      box-sizing: border-box;
-      width: 100%;
       height: 100%;
-      min-height: 44px;
       padding: 3px 4px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: transparent;
-      color: var(--text);
-      font: inherit;
       font-size: min(15px, 4.2vw);
-      font-weight: 600;
       line-height: 1.2;
-      cursor: pointer;
-    }
-    .accept {
-      border-color: transparent;
-      background: var(--accent);
-      color: var(--on-accent);
     }
     small {
       display: block;
@@ -106,10 +92,6 @@ import { WorldStore } from './world';
     button:disabled {
       opacity: 0.5;
       cursor: default;
-    }
-    button:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
     }
   `,
 })

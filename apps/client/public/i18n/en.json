@@ -64,7 +64,6 @@
     "disband": "Disband",
     "fortify": "Fortify",
     "fortifyTo": "Fortify to level {{level}} for {{price}}, a defender's strength ×{{strength}}",
-    "makePeace": "Make peace",
     "sendMission": "Send a mission",
     "recallMission": "Recall the mission",
     "moveMission": "Move the mission here",
@@ -318,11 +317,13 @@
       "deserted": "deserted {{soldiers}}",
       "declared": "declares war on us",
       "warning": "may declare war on us, {{chance}} a turn",
+      "peaceOffered": "offers peace",
       "agreed": "opens its borders with us",
       "refused": "refuses to open its borders",
       "closed": "closes its borders with us",
       "offered": "offers open borders"
     },
+    "peaceGain": "With peace welfare would hold at {{peace}}, now at {{war}}",
     "outcomes": {
       "lost": "Lost",
       "captured": "Captured",
