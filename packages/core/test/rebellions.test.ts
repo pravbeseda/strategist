@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   aiOrders,
   aiRecruits,
+  ARMY,
   AVERAGE_WELFARE,
   endTurn,
   formerHolder,
@@ -370,25 +371,48 @@ describe('the battle of a rebellion', () => {
     expect(put.intel['FRA']?.['normandy']).toEqual({ turn: 3, soldiers: put.army['normandy'] });
   });
 
-  it('meets the guard the AI recruits first and marches no one out below', () => {
-    const start = newGame(world, 'FRA', 7);
-    const state = {
-      ...start,
-      turn: 3,
-      countries: { FRA: funds(0), DEU: funds(1e9) },
-      ownership: { ...start.ownership, normandy: 'DEU' },
-      army: { ...start.army, brittany: 0, normandy: 1_000 },
+  describe('and the AI', () => {
+    /**
+     * Germany with `coins` holding Normandy in rebellion with `garrison` soldiers. Its militia of
+     * 33,000 is worth 22,000 of them at a strength of 1.5, and it recruits 33,000 a turn at most.
+     */
+    const rebelling = (garrison: number, coins = 1e9): GameState => {
+      const start = newGame(world, 'FRA', 7);
+      return {
+        ...start,
+        turn: 3,
+        countries: { FRA: funds(0), DEU: funds(coins) },
+        ownership: { ...start.ownership, normandy: 'DEU' },
+        army: { ...start.army, brittany: 0, normandy: garrison },
+        rebelling: { normandy: 'FRA' },
+      };
     };
-    const rebelling = { ...state, rebelling: { normandy: 'FRA' } };
+    const recruits = (state: GameState) => aiRecruits(state, world, 'DEU', against());
 
-    expect(aiRecruits(state, world, 'DEU', against())).toEqual({});
-    // Normandy's militia of 33,000 is worth 22,000 soldiers at a strength of 1.5.
-    expect(aiRecruits(rebelling, world, 'DEU', against())).toEqual({ normandy: 21_000 });
-    const atWar = { ...rebelling, wars: [war], army: { ...state.army, normandy: 22_500 } };
-    expect(aiOrders(seeing(atWar, 'DEU'), world, 'DEU', evenOdds())).toContainEqual({
-      from: 'normandy',
-      to: 'brittany',
-      size: 500,
+    it('meets three times the soldiers its militia is worth, or as many as there can be', () => {
+      expect(recruits(rebelling(40_000))).toEqual({ normandy: 26_000 });
+      expect(recruits(rebelling(1_000))).toEqual({ normandy: 33_000 });
+      expect(recruits({ ...rebelling(1_000), rebelling: {} })).toEqual({});
+    });
+
+    it('meets no recruits where all of them would still leave it to fall', () => {
+      const army = ARMY.recruitPrice;
+
+      expect(recruits(rebelling(1_000, 21_001 * army))).toEqual({ normandy: 21_001 });
+      expect(recruits(rebelling(1_000, 21_000 * army))).toEqual({});
+      // Nor at war, when the front takes the rest of the coins.
+      const atWar = { ...rebelling(1_000, 21_000 * army), wars: [war] };
+      expect(Object.keys(recruits(atWar))).toEqual(['bavaria']);
+    });
+
+    it('marches no one out below that', () => {
+      const atWar = { ...rebelling(66_500), wars: [war] };
+
+      expect(aiOrders(seeing(atWar, 'DEU'), world, 'DEU', evenOdds())).toContainEqual({
+        from: 'normandy',
+        to: 'brittany',
+        size: 500,
+      });
     });
   });
 });
