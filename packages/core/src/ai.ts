@@ -45,6 +45,12 @@ export const AI_ODDS_CERTAIN = 1.25;
 export const AI_GARRISON_SHARE = 0.004;
 
 /**
+ * How many times the soldiers that match the militia of a rebellion a country the AI plays guards
+ * the region with, since a part of them, any from none to all, goes over before they fight.
+ */
+export const AI_REBEL_MARGIN = 3;
+
+/**
  * The percent of what its welfare and its spies leave of its budget a country the AI plays aims to
  * spend on culture at most.
  */
@@ -131,11 +137,11 @@ export const AI_MISSION_RECALL = 1 / 40;
  * Each of its regions next to an enemy rolls for each neighbouring region of any enemy, with a
  * chance that rises with the `attackOdds` from nothing at `AI_ODDS_NEVER` to a certainty at
  * `AI_ODDS_CERTAIN`, of which an attack on land other than its own keeps what is `uncultured`,
- * and sends what is `sendable`, half its garrison but never the guard its partisans call for, at
- * the weakest of those whose roll came up, the first of its neighbours among equals; with none it
- * stays. Then each of its regions away from the enemy sends what is sendable one step towards the
- * nearest region next to one, counted over the country's own regions, the first on the map among
- * equally near ones; a region with no way there stays.
+ * and sends what is `sendable`, half its garrison but never its `guard`, at the weakest of those
+ * whose roll came up, the first of its neighbours among equals; with none it stays. Then each of
+ * its regions away from the enemy sends what is sendable one step towards the nearest region next
+ * to one, counted over the country's own regions, the first on the map among equally near ones; a
+ * region with no way there stays.
  */
 export function aiOrders(state: GameState, world: World, country: CountryId, dice: Dice): Order[] {
   const isFoe = enemyRegion(state, country);
@@ -189,7 +195,8 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
 /**
  * The recruitment of `country`, planned from `state`, which `endTurn` gives once the forts of the
  * turn are paid for: first, in the order of the map, the soldiers each of its regions lacks of its
- * `guard`, as far as its treasury pays; then, in its regions next to a country at war with it, in
+ * `guard`, as far as its treasury pays, but nobody for the whole turn in a region in rebellion that
+ * would fall all the same; then, in its regions next to a country at war with it, in
  * proportion to their people, each rounded down, all the rest of its treasury pays, as far as its
  * budget feeds them, or the treasury makes up for it for `AI_MEANS_TURNS`; then, in the order of
  * the map, the soldiers each of its regions next to another country, at war with it or not, lacks
@@ -210,10 +217,16 @@ export function aiRecruits(
   const { population, army } = countryTotals(state, country);
   const fed = (coins: number) =>
     soldiersFor(own.upkeep + own.disposable + coins, population) - army;
+  const lost = new Set<RegionId>();
   for (const region of regions) {
-    const lacking = guard(state, region) - (state.army[region] ?? 0);
-    const size = Math.min(lacking, recruitLimit(state, region), affordable);
-    if (size > 0) {
+    const garrison = state.army[region] ?? 0;
+    const { match, kept } = guard(state, region);
+    const size = Math.min(kept - garrison, recruitLimit(state, region), affordable);
+    // shortcut: at the training the recruits have not thinned yet; count them in once an army much
+    // smaller than its recruits is common.
+    if (kept > match && garrison + size <= match) {
+      lost.add(region);
+    } else if (size > 0) {
       recruits[region] = size;
       affordable -= size;
     }
@@ -221,7 +234,7 @@ export function aiRecruits(
   const guards = sum(recruits);
   const means = (state.countries[country]?.treasury ?? 0) / AI_MEANS_TURNS;
   const paid = Math.max(0, Math.min(affordable, fed(means) - guards));
-  const front = frontOf(state, world, country);
+  const front = frontOf(state, world, country).filter((region) => !lost.has(region));
   const people = front.reduce((sum, region) => sum + (state.population[region] ?? 0), 0);
   for (const region of front) {
     const share = Math.floor((paid * (state.population[region] ?? 0)) / people);
@@ -233,6 +246,7 @@ export function aiRecruits(
   let left = Math.min(affordableRecruits(state, country), spare) - sum(recruits);
   const strength = 1 + surplus(state, world, country);
   for (const region of bordersOf(state, world, country)) {
+    if (lost.has(region)) continue;
     const planned = recruits[region] ?? 0;
     const garrison = Math.floor(garrisonNeeded(state, world, country, region) * strength);
     const lacking = garrison - (state.army[region] ?? 0) - planned;
@@ -782,19 +796,25 @@ function neighboursOf(world: World, region: RegionId): ReadonlySet<RegionId> {
  */
 function sendable(state: GameState, region: RegionId): number {
   const garrison = state.army[region] ?? 0;
-  return Math.max(0, Math.min(Math.ceil(garrison / 2), garrison - guard(state, region)));
+  return Math.max(0, Math.min(Math.ceil(garrison / 2), garrison - guard(state, region).kept));
 }
 
 /**
- * The soldiers the garrison of `region` needs to hold against the partisans `uprising` raises there
- * this turn, or the militia of its rebellion, with no one of its own gone over: what they are worth
- * at its `defenderStrength`, rounded up; 0 where none rise.
+ * The soldiers that `match` the partisans `uprising` raises in `region` this turn, or the militia
+ * of its rebellion, with no one of its garrison gone over: what they are worth at its
+ * `defenderStrength`, rounded up; and those the AI has `kept` there for it, `AI_REBEL_MARGIN` times
+ * as many against rebels. Both are 0 where none rise.
  */
-function guard(state: GameState, region: RegionId): number {
-  const risen = uprising(state, region)?.partisans ?? rebelsOf(state, region)?.militia;
-  if (risen === undefined) return 0;
+function guard(
+  state: GameState,
+  region: RegionId,
+): { readonly match: number; readonly kept: number } {
+  const partisans = uprising(state, region)?.partisans;
+  const risen = partisans ?? rebelsOf(state, region)?.militia;
+  if (risen === undefined) return { match: 0, kept: 0 };
   const defence = defenderStrength(state, region).total;
-  return Math.ceil(soldiersWorth(risen, PARTISAN_STRENGTH, defence));
+  const match = Math.ceil(soldiersWorth(risen, PARTISAN_STRENGTH, defence));
+  return { match, kept: partisans === undefined ? match * AI_REBEL_MARGIN : match };
 }
 
 /**
