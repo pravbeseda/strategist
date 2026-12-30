@@ -387,7 +387,7 @@ describe('the battle of a rebellion', () => {
         rebelling: { normandy: 'FRA' },
       };
     };
-    const recruits = (state: GameState) => aiRecruits(state, world, 'DEU', against());
+    const recruits = (state: GameState, dice = against()) => aiRecruits(state, world, 'DEU', dice);
 
     it('meets three times the soldiers its militia is worth, or as many as there can be', () => {
       expect(recruits(rebelling(40_000))).toEqual({ normandy: 26_000 });
@@ -400,6 +400,8 @@ describe('the battle of a rebellion', () => {
 
       expect(recruits(rebelling(1_000, 21_001 * army))).toEqual({ normandy: 21_001 });
       expect(recruits(rebelling(1_000, 21_000 * army))).toEqual({});
+      // Nor for its border, which any roll for recruits would man.
+      expect(recruits(rebelling(1_000, 21_000 * army), loaded(0))).not.toHaveProperty('normandy');
       // Nor at war, when the front takes the rest of the coins.
       const atWar = { ...rebelling(1_000, 21_000 * army), wars: [war] };
       expect(Object.keys(recruits(atWar))).toEqual(['bavaria']);

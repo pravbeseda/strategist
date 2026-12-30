@@ -220,9 +220,11 @@ export function aiRecruits(
   const lost = new Set<RegionId>();
   for (const region of regions) {
     const garrison = state.army[region] ?? 0;
-    const lacking = guard(state, region) - garrison;
-    const size = Math.min(lacking, recruitLimit(state, region), affordable);
-    if (lacking > 0 && !uprising(state, region) && garrison + size <= match(state, region)) {
+    const { match, kept } = guard(state, region);
+    const size = Math.min(kept - garrison, recruitLimit(state, region), affordable);
+    // shortcut: at the training the recruits have not thinned yet; count them in once an army much
+    // smaller than its recruits is common.
+    if (kept > match && garrison + size <= match) {
       lost.add(region);
     } else if (size > 0) {
       recruits[region] = size;
@@ -794,27 +796,25 @@ function neighboursOf(world: World, region: RegionId): ReadonlySet<RegionId> {
  */
 function sendable(state: GameState, region: RegionId): number {
   const garrison = state.army[region] ?? 0;
-  return Math.max(0, Math.min(Math.ceil(garrison / 2), garrison - guard(state, region)));
+  return Math.max(0, Math.min(Math.ceil(garrison / 2), garrison - guard(state, region).kept));
 }
 
 /**
- * The garrison the AI keeps in `region`: what will `match` those who rise there, `AI_REBEL_MARGIN`
- * times over against rebels.
+ * The soldiers that `match` the partisans `uprising` raises in `region` this turn, or the militia
+ * of its rebellion, with no one of its garrison gone over: what they are worth at its
+ * `defenderStrength`, rounded up; and those the AI has `kept` there for it, `AI_REBEL_MARGIN` times
+ * as many against rebels. Both are 0 where none rise.
  */
-function guard(state: GameState, region: RegionId): number {
-  return match(state, region) * (uprising(state, region) ? 1 : AI_REBEL_MARGIN);
-}
-
-/**
- * The soldiers the garrison of `region` needs to hold against the partisans `uprising` raises there
- * this turn, or the militia of its rebellion, with no one of its own gone over: what they are worth
- * at its `defenderStrength`, rounded up; 0 where none rise.
- */
-function match(state: GameState, region: RegionId): number {
-  const risen = uprising(state, region)?.partisans ?? rebelsOf(state, region)?.militia;
-  if (risen === undefined) return 0;
+function guard(
+  state: GameState,
+  region: RegionId,
+): { readonly match: number; readonly kept: number } {
+  const partisans = uprising(state, region)?.partisans;
+  const risen = partisans ?? rebelsOf(state, region)?.militia;
+  if (risen === undefined) return { match: 0, kept: 0 };
   const defence = defenderStrength(state, region).total;
-  return Math.ceil(soldiersWorth(risen, PARTISAN_STRENGTH, defence));
+  const match = Math.ceil(soldiersWorth(risen, PARTISAN_STRENGTH, defence));
+  return { match, kept: partisans === undefined ? match * AI_REBEL_MARGIN : match };
 }
 
 /**

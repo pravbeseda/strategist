@@ -22,7 +22,7 @@ The answers are the owner's, 2026-12-30.
   | --------------- | --- | ---- | ---- | ---- | ---- |
   | Holds           | 0 % | 30 % | 40 % | 48 % | 59 % |
 
-- **Nobody is recruited in a region that falls all the same,** where the garrison with all it can recruit is no more than the match. That goes for the whole turn: neither the front nor the border sends recruits there. Above the match and short of three times it the country recruits what it can. Rejected: recruiting whatever it can, and all or nothing.
+- **Nobody is recruited in a region that falls all the same,** where the garrison with all it can recruit is no more than the match. That goes for the whole turn: neither the front nor the border sends recruits there. Above the match and short of three times it the country recruits what it can. Rejected: recruiting whatever it can, and all or nothing. It is worked out at the training the army has before the recruits thin it, since the recruits of the whole turn are not known yet: of 467 such recruitments in 36 runs two were in vain.
 
 ## Figures
 
