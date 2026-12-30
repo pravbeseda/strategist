@@ -91,6 +91,7 @@ export {
   orderTargets,
   ordersAgainst,
   PEACE_CALM_TURNS,
+  peaceOffers,
   recruitable,
   REPUTATION_LIMIT,
   setDisbanding,

@@ -107,6 +107,7 @@ async function render(
       brokenOff: [],
       closed: [],
       offered: [],
+      peaceOffers: [],
       answers: [],
       shifts: [],
       rebellions: [],
@@ -900,6 +901,88 @@ describe('TurnReport', () => {
     expect(TestBed.inject(GameStore).state()?.offers).toEqual(['DEU']);
     await speakRussian();
     expect(texts('.news .line').at(-1)).toBe('Германия : предлагает открыть границы');
+  });
+
+  /**
+   * A game of France on turn 4 at war with Germany and Austria, which agree to peace, with `share`
+   * of its budget on its welfare.
+   */
+  const atWar = (share: number, welfare = 63): Partial<GameState> => {
+    const { countries } = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const france = countries['FRA'];
+    if (!france) throw new Error('France is in the game');
+    return {
+      turn: 4,
+      wars: [
+        { sides: ['AUT', 'FRA'], calmSince: 2 },
+        { sides: ['DEU', 'FRA'], calmSince: 2 },
+      ],
+      countries: {
+        ...countries,
+        FRA: { ...france, welfare, shares: { ...france.shares, welfare: share } },
+      },
+    };
+  };
+
+  it('tells the peace an enemy offers with what it does to the welfare, the other war going on, and makes it', async () => {
+    stubDialogs();
+    const { fixture, element, texts, marks, flags, speakRussian } = await render(
+      { peaceOffers: ['DEU'] },
+      {},
+      atWar(30),
+    );
+    const game = TestBed.inject(GameStore);
+
+    expect(texts('.news .line')).toEqual(['Germany : offers peace']);
+    expect(marks('.news .line')).toEqual([ICONS.peace.path]);
+    expect(flags('.news .line')).toEqual([flagOf('DEU')]);
+    expect(texts('.gain')).toEqual(['Welfare a turn: now −0.1, after peace +0.2']);
+    await speakRussian();
+    expect(texts('.news .line')).toEqual(['Германия : предлагает заключить мир']);
+    expect(texts('.gain')).toEqual(['Благосостояние за ход: сейчас −0,1, после мира +0,2']);
+
+    element.querySelector<HTMLButtonElement>('.make-peace')?.click();
+    await fixture.whenStable();
+    expect(game.state()?.wars).toHaveLength(2);
+    element.querySelector<HTMLButtonElement>('app-make-peace .confirm')?.click();
+    await fixture.whenStable();
+
+    expect(game.state()?.wars).toEqual([{ sides: ['AUT', 'FRA'], calmSince: 2 }]);
+    expect(texts('.news .line')).toEqual(['Германия : предлагает заключить мир']);
+    expect(element.querySelector('.make-peace')).toBeNull();
+    expect(element.querySelector('.gain')).toBeNull();
+  });
+
+  it('counts the trade that peace brings back in its gain', async () => {
+    // An army that eats most of the income, so that a little more of it shows: without the trade
+    // the welfare would go up by 0.8.
+    const { texts } = await render(
+      { peaceOffers: ['DEU'] },
+      { normandy: 300_000 },
+      { ...atWar(95), wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }] },
+    );
+
+    expect(texts('.gain')).toEqual(['Welfare a turn: now +0.6, after peace +0.9']);
+  });
+
+  it('stays open for an Escape that cancels the question of peace', async () => {
+    stubDialogs();
+    const { fixture, element, closed } = await render({ peaceOffers: ['DEU'] }, {}, atWar(30));
+    element.querySelector<HTMLButtonElement>('.make-peace')?.click();
+    await fixture.whenStable();
+
+    element
+      .querySelector('app-make-peace dialog button')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(closed()).toBe(0);
+  });
+
+  it('tells no gain where peace changes nothing, as with the welfare at its least', async () => {
+    const { element } = await render({ peaceOffers: ['DEU'] }, {}, atWar(0, 1));
+
+    expect(element.querySelector('.make-peace')).not.toBeNull();
+    expect(element.querySelector('.gain')).toBeNull();
   });
 
   it("shows each rebellion for the player and in the player's regions, with who holds the region or whom it would join", async () => {

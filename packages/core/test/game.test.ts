@@ -17,6 +17,7 @@ import {
   orderTargets,
   ordersAgainst,
   PEACE_CALM_TURNS,
+  peaceOffers,
   setRecruitment,
   turnsToPeace,
 } from '../src/index.ts';
@@ -243,6 +244,26 @@ describe('turnsToPeace', () => {
 
   it('gives nothing for a country at peace', () => {
     expect(turnsToPeace(calm, 'FRA')).toBeUndefined();
+  });
+});
+
+describe('peaceOffers', () => {
+  const start = newGame(world, 'FRA', 7);
+
+  it('gives an enemy as it comes to agree to peace, then once in a pause', () => {
+    const calm: GameState = { ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 5 }] };
+    const offered = Array.from({ length: 60 }, (_, index) => index + 1).filter(
+      (turn) => peaceOffers({ ...calm, turn }).length > 0,
+    );
+
+    expect(offered).toEqual([7, 27, 47]);
+    expect(peaceOffers({ ...calm, turn: 7 })).toEqual(['DEU']);
+  });
+
+  it('leaves out the wars of others', () => {
+    const wars: GameState['wars'] = [{ sides: ['CHE', 'DEU'], calmSince: 5 }];
+
+    expect(peaceOffers({ ...start, turn: 7, wars })).toEqual([]);
   });
 });
 

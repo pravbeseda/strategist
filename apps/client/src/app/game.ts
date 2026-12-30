@@ -27,6 +27,7 @@ import {
   newGame,
   NO_SHARES,
   offerBorders,
+  peaceOffers,
   recordFrame,
   recordTurn,
   resumeHistory,
@@ -101,8 +102,9 @@ export interface ShareCut {
  * player's garrisons and those of the player's partisans that won a region, the regions of the
  * player's or next to one, as the turn left them, whose favourite changed, the rebellions for the
  * player or in a region of the player's as they begin and their battles, the countries destroyed,
- * the wars ended in peace, the answers to the player's offers of open borders, the countries that
- * closed theirs or offer to open them, the soldiers deserted.
+ * the wars ended in peace, the enemies that offer it to the player, the answers to the player's
+ * offers of open borders, the countries that closed theirs or offer to open them, the soldiers
+ * deserted.
  */
 export type Report = {
   readonly changes: TurnChanges;
@@ -111,6 +113,8 @@ export type Report = {
   readonly closed: readonly CountryId[];
   /** The countries that offer the player open borders. */
   readonly offered: readonly CountryId[];
+  /** The enemies that offer the player peace. */
+  readonly peaceOffers: readonly CountryId[];
   /** The shares of the player's budget the treasury could no longer pay for. */
   readonly cuts: readonly ShareCut[];
 } & Pick<
@@ -480,6 +484,7 @@ function reportOf(played: GameState, turn: Turn, world: World): Report {
       .filter(({ partner }) => partner === state.country)
       .map(({ country }) => country),
     offered: state.offered,
+    peaceOffers: peaceOffers(state),
     deserters,
   };
 }

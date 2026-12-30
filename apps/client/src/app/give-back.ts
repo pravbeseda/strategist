@@ -30,24 +30,11 @@ import { WorldStore } from './world';
       />
     }
   `,
+  styleUrl: './action.css',
   styles: `
     button {
-      box-sizing: border-box;
-      width: 100%;
-      min-height: 44px;
       margin-top: 8px;
       padding: 3px 8px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: transparent;
-      color: var(--text);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
     }
   `,
 })

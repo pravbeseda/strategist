@@ -23,7 +23,6 @@ import {
   mustered,
   nextFort,
   orderedOut,
-  ordersAgainst,
   orderTargets,
   rebelOdds,
   rebelsOf,
@@ -47,11 +46,11 @@ import type {
   World,
 } from '@strategist/core';
 
-import { ConfirmDialog } from './confirm-dialog';
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import { GiveBack } from './give-back';
 import { ICONS } from './icons';
+import { MakePeace } from './make-peace';
 import { MoveStore } from './move';
 import { OpenBorders } from './open-borders';
 import { Preferences } from './preferences';
@@ -97,7 +96,7 @@ interface Tab {
  */
 @Component({
   selector: 'app-region-panel',
-  imports: [ConfirmDialog, CountryFlag, GiveBack, OpenBorders, TranslocoPipe],
+  imports: [CountryFlag, GiveBack, MakePeace, OpenBorders, TranslocoPipe],
   template: `
     @if (details(); as details) {
       <div class="card">
@@ -427,23 +426,7 @@ interface Tab {
           </div>
         }
         <app-give-back class="give-back" [region]="details.id" />
-        @if (details.turnsToPeace === 0) {
-          <div class="actions">
-            <button type="button" class="make-peace" (click)="peace.open()">
-              {{ 'panel.makePeace' | transloco }}
-            </button>
-          </div>
-          <app-confirm-dialog
-            #peace
-            [title]="'peace.title' | transloco: { country: details.country }"
-            [message]="
-              (details.cancelsOrders ? 'peace.textCancellingOrders' : 'peace.text') | transloco
-            "
-            [confirmLabel]="'peace.confirm' | transloco"
-            [cancelLabel]="'peace.cancel' | transloco"
-            (confirmed)="game.makePeace(details.owner)"
-          />
-        }
+        <app-make-peace [country]="details.owner" />
       </div>
     }
   `,
@@ -694,6 +677,9 @@ interface Tab {
     .give-back {
       display: block;
     }
+    app-make-peace {
+      margin-top: 8px;
+    }
     .actions {
       display: flex;
       flex-wrap: wrap;
@@ -718,8 +704,7 @@ interface Tab {
       font-weight: 500;
       white-space: nowrap;
     }
-    .actions .move,
-    .actions .make-peace {
+    .actions .move {
       border-color: transparent;
       background: var(--accent);
       color: var(--on-accent);
@@ -872,7 +857,6 @@ export class RegionPanel {
               id: enemy,
               name: name(enemy),
             })),
-      cancelsOrders: ordersAgainst(state, country.id).length > 0,
       population: grouped(people),
       border: own ? undefined : borderLine(state, world, id, language),
       attitudes: shownAttitudes(attitudesIn(state, id), state.country).map(

@@ -33,8 +33,40 @@ test('makes peace with a country calm for two turns, from its region panel', asy
   await expect(panel.getByRole('button', { name: 'Make peace' })).toHaveCount(0);
 });
 
+test('makes the peace an enemy offers in the turn report', async ({ page }) => {
+  await openGame(page, { ...calm, turn: 3 });
+  await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
+  const report = page.locator('app-turn-report');
+  const offer = report.locator('.news li', { hasText: 'offers peace' });
+  await expect(offer).toContainText('Hungary');
+  await expect(offer).toContainText('Welfare a turn: now −0.3, after peace 0');
+
+  await offer.getByRole('button', { name: 'Make peace' }).click();
+  const question = page.getByRole('dialog');
+  await expect(question).toContainText('Make peace with Hungary?');
+  await question.getByRole('button', { name: 'Make peace' }).click();
+
+  await expect(offer).toBeVisible();
+  await expect(offer.getByRole('button')).toHaveCount(0);
+});
+
 test.describe('on a narrow phone', () => {
   test.use({ viewport: { width: 320, height: 640 } });
+
+  test('fits the offer of peace in the turn report', async ({ page }) => {
+    await openGame(page, { ...calm, turn: 3 });
+    const settings = await openSettings(page);
+    await settings.locator('[data-language="ru"]').click();
+    await settings.getByRole('button', { name: 'Закрыть' }).click();
+    await page.locator('app-turn-bar').getByRole('button', { name: 'Следующий ход' }).click();
+    const report = page.locator('app-turn-report');
+    await expect(report.getByRole('button', { name: 'Заключить мир' })).toBeVisible();
+
+    const parts = report.locator('.parts');
+    expect(await parts.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+  });
 
   test('keeps the region panel with its Make peace 12 px clear of the screen edges', async ({
     page,
