@@ -565,14 +565,11 @@ export function armiesAbroad(
 /** What tells whether an army abroad fights. */
 export type Fought = Pick<GameState, 'ownership' | 'abroad' | 'wars'>;
 
-/** Whether the army of `country` in `region` fights for it: it is at war with the holder. */
-export function isFighting(
-  state: Pick<Fought, 'ownership' | 'wars'>,
-  region: RegionId,
-  country: CountryId,
-): boolean {
+/** Whether `country` fights for `region`: an army of it stands there, at war with the holder. */
+export function isFighting(state: Fought, region: RegionId, country: CountryId): boolean {
   const holder = state.ownership[region];
   return (
+    armiesAbroad(state, region)[country] !== undefined &&
     holder !== undefined &&
     holder !== country &&
     warBetween(state, holder, country) !== undefined &&

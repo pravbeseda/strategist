@@ -10,6 +10,7 @@ import {
   giveBack,
   giveOrder,
   isContested,
+  isFighting,
   knownArmiesAbroad,
   knownGarrison,
   makePeace,
@@ -45,6 +46,15 @@ describe('the armies in a region', () => {
     expect(isContested(invaded, 'alsace')).toBe(true);
     expect(isContested(invaded, 'baden')).toBe(false);
     expect(armiesAbroad(invaded, 'alsace')).toEqual({ DEU: 5_000, CHE: 2_000 });
+  });
+
+  it('fight only where they stand and are at war with the holder', () => {
+    const german: GameState = { ...invaded, abroad: { alsace: { DEU: 5_000 } } };
+
+    expect(isFighting(german, 'alsace', 'DEU')).toBe(true);
+    // Switzerland is at war with France too, and has nobody there.
+    expect(isFighting(german, 'alsace', 'CHE')).toBe(false);
+    expect(isFighting({ ...german, wars: [] }, 'alsace', 'DEU')).toBe(false);
   });
 
   it('count in the army of their country and its upkeep', () => {

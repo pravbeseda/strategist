@@ -437,8 +437,8 @@ describe('RegionPanel', () => {
   });
 
   it('blames an assault only for a peace that is refused and where the enemy is winning', async () => {
-    /** The reason in a game where Germany has 18,750 in Brittany and has let `turns` calm turns pass. */
-    const reason = async (garrison: number, turns: number) => {
+    /** Germany's reason where `besieger` has 18,750 in Brittany and `turns` calm turns have passed. */
+    const reason = async (garrison: number, turns: number, besieger = 'DEU') => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         imports: [RegionPanel, TEST_TRANSLOCO],
@@ -448,9 +448,12 @@ describe('RegionPanel', () => {
       TestBed.inject(MemoryGameStorage).saved = toSave({
         ...start,
         turn: 6,
-        wars: [{ sides: ['DEU', 'FRA'], calmSince: 6 - turns }],
+        wars: [
+          { sides: ['AUT', 'FRA'], calmSince: 6 - turns },
+          { sides: ['DEU', 'FRA'], calmSince: 6 - turns },
+        ],
         army: { ...start.army, brittany: garrison },
-        abroad: { brittany: { DEU: 18_750 } },
+        abroad: { brittany: { [besieger]: 18_750 } },
       });
       await loadTestWorld();
       const fixture = TestBed.createComponent(RegionPanel);
@@ -465,6 +468,8 @@ describe('RegionPanel', () => {
     expect(await reason(20_000, 0)).toBeUndefined();
     // Partisans thinned the garrison after the battle: the peace is open all the same.
     expect(await reason(9_000, 2)).toBeUndefined();
+    // The battle Austria is winning is no reason of Germany's.
+    expect(await reason(9_000, 0, 'AUT')).toBeUndefined();
   });
 
   it("shows a foreign region's army as unknown until the player has sighted it", async () => {
