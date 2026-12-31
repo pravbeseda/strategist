@@ -204,6 +204,8 @@ export function endTurn(state: GameState, world: World): Turn {
   const taken = new Map(Object.entries(state.taken));
   const wars = new Map<string, War>(state.wars.map((war) => [war.sides.join(), war]));
   const battles: Battle[] = [];
+  /** The wars the player's orders to attack began. */
+  const begun: Declaration[] = [];
   /** The regions taken in the battles of the turn, whose rebellions they end. */
   const changedHands = new Set<RegionId>();
 
@@ -232,7 +234,10 @@ export function endTurn(state: GameState, world: World): Turn {
       army[to] = garrison + size;
       return;
     }
-    if (!wars.has(sides.join())) wars.set(sides.join(), { sides, calmSince: state.turn + 1 });
+    if (!wars.has(sides.join())) {
+      stir(country, holder);
+      begun.push({ country, enemy: holder });
+    }
     if (garrison > 0 || abroad[to] !== undefined) {
       setArmyAbroad(abroad, to, country, (abroad[to]?.[country] ?? 0) + size);
       return;
@@ -573,7 +578,11 @@ export function endTurn(state: GameState, world: World): Turn {
     },
     world,
   );
-  const events = { battles, declarations: declared.declarations, rebelBattles };
+  const events = {
+    battles,
+    declarations: [...begun, ...declared.declarations],
+    rebelBattles,
+  };
   const settled: GameState = { ...afterPeace, missions: standingMissions(afterPeace, world) };
   const left: GameState = {
     ...settled,

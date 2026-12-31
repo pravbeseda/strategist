@@ -404,7 +404,7 @@ test('answers an attack with a war, and reports the battles of each turn', async
   // Each of Saxony's defenders is worth 1.5 × 1.25 attackers on German land: outweighed more than
   // three times after a turn, those left of the attackers go home.
   await expect(report).toContainText('Ours: 8,000 · enemy: 15,104 ×1.88 · survived: 3,460');
-  await expect(repelled).toContainText('Got away to the next region: 3,460');
+  await expect(repelled).toContainText('Got away: 3,460');
   await expect(report.locator('.fight .ours')).toHaveText('8,000');
   await expect(report.locator('.fight .foes')).toHaveText('15,104 ×1.88');
   // The open menu lies over the report, its items within reach.

@@ -1512,6 +1512,18 @@ describe('reputation in endTurn', () => {
     expect(reputations(captured.state).FRA).toBe(-REPUTATION_WAR_COST - REPUTATION_CONQUEST_COST);
   });
 
+  it('takes it from the player who breaks a peace in its own turn, not from an enemy who still fights in their region', () => {
+    const besieged: GameState = {
+      ...onTheRhine({}, ['DEU']),
+      turn: 5,
+      abroad: { alsace: { DEU: 15_000 } },
+    };
+    const turn = endTurn(order(makePeace(besieged, 'DEU'), 'lorraine', 'saarland', 1_000), rhine);
+
+    expect(turn.battles.map(({ attacker }) => attacker)).toEqual(['DEU', 'FRA']);
+    expect(reputations(turn.state)).toMatchObject({ FRA: -REPUTATION_WAR_COST, DEU: 0 });
+  });
+
   it('takes REPUTATION_WAR_COST from a country that declares war on another', () => {
     // Half of Baden's 30,000 outnumbers Basel's 5,000 at their strength.
     const declared = everySeed(onTheRhine({ basel: 5_000 }), 256).find(

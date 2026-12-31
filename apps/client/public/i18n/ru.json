@@ -361,7 +361,7 @@
     },
     "decides": "Исход решит бой в конце этого хода",
     "leftFighting": "Осталось в бою: у нас {{ours}}, у врага {{foes}}",
-    "gotAway": "Отошли в соседний регион: {{soldiers}}",
+    "gotAway": "Отошли: {{soldiers}}",
     "rebellionTaken": "Регион захвачен, теперь его страна — {{country}}",
     "war": "Война: {{country}} — {{enemy}}",
     "sides": "Наши: {{ours}} · противник: {{enemy}} · уцелело: {{survived}}",

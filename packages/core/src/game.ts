@@ -473,16 +473,17 @@ export interface FortStep {
 
 /**
  * The level the fort of the player's `region` may rise to this turn, one above its own; `undefined`
- * for a region not theirs, one that is fought for, at `MAX_FORT_LEVEL`, or already ordered to rise.
+ * for a region not theirs, one with an army of another country in it, at `MAX_FORT_LEVEL`, or
+ * already ordered to rise.
  */
 export function nextFort(
-  state: Pick<GameState, 'country' | 'ownership' | 'forts' | 'fortifying' | 'abroad' | 'wars'>,
+  state: Pick<GameState, 'country' | 'ownership' | 'forts' | 'fortifying' | 'abroad'>,
   region: RegionId,
 ): FortStep | undefined {
   if (
     state.ownership[region] !== state.country ||
     state.fortifying.includes(region) ||
-    isContested(state, region)
+    state.abroad[region] !== undefined
   ) {
     return undefined;
   }

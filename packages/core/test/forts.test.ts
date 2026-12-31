@@ -55,12 +55,14 @@ describe('nextFort', () => {
     expect(nextFort(fortify(start, 'brittany'), 'brittany')).toBeUndefined();
   });
 
-  it('is undefined for a region that is fought for, until the war is over', () => {
-    const besieged = { ...start, abroad: { brittany: { DEU: 1 } } };
-    const war = { sides: ['DEU', 'FRA'], calmSince: 1 } as const;
+  it('is undefined for a region with a foreign army in it, one about to leave after a peace too', () => {
+    const peace: GameState = { ...start, abroad: { brittany: { DEU: 1 } } };
+    const war: GameState = { ...peace, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };
 
-    expect(nextFort({ ...besieged, wars: [war] }, 'brittany')).toBeUndefined();
-    expect(nextFort({ ...besieged, wars: [] }, 'brittany')).toBeDefined();
+    expect(nextFort(war, 'brittany')).toBeUndefined();
+    // Or a peace broken in its own turn would raise the fort in the middle of the siege.
+    expect(nextFort(peace, 'brittany')).toBeUndefined();
+    expect(nextFort(peace, 'normandy')).toBeDefined();
   });
 });
 

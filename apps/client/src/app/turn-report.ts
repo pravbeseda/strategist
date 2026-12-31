@@ -1,11 +1,13 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  armiesAbroad,
   budget,
   enemies,
   makePeace,
   mayRebel,
   mustered,
+  ownSoldiers,
   SHARES_LIMIT,
   turnsToPeace,
   welfareAfter,
@@ -55,7 +57,8 @@ interface NewsLine {
  * the fights that changed nothing there, then what may change next. A region is told by whose it
  * was before the first fight and whose it is after the last: `returned` when the player's partisans
  * took back a region of the player's, as the turn or the game began, and `joined` when they, or its
- * rebels, won one that was the player's at neither, and `goesOn` while both sides fight on there. Of rebels alone: `givenBack` for a region of
+ * rebels, won one that was the player's at neither, and `goesOn` while an army of the player's
+ * fights on there. Of rebels alone: `givenBack` for a region of
  * the player's that the country its rebels joined gave back, `gaveBack` for one the player did,
  * `putDown` and `crushed` for a rebellion against the player and for them that failed, `brokenOff`
  * for one that ended without its battle, `leaving` and `joining` for one that begins.
@@ -401,12 +404,11 @@ export class TurnReport {
 
     const fightOf = (battle: Battle, people?: 'Partisans' | 'Rebels'): Fight => {
       const attacked = battle.attacker === player;
-      const [ours, foes, left, foesLeft, ourStrength, foeStrength] = attacked
+      const [ours, foes, left, ourStrength, foeStrength] = attacked
         ? [
             battle.attackers,
             battle.defenders,
             battle.attackersLeft,
-            battle.defendersLeft,
             battle.attackerStrength,
             battle.defenderStrength,
           ]
@@ -414,7 +416,6 @@ export class TurnReport {
             battle.defenders,
             battle.attackers,
             battle.defendersLeft,
-            battle.attackersLeft,
             battle.defenderStrength,
             battle.attackerStrength,
           ];
@@ -427,7 +428,7 @@ export class TurnReport {
         foes,
         won: attacked === battle.captured,
         goesOn: battle.goesOn,
-        left: { ours: left, foes: foesLeft },
+        left,
         sides,
         training: trainingOf(battle, attacked, people !== undefined, grouped),
         fort:
@@ -445,7 +446,14 @@ export class TurnReport {
     // In the order the first fight for each region was fought, the risings after the battles.
     const fought = new Map<
       RegionId,
-      { wasOurs: boolean; last: Fight; fights: Fight[]; rebels?: RebelBattle }
+      {
+        wasOurs: boolean;
+        last: Fight;
+        fights: Fight[];
+        /** The battle that goes on, unless a rising after it won the region. */
+        ongoing: Fight | undefined;
+        rebels?: RebelBattle;
+      }
     >();
     const all: {
       battle: Battle;
@@ -467,6 +475,7 @@ export class TurnReport {
         wasOurs: before?.wasOurs ?? battle.defender === player,
         last,
         fights: [...(before?.fights ?? []), last],
+        ongoing: last.goesOn ? last : battle.captured ? undefined : before?.ongoing,
         ...(rebels && { rebels }),
       });
     }
@@ -479,44 +488,60 @@ export class TurnReport {
     ) => {
       (rows[outcome] ??= []).push(rowOf(outcome, region, other, parts));
     };
-    for (const [region, { wasOurs, last, fights, rebels }] of fought) {
+    for (const [region, { wasOurs, last, fights, ongoing, rebels }] of fought) {
       // The player's partisans take back what the turn's battles may have lost first, or win for
       // the player a region that likes it best and was not the player's as the turn or the game
       // began.
       const partisansWon = last.won && last.people?.side === 'ours';
       const ours = wasOurs || world?.ownership.get(region) === player;
       const kept = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? 'captured' : 'repelled';
-      const outcome = last.goesOn
-        ? 'goesOn'
-        : rebels
-          ? rebellionOutcome(rebels, player, own(region))
-          : partisansWon
-            ? ours
-              ? 'returned'
-              : 'joined'
-            : kept;
+      // The army of the player's stands there still, against whoever holds the region now.
+      const stands = !own(region) && ownSoldiers(state, region) > 0;
+      const outcome =
+        ongoing || stands
+          ? 'goesOn'
+          : rebels
+            ? rebellionOutcome(rebels, player, own(region))
+            : partisansWon
+              ? ours
+                ? 'returned'
+                : 'joined'
+              : kept;
       const holds = (last.won || outcome === 'givenBack') && outcome !== 'gaveBack';
       const wentOver = rebels?.wentOver ?? 0;
-      tell(outcome, region, last.enemy.id, {
+      const holder = state.ownership[region];
+      const taken = !own(region) && holder !== undefined && holder !== (ongoing ?? last).enemy.id;
+      const garrison = state.army[region] ?? 0;
+      const others = Object.values(armiesAbroad(state, region)).reduce(
+        (sum, size) => sum + size,
+        0,
+      );
+      const fighting = own(region)
+        ? { ours: garrison, foes: others }
+        : { ours: ownSoldiers(state, region), foes: garrison };
+      tell(outcome, region, (ongoing ?? last).enemy.id, {
         // Not the survivors of the last battle: a detachment may have marched in or out since.
-        garrison: holds ? compact.format(state.army[region] ?? 0) : undefined,
+        garrison: holds ? compact.format(garrison) : undefined,
         notes: [
           ...(wentOver > 0
             ? [{ key: 'report.wentOver', params: { soldiers: grouped.format(wentOver) } }]
             : []),
-          ...(last.goesOn
+          ...(taken
+            ? [{ key: 'report.rebellionTaken', params: { country: named(holder).name } }]
+            : []),
+          ...(outcome === 'goesOn'
             ? [
                 {
                   key: 'report.leftFighting',
                   params: {
-                    ours: grouped.format(last.left.ours),
-                    foes: grouped.format(last.left.foes),
+                    ours: grouped.format(fighting.ours),
+                    foes: grouped.format(fighting.foes),
                   },
                 },
               ]
             : []),
-          ...(!last.goesOn && !last.won && !last.people && last.left.ours > 0
-            ? [{ key: 'report.gotAway', params: { soldiers: grouped.format(last.left.ours) } }]
+          ...(outcome !== 'goesOn' && !last.won && !last.people && last.left > 0
+            ? [{ key: 'report.gotAway', params: { soldiers: grouped.format(last.left) } }]
             : []),
         ],
         fights,

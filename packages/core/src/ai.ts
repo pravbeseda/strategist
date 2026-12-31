@@ -243,7 +243,8 @@ function reinforcements(state: GameState, world: World, country: CountryId, dice
 /**
  * The orders by which the armies of `country` abroad leave the battles they are losing by their
  * `wayOut`: each with a chance that rises from nothing at even odds to a certainty where the
- * garrison is worth `BATTLE_ODDS` times as much, the soldiers its `marches` bring there counted.
+ * garrison is worth `BATTLE_ODDS` times as much. One its `marches` reinforce stays, since they
+ * reckoned with it.
  */
 function withdrawals(
   state: GameState,
@@ -255,9 +256,8 @@ function withdrawals(
   return Object.entries(state.abroad).flatMap(([region, { [country]: size }]) => {
     if (size === undefined || !isFighting(state, region, country)) return [];
     const to = wayOut(state, world, region, country);
-    if (to === undefined) return [];
-    const coming = marches.reduce((sum, order) => sum + (order.to === region ? order.size : 0), 0);
-    const odds = oddsAgainst(state, country, region, size + coming);
+    if (to === undefined || marches.some((march) => march.to === region)) return [];
+    const odds = oddsAgainst(state, country, region, size);
     return dice.roll() < between(odds, 1 / BATTLE_ODDS, 1) ? [] : [{ from: region, to, size }];
   });
 }

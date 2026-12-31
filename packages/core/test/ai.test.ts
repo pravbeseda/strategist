@@ -355,13 +355,19 @@ describe('aiOrders in a battle', () => {
     expect(orders(18_750, against())).toEqual([]);
   });
 
-  it('counts the reinforcement on its way before it withdraws', () => {
-    // 10,000 and half of Baden's 40,000 against a worth of 18,750.
-    const state = fighting({ saarland: 0, baden: 40_000 }, { alsace: { DEU: 10_000 } });
+  it('withdraws no army from a battle it reinforces, whatever the dice', () => {
+    // 10,000 and half of Baden's 40,000 against a worth of 33,334: odds of 0.9.
+    const state = fighting(
+      { alsace: 17_778, saarland: 0, baden: 40_000 },
+      { alsace: { DEU: 10_000 } },
+    );
+    const plans = Array.from({ length: 400 }, (_, seed) =>
+      plan(state, rhine, 'DEU', new Dice(seed))
+        .map(({ from, to }) => `${from} → ${to}`)
+        .join(),
+    );
 
-    expect(plan(state, rhine, 'DEU', against())).toEqual([
-      { from: 'baden', to: 'alsace', size: 20_000 },
-    ]);
+    expect(new Set(plans)).toEqual(new Set(['baden → alsace', 'alsace → baden']));
   });
 
   it('stays in a losing battle where no region of its own is next to it', () => {

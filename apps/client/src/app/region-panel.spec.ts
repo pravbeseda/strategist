@@ -436,6 +436,28 @@ describe('RegionPanel', () => {
     expect(textOf(element.querySelector('.assault'))).toBe(en.panel.assault);
   });
 
+  it('blames no assault for a peace put off by another region taken', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      turn: 4,
+      // Germany has taken a region this turn, and its army in Brittany is worth less than the garrison.
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 4 }],
+      army: { ...start.army, brittany: 20_000 },
+      abroad: { brittany: { DEU: 18_750 } },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.assault')).toBeNull();
+  });
+
   it("shows a foreign region's army as unknown until the player has sighted it", async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;

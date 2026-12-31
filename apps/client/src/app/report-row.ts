@@ -33,8 +33,8 @@ export interface Fight {
   readonly won: boolean;
   /** Whether it goes on in the next turn, neither side beaten yet. */
   readonly goesOn: boolean;
-  /** The soldiers of each side after it. */
-  readonly left: Readonly<Record<Side, number>>;
+  /** The player's soldiers left after it. */
+  readonly left: number;
   /** Both sides, each with its strength unless it is 1, as the language writes them. */
   readonly sides: Readonly<Record<Side, string>>;
   /** The level each side's army was trained to, but for people in arms, who have none. */

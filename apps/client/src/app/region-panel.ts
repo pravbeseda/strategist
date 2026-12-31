@@ -41,7 +41,6 @@ import {
   welfarePart,
   battleOdds,
   ownSoldiers,
-  warBetween,
 } from '@strategist/core';
 import type {
   CountryId,
@@ -966,15 +965,16 @@ function othersIn(
 }
 
 /**
- * Whether `country` wins a battle for a region of the player's, which keeps it from peace: its war
- * has begun its calm anew this turn while an army of it fights there.
+ * Whether `country` was winning a battle for a region of the player's as the last turn ended, which
+ * keeps it from peace, whatever the player has ordered since.
  */
 function isAssaulting(state: GameState, country: CountryId): boolean {
-  return (
-    warBetween(state, state.country, country)?.calmSince === state.turn &&
-    Object.keys(state.abroad).some(
-      (region) => state.ownership[region] === state.country && isFighting(state, region, country),
-    )
+  const ended = { ...state, orders: [], recruits: {}, disbanding: {} };
+  return Object.keys(state.abroad).some(
+    (region) =>
+      state.ownership[region] === state.country &&
+      isFighting(state, region, country) &&
+      (battleOdds(ended, region) ?? 0) < 1,
   );
 }
 

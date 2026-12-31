@@ -361,7 +361,7 @@
     },
     "decides": "The fight at the end of this turn decides it",
     "leftFighting": "Left fighting: ours {{ours}}, theirs {{foes}}",
-    "gotAway": "Got away to the next region: {{soldiers}}",
+    "gotAway": "Got away: {{soldiers}}",
     "rebellionTaken": "The region was captured and now belongs to {{country}}",
     "war": "War: {{country}} – {{enemy}}",
     "sides": "Ours: {{ours}} · enemy: {{enemy}} · survived: {{survived}}",

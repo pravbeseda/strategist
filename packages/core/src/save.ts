@@ -162,7 +162,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   const forts = readForts(world, saved['forts']);
   if (!orders || !forts) return undefined;
   const fortifying = readFortifying(
-    { country, countries, ownership, forts, abroad, wars },
+    { country, countries, ownership, forts, abroad },
     saved['fortifying'],
   );
   if (!fortifying) return undefined;
@@ -572,7 +572,7 @@ function readAttitudes(world: World, value: unknown): Record<RegionId, Attitudes
 
 /** Forts ordered in regions of the player's, each once, that `nextFort` and the treasury allow. */
 function readFortifying(
-  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'forts' | 'abroad' | 'wars'>,
+  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'forts' | 'abroad'>,
   value: unknown,
 ): RegionId[] | undefined {
   if (!Array.isArray(value)) return undefined;
