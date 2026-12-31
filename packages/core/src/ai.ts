@@ -146,15 +146,16 @@ export const AI_MISSION_RECALL = 1 / 40;
  * The orders of `country` against every country at war with it, planned from its own garrisons as
  * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
  * First come the `withdrawals` of its armies abroad, then the `reinforcements` of its regions next
- * to a battle for one of its own, which march nowhere else; the garrison of a region that is fought
- * for stays. Each other of its regions next to an enemy rolls for each neighbouring region of any enemy, with a
- * chance that rises with the `attackOdds` from nothing at `AI_ODDS_NEVER` to a certainty at
- * `AI_ODDS_CERTAIN`, of which an attack on land other than its own keeps what is `uncultured`,
- * and sends what is `sendable`, half its garrison but never its `guard`, at the weakest of those
- * whose roll came up, the first of its neighbours among equals; with none it stays. Its army that
- * fights there already counts in the odds. Then each of its regions away from the enemy sends what is sendable one step towards the nearest region next
- * to one, counted over the country's own regions, the first on the map among equally near ones; a
- * region with no way there stays.
+ * to a battle for one of its own, which march nowhere else; the garrison of a region that is
+ * fought for stays. Each other of its regions next to an enemy rolls for each neighbouring region
+ * of any enemy, with a chance that rises with the `attackOdds` from nothing at `AI_ODDS_NEVER` to
+ * a certainty at `AI_ODDS_CERTAIN`, of which an attack on land other than its own keeps what is
+ * `uncultured`, and sends what is `sendable`, half its garrison but never its `guard`, at the
+ * weakest of those whose roll came up, the first of its neighbours among equals; with none it
+ * stays. Its army that fights there already counts in the odds. Then each of its regions away from
+ * the enemy sends what is sendable one step towards the nearest region next to one, counted over
+ * the country's own regions, the first on the map among equally near ones; a region with no way
+ * there stays.
  */
 export function aiOrders(state: GameState, world: World, country: CountryId, dice: Dice): Order[] {
   const isFoe = enemyRegion(state, country);
@@ -804,8 +805,8 @@ function bordersOf(state: GameState, world: World, country: CountryId): RegionId
 
 /**
  * The defenders of `region` of `country` that the armies fighting for it are worth, or, where that
- * is more, the strongest attack from a foreign neighbour: half its garrison, as far as the country knows, each side at its strength, the attack's of
- * its `assumedTraining`; 0 without one.
+ * is more, the strongest attack from a foreign neighbour: half its garrison, as far as the country
+ * knows, each side at its strength, the attack's of its `assumedTraining`; 0 without one.
  */
 function threatTo(state: GameState, world: World, country: CountryId, region: RegionId): number {
   const defence = defenderStrength(state, region).total;
@@ -901,10 +902,9 @@ function guard(
 
 /**
  * What is `sendable` from `from`, a region of `country`, and the army it has in `to` already
- * against what the garrison the country takes
- * `to` to hold is worth, its soldiers at `defenderStrength`, of its `assumedTraining`, against the
- * country's `attackerStrength`: 1 at equal forces, 0 with nobody to send and no end to it against
- * nobody.
+ * against what the garrison the country takes `to` to hold is worth, its soldiers at
+ * `defenderStrength`, of its `assumedTraining`, against the country's `attackerStrength`: 1 at
+ * equal forces, 0 with nobody to send and no end to it against nobody.
  */
 function attackOdds(state: GameState, country: CountryId, from: RegionId, to: RegionId): number {
   const size = sendable(state, from);

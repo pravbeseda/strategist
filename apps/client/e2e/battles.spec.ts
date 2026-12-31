@@ -64,6 +64,7 @@ test('fights for a region over two turns, reinforced in the second, and withdraw
         `theirs ${count(battle?.defendersLeft ?? 0)}`,
     );
     await report.getByRole('button', { name: 'Close the report' }).click();
+    await expect(report).toBeHidden();
   };
 
   await openGame(page, war);
@@ -93,6 +94,7 @@ test('fights for a region over two turns, reinforced in the second, and withdraw
   await expect(report).toBeVisible();
   await expect(goesOn).toHaveCount(0);
   await report.getByRole('button', { name: 'Close the report' }).click();
+  await expect(report).toBeHidden();
   await closePanel();
   await pick(page, 'bohemia', isMobile);
   await expect(panel.locator('.region')).toHaveText('Bohemia');

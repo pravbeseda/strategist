@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { expect } from '@playwright/test';
@@ -42,13 +43,18 @@ export async function openMap(page: Page): Promise<void> {
   await expect(page.locator('app-map-host[data-map-ready]')).toBeAttached({ timeout: 30_000 });
 }
 
-/** Opens the app on a saved game, as a player who comes back to it. */
+/**
+ * Opens the app on a saved game, as a player who comes back to it. A later load of the page goes on
+ * with what the app has saved since.
+ */
 export async function openGame(page: Page, game: GameState): Promise<void> {
   await page.addInitScript(
-    (save) => {
+    ({ save, opened }) => {
+      if (sessionStorage.getItem(opened)) return;
+      sessionStorage.setItem(opened, 'true');
       localStorage.setItem('strategist.game', save);
     },
-    JSON.stringify(toSave(game)),
+    { save: JSON.stringify(toSave(game)), opened: randomUUID() },
   );
   await openMap(page);
 }
@@ -56,7 +62,10 @@ export async function openGame(page: Page, game: GameState): Promise<void> {
 /** Ends the turn and closes its report, which lies over the map. */
 export async function passTurn(page: Page): Promise<void> {
   await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
-  await page.locator('app-turn-report').getByRole('button', { name: 'Close the report' }).click();
+  const report = page.locator('app-turn-report');
+  await report.getByRole('button', { name: 'Close the report' }).click();
+  // Or the next pick on the map would land on it.
+  await expect(report).toBeHidden();
 }
 
 /** Shares the game record with `button`, and gives the name and the content of the file. */

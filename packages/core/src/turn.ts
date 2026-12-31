@@ -285,7 +285,8 @@ export function endTurn(state: GameState, world: World): Turn {
 
   // The armies the player's peace has freed leave before the battles, by their orders or without.
   armies = homeward({ ...armies, ownership, wars: [...wars.values()] }, world);
-  for (const region of world.regions.keys()) {
+  const foughtFor = [...world.regions.keys()].filter((region) => armies.abroad[region]);
+  for (const region of foughtFor) {
     const field = {
       ...recruited,
       ...armies,
@@ -305,7 +306,7 @@ export function endTurn(state: GameState, world: World): Turn {
 
   /**
    * The battle of the people of `region` up in arms for `attacker` against the `defenders` of its
-   * garrison that stand by `defender`, by the rule of any other; it leaves the winners there.
+   * garrison that stand by `defender`, a `fight` to the end; it leaves the winners there.
    */
   const rise = (
     region: RegionId,

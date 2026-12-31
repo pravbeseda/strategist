@@ -1016,7 +1016,7 @@ test.describe('on a narrow phone', () => {
     await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 
     const card = page.locator('app-turn-report');
-    await expect(card.locator('[data-outcome="repelled"] .name')).toHaveText('Saxony');
+    await expect(card.locator('[data-outcome="goesOn"] .name')).toHaveText('Saxony');
     const [report, bar] = await Promise.all([
       card.boundingBox(),
       page.locator('app-country-bar .bar').boundingBox(),
