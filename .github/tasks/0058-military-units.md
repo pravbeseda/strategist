@@ -27,7 +27,7 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments. 
 
 Each is a plan of its own, simulated first, and leaves the game whole.
 
-1. **Armies as units.** A region holds an army for each country. The map shows a helmet and a number in the colour of the side. No rule changes: the simulation has to repeat `main` to the last soldier.
+1. **Armies as units.** A region holds an army for each country. The map shows a soldier advancing and a number in the colour of the side, the soldier of an enemy mirrored to face the player's (the owner, 2026-12-31; a helmet alone was rejected). No rule changes: the simulation has to repeat `main` to the last soldier.
 2. **Battles longer than a turn.** An army enters the region of an enemy and stays in it. Each turn both sides lose a part, either may bring more or withdraw, and the region changes hands once no defender is left.
 3. **Commanders.** They rise from battles, so they come after the battles have their final form.
 4. **Passage of troops** through the land of a country that allows it. The first units on foreign land in peace.
