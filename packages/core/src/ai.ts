@@ -347,7 +347,7 @@ export function aiRecruits(
  * pays for, the one whose garrison half the garrison of a foreign neighbour outnumbers most, as far
  * as it knows, each side at its strength, the first on the map among equals; none when no such
  * region is outnumbered. A region with no soldiers falls to any attacker, fort or none, so it is
- * passed over, and so is one that is fought for, whose fort may not rise.
+ * passed over, and so is one with an army of another country in it, whose fort may not rise.
  */
 export function aiFortify(
   state: GameState,
@@ -362,7 +362,7 @@ export function aiFortify(
     const garrison = state.army[region] ?? 0;
     const level = fortLevel(state, region);
     if (garrison === 0 || level >= MAX_FORT_LEVEL || fortPrice(level + 1) > treasury) continue;
-    if (isContested(state, region)) continue;
+    if (state.abroad[region] !== undefined) continue;
     const outnumbered = threatTo(state, world, country, region) / garrison;
     if (outnumbered > odds) {
       weakest = region;

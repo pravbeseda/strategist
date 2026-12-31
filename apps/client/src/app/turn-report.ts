@@ -495,22 +495,7 @@ export class TurnReport {
       const partisansWon = last.won && last.people?.side === 'ours';
       const ours = wasOurs || world?.ownership.get(region) === player;
       const kept = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? 'captured' : 'repelled';
-      // The army of the player's stands there still, against whoever holds the region now.
-      const stands = !own(region) && ownSoldiers(state, region) > 0;
-      const outcome =
-        ongoing || stands
-          ? 'goesOn'
-          : rebels
-            ? rebellionOutcome(rebels, player, own(region))
-            : partisansWon
-              ? ours
-                ? 'returned'
-                : 'joined'
-              : kept;
-      const holds = (last.won || outcome === 'givenBack') && outcome !== 'gaveBack';
-      const wentOver = rebels?.wentOver ?? 0;
-      const holder = state.ownership[region];
-      const taken = !own(region) && holder !== undefined && holder !== (ongoing ?? last).enemy.id;
+      // As both sides stand now: soldiers may have deserted since, or a third country come to hold it.
       const garrison = state.army[region] ?? 0;
       const others = Object.values(armiesAbroad(state, region)).reduce(
         (sum, size) => sum + size,
@@ -519,6 +504,20 @@ export class TurnReport {
       const fighting = own(region)
         ? { ours: garrison, foes: others }
         : { ours: ownSoldiers(state, region), foes: garrison };
+      const goesOn = own(region) ? ongoing !== undefined && fighting.foes > 0 : fighting.ours > 0;
+      const outcome = goesOn
+        ? 'goesOn'
+        : rebels
+          ? rebellionOutcome(rebels, player, own(region))
+          : partisansWon
+            ? ours
+              ? 'returned'
+              : 'joined'
+            : kept;
+      const holds = (last.won || outcome === 'givenBack') && outcome !== 'gaveBack';
+      const wentOver = rebels?.wentOver ?? 0;
+      const holder = state.ownership[region];
+      const taken = !own(region) && holder !== undefined && holder !== (ongoing ?? last).enemy.id;
       tell(outcome, region, (ongoing ?? last).enemy.id, {
         // Not the survivors of the last battle: a detachment may have marched in or out since.
         garrison: holds ? compact.format(garrison) : undefined,
@@ -529,7 +528,7 @@ export class TurnReport {
           ...(taken
             ? [{ key: 'report.rebellionTaken', params: { country: named(holder).name } }]
             : []),
-          ...(outcome === 'goesOn'
+          ...(goesOn
             ? [
                 {
                   key: 'report.leftFighting',
@@ -540,7 +539,7 @@ export class TurnReport {
                 },
               ]
             : []),
-          ...(outcome !== 'goesOn' && !last.won && !last.people && last.left > 0
+          ...(!last.goesOn && !goesOn && !last.won && !last.people && last.left > 0
             ? [{ key: 'report.gotAway', params: { soldiers: grouped.format(last.left) } }]
             : []),
         ],

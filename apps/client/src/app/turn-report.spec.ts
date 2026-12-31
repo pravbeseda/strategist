@@ -281,6 +281,27 @@ describe('TurnReport', () => {
     ]);
   });
 
+  it('tells no battle that goes on once the soldiers of either side have all deserted', async () => {
+    const left = { attackersLeft: 7_000, defendersLeft: 6_500, goesOn: true };
+    const { groups, texts, tapRows } = await render(
+      {
+        battles: [
+          defence({ attackers: 9_000, defenders: 8_000, ...left }),
+          battle({ attackers: 9_000, defenders: 8_000, ...left }),
+        ],
+      },
+      { normandy: 6_500 },
+      fighting({}),
+    );
+
+    expect(groups()).toEqual([
+      ['Attack beaten off', expect.stringContaining('Normandy')],
+      ['Our attack failed', expect.stringContaining('Bavaria')],
+    ]);
+    await tapRows();
+    expect(texts('.more p')).toEqual([]);
+  });
+
   it('tells who took a region the player attacked too, and where their army is', async () => {
     const taken = {
       battles: [

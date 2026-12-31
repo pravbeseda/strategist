@@ -343,6 +343,22 @@ describe('forts in endTurn', () => {
     expect(fortified.state.forts).toEqual({ normandy: 1 });
   });
 
+  it('raises no fort of the AI beside an army that has not left yet, a peace broken in its own turn or not', () => {
+    const war: GameState = {
+      ...onTheRhine({ alsace: 100_000, saarland: 0, baden: 10_000 }, ['DEU']),
+      turn: 5,
+      abroad: { baden: { FRA: 20_000 } },
+    };
+    const rich = { ...war, countries: { ...war.countries, DEU: funds(50_000_000) } };
+    const broken = order(makePeace(rich, 'DEU'), 'lorraine', 'saarland', 1);
+
+    for (const state of [rich, broken]) {
+      const turn = endTurn(state, rhine);
+      expect(turn.battles).toContainEqual(expect.objectContaining({ region: 'baden', fort: 0 }));
+      expect(turn.state.forts.baden).toBeUndefined();
+    }
+  });
+
   it('raises a fort of the AI where a neighbour outnumbers it, from the state as the turn began', () => {
     const start = frugalGame(world, 'FRA', 7);
     // Half of Normandy's 120,000 outnumbers the 56,250 Bavaria's 30,000 are worth.

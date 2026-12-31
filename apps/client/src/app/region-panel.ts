@@ -965,16 +965,17 @@ function othersIn(
 }
 
 /**
- * Whether `country` was winning a battle for a region of the player's as the last turn ended, which
- * keeps it from peace, whatever the player has ordered since.
+ * Whether `country` refuses peace while it is winning a battle for a region of the player's, by the
+ * soldiers there as the turn began, whatever the player has ordered since.
  */
 function isAssaulting(state: GameState, country: CountryId): boolean {
-  const ended = { ...state, orders: [], recruits: {}, disbanding: {} };
+  if ((turnsToPeace(state, country) ?? 0) === 0) return false;
+  const begun = { ...state, orders: [], recruits: {}, disbanding: {} };
   return Object.keys(state.abroad).some(
     (region) =>
       state.ownership[region] === state.country &&
       isFighting(state, region, country) &&
-      (battleOdds(ended, region) ?? 0) < 1,
+      (battleOdds(begun, region) ?? 0) < 1,
   );
 }
 
