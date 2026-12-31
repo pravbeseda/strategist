@@ -18,6 +18,7 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments.
 - **No order starts a war nobody meant.** Where an ally's army has come into a region this turn, the attack on it by a country at peace with that ally is dropped. So is an order to march into an ally's region where a battle has begun with a country the marching one is at peace with.
 - **Several armies in a region stand in a column,** each plate with the round flag of its country, and the fort with its level beside the side that defends. The rest is in plan 0059.
 - **A battle goes on by equal losses** (the owner, 2026-12-31). Each turn both sides lose the same worth: a quarter of the mean of the two, and no more than the weaker has. A side leaves once the other is worth three times as much, for a region of its country next to it; with none, it fights to the end. Rejected: a quarter of what the other is worth, which lets a large army win almost for free; a bar of control, one more number on the map; morale, a second number for every army.
+- **A contested region pays its holder no taxes, and its fort does not rise,** while the battle goes on; it still gives recruits, and the fort it has still defends (the owner, 2026-12-31). Rejected: taxes as before, though the world of the AI is the same with them; no recruits either, which leaves a country of one region nothing to do but watch.
 
 ## Today
 
@@ -57,7 +58,7 @@ Rejected as an order: commanders right after step 1. They would please sooner, b
 **Step 2**
 
 3. How a battle goes on: decided.
-4. What a contested region gives its holder: taxes, recruits, a fort.
+4. What a contested region gives its holder: decided.
 5. Whether partisans and rebels still fight within one turn.
 6. Whether a war may end in peace while a battle of it goes on.
 
@@ -96,6 +97,7 @@ By scripts on a copy of the core of b580482, not in the repository. An idle play
 
 - **They do not feed the large countries.** The largest country holds 18.0 ± 0.7 % of the regions after 400 turns today, 16.2 ± 0.6 % by equal losses, 17.7 to 18.8 % by the other rules; the three largest 42.3 ± 1.2 %, 37.7 ± 0.9 % and 41.6 to 43.7 % (48 games a rule). From turns 650, 800 and 950 of a played game, where one country holds up to 41 %, 200 turns on: 27.8 ± 1.4 % today, 27.7 ± 1.4 % by equal losses, 26.2 to 29.1 % by the others (36 games a rule).
 - **The same under five changes of the rule of equal losses:** a contested region that pays no taxes and gives no recruits, an AI that neither reinforces nor withdraws, a third in place of a quarter, leaving at 2 : 1, peace in the middle of a battle. The largest country holds 13.7 to 17.5 % (32 games each).
+- **As decided,** no taxes but recruits from a contested region: the largest country holds 17.7 ± 0.8 %, the three largest 40.5 ± 1.2 % (32 games), no more than today. About 1.5 regions of 277 are contested as a turn ends.
 - **Length by equal losses:** 61 % of the battles end in their first turn, 22 % in the second, 15 % in the third to the fifth, 3 % later.
 - **An army of 200 against 100,** at equal strength and with no reinforcement, keeps 100 today, 134 by equal losses, 175 by the worth of the other, 162 by the bar, 170 by morale. A player who gathers a large army was not simulated.
 
