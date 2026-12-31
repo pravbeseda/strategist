@@ -106,6 +106,18 @@ describe('orderTargets', () => {
     expect(orderTargets(start, world, 'bavaria')).toEqual([]);
   });
 
+  it("lists the neighbours of the player's own for their army in a foreign region, until all of it is ordered out", () => {
+    const abroad = { ...start, abroad: { bavaria: { FRA: 500 } } };
+    const withdrawn = giveOrder(abroad, world, { from: 'bavaria', to: 'alsace', size: 500 });
+
+    expect(orderTargets(abroad, world, 'bavaria')).toEqual(['normandy', 'alsace']);
+    expect(availableSoldiers(abroad, 'bavaria')).toBe(500);
+    expect(orderTargets(withdrawn, world, 'bavaria')).toEqual([]);
+    expect(orderTargets({ ...start, abroad: { bavaria: { CHE: 500 } } }, world, 'bavaria')).toEqual(
+      [],
+    );
+  });
+
   it('lists none once the whole garrison is ordered out', () => {
     const ordered = giveOrder(start, world, { from: 'brittany', to: 'normandy', size: 13_600 });
 

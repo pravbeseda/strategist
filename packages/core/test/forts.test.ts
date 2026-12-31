@@ -54,6 +54,14 @@ describe('nextFort', () => {
     expect(nextFort(fortified(1e9, { brittany: 3 }), 'brittany')).toBeUndefined();
     expect(nextFort(fortify(start, 'brittany'), 'brittany')).toBeUndefined();
   });
+
+  it('is undefined for a region that is fought for, until the war is over', () => {
+    const besieged = { ...start, abroad: { brittany: { DEU: 1 } } };
+    const war = { sides: ['DEU', 'FRA'], calmSince: 1 } as const;
+
+    expect(nextFort({ ...besieged, wars: [war] }, 'brittany')).toBeUndefined();
+    expect(nextFort({ ...besieged, wars: [] }, 'brittany')).toBeDefined();
+  });
 });
 
 describe('fortify', () => {

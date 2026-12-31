@@ -11,6 +11,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   availableSoldiers,
+  battleOdds,
   captureCulture,
   captureEspionage,
   captureWelfare,
@@ -20,6 +21,7 @@ import {
   REPUTATION_BETRAYAL_COST,
 } from '@strategist/core';
 
+import { oddsText } from './battle-odds';
 import { openModal } from './dialog';
 import { GameStore } from './game';
 import { MoveStore } from './move';
@@ -29,8 +31,9 @@ import { WorldStore } from './world';
 
 /**
  * Sizes the detachment of a move order with a slider, up to the soldiers not yet ordered out and
- * half of them at first, and sends it; into a foreign region, as an attack, with the defenders last
- * sighted there, if any, what it costs the player's reputation to betray an open border, and what
+ * half of them at first, or all of an army that withdraws, and sends it; into a battle with the odds
+ * of the player's side as far as they know them; into a foreign region, as an attack, with the
+ * defenders last sighted there, if any, what it costs the player's reputation to betray an open border, and what
  * its capture costs the player's reputation and does to the welfare, the culture and the spies of
  * their country.
  */
@@ -43,6 +46,9 @@ import { WorldStore } from './world';
         <h2 id="move-title">{{ details.title | transloco: { region: details.target } }}</h2>
         @if (details.defenders; as defenders) {
           <p class="defenders">{{ defenders.key | transloco: defenders.params }}</p>
+        }
+        @if (odds(); as odds) {
+          <p class="forces">{{ 'move.forces' | transloco: { odds } }}</p>
         }
         @if (details.betrayal; as reputation) {
           <p class="betrayal">{{ 'move.betrayal' | transloco: { reputation } }}</p>
@@ -86,6 +92,7 @@ import { WorldStore } from './world';
   styleUrl: './dialog.css',
   styles: `
     .defenders,
+    .forces,
     .betrayal,
     .capture,
     .capture-welfare,
@@ -123,9 +130,14 @@ export class MoveDialog {
     const moved = (change: number) =>
       tenths(change) === 0 ? undefined : signed(tenths(change), language);
     return {
-      title: foreign ? 'move.attack' : 'move.title',
+      title: foreign
+        ? state.abroad[target.id]?.[state.country] === undefined
+          ? 'move.attack'
+          : 'move.reinforce'
+        : 'move.title',
       target: target.names[language],
       available: availableSoldiers(state, from),
+      withdraws: state.ownership[from] !== state.country,
       defenders: foreign
         ? defendersLine(knownGarrison(state, target.id), (count) => this.grouped(count))
         : undefined,
@@ -142,13 +154,21 @@ export class MoveDialog {
     };
   });
 
+  /** What the player's side of the battle at the target would be worth with the detachment in it. */
+  protected readonly odds = computed(() => {
+    const to = this.move.to();
+    const state = this.game.state();
+    const odds = state && to !== undefined ? battleOdds(state, to, this.size()) : undefined;
+    return odds && oddsText(odds, this.preferences.language());
+  });
+
   constructor() {
     // A chosen target opens the dialog.
     effect(() => {
       const details = this.details();
       const dialog = this.dialog().nativeElement;
       if (!details || dialog.open) return;
-      this.size.set(Math.ceil(details.available / 2));
+      this.size.set(details.withdraws ? details.available : Math.ceil(details.available / 2));
       openModal(dialog, {
         target: () => this.sendButton()?.nativeElement,
         injector: this.injector,

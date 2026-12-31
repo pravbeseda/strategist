@@ -392,6 +392,50 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.others')).toBeNull();
   });
 
+  it('tells the forces in a battle, what it costs the region, and the withdrawal from another', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      turn: 4,
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 4 }],
+      army: { ...start.army, brittany: 5_000, normandy: 100, bavaria: 4_000 },
+      abroad: { brittany: { DEU: 18_750 }, bavaria: { FRA: 15_000 } },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    const actions = () =>
+      [...element.querySelectorAll('.actions button')].map((button) => textOf(button));
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    await open(fixture, 'army');
+    // 5,000 at 1.875 against 18,750, which may be reinforced by the region's own people alone.
+    expect(rows(element, '.forces')).toEqual(['Forces, ours to theirs: 1 : 2']);
+    expect(textOf(element.querySelector('.unquiet'))).toBe(en.panel.unquiet);
+    expect(actions()).not.toContain(expect.stringContaining(en.panel.fortify));
+
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+    expect(rows(element, '.forces')).toEqual(['Forces, ours to theirs: 2 : 1']);
+    expect(element.querySelector('.unquiet')).toBeNull();
+    expect(actions()).toEqual([en.panel.withdraw]);
+    // The facts make way for the map while the target is picked.
+    const facts = () => element.querySelector<HTMLElement>('#region-details');
+    expect(facts()?.hidden).toBe(false);
+    element.querySelector<HTMLButtonElement>('.move')?.click();
+    await fixture.whenStable();
+    expect(facts()?.hidden).toBe(true);
+    TestBed.inject(MoveStore).cancel();
+    await fixture.whenStable();
+    await open(fixture, 'country');
+    expect(textOf(element.querySelector('.assault'))).toBe(en.panel.assault);
+  });
+
   it("shows a foreign region's army as unknown until the player has sighted it", async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;

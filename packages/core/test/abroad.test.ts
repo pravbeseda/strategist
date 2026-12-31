@@ -168,7 +168,14 @@ describe('the armies abroad in endTurn', () => {
   };
 
   it('stay through a turn, and leave no trace where there are none', () => {
-    expect(endTurn(still, rhine).state.abroad).toEqual(invaded.abroad);
+    const baden: GameState = {
+      ...still,
+      army: { ...still.army, baden: 10_000 },
+      abroad: { baden: { FRA: 15_000 } },
+    };
+
+    // 15,000 against a worth of 18,750: each side loses 4,218.75.
+    expect(endTurn(baden, rhine).state.abroad).toEqual({ baden: { FRA: 10_781 } });
     expect(endTurn(start, rhine).state.abroad).toEqual({});
   });
 
@@ -177,17 +184,18 @@ describe('the armies abroad in endTurn', () => {
       {
         ...still,
         country: 'DEU',
-        army: { ...still.army, saarland: 750_000, baden: 700_000 },
+        army: { ...still.army, alsace: 400_000, saarland: 750_000, baden: 700_000 },
         abroad: { alsace: { DEU: 500_000 } },
       },
       rhine,
     );
     const lost = (before: number, after = 0) => before - after;
-    const abroad = lost(500_000, state.abroad['alsace']?.['DEU']);
+    // The battle for Alsace, whose garrison is worth 750,000, has cost it 156,250.
+    const abroad = lost(343_750, state.abroad['alsace']?.['DEU']);
     const saarland = lost(750_000, state.army['saarland']);
     const baden = lost(700_000, state.army['baden']);
 
-    expect(abroad / 500_000).toBeCloseTo(deserters / 1_950_000, 4);
+    expect(abroad / 343_750).toBeCloseTo(deserters / 1_793_750, 4);
     expect(abroad + saarland + baden).toBe(deserters);
     expect(state.population['saarland']).toBeCloseTo(
       (1_000_000 + saarland + abroad) * 1.005 ** 0.25,
@@ -202,15 +210,16 @@ describe('the armies abroad in endTurn', () => {
           ...still,
           seed,
           turn: 5,
+          army: { ...still.army, baden: 1_500 },
           wars: [{ sides: ['CHE', 'DEU'], calmSince: 1 }],
           abroad: { baden: { CHE: 2_000 } },
         },
         rhine,
       ),
-    ).find(({ peace }) => peace.length > 0);
+    ).find(({ peace, battles }) => peace.length > 0 && battles[0]?.goesOn);
 
     expect(peaceful?.state.abroad).toEqual({});
-    expect(peaceful?.state.army['basel']).toBe(2_000);
+    expect(peaceful?.state.army['basel']).toBe(1_398);
   });
 });
 
@@ -235,12 +244,16 @@ describe('the armies abroad and what the player does within a turn', () => {
   });
 
   it('fight on where the player breaks the peace in its own turn', () => {
-    const invadedByGermany = { ...calm, abroad: { alsace: { DEU: 5_000 } } };
+    const invadedByGermany: GameState = {
+      ...calm,
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+      abroad: { alsace: { DEU: 15_000 } },
+    };
     const peace = makePeace(invadedByGermany, 'DEU');
     const broken = giveOrder(peace, rhine, { from: 'lorraine', to: 'saarland', size: 1 });
 
     expect(played(peace).abroad).toEqual({});
-    expect(played(broken).abroad).toEqual({ alsace: { DEU: 5_000 } });
+    expect(played(broken).abroad).toEqual({ alsace: { DEU: 10_781 } });
   });
 
   it('go home to the same region in whatever order the player makes two peaces', () => {

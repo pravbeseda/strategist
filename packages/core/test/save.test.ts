@@ -310,6 +310,18 @@ describe('toSave and fromSave', () => {
     expect(older && Object.keys(toSave(older))).not.toContain('abroad');
   });
 
+  it('load an order to withdraw an army abroad, of no more soldiers than it has', () => {
+    const withdrawing = (size: number) => ({
+      ...save,
+      abroad: { bavaria: { FRA: 500 } },
+      orders: [{ from: 'bavaria', to: 'normandy', size }],
+    });
+
+    expect(fromSave(world, withdrawing(500))?.orders).toHaveLength(1);
+    expect(fromSave(world, withdrawing(501))).toBeUndefined();
+    expect(fromSave(world, { ...withdrawing(500), abroad: {} })).toBeUndefined();
+  });
+
   it('load the turn each region began to rise in, the one being played included', () => {
     expect(fromSave(world, occupied(1))?.taken).toEqual({ normandy: 1 });
     expect(fromSave(world, occupied(2))?.taken).toEqual({ normandy: 2 });

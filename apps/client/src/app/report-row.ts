@@ -31,6 +31,10 @@ export interface Fight {
   readonly ours: number;
   readonly foes: number;
   readonly won: boolean;
+  /** Whether it goes on in the next turn, neither side beaten yet. */
+  readonly goesOn: boolean;
+  /** The soldiers of each side after it. */
+  readonly left: Readonly<Record<Side, number>>;
   /** Both sides, each with its strength unless it is 1, as the language writes them. */
   readonly sides: Readonly<Record<Side, string>>;
   /** The level each side's army was trained to, but for people in arms, who have none. */
@@ -111,7 +115,10 @@ export interface RegionNews {
         @for (fight of news.fights; track $index) {
           <span class="unseen">{{ fight.sentence.key | transloco: fight.sentence.params }}</span>
           <span class="fight" aria-hidden="true">
-            <span class="ours" [class.beaten]="!fight.won" [style.flex-grow]="fight.ours"
+            <span
+              class="ours"
+              [class.beaten]="!fight.won && !fight.goesOn"
+              [style.flex-grow]="fight.ours"
               >{{ fight.sides.ours }}
               @if (fight.people?.side === 'ours') {
                 <span class="partisans-mark"
@@ -125,7 +132,11 @@ export interface RegionNews {
                 >
               }
             </span>
-            <span class="foes" [class.beaten]="fight.won" [style.flex-grow]="fight.foes">
+            <span
+              class="foes"
+              [class.beaten]="fight.won && !fight.goesOn"
+              [style.flex-grow]="fight.foes"
+            >
               @if (fight.fort?.side === 'foes') {
                 <span class="fort-mark"
                   ><svg viewBox="0 0 512 512"><path [attr.d]="icons.fort.path" /></svg

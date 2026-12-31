@@ -1,9 +1,10 @@
 import { ARMY } from './army.ts';
-import { countryTotals, fortifyingCost } from './game.ts';
+import type { Battle } from './battles.ts';
+import { countryTotals, fortifyingCost, isDefeated } from './game.ts';
 import type { GameState } from './game.ts';
 import type { RegionId } from './model.ts';
 import { growthPerTurn } from './turn.ts';
-import type { Battle, Turn } from './turn.ts';
+import type { Turn } from './turn.ts';
 
 /** A number before a turn and after it, and what moved it: the causes add up to the change. */
 export interface Change<Cause extends string> {
@@ -119,31 +120,34 @@ function armyChange(
 ): TurnChanges['army'] {
   const { country, recruits, disbanding } = played;
   const people = [...risings, ...rebelBattles];
-  const defended = [...battles, ...people].filter(({ defender }) => defender === country);
+  // Each of several attackers of a garrison tells all of its losses, which count once.
+  const besieged = new Map(
+    battles.filter(({ defender }) => defender === country).map((battle) => [battle.region, battle]),
+  );
+  const defended = [...besieged.values(), ...people.filter(({ defender }) => defender === country)];
   const attacked = battles.filter(({ attacker }) => attacker === country);
   /** Those who won a region for the player, or one the player was given back. */
   const joined: readonly Battle[] = [
     ...people.filter(({ attacker, captured }) => attacker === country && captured),
     ...rebelBattles.filter(({ defender, returned }) => defender === country && returned),
   ];
-  return {
-    before: countryTotals(played, country).army,
-    after: countryTotals(state, country).army,
-    causes: {
-      recruited: total(Object.values(recruits)),
-      joined: total(joined.map(({ attackersLeft }) => attackersLeft)),
-      killed:
-        total(attacked.map(({ attackers, attackersLeft }) => attackersLeft - attackers)) +
-        total(defended.map(({ defenders, defendersLeft }) => defendersLeft - defenders)),
-      wentOver:
-        0 -
-        total(
-          rebelBattles
-            .filter(({ defender }) => defender === country)
-            .map(({ wentOver }) => wentOver),
-        ),
-      deserted: 0 - deserters,
-      disbanded: 0 - total(Object.values(disbanding)),
-    },
+  const before = countryTotals(played, country).army;
+  const after = countryTotals(state, country).army;
+  const causes = {
+    recruited: total(Object.values(recruits)),
+    joined: total(joined.map(({ attackersLeft }) => attackersLeft)),
+    killed:
+      total(attacked.map(({ attackers, attackersLeft }) => attackersLeft - attackers)) +
+      total(defended.map(({ defenders, defendersLeft }) => defendersLeft - defenders)),
+    wentOver:
+      0 -
+      total(
+        rebelBattles.filter(({ defender }) => defender === country).map(({ wentOver }) => wentOver),
+      ),
+    deserted: 0 - deserters,
+    disbanded: 0 - total(Object.values(disbanding)),
   };
+  // The armies abroad of a country that has lost its last region are lost with it.
+  const stranded = isDefeated(state) ? after - before - total(Object.values(causes)) : 0;
+  return { before, after, causes: { ...causes, killed: causes.killed + stranded } };
 }

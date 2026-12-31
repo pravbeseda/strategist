@@ -1,5 +1,5 @@
 import { armyUpkeep } from './army.ts';
-import { countryTotals, REPUTATION_LIMIT } from './game.ts';
+import { countryTotals, isContested, REPUTATION_LIMIT } from './game.ts';
 import type { GameState, Shares } from './game.ts';
 import type { CountryId, World } from './model.ts';
 import { NO_SHARES, SHARES_LIMIT, unshared } from './shares.ts';
@@ -94,6 +94,13 @@ export function mostShare(
   return most;
 }
 
+/** The people of `country` in its regions that are fought for, who pay it no taxes. */
+function unquiet(state: BudgetState, country: CountryId): number {
+  return Object.keys(state.abroad)
+    .filter((region) => state.ownership[region] === country && isContested(state, region))
+    .reduce((sum, region) => sum + (state.population[region] ?? 0), 0);
+}
+
 /**
  * The budget of `country` over the regions it holds, by its relations with the others, its
  * reputation, its welfare and its shares as `state` has them; a country `state` does not have is
@@ -101,7 +108,7 @@ export function mostShare(
  */
 export function budget(state: BudgetState, world: World, country: CountryId): Budget {
   const { population, army } = countryTotals(state, country);
-  const taxes = population * taxPerPerson(welfareOf(state, country));
+  const taxes = (population - unquiet(state, country)) * taxPerPerson(welfareOf(state, country));
   const trade = tradePartners(state, world, country).reduce((sum, { coins }) => sum + coins, 0);
   const earned = taxes + trade;
   // The share first, so that the worst reputation's share of 1 withholds all of it exactly.

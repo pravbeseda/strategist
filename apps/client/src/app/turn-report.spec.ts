@@ -35,6 +35,7 @@ const battle = (changes: Partial<Battle>): Battle => ({
   attackersLeft: 0,
   defendersLeft: 1,
   captured: false,
+  goesOn: false,
   fort: 0,
   attackerStrength: 1,
   defenderStrength: 1,
@@ -205,6 +206,42 @@ describe('TurnReport', () => {
       'Австрия : объявляет нам войну',
       'Германия : может объявить нам войну, 3\u00a0% за ход',
     ]);
+  });
+
+  it('tells a battle that goes on, with what is left of both sides, and the soldiers who got away', async () => {
+    const { groups, texts, element, tapRows } = await render(
+      {
+        battles: [
+          defence({
+            attackers: 9_000,
+            defenders: 8_000,
+            attackersLeft: 7_000,
+            defendersLeft: 6_500,
+            goesOn: true,
+          }),
+          battle({
+            attackers: 5_000,
+            defenders: 9_000,
+            attackersLeft: 1_200,
+            defendersLeft: 7_000,
+          }),
+        ],
+      },
+      { normandy: 6_500 },
+    );
+
+    expect(groups()).toEqual([
+      ['The battle goes on', expect.stringContaining('Normandy')],
+      ['Our attack failed', expect.stringContaining('Bavaria')],
+    ]);
+    await tapRows();
+    expect(texts('.more p')).toEqual([
+      `Left fighting: ours ${grouped('en', 6_500)}, theirs ${grouped('en', 7_000)}`,
+      `Got away to the next region: ${grouped('en', 1_200)}`,
+    ]);
+    // Neither side of the battle that goes on is beaten yet.
+    expect(element.querySelectorAll('[data-outcome="goesOn"] .beaten')).toHaveLength(0);
+    expect(element.querySelectorAll('[data-outcome="repelled"] .beaten')).toHaveLength(1);
   });
 
   it('groups the regions under what happened to them: the map changed, held as it was, about to change', async () => {

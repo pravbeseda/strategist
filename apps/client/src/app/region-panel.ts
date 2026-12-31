@@ -39,6 +39,9 @@ import {
   uprising,
   welfareAfter,
   welfarePart,
+  battleOdds,
+  ownSoldiers,
+  warBetween,
 } from '@strategist/core';
 import type {
   CountryId,
@@ -49,6 +52,7 @@ import type {
   World,
 } from '@strategist/core';
 
+import { oddsText } from './battle-odds';
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import { GiveBack } from './give-back';
@@ -118,7 +122,8 @@ interface Tab {
             ✕
           </button>
         </div>
-        <div id="region-details" class="details">
+        <!-- Out of the way while a march needs its target picked on the map. -->
+        <div id="region-details" class="details" [hidden]="details.moving">
           @switch (tab()) {
             @case ('country') {
               <dl>
@@ -177,6 +182,11 @@ interface Tab {
                   <div class="peace">
                     <dt>{{ 'panel.turnsToPeace' | transloco }}</dt>
                     <dd>{{ turns }}</dd>
+                  </div>
+                }
+                @if (details.assaulting) {
+                  <div class="assault">
+                    <dt>{{ 'panel.assault' | transloco }}</dt>
                   </div>
                 }
                 @if (details.wars.length > 0) {
@@ -251,6 +261,12 @@ interface Tab {
                     </div>
                   }
                 }
+                @if (details.odds; as odds) {
+                  <div class="forces">
+                    <dt>{{ 'panel.forces' | transloco }}</dt>
+                    <dd>{{ odds }}</dd>
+                  </div>
+                }
                 <div class="training">
                   <dt>{{ 'panel.training' | transloco }}</dt>
                   <dd>{{ details.training.key | transloco: details.training.params }}</dd>
@@ -262,6 +278,9 @@ interface Tab {
                   </div>
                 }
               </dl>
+              @if (details.unquiet) {
+                <p class="hint unquiet">{{ 'panel.unquiet' | transloco }}</p>
+              }
               @for (order of details.orders; track order.to) {
                 <p class="order">
                   <span class="place">{{ order.position }}.</span>
@@ -405,7 +424,7 @@ interface Tab {
           <div class="actions">
             @if (details.canMove) {
               <button type="button" class="move" (click)="move.start(details.id)">
-                {{ 'panel.move' | transloco }}
+                {{ (details.own ? 'panel.move' : 'panel.withdraw') | transloco }}
               </button>
             }
             @if (details.canRecruit) {
@@ -454,7 +473,8 @@ interface Tab {
       display: block;
       width: min(360px, 100%);
     }
-    :host([hidden]) {
+    :host([hidden]),
+    [hidden] {
       display: none;
     }
     p,
@@ -805,6 +825,7 @@ export class RegionPanel {
     );
     const recruits = state.recruits[id];
     const disbanding = state.disbanding[id];
+    const odds = ownSoldiers(state, id) > 0 ? battleOdds(state, id) : undefined;
     const fort = fortLevel(state, id);
     const training = knownTraining(state, country.id);
     const warChance = knownWarChance(state, world, country.id);
@@ -889,6 +910,9 @@ export class RegionPanel {
       ),
       garrison: garrison && { soldiers, turn: garrison.turn },
       others: othersIn(state, id, name, grouped),
+      odds: odds === undefined || !isContested(state, id) ? undefined : oddsText(odds, language),
+      unquiet: own && isContested(state, id),
+      assaulting: isAssaulting(state, country.id),
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,
       orders,
       canMove: orderTargets(state, world, id).length > 0,
@@ -939,6 +963,19 @@ function othersIn(
     ...(isContested(state, region) ? [{ key: 'panel.battle', armies: fighting }] : []),
     ...(leaving.length > 0 ? [{ key: 'panel.leaving', armies: leaving }] : []),
   ];
+}
+
+/**
+ * Whether `country` wins a battle for a region of the player's, which keeps it from peace: its war
+ * has begun its calm anew this turn while an army of it fights there.
+ */
+function isAssaulting(state: GameState, country: CountryId): boolean {
+  return (
+    warBetween(state, state.country, country)?.calmSince === state.turn &&
+    Object.keys(state.abroad).some(
+      (region) => state.ownership[region] === state.country && isFighting(state, region, country),
+    )
+  );
 }
 
 /** `part` in percent to two digits, since it may be far below a percent. */

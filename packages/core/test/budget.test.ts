@@ -223,6 +223,19 @@ describe('budget', () => {
       expect(budget(reputed(-40), world, 'DEU').sanctions).toBe(0);
     });
   });
+
+  it('takes no taxes from a region that is fought for, whose recruits cost as ever', () => {
+    const start = frugalGame(world, 'FRA', 7);
+    const calm = budget(start, world, 'FRA');
+    const besieged: GameState = {
+      ...start,
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }],
+      abroad: { normandy: { DEU: 1_000 } },
+    };
+
+    expect(budget(besieged, world, 'FRA').taxes).toBe(calm.taxes - 3_300_000);
+    expect(budget({ ...besieged, wars: [] }, world, 'FRA').taxes).toBe(calm.taxes);
+  });
 });
 
 describe('mostShare', () => {

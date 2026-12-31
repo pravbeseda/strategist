@@ -12,6 +12,7 @@ import {
   growthPerTurn,
   nextFort,
   orderTargets,
+  ownSoldiers,
   recruitable,
   setDisbanding,
   setRecruitment,
@@ -263,7 +264,17 @@ describe('turnChanges', () => {
     ] as const) {
       for (let seed = 1; seed <= 6; seed++) {
         const dice = new Dice(seed);
-        let state = frugalGame(world, country, seed);
+        const start = frugalGame(world, country, seed);
+        // Strong enough to win some of its battles.
+        let state: GameState = {
+          ...start,
+          army: Object.fromEntries(
+            Object.entries(start.army).map(([region, size]) => [
+              region,
+              holds(start, region) ? size * 5 : size,
+            ]),
+          ),
+        };
         for (let count = 0; count < 80; count++) {
           state = withOrders(state, world, dice);
           const { turn, changes } = played(state, world);
@@ -299,9 +310,12 @@ const holds = (state: GameState, region: string) => state.ownership[region] === 
 
 /** `state` with orders drawn by `dice`: recruits, forts, soldiers sent home and marches anywhere. */
 function withOrders(state: GameState, world: World, dice: Dice): GameState {
-  const own = Object.keys(state.ownership).filter((region) => holds(state, region));
+  const own = Object.keys(state.ownership).filter(
+    (region) => holds(state, region) || ownSoldiers(state, region) > 0,
+  );
   return own.reduce((next, region) => {
-    const roll = dice.roll();
+    // An army abroad only marches.
+    const roll = holds(state, region) ? dice.roll() : 0.45 + 0.55 * dice.roll();
     const some = (most: number) => Math.floor(dice.roll() * (most + 1));
     if (roll < 0.25) {
       return setRecruitment(next, region, some(Math.min(20_000, recruitable(next, region))));

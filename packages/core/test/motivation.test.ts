@@ -96,10 +96,7 @@ describe('motivation in battles', () => {
 
   it('gives a defender off its own land the strength of its fort alone, and none for liberation', () => {
     expect(attack(occupied(1_000), 'brittany', 'normandy', 1_500).battles).toMatchObject([
-      { captured: false, attackersLeft: 0, defendersLeft: 0, attackerStrength: 1 },
-    ]);
-    expect(attack(occupied(1_000), 'brittany', 'normandy', 1_501).battles).toMatchObject([
-      { captured: true, attackersLeft: 1, defendersLeft: 0, defenderStrength: 1.5 },
+      { attackersLeft: 1_125, defendersLeft: 750, attackerStrength: 1, defenderStrength: 1.5 },
     ]);
   });
 
@@ -123,9 +120,6 @@ describe('motivation in battles', () => {
     const state = reputed(-100, 0);
     const garrisoned = { ...state, army: { ...state.army, normandy: 400, bavaria: 100 } };
 
-    expect(attack(garrisoned, 'normandy', 'bavaria', 375).battles).toMatchObject([
-      { captured: false, attackersLeft: 0, defendersLeft: 0 },
-    ]);
     expect(attack(garrisoned, 'normandy', 'bavaria', 376).battles).toEqual([
       {
         region: 'bavaria',
@@ -133,9 +127,10 @@ describe('motivation in battles', () => {
         defender: 'DEU',
         attackers: 376,
         defenders: 100,
-        attackersLeft: 1,
-        defendersLeft: 0,
-        captured: true,
+        attackersLeft: 282,
+        defendersLeft: 74,
+        captured: false,
+        goesOn: true,
         fort: 0,
         attackerStrength: 0.5,
         defenderStrength: 1.875,
@@ -150,10 +145,7 @@ describe('motivation in battles', () => {
     const garrisoned = { ...state, army: { ...state.army, normandy: 400, bavaria: 100 } };
 
     expect(attack(garrisoned, 'normandy', 'bavaria', 150).battles).toMatchObject([
-      { captured: false, defendersLeft: 0 },
-    ]);
-    expect(attack(garrisoned, 'normandy', 'bavaria', 151).battles).toMatchObject([
-      { captured: true, attackersLeft: 1, defenderStrength: 1.5 },
+      { attackersLeft: 112, defendersLeft: 75, defenderStrength: 1.5 },
     ]);
   });
 
@@ -161,12 +153,9 @@ describe('motivation in battles', () => {
     const state = reputed(-40, 0);
     const garrisoned = { ...state, army: { ...state.army, normandy: 400, bavaria: 3 } };
 
-    // Each defender is worth 1.875 / 0.8 = 2.34375 attackers.
+    // 9 at 0.8 against 3 at 1.875: a worth of 1.603 is 2.004 attackers and 0.855 defenders.
     expect(attack(garrisoned, 'normandy', 'bavaria', 9).battles).toMatchObject([
-      { captured: true, attackersLeft: 9 - 8 },
-    ]);
-    expect(attack(garrisoned, 'normandy', 'bavaria', 5).battles).toMatchObject([
-      { captured: false, defendersLeft: 3 - 2 },
+      { attackersLeft: 9 - 3, defendersLeft: 3 - 1 },
     ]);
   });
 });
