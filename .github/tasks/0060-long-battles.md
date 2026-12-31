@@ -25,6 +25,7 @@ What follows from them, decided here:
 - **Those who leave** go to a region next to it that is not contested if there is one, then to the one with the most soldiers. An army that peace or a change of the holder sends home with none next to it goes to the nearest of its country.
 - **Several attackers** share the losses by their worth. The region goes to the one worth most; those at war with it fight on, the others go home.
 - **The army abroad is an army:** upkeep, training, the ranking and desertion count it. It can neither recruit nor disband there.
+- **The column** has the whole plates where its corners lie in the region too, the short ones where these have room, and the mark alone elsewhere. The player's enemies stand below the mark; in a battle of others those who attack do.
 - **Who sees the garrison sees the armies beside it,** and both sides of a battle see each other. The mark of a battle shows to everyone.
 - **The AI** decides each by a chance, through `between`:
   - the odds of an attack count its army already there;
@@ -52,7 +53,7 @@ Two pull requests, each of which leaves the game whole.
 
 ## Testing plan
 
-- **Step 1:** 200 turns of four seeds and the owner's record end in the same state as on `main`. Core: the save with armies abroad, without and malformed; upkeep, desertion, the way home. Client: the column, the sides, the mark, a region with no room for it.
+- **Step 1:** 200 turns of four seeds, 100 turns from three late states of a played game and the owner's record, as far as `main` replays it, give the same states as on `main`. Core: the save with armies abroad, without and malformed; upkeep, desertion, the way home. Client: the column, the sides, the mark, a region with no room for it.
 - **Step 2, core, test first:** the losses, the rounding, the three to one from both sides, with nowhere to go; several attackers; an empty region; reinforcement and withdrawal; the garrison that marches out; a rising in a contested region; taxes and forts; peace refused and agreed; each choice of the AI at its ends.
 - **Step 2, the world:** the built core run as the copy was, 32 new games and 36 late ones, has to agree with the figures above within their error.
 - **Step 2, client and smoke:** a battle over two turns on both screens, reinforced, then withdrawn from; its rows in the report.
