@@ -113,7 +113,7 @@ export function toSave(state: GameState): SavedGame {
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, a mission to a country its sender may not visit, an offer of
  * open borders to or from a country the player may sign no treaty with, forts of no level there is,
- * an army abroad of nobody or of a country that holds no region or is not at war with the holder,
+ * an army abroad of nobody or of a country that holds no region,
  * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a
  * disbanding outside it, where it recruits or of more than its orders leave there, a turn
  * taken not yet begun or whose people rise no more, a rebellion for the holder of its region, a
@@ -151,7 +151,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     (soldiers) => typeof soldiers === 'number' && Number.isSafeInteger(soldiers) && soldiers >= 0,
   );
   if (!countries || !ownership || !population || !army) return undefined;
-  const abroad = readAbroad(world, { ownership, wars }, saved['abroad'] ?? {});
+  const abroad = readAbroad(world, ownership, saved['abroad'] ?? {});
   if (!abroad) return undefined;
   const missions = readMissions(world, { wars, ownership }, saved['missions']);
   const offers = readOffers(world, { country, wars, relations, ownership }, saved['offers']);
@@ -460,33 +460,26 @@ function readOrders(
 }
 
 /**
- * The armies in regions of the world of countries that hold a region and are at war with the
- * holder, each of some soldiers, and at least one in each region.
+ * The armies in regions of the world of countries that hold a region, each of some soldiers, and at
+ * least one in each region. One may be at peace with the holder, or be the holder's own by now: the
+ * player's peace and a region they gave back leave it there until the turn ends.
  */
 function readAbroad(
   world: World,
-  state: Pick<GameState, 'ownership' | 'wars'>,
+  ownership: GameState['ownership'],
   value: unknown,
 ): GameState['abroad'] | undefined {
   if (!isRecord(value)) return undefined;
-  const alive = new Set(Object.values(state.ownership));
-  const fits = Object.entries(value).every(([region, armies]) => {
-    const holder = state.ownership[region];
-    return (
+  const alive = new Set(Object.values(ownership));
+  const fits = Object.entries(value).every(
+    ([region, armies]) =>
       world.regions.has(region) &&
-      holder !== undefined &&
       isRecord(armies) &&
       Object.keys(armies).length > 0 &&
       Object.entries(armies).every(
-        ([country, soldiers]) =>
-          alive.has(country) &&
-          country !== holder &&
-          warBetween(state, country, holder) !== undefined &&
-          isCount(soldiers) &&
-          soldiers > 0,
-      )
-    );
-  });
+        ([country, soldiers]) => alive.has(country) && isCount(soldiers) && soldiers > 0,
+      ),
+  );
   return fits ? (value as GameState['abroad']) : undefined;
 }
 

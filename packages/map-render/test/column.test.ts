@@ -20,7 +20,14 @@ describe('battleColumn', () => {
     expect(battleColumn(holder, others)).toEqual({ above: others, below: [holder] });
   });
 
-  it('puts the holder above where the player has no part in the battle', () => {
+  it('puts an enemy below a neutral country that attacks it, where the player only looks on', () => {
+    const holder = army('enemy');
+    const attacker = army('other');
+
+    expect(battleColumn(holder, [attacker])).toEqual({ above: [attacker], below: [holder] });
+  });
+
+  it('puts the holder above where none of the armies is an enemy, or all are', () => {
     const holder = army('other', 'holder');
     const attacker = army('other', 'attacker');
     const foes = [army('enemy', 'holder'), army('enemy', 'attacker')] as const;

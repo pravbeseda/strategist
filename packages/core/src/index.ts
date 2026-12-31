@@ -1,4 +1,4 @@
-export { armiesAbroad, isContested, knownArmiesAbroad } from './abroad.ts';
+export { armiesAbroad, isContested, isFighting, knownArmiesAbroad } from './abroad.ts';
 export {
   aiDeclarations,
   aiFortify,
@@ -83,6 +83,7 @@ export {
   isDefeated,
   isVictorious,
   knownGarrison,
+  makePeace,
   MAX_FORT_LEVEL,
   ATTITUDE_START,
   mustered,
@@ -134,7 +135,6 @@ export { newGame } from './new-game.ts';
 export { PARTISAN_RATE, PARTISAN_STRENGTH, PARTISAN_TURNS, uprising } from './partisans.ts';
 export type { Uprising } from './partisans.ts';
 export { lacksPast, pastOf, withPast } from './past.ts';
-export { makePeace } from './peace.ts';
 export { Dice } from './random.ts';
 export type { Seed } from './random.ts';
 export { isPublicStat, RANKED_STATS, rankedValue, ranking } from './ranking.ts';

@@ -1,4 +1,3 @@
-import { homeward } from './abroad.ts';
 import {
   ATTITUDE_LIMIT,
   attitudeOf,
@@ -137,11 +136,10 @@ export function formerHolder(
 /**
  * Gives `region` back to its `formerHolder` with the garrison that stands there: their relations
  * move as `relationsOnReturn` gives, and the region's people `coolTowards` the player. A rebellion
- * to join that country is over, and an army abroad there that is at peace with it goes home. The
- * player's orders, recruitment and fort there are dropped, and so are the missions and the offers
- * of open borders that lose their border. The player remembers the garrison as the last turn left
- * it, and the spies of every country see by the borders that are left. Throws `RangeError` for a
- * region without a `formerHolder`.
+ * to join that country is over. The player's orders, recruitment and fort there are dropped, and so
+ * are the missions and the offers of open borders that lose their border. The player remembers the
+ * garrison as the last turn left it, and the spies of every country see by the borders that are
+ * left. Throws `RangeError` for a region without a `formerHolder`.
  */
 export function giveBack(state: GameState, world: World, region: RegionId): GameState {
   const former = formerHolder(state, region);
@@ -151,7 +149,6 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
   const without = <T>(values: Readonly<Record<RegionId, T>>): Record<RegionId, T> =>
     Object.fromEntries(Object.entries(values).filter(([other]) => other !== region));
   const ownership = { ...state.ownership, [region]: former };
-  const armies = homeward({ ...state, ownership }, world);
   const signing = (country: CountryId) =>
     maySign({ ...state, ownership }, world, state.country, country);
   const seen = {
@@ -160,7 +157,6 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
   };
   return {
     ...state,
-    ...armies,
     ownership,
     joined: without(state.joined),
     givenBack: [...state.givenBack, region],
@@ -175,7 +171,7 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     attitudes: coolTowards(state.attitudes, region, state.country),
     relations: relationsOnReturn(state.relations, state.country, former),
     ...standingSightings(
-      { ...state, ...armies, ownership, intel: { ...state.intel, [state.country]: seen } },
+      { ...state, ownership, intel: { ...state.intel, [state.country]: seen } },
       world,
     ),
   };

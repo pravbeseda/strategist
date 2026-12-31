@@ -297,7 +297,7 @@ describe('makePeace', () => {
   });
 
   it("ends the war and drops the player's orders into the country's regions, keeping the rest", () => {
-    const peace = makePeace(ordered, world, 'DEU');
+    const peace = makePeace(ordered, 'DEU');
 
     expect(peace.wars).toEqual([]);
     expect(peace.orders).toEqual<Order[]>([
@@ -308,8 +308,8 @@ describe('makePeace', () => {
   });
 
   it('refuses a country with calm turns to go, or one at peace', () => {
-    expect(() => makePeace({ ...ordered, turn: 3 }, world, 'DEU')).toThrow(RangeError);
-    expect(() => makePeace(ordered, world, 'CHE')).toThrow(RangeError);
+    expect(() => makePeace({ ...ordered, turn: 3 }, 'DEU')).toThrow(RangeError);
+    expect(() => makePeace(ordered, 'CHE')).toThrow(RangeError);
   });
 });
 

@@ -6,16 +6,20 @@ import {
   budget,
   countryTotals,
   endTurn,
+  fromSave,
   giveBack,
   isContested,
   knownArmiesAbroad,
   knownGarrison,
   makePeace,
   newGame,
+  recordTurn,
+  replay,
+  startRecord,
+  toSave,
 } from '../src/index.ts';
 import type { GameState } from '../src/index.ts';
 import { homeward } from '../src/abroad.ts';
-import { sidesOf } from '../src/game.ts';
 import { depth, frugalGame, funds, rhine, seeing } from './worlds.ts';
 
 const start = frugalGame(rhine, 'FRA', 7);
@@ -209,42 +213,60 @@ describe('the armies abroad in endTurn', () => {
   });
 });
 
-describe('the armies abroad and peace', () => {
-  const calm = { ...invaded, turn: 3 };
+describe('the armies abroad and what the player does within a turn', () => {
+  const calm: GameState = {
+    ...invaded,
+    turn: 4,
+    wars: invaded.wars.map((war) => ({ ...war, calmSince: 2 })),
+    abroad: { alsace: { CHE: 2_000 }, saarland: { FRA: 700 } },
+  };
+  const played = (state: GameState) => endTurn(state, rhine).state;
 
-  it('go home from the regions of both as the player makes peace', () => {
-    const peace = makePeace(
-      { ...calm, abroad: { alsace: { DEU: 5_000, CHE: 2_000 }, baden: { FRA: 700 } } },
-      rhine,
-      'DEU',
-    );
+  it('stay where they are as the player makes peace, fighting no more, until the turn ends', () => {
+    const peace = makePeace(calm, 'DEU');
 
-    expect(peace.abroad).toEqual({ alsace: { CHE: 2_000 } });
-    expect(peace.army).toEqual({ ...start.army, alsace: 10_700, baden: 35_000 });
+    expect(peace.abroad).toEqual(calm.abroad);
+    expect(peace.army).toEqual(calm.army);
+    expect(isContested(peace, 'saarland')).toBe(false);
+    expect(isContested(peace, 'alsace')).toBe(true);
+    expect(played(peace).abroad['saarland']).toBeUndefined();
+    expect(countryTotals(peace, 'FRA').army).toBe(13_700);
   });
 
-  it("let every country's spies see the garrisons they joined", () => {
-    const spied: GameState = {
-      ...calm,
-      countries: { ...calm.countries, FRA: { ...funds(0), espionage: 100 } },
-      intel: { FRA: { baden: { turn: 3, soldiers: 30_000 } } },
-    };
+  it('go home to the same region in whatever order the player makes two peaces', () => {
+    const germany = makePeace(makePeace(calm, 'DEU'), 'CHE');
+    const switzerland = makePeace(makePeace(calm, 'CHE'), 'DEU');
 
-    expect(knownGarrison(makePeace(spied, rhine, 'DEU'), 'baden')).toEqual({ soldiers: 35_000 });
+    expect(played(germany)).toEqual(played(switzerland));
+    expect(played(germany).army['alsace']).toBe(10_700);
   });
-});
 
-describe('the armies abroad and a region given back', () => {
-  it('leave a region whose new holder they are at peace with', () => {
+  it('go home to the same region whether the player gives a region back before a peace or after it', () => {
     const joined: GameState = {
-      ...start,
-      wars: [{ sides: sidesOf('CHE', 'FRA'), calmSince: 1 }],
-      joined: { alsace: 'DEU' },
-      abroad: { alsace: { CHE: 2_000 } },
+      ...calm,
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+      joined: { alsace: 'CHE' },
+      abroad: { saarland: { FRA: 700 } },
     };
-    const back = giveBack(joined, rhine, 'alsace');
+    const first = makePeace(giveBack(joined, rhine, 'alsace'), 'DEU');
+    const last = giveBack(makePeace(joined, 'DEU'), rhine, 'alsace');
 
-    expect(back.abroad).toEqual({});
-    expect(back.army).toEqual({ ...start.army, basel: 26_000 });
+    expect(played(first)).toEqual(played(last));
+    expect(countryTotals(played(first), 'FRA').army).toBe(3_700);
+  });
+
+  it('replay as they were played', () => {
+    const peaceful = makePeace(makePeace(calm, 'DEU'), 'CHE');
+    const ended = played(peaceful);
+    const record = recordTurn(startRecord(calm, 'test'), peaceful, ended);
+    const [part] = record.parts;
+
+    expect(part && [...replay(rhine, part)].map(({ turn }) => turn.state)).toEqual([ended]);
+  });
+
+  it('load from a save made between a peace and the end of the turn', () => {
+    const peace = makePeace(calm, 'DEU');
+
+    expect(fromSave(rhine, toSave(peace))?.abroad).toEqual(calm.abroad);
   });
 });

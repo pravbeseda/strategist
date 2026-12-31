@@ -34,6 +34,7 @@
     "unknown": "unknown",
     "sighted": "Sighted",
     "battle": "Fought for by",
+    "leaving": "Leave as the turn ends",
     "turn": "turn {{turn}}",
     "orderedOut": "Ordered out",
     "ordered": "orders given:",

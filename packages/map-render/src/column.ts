@@ -1,9 +1,9 @@
 import type { MarkerSide } from './theme.ts';
 
 /**
- * The armies in a region that is fought for as they stand in a column: those above the mark of the
- * battle and those below it. The player's enemies stand below; where the player has no part in the
- * battle, those who attack `holder` do.
+ * The armies in a region of several as they stand in a column: those above the mark of their battle
+ * and those below it. The player's enemies stand below and all others above, whoever holds the
+ * region; where none of the armies is an enemy, or all are, those who attack `holder` stand below.
  */
 export function battleColumn<T extends { readonly side: MarkerSide }>(
   holder: T | undefined,

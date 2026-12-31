@@ -446,7 +446,7 @@ export function endTurn(state: GameState, world: World): Turn {
     }
   }
   for (const [country, deserters] of unpaid) {
-    desert(country, deserters, { ownership, population, ...armies }, world);
+    desert(country, deserters, { ownership, population, wars: warsFought, ...armies }, world);
   }
   const attitudes = rebelBattles
     .filter(({ returned }) => returned)
@@ -615,7 +615,8 @@ export function endTurn(state: GameState, world: World): Turn {
 function desert(
   country: CountryId,
   deserters: number,
-  state: Armies & Pick<GameState, 'ownership'> & { readonly population: Record<RegionId, number> },
+  state: Armies &
+    Pick<GameState, 'ownership' | 'wars'> & { readonly population: Record<RegionId, number> },
   world: World,
 ): void {
   const { ownership, army, abroad, population } = state;

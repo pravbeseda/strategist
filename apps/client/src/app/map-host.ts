@@ -204,16 +204,12 @@ export class MapHost {
       const marker: MapMarker = {
         ...(army ? { army } : {}),
         ...(level > 0 ? { fort: { icon: ICONS.fort.path, level: String(level) } } : {}),
-        ...(isContested(state, region)
-          ? {
-              battle: {
-                icon: ICONS.battle.path,
-                armies: others.map(([country, soldiers]) => armyOf(country, soldiers)),
-              },
-            }
+        ...(others.length > 0
+          ? { others: others.map(([country, soldiers]) => armyOf(country, soldiers)) }
           : {}),
+        ...(isContested(state, region) ? { battle: ICONS.battle.path } : {}),
       };
-      if (marker.army || marker.fort || marker.battle) markers.set(region, marker);
+      if (Object.keys(marker).length > 0) markers.set(region, marker);
     }
     return markers;
   });

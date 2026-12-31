@@ -378,12 +378,18 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
     await open(fixture, 'army');
 
-    expect(element.querySelector('.battle')?.textContent.trim()).toBe(en.panel.battle);
+    const heading = () => textOf(element.querySelector('.others'));
+    expect(heading()).toBe(en.panel.battle);
+    expect(rows(element, '.abroad')).toEqual([`Germany: ${grouped('en', 5_000)}`]);
+
+    TestBed.inject(GameStore).makePeace('DEU');
+    await fixture.whenStable();
+    expect(heading()).toBe(en.panel.leaving);
     expect(rows(element, '.abroad')).toEqual([`Germany: ${grouped('en', 5_000)}`]);
 
     TestBed.inject(SelectionStore).pick('normandy');
     await fixture.whenStable();
-    expect(element.querySelector('.battle')).toBeNull();
+    expect(element.querySelector('.others')).toBeNull();
   });
 
   it("shows a foreign region's army as unknown until the player has sighted it", async () => {

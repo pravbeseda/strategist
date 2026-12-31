@@ -37,7 +37,7 @@ const start: GameState = giveOrder(
 /** What the player does in each turn played from `start`. */
 const moves: readonly ((state: GameState) => GameState)[] = [
   (state) => {
-    const peaceful = makePeace(cancelOrder(state, 'lorraine', 'alsace'), rhine, 'DEU');
+    const peaceful = makePeace(cancelOrder(state, 'lorraine', 'alsace'), 'DEU');
     const ordered = giveOrder(peaceful, rhine, { from: 'alsace', to: 'lorraine', size: 2_000 });
     return setShares(fortify(setRecruitment(ordered, 'alsace', 500), 'lorraine'), {
       welfare: 5,

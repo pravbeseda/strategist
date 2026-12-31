@@ -686,7 +686,7 @@ describe('war in endTurn', () => {
 
   it('leaves a country it has made peace with out of the turn: no attacks, no recruits', () => {
     // As many Swiss soldiers as Basel's taxes pay for, so that none desert.
-    const peace = makePeace({ ...onTheRhine({ basel: 20_000 }, ['DEU']), turn: 3 }, rhine, 'DEU');
+    const peace = makePeace({ ...onTheRhine({ basel: 20_000 }, ['DEU']), turn: 3 }, 'DEU');
 
     const turn = endTurn(peace, rhine);
 
@@ -695,7 +695,7 @@ describe('war in endTurn', () => {
   });
 
   it('starts a new war at an attack after peace, calm from the next turn', () => {
-    const peace = makePeace({ ...onTheRhine({}, ['DEU']), turn: 3 }, rhine, 'DEU');
+    const peace = makePeace({ ...onTheRhine({}, ['DEU']), turn: 3 }, 'DEU');
 
     const turn = endTurn(order(peace, 'alsace', 'baden', 5_000), rhine);
 
@@ -871,7 +871,7 @@ describe('sightings in endTurn', () => {
       intel: { FRA: { baden: { turn: 1, soldiers: 27_500 } } },
     };
 
-    const next = endTurn(makePeace(sighted, rhine, 'DEU'), rhine).state;
+    const next = endTurn(makePeace(sighted, 'DEU'), rhine).state;
 
     expect(next.intel.FRA).toEqual(sighted.intel.FRA);
   });

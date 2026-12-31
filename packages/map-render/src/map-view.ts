@@ -95,7 +95,7 @@ export interface MapArmy {
   readonly figure?: string;
 }
 
-/** What a region shows: the army of its holder, as far as it is known, its fort and its battle. */
+/** What a region shows: the armies in it, as far as they are known, its fort and its battle. */
 export interface MapMarker {
   readonly army?: MapArmy;
   readonly fort?: {
@@ -103,12 +103,10 @@ export interface MapMarker {
     readonly icon: string;
     readonly level: string;
   };
-  /** Where the region is fought for: the armies of others there, as far as they are known. */
-  readonly battle?: {
-    /** The `d` of a path as above. */
-    readonly icon: string;
-    readonly armies: readonly MapArmy[];
-  };
+  /** The armies of others in the region, as far as they are known. */
+  readonly others?: readonly MapArmy[];
+  /** The mark of a battle for the region, the `d` of a path as above. */
+  readonly battle?: string;
 }
 
 /** A plate as it is drawn, and its size in CSS pixels. */
@@ -483,7 +481,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
    * label alone; a fort without an army is as low as the latter, to show in as many regions. Where
    * the region is fought for, a column of the one or the other, and the mark of the battle alone.
    */
-  const makeForms = ({ army, fort, battle }: MapMarker): Plate[] => {
+  const makeForms = ({ army, fort, others = [], battle }: MapMarker): Plate[] => {
     const beside = { paddingX: UNIT.fortPadding, height: UNIT.height };
     const whole = (shown: MapArmy, leastText?: number) =>
       makeUnit(
@@ -500,19 +498,18 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       return makePlate(label, { fill, border: theme.sideBorder, text }, held?.icon);
     };
     const tower = () => (fort ? [makePlate(fort.level, fortColours(), fort.icon)] : []);
-    if (!battle) return army ? [whole(army), short(army)] : tower();
-    const { above, below } = battleColumn(army, battle.armies);
+    const mark = () => (battle === undefined ? undefined : makeDisc(battle));
+    if (others.length === 0 && battle === undefined)
+      return army ? [whole(army), short(army)] : tower();
+    const { above, below } = battleColumn(army, others);
     const column = (plateOf: (shown: MapArmy) => Plate) =>
-      makeColumn(
-        [...(army ? [] : tower()), ...above.map(plateOf)],
-        below.map(plateOf),
-        makeDisc(battle.icon),
-      );
+      makeColumn([...(army ? [] : tower()), ...above.map(plateOf)], below.map(plateOf), mark());
     const widest = Math.max(0, ...[...above, ...below].map(({ label }) => textWidthOf(label)));
+    const alone = mark() ?? (army && short(army));
     return [
       { ...column((shown) => whole(shown, widest)), cornersInside: true },
       column(short),
-      makeDisc(battle.icon),
+      ...(alone ? [alone] : []),
     ];
   };
   /** The mark of a battle, centred on its position. */
@@ -528,10 +525,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     return { plate, size: { width: BATTLE.size, height: BATTLE.size } };
   };
   /**
-   * The plates of a battle one under another, those `above` and those `below` its mark, the lot
-   * centred on its position.
+   * The plates of a region one under another, those `above` and those `below` the mark of its battle
+   * if there is one, the lot centred on its position.
    */
-  const makeColumn = (above: readonly Plate[], below: readonly Plate[], mark: Plate): Plate => {
+  const makeColumn = (above: readonly Plate[], below: readonly Plate[], mark?: Plate): Plate => {
     const plate = new Container();
     let height = 0;
     const stack = (plates: readonly Plate[]) => {
@@ -545,14 +542,15 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     stack(above);
     // Between two sides the disc covers their edges; beside one alone it stands clear of it.
     const between = above.length > 0 && below.length > 0;
-    mark.plate.y = height + (between ? BATTLE.gap : mark.size.height) / 2;
-    height += between ? BATTLE.gap : mark.size.height;
+    const gap = mark ? (between ? BATTLE.gap : mark.size.height) : BATTLE.step;
+    if (mark) mark.plate.y = height + gap / 2;
+    height += gap;
     stack(below);
-    plate.addChild(mark.plate);
+    if (mark) plate.addChild(mark.plate);
     const rows = [...above, ...below];
     for (const row of rows) row.plate.x = -(row.offset ?? 0);
     // A fort beside one army moves the middle of the lot, not that of the armies.
-    const ends = [...rows, mark].map(({ plate: { x }, size }) => ({
+    const ends = [...rows, ...(mark ? [mark] : [])].map(({ plate: { x }, size }) => ({
       left: x - size.width / 2,
       right: x + size.width / 2,
     }));

@@ -2,7 +2,7 @@ import { knownGarrison, warBetween } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 
-/** The armies of other countries that fight for `region`, by country; empty where nobody does. */
+/** The armies of other countries in `region`, by country; empty where none stands. */
 export function armiesAbroad(
   state: Pick<GameState, 'abroad'>,
   region: RegionId,
@@ -10,20 +10,40 @@ export function armiesAbroad(
   return state.abroad[region] ?? {};
 }
 
-/** Whether `region` is fought for: an army of another country than its holder's stands there. */
-export function isContested(state: Pick<GameState, 'abroad'>, region: RegionId): boolean {
-  return state.abroad[region] !== undefined;
+/** What tells whether an army abroad fights. */
+type Fought = Pick<GameState, 'ownership' | 'abroad' | 'wars'>;
+
+/** Whether the army of `country` in `region` fights for it: it is at war with the holder. */
+export function isFighting(
+  state: Pick<Fought, 'ownership' | 'wars'>,
+  region: RegionId,
+  country: CountryId,
+): boolean {
+  const holder = state.ownership[region];
+  return (
+    holder !== undefined &&
+    holder !== country &&
+    warBetween(state, holder, country) !== undefined &&
+    Object.values(state.ownership).includes(country)
+  );
+}
+
+/** Whether `region` is fought for: an army at war with its holder stands there. */
+export function isContested(state: Fought, region: RegionId): boolean {
+  return Object.keys(armiesAbroad(state, region)).some((country) =>
+    isFighting(state, region, country),
+  );
 }
 
 /**
  * The `armiesAbroad` in `region` as the player knows them: whoever sees its garrison sees them too;
- * `undefined` where it is fought for by armies they do not see.
+ * `undefined` for armies they do not see.
  */
 export function knownArmiesAbroad(
   state: Pick<GameState, 'turn' | 'country' | 'ownership' | 'army' | 'abroad' | 'intel'>,
   region: RegionId,
 ): Readonly<Record<CountryId, number>> | undefined {
-  if (!isContested(state, region)) return {};
+  if (state.abroad[region] === undefined) return {};
   const known = knownGarrison(state, region);
   return known && known.turn === undefined ? armiesAbroad(state, region) : undefined;
 }
@@ -35,7 +55,7 @@ export function knownArmiesAbroad(
  * without a region.
  */
 export function nearestHome(
-  state: Pick<GameState, 'ownership' | 'army' | 'abroad'>,
+  state: Fought & Pick<GameState, 'army'>,
   world: World,
   region: RegionId,
   country: CountryId,
@@ -68,36 +88,25 @@ export interface Armies {
 }
 
 /**
- * The armies once each one abroad that no war keeps there has left: it joins the garrison of a
- * region its own country holds by now, goes to its `nearestHome` from one whose holder it is at
- * peace with, and is disbanded where its country holds no region.
+ * The armies once each one abroad that no longer fights where it stands has left: it joins the
+ * garrison of a region its own country holds by now, goes to its `nearestHome` from one whose holder
+ * it is at peace with, and is disbanded where its country holds no region.
  */
-export function homeward(
-  state: Pick<GameState, 'ownership' | 'army' | 'abroad' | 'wars'>,
-  world: World,
-): Armies {
+export function homeward(state: Fought & Pick<GameState, 'army'>, world: World): Armies {
   const army = { ...state.army };
   const abroad: Armies['abroad'] = {};
-  const leaving: { region: RegionId; country: CountryId; soldiers: number }[] = [];
   for (const [region, armies] of Object.entries(state.abroad)) {
-    const holder = state.ownership[region];
     for (const [country, soldiers] of Object.entries(armies)) {
-      const stays =
-        holder !== undefined &&
-        holder !== country &&
-        warBetween(state, holder, country) !== undefined &&
-        Object.values(state.ownership).includes(country);
-      if (stays) (abroad[region] ??= {})[country] = soldiers;
-      else leaving.push({ region, country, soldiers });
+      if (isFighting(state, region, country)) {
+        (abroad[region] ??= {})[country] = soldiers;
+        continue;
+      }
+      const home =
+        state.ownership[region] === country
+          ? region
+          : nearestHome({ ...state, army }, world, region, country);
+      if (home !== undefined) army[home] = (army[home] ?? 0) + soldiers;
     }
-  }
-  // Only once all who stay are known is it clear which regions are still fought for.
-  for (const { region, country, soldiers } of leaving) {
-    const home =
-      state.ownership[region] === country
-        ? region
-        : nearestHome({ ownership: state.ownership, army, abroad }, world, region, country);
-    if (home !== undefined) army[home] = (army[home] ?? 0) + soldiers;
   }
   return { army, abroad };
 }

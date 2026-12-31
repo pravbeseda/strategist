@@ -23,9 +23,10 @@ What follows from them, decided here:
 - **An empty region is taken at once,** as today, its fort whole. One taken from a garrison loses its fort, even if the garrison got away.
 - **An order into a battle reinforces it,** from either side, and counts from the same turn. **An order out of a region where the player's army stands abroad is a withdrawal:** only into a region of theirs next to it, all of the army or a part. The garrison of a contested region may march as today; if all of it goes, the region falls.
 - **Those who leave** go to a region next to it that is not contested if there is one, then to the one with the most soldiers. An army that peace or a change of the holder sends home with none next to it goes to the nearest of its country.
+- **After the player's peace an army leaves as the turn ends** (the owner, 2026-12-31), and does not fight meanwhile: by the order of withdrawal the player gave it, before the peace or after it, and otherwise by itself as above. So what a turn leaves does not depend on the order in which the player made their moves in it, which a record does not keep. Rejected: leaving at once, which would have the record keep that order. The orders run first, then those at peace leave, then the battles are fought.
 - **Several attackers** share the losses by their worth. The region goes to the one worth most; those at war with it fight on, the others go home.
 - **The army abroad is an army:** upkeep, training, the ranking and desertion count it. It can neither recruit nor disband there.
-- **The column** has the whole plates where its corners lie in the region too, the short ones where these have room, and the mark alone elsewhere. The player's enemies stand below the mark; in a battle of others those who attack do.
+- **The column** has the whole plates where its corners lie in the region too, the short ones where these have room, and the mark alone elsewhere. The player's enemies stand below the mark, whoever holds the region and whether or not the player fights there; where none of the armies is an enemy, or all are, those who attack do.
 - **Who sees the garrison sees the armies beside it,** and both sides of a battle see each other. The mark of a battle shows to everyone.
 - **The AI** decides each by a chance, through `between`:
   - the odds of an attack count its army already there;

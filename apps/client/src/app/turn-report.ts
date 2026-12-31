@@ -659,7 +659,7 @@ function gainOfPeace(
     return tenths(welfareAfter(welfare, part, enemies(of, of.country).length) - welfare);
   };
   const now = changeIn(state);
-  const after = changeIn(makePeace(state, world, country));
+  const after = changeIn(makePeace(state, country));
   return after > now
     ? {
         key: 'report.peaceGain',

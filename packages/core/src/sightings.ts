@@ -5,9 +5,9 @@ import type { CountryId, RegionId, World } from './model.ts';
 import { levelsSpied, withTrainingSeen } from './training.ts';
 
 /**
- * What the countries know once the borders or the garrisons of `state` have moved within a turn:
- * the garrisons and the levels their spies see now, and what they saw this turn and see no more
- * dated by the last one; nothing of a region a country holds.
+ * What the countries know once the borders or the garrisons of `state` have moved since its turn
+ * began: the garrisons and the levels their spies see now, and what they saw this turn and see no
+ * more dated by the last one; nothing of a region a country holds.
  */
 export function standingSightings(
   state: Pick<GameState, 'turn' | 'countries' | 'ownership' | 'army' | 'intel' | 'seenTraining'>,

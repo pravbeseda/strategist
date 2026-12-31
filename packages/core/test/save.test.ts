@@ -514,13 +514,8 @@ describe('toSave and fromSave', () => {
     ['an army abroad in a region not on the map', { ...save, abroad: { atlantis: { DEU: 1 } } }],
     ['a region fought for by nobody', { ...save, abroad: { normandy: {} } }],
     ['an army of a country not on the map', { ...save, abroad: { normandy: { ITA: 1 } } }],
-    ["an army abroad in its own country's region", { ...save, abroad: { bavaria: { DEU: 1 } } }],
     ['an army abroad of no soldiers', { ...save, abroad: { normandy: { DEU: 0 } } }],
     ['an army abroad of a fraction of a soldier', { ...save, abroad: { normandy: { DEU: 1.5 } } }],
-    [
-      'an army abroad at peace with the holder',
-      { ...save, wars: [], abroad: { normandy: { DEU: 1 } } },
-    ],
     ['no forts', { ...save, forts: undefined }],
     ['forts that are not an object', { ...save, forts: ['normandy'] }],
     ['a fort of a region not on the map', { ...save, forts: { atlantis: 1 } }],

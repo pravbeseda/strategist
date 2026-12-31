@@ -144,8 +144,8 @@ export interface GameState {
   /** Soldiers of the holder in each region, those ordered out included until their orders run. */
   readonly army: Readonly<Record<RegionId, number>>;
   /**
-   * The armies in the regions of others, each at war with the holder, by region and country; only
-   * regions that are fought for.
+   * The armies in the regions of others, by region and country; only regions with one. They fight
+   * for the region, or leave it as the turn ends where the player has made peace.
    */
   readonly abroad: Readonly<Record<RegionId, Readonly<Record<CountryId, number>>>>;
   /** The player's queue, run in this order; at most one order from a region to each target. */
@@ -579,6 +579,25 @@ export function ordersAgainst(
   country: CountryId,
 ): Order[] {
   return state.orders.filter(({ to }) => state.ownership[to] === country);
+}
+
+/**
+ * Ends the war with `country` and drops the player's orders into its regions, which would start it
+ * again; every region stays with whoever holds it, and the armies of the two in each other's
+ * regions leave as the turn ends. Throws `RangeError` for a country at peace or one with calm turns
+ * to go.
+ */
+export function makePeace(state: GameState, country: CountryId): GameState {
+  if (turnsToPeace(state, country) !== 0) {
+    throw new RangeError(`${country} does not agree to peace with ${state.country}`);
+  }
+  const war = warBetween(state, state.country, country);
+  const against = ordersAgainst(state, country);
+  return {
+    ...state,
+    wars: state.wars.filter((other) => other !== war),
+    orders: state.orders.filter((order) => !against.includes(order)),
+  };
 }
 
 /** Whether the player has lost every region. */
