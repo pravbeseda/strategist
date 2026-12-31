@@ -17,6 +17,7 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments.
 - **On foreign land an army stands only as an ally or as an enemy.** Nobody else lets troops through, open borders included. An army of an ally's ally is grey, neutral to the player.
 - **No order starts a war nobody meant.** Where an ally's army has come into a region this turn, the attack on it by a country at peace with that ally is dropped. So is an order to march into an ally's region where a battle has begun with a country the marching one is at peace with.
 - **Several armies in a region stand in a column,** each plate with the round flag of its country, and the fort with its level beside the side that defends. The rest is in plan 0059.
+- **A battle goes on by equal losses** (the owner, 2026-12-31). Each turn both sides lose the same worth: a quarter of the mean of the two, and no more than the weaker has. A side leaves once the other is worth three times as much, for a region of its country next to it; with none, it fights to the end. Rejected: a quarter of what the other is worth, which lets a large army win almost for free; a bar of control, one more number on the map; morale, a second number for every army.
 
 ## Today
 
@@ -55,20 +56,21 @@ Rejected as an order: commanders right after step 1. They would please sooner, b
 
 **Step 2**
 
-3. How a battle goes on: each side loses a quarter of what the other is worth a turn, and leaves when outnumbered three to one (recommended); a bar of control that fills over the turns; or morale beside the numbers.
+3. How a battle goes on: decided.
 4. What a contested region gives its holder: taxes, recruits, a fort.
 5. Whether partisans and rebels still fight within one turn.
+6. Whether a war may end in peace while a battle of it goes on.
 
 **Step 3**
 
-6. What a commander is: a name and up to three stars, each a tenth of strength (recommended); a set of traits; or an unnamed level.
-7. When one rises: by chance after a hard victory (recommended); by points gathered in battles; or by the player's choice of candidates.
-8. What ends a commander: a chance to fall in a lost battle, age, or nothing.
+7. What a commander is: a name and up to three stars, each a tenth of strength (recommended); a set of traits; or an unnamed level.
+8. When one rises: by chance after a hard victory (recommended); by points gathered in battles; or by the player's choice of candidates.
+9. What ends a commander: a chance to fall in a lost battle, age, or nothing.
 
 **Step 4**
 
-9. Who joins whose war, and who takes a region two allies have won.
-10. What an attack does when an ally of the holder already stands in the region: a war with both, told before the order is given (proposed), or no attack at all.
+10. Who joins whose war, and who takes a region two allies have won.
+11. What an attack does when an ally of the holder already stands in the region: a war with both, told before the order is given (proposed), or no attack at all.
 
 ## Figures
 
@@ -90,9 +92,16 @@ By scripts on a copy of the core of b580482, not in the repository. An idle play
 
 - **Hard victories,** closer than 5 to 4, are 17 % of the battles: 0.7 a turn in the world, so a country sees one in about 70 turns, and a peaceful player none.
 
+**Battles over several turns,** by a copy of the core of 795ea1b that repeats `main` exactly at the rule of today, with an AI that reinforces and withdraws. ± is the standard error.
+
+- **They do not feed the large countries.** The largest country holds 18.0 ± 0.7 % of the regions after 400 turns today, 16.2 ± 0.6 % by equal losses, 17.7 to 18.8 % by the other rules; the three largest 42.3 ± 1.2 %, 37.7 ± 0.9 % and 41.6 to 43.7 % (48 games a rule). From turns 650, 800 and 950 of a played game, where one country holds up to 41 %, 200 turns on: 27.8 ± 1.4 % today, 27.7 ± 1.4 % by equal losses, 26.2 to 29.1 % by the others (36 games a rule).
+- **The same under five changes of the rule of equal losses:** a contested region that pays no taxes and gives no recruits, an AI that neither reinforces nor withdraws, a third in place of a quarter, leaving at 2 : 1, peace in the middle of a battle. The largest country holds 13.7 to 17.5 % (32 games each).
+- **Length by equal losses:** 61 % of the battles end in their first turn, 22 % in the second, 15 % in the third to the fifth, 3 % later.
+- **An army of 200 against 100,** at equal strength and with no reinforcement, keeps 100 today, 134 by equal losses, 175 by the worth of the other, 162 by the bar, 170 by morale. A player who gathers a large army was not simulated.
+
 ## Risks
 
 - **The AI has to play every step.** It sends half a garrison at the weakest neighbour and never looks back; with long battles it has to reinforce, withdraw and leave a hopeless attack.
-- **Long battles spare the winner.** Spread over turns, the stronger side loses less than today's subtraction takes, so large armies gain. The world is simulated over 400 turns before step 2 is planned in full.
+- **Long battles spare the winner.** The loser leaves with a part of its army, so the stronger side loses less than today's subtraction takes. The world of the AI does not mind, see the figures; a player who gathers a large army may, to be watched in the next played game.
 - **More on the map.** 247 of 277 regions hold soldiers already; a second and a third army in a region must not cost the map its legibility on a phone.
 - **Upkeep, spies and rebellions** reckon with the soldiers of a region as its holder's. Each of them has to choose between the armies in it.
