@@ -16,7 +16,7 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments. 
 - **One commander leads an army,** the strongest in it, one by chance among equals; the others take no part. An order to march names the size of the detachment and the commanders who go with it: one, several or none.
 - **On foreign land an army stands only as an ally or as an enemy.** Nobody else lets troops through, open borders included. An army of an ally's ally is grey, neutral to the player.
 - **No order starts a war nobody meant.** Where an ally's army has come into a region this turn, the attack on it by a country at peace with that ally is dropped. So is an order to march into an ally's region where a battle has begun with a country the marching one is at peace with.
-- **Several armies in a region stand in a column,** each plate with the round flag of its country, and the fort with its level beside the side that defends. How exactly is question 2.
+- **Several armies in a region stand in a column,** each plate with the round flag of its country, and the fort with its level beside the side that defends. The rest is in plan 0059.
 
 ## Today
 
@@ -37,8 +37,8 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments. 
 
 Each is a plan of its own, simulated first, and leaves the game whole.
 
-1. **Armies as units.** A region holds an army for each country. The map shows a soldier advancing and a number in the colour of the side, the soldier of an enemy mirrored to face the player's. No rule changes: the simulation has to repeat `main` to the last soldier.
-2. **Battles longer than a turn.** An army enters the region of an enemy and stays in it. Each turn both sides lose a part, either may bring more or withdraw, and the region changes hands once no defender is left.
+1. **The look of units** (plan 0059). A soldier, a flag and a number in the colour of the side, the tower beside them, the arrows by where they lead. No rule changes, and the save stays, so a game under way goes on.
+2. **Battles longer than a turn.** First a region comes to hold an army for each country, with no change of the rules: the simulation has to repeat `main` to the last soldier. Then an army enters the region of an enemy and stays in it. Each turn both sides lose a part, either may bring more or withdraw, and the region changes hands once no defender is left.
 3. **Commanders.** They rise from battles, so they come after the battles have their final form.
 4. **Defensive alliances,** with them the march into an ally's land and the defence of a region by two countries. Only allies let troops in, so the passage is no step of its own. The AI has to weigh the strength of whole countries, the allies included, before it declares a war (step 6 of plan 0040), or an alliance deters nobody.
 
@@ -51,7 +51,7 @@ Rejected as an order: commanders right after step 1. They would please sooner, b
 **Step 1**
 
 1. What a unit is: decided.
-2. How the flag and the fort sit on a plate: all inside it; the flag as a medal on its edge and the tower attached to the other one, spanning everyone who defends (recommended); the same flag and a wall around the defenders; or small marks at the corners. Shown on a page of the real map. Orders to attack are red; marches are proposed blue into the player's own region and green into an ally's. The green of an ally is light and the red of an enemy dark, since a colour-blind player cannot tell them apart by hue.
+2. How the flag and the fort sit on a plate: decided, plan 0059.
 
 **Step 2**
 
