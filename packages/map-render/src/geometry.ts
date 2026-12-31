@@ -241,6 +241,17 @@ export function nearestWithin(box: Box, { x, y }: Point): Point {
   };
 }
 
+/** The first of `forms` that `room`, in kilometres, holds at `zoom`, in pixels a kilometre; none when it holds none. */
+export function firstWithRoom<T extends { readonly size: Size }>(
+  forms: readonly T[],
+  room: Size,
+  zoom: number,
+): T | undefined {
+  return forms.find(
+    ({ size }) => room.width * zoom >= size.width && room.height * zoom >= size.height,
+  );
+}
+
 /** How wide and how tall a label centred on a point inside the region can be along its axes. */
 export function roomAround(shape: RegionShape, { x, y }: Point): Size {
   const rings = shape.polygons.flat();

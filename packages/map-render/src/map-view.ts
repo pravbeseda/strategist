@@ -2,19 +2,23 @@ import type { CountryId, RegionId } from '@strategist/core';
 import { Viewport } from 'pixi-viewport';
 import {
   Application,
-  Color,
+  Assets,
   Container,
   FederatedPointerEvent,
   Graphics,
+  GraphicsContext,
+  Sprite,
   Text,
   Ticker,
   UPDATE_PRIORITY,
 } from 'pixi.js';
+import type { Texture } from 'pixi.js';
 
 import {
   borderLines,
   decodeRegions,
   dropFrameEdges,
+  firstWithRoom,
   frameOf,
   hitTest,
   interiorPoint,
@@ -24,7 +28,7 @@ import {
 } from './geometry.ts';
 import type { BorderKind, Point, RegionShape, Relation, Size, Topology } from './geometry.ts';
 import { layoutArrows } from './arrows.ts';
-import type { MapTheme } from './theme.ts';
+import type { ArrowKind, MapTheme, MarkerSide } from './theme.ts';
 
 /** On-screen widths in CSS pixels, kept constant at every zoom level. */
 const LINE_WIDTH: Record<BorderKind, number> = {
@@ -46,6 +50,13 @@ const MAX_ZOOM = 40;
 const SHOW_MARGIN = 24;
 /** Marker plates, in CSS pixels: an icon is as tall as the font and set apart from the label. */
 const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4, iconGap: 2 };
+/**
+ * The plate of a unit, in CSS pixels: a flag as tall as the plate sits astride one end of it, a
+ * figure stands next to the flag, and the plate of a fort is set apart from the other end.
+ */
+const UNIT = { height: 22, figure: 18, flagGap: 2, figureGap: 1, fortGap: 1, fortPadding: 3 };
+/** The width of the white ring around a unit's flag. */
+const FLAG_RING = 1;
 /** The grid an icon's path is drawn on. */
 const ICON_GRID = 512;
 /** The width of an order arrow's outline, in CSS pixels. */
@@ -64,11 +75,30 @@ export interface MapViewInput {
   readonly theme: MapTheme;
 }
 
-/** What a region's plate shows: a label, after an icon if it has one. */
+/** What the plate of a region shows: its army, as far as it is known, and its fort. */
 export interface MapMarker {
-  readonly label: string;
-  /** The `d` of a single SVG path on a 512 × 512 grid, drawn in the colour of the label. */
-  readonly icon?: string;
+  readonly army?: {
+    readonly side: MarkerSide;
+    readonly label: string;
+    /** The URL of a round flag. */
+    readonly flag: string;
+    /**
+     * The `d` of a single SVG path on a 512 × 512 grid, a figure that faces right; an enemy's is
+     * mirrored. None where nobody stands.
+     */
+    readonly figure?: string;
+  };
+  readonly fort?: {
+    /** The `d` of a path as above. */
+    readonly icon: string;
+    readonly level: string;
+  };
+}
+
+/** A plate as it is drawn, and its size in CSS pixels. */
+interface Plate {
+  readonly plate: Container;
+  readonly size: Size;
 }
 
 type Listener = (region: RegionId | undefined) => void;
@@ -78,8 +108,7 @@ export interface MapArrow {
   readonly from: RegionId;
   readonly to: RegionId;
   readonly label: string;
-  /** The colour of its country, drawn in a light shade. */
-  readonly colour: string;
+  readonly kind: ArrowKind;
 }
 
 export interface MapView {
@@ -284,10 +313,44 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       return [shape.id, { point, room: roomAround(shape, point) }];
     }),
   );
-  let markerPlates: { region: RegionId; plate: Container; size: Size; room: Size }[] = [];
+  /** The plates of each marker, the fuller first, and the one of them that shows. */
+  let markerPlates: { region: RegionId; forms: Plate[]; room: Size; showing?: Plate }[] = [];
   let arrows: readonly MapArrow[] = [];
   // Plates are set in the font the map's element inherits, as the controls around the map are.
   const plateFont = getComputedStyle(container).fontFamily;
+  /** The drawing of each path, shared by all the plates that show it: parsing one takes a while. */
+  const drawings = new Map<string, GraphicsContext>();
+  /** A path drawn in `colour` as large as `size`, centred on its position. */
+  const drawPath = (path: string, colour: string, size: number) => {
+    let context = drawings.get(path);
+    if (!context) {
+      context = new GraphicsContext().svg(
+        `<svg viewBox="0 0 ${String(ICON_GRID)} ${String(ICON_GRID)}"><path d="${path}" fill="#ffffff"/></svg>`,
+      );
+      drawings.set(path, context);
+    }
+    const drawing = new Graphics(context);
+    drawing.tint = colour;
+    drawing.pivot.set(ICON_GRID / 2);
+    drawing.scale.set(size / ICON_GRID);
+    return drawing;
+  };
+  const writeText = (text: string, colour: string) =>
+    new Text({
+      text,
+      anchor: 0.5,
+      style: {
+        fontFamily: plateFont,
+        fontSize: MARKER.fontSize,
+        fontWeight: '600',
+        fill: colour,
+      },
+    });
+  const plateBack = ({ width, height }: Size, fill: string, border: string) =>
+    new Graphics()
+      .roundRect(-width / 2, -height / 2, width, height, MARKER.radius)
+      .fill(fill)
+      .stroke({ width: 1, color: border });
   /**
    * A label on a plate of the given colours, after an icon if one is given, centred on its position,
    * sized in CSS pixels.
@@ -296,51 +359,115 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     label: string,
     colours: { fill: string; border: string; text: string },
     icon?: string,
-  ) => {
-    const text = new Text({
-      text: label,
-      anchor: 0.5,
-      style: {
-        fontFamily: plateFont,
-        fontSize: MARKER.fontSize,
-        fontWeight: '600',
-        fill: colours.text,
-      },
-    });
+    { paddingX = MARKER.paddingX, height }: { paddingX?: number; height?: number } = {},
+  ): Plate => {
+    const text = writeText(label, colours.text);
     const iconWidth = icon === undefined ? 0 : MARKER.fontSize + MARKER.iconGap;
     const content = Math.ceil(text.width) + iconWidth;
     const size = {
-      width: content + 2 * MARKER.paddingX,
-      height: Math.ceil(text.height) + 2 * MARKER.paddingY,
+      width: content + 2 * paddingX,
+      height: height ?? Math.ceil(text.height) + 2 * MARKER.paddingY,
     };
-    const back = new Graphics()
-      .roundRect(-size.width / 2, -size.height / 2, size.width, size.height, MARKER.radius)
-      .fill(colours.fill)
-      .stroke({ width: 1, color: colours.border });
     const plate = new Container();
-    plate.addChild(back, text);
+    plate.addChild(plateBack(size, colours.fill, colours.border), text);
     text.x = iconWidth / 2;
     if (icon !== undefined) {
-      const drawing = new Graphics().svg(
-        `<svg viewBox="0 0 ${String(ICON_GRID)} ${String(ICON_GRID)}"><path d="${icon}" fill="${colours.text}"/></svg>`,
-      );
-      drawing.scale.set(MARKER.fontSize / ICON_GRID);
-      drawing.position.set(-content / 2, -MARKER.fontSize / 2);
+      const drawing = drawPath(icon, colours.text, MARKER.fontSize);
+      drawing.x = (MARKER.fontSize - content) / 2;
       plate.addChild(drawing);
     }
     return { plate, size };
   };
+  /** The flags loaded so far; `undefined` for one on its way, or one that did not load. */
+  const flags = new Map<string, Texture | undefined>();
+  let destroyed = false;
+  const loadFlags = async (urls: Iterable<string>) => {
+    const missing = [...new Set(urls)].filter((url) => !flags.has(url));
+    if (missing.length === 0) return;
+    for (const url of missing) flags.set(url, undefined);
+    const size = UNIT.height - 2 * FLAG_RING;
+    const data = { width: size, height: size, resolution: window.devicePixelRatio };
+    // A plate whose flag does not load keeps its white disc.
+    await Promise.allSettled(
+      missing.map(async (src) => flags.set(src, await Assets.load<Texture>({ src, data }))),
+    );
+    // Waiting for all of them draws the markers anew once and not once a flag.
+    if (!destroyed) drawMarkers();
+  };
+  const fortColours = () => ({
+    fill: theme.marker,
+    border: theme.markerBorder,
+    text: theme.markerText,
+  });
+  const makeFort = ({ icon, level }: NonNullable<MapMarker['fort']>) =>
+    makePlate(level, fortColours(), icon, { paddingX: UNIT.fortPadding, height: UNIT.height });
+  /**
+   * The whole plate of an army: its flag, its figure and its label, and its fort at the other end,
+   * the lot centred on its position and mirrored for an enemy, who faces the player's armies.
+   */
+  const makeUnit = (
+    { side, label, flag, figure }: NonNullable<MapMarker['army']>,
+    fort?: Plate,
+  ) => {
+    const colours = theme.sides[side];
+    const text = writeText(label, colours.text);
+    const textWidth = Math.ceil(text.width);
+    const radius = UNIT.height / 2;
+    const figureWidth = figure === undefined ? 0 : UNIT.figure + UNIT.figureGap;
+    const lead = radius + UNIT.flagGap;
+    const width = lead + figureWidth + textWidth + MARKER.paddingX;
+    const fortWidth = fort ? UNIT.fortGap + fort.size.width : 0;
+    const size = { width: radius + width + fortWidth, height: UNIT.height };
+    const direction = side === 'enemy' ? -1 : 1;
+    // Places run from the flag's end of the plate; the same ones are mirrored for an enemy.
+    const start = radius - size.width / 2;
+    const at = <T extends Container>(part: T, place: number) => {
+      part.x = direction * (start + place);
+      return part;
+    };
+    const plate = new Container();
+    plate.addChild(
+      at(plateBack({ width, height: UNIT.height }, colours.fill, theme.sideBorder), width / 2),
+      at(text, lead + figureWidth + textWidth / 2),
+      at(new Graphics().circle(0, 0, radius).fill(theme.sideBorder), 0),
+    );
+    if (figure !== undefined) {
+      const drawing = drawPath(figure, colours.text, UNIT.figure);
+      drawing.scale.x *= direction;
+      plate.addChild(at(drawing, lead + UNIT.figure / 2));
+    }
+    const texture = flags.get(flag);
+    if (texture) plate.addChild(at(new Sprite({ texture, anchor: 0.5 }), 0));
+    if (fort) plate.addChild(at(fort.plate, width + UNIT.fortGap + fort.size.width / 2));
+    return { plate, size };
+  };
+  /** The plates a marker may show as, the fuller first: a unit, and its label alone. */
+  const makeForms = ({ army, fort }: MapMarker): Plate[] => {
+    const tower = fort && makeFort(fort);
+    if (!army) return tower ? [tower] : [];
+    const { fill, text } = theme.sides[army.side];
+    const label = fort ? `${fort.level} · ${army.label}` : army.label;
+    return [
+      makeUnit(army, tower),
+      makePlate(label, { fill, border: theme.sideBorder, text }, fort?.icon),
+    ];
+  };
   // Plates keep their on-screen size at every zoom. A marker shows only once its region is larger
-  // than it is, so that it covers no neighbour an arrow points at: past the overview every such
-  // marker, in it the selected region's alone. The arrows decide where their own labels go, and
-  // whether they show.
+  // than one of its plates, so that it covers no neighbour an arrow points at: past the overview
+  // every such marker, in it the selected region's alone. The arrows decide where their own labels
+  // go, and whether they show.
   const placePlates = () => {
     const zoom = scale();
     const overview = zoom < filled * MARKER_ZOOM;
-    for (const { region, plate, size, room } of markerPlates) {
-      plate.scale.set(1 / zoom);
-      const fits = room.width * zoom >= size.width && room.height * zoom >= size.height;
-      plate.visible = fits && (region === selected || !overview);
+    for (const marker of markerPlates) {
+      const hidden = overview && marker.region !== selected;
+      const showing = hidden ? undefined : firstWithRoom(marker.forms, marker.room, zoom);
+      for (const { plate } of marker.forms) {
+        plate.scale.set(1 / zoom);
+        plate.visible = plate === showing?.plate;
+      }
+      if (showing) marker.showing = showing;
+      else delete marker.showing;
     }
     for (const plate of arrowLabelLayer.children) plate.scale.set(1 / zoom);
     changed = true;
@@ -348,23 +475,22 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const drawMarkers = () => {
     for (const plate of markerLayer.removeChildren()) plate.destroy({ children: true });
     markerPlates = [];
-    for (const [region, { label, icon }] of markers) {
+    for (const [region, marker] of markers) {
       const anchor = anchors.get(region);
       if (!anchor) continue;
-      const { plate, size } = makePlate(
-        label,
-        { fill: theme.marker, border: theme.markerBorder, text: theme.markerText },
-        icon,
-      );
-      plate.position.set(anchor.point.x, anchor.point.y);
-      markerLayer.addChild(plate);
-      markerPlates.push({ region, plate, size, room: anchor.room });
+      const forms = makeForms(marker);
+      for (const { plate } of forms) {
+        plate.position.set(anchor.point.x, anchor.point.y);
+        markerLayer.addChild(plate);
+      }
+      markerPlates.push({ region, forms, room: anchor.room });
     }
     placePlates();
+    void loadFlags([...markers.values()].flatMap(({ army }) => army?.flag ?? []));
   };
   // Arrows are laid out for the current zoom, between the garrison plates showing at it: arcs in
-  // a light shade of their country's colour that stop at those plates, their labels where they
-  // cover nothing, and no labels in the overview, where no markers show either.
+  // the colour of their kind that stop at those plates, their labels where they cover nothing, and
+  // no labels in the overview, where no markers show either.
   const drawArrows = () => {
     placePlates();
     const zoom = scale();
@@ -372,15 +498,15 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     arrowLayer.clear();
     for (const plate of arrowLabelLayer.removeChildren()) plate.destroy({ children: true });
     const showing = new Map(
-      markerPlates
-        .filter(({ plate }) => plate.visible)
-        .map(({ region, plate, size }) => [
-          region,
-          {
-            centre: { x: plate.x, y: plate.y },
-            size: { width: size.width * pixel, height: size.height * pixel },
-          },
-        ]),
+      markerPlates.flatMap(({ region, showing: shown }) => {
+        if (!shown) return [];
+        const { plate, size } = shown;
+        const box = {
+          centre: { x: plate.x, y: plate.y },
+          size: { width: size.width * pixel, height: size.height * pixel },
+        };
+        return [[region, box] as const];
+      }),
     );
     const overview = zoom < filled * MARKER_ZOOM;
     const drawn = arrows.flatMap((arrow) => {
@@ -389,10 +515,10 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       const fromRegion = shapeOf(arrow.from);
       const toRegion = shapeOf(arrow.to);
       if (!from || !to || !fromRegion || !toRegion) return [];
-      const fill = lighten(arrow.colour, theme.arrowTint);
+      const fill = theme.arrows[arrow.kind];
       const label = overview
         ? undefined
-        : makePlate(arrow.label, { fill, border: theme.arrowOutline, text: theme.arrowText });
+        : makePlate(arrow.label, { fill: theme.marker, border: fill, text: theme.markerText });
       return [{ arrow, from, to, fromRegion, toRegion, fill, label }];
     });
     const layouts = layoutArrows(
@@ -602,13 +728,15 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       return { x: canvas.left + point.x, y: canvas.top + point.y };
     },
     visibleMarkers() {
-      return markerPlates.filter(({ plate }) => plate.visible).map(({ region }) => region);
+      return markerPlates.filter(({ showing }) => showing).map(({ region }) => region);
     },
     destroy() {
+      destroyed = true;
       clearTimeout(redraw);
       resize.disconnect();
       Ticker.shared.remove(renderIfChanged);
       app.destroy(true, { children: true });
+      for (const context of drawings.values()) context.destroy();
     },
   };
 }
@@ -636,11 +764,4 @@ function strokeLines(
     for (let i = 2; i + 1 < line.length; i += 2) target.lineTo(line[i] ?? 0, line[i + 1] ?? 0);
   }
   target.stroke({ width, color: colour, cap: 'round', join: 'round' });
-}
-
-/** A colour mixed with white by `share`, from 0 for the colour itself to 1 for white. */
-function lighten(colour: string, share: number): string {
-  const [red = 0, green = 0, blue = 0] = new Color(colour).toRgbArray();
-  const mix = (channel: number) => channel + (1 - channel) * share;
-  return new Color([mix(red), mix(green), mix(blue)]).toHex();
 }

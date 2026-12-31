@@ -5,6 +5,7 @@ import {
   classifyBorder,
   decodeRegions,
   dropFrameEdges,
+  firstWithRoom,
   frameOf,
   hitTest,
   interiorPoint,
@@ -270,5 +271,22 @@ describe('nearestWithin', () => {
   it('brings a point outside the box to its nearest edge or corner', () => {
     expect(nearestWithin(box, { x: -2, y: 4 })).toEqual({ x: 0, y: 4 });
     expect(nearestWithin(box, { x: 12, y: 9 })).toEqual({ x: 10, y: 5 });
+  });
+});
+
+describe('firstWithRoom', () => {
+  const full = { size: { width: 92, height: 22 } };
+  const short = { size: { width: 54, height: 19 } };
+  const room = { width: 100, height: 30 };
+
+  it('takes the first plate the room holds at the zoom, both ways', () => {
+    expect(firstWithRoom([full, short], room, 1)).toBe(full);
+    expect(firstWithRoom([full, short], room, 0.92)).toBe(full);
+    expect(firstWithRoom([full, short], room, 0.7)).toBe(short);
+    expect(firstWithRoom([full, short], { width: 200, height: 20 }, 1)).toBe(short);
+  });
+
+  it('takes none where not even the last fits', () => {
+    expect(firstWithRoom([full, short], room, 0.5)).toBeUndefined();
   });
 });

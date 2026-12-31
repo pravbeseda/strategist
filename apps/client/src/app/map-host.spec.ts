@@ -1,18 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { loadWorld, newGame, NO_SHARES, toSave } from '@strategist/core';
+import type { GameState } from '@strategist/core';
 import type { MapArrow, MapMarker, MapView, MapViewInput, Relation } from '@strategist/map-render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CountryChoice } from './country-choice';
 import { GameStore } from './game';
-import { ICONS } from './icons';
+import { ICONS, SOLDIER } from './icons';
 import { influenceColour, InfluenceStore } from './influence';
 import { CREATE_MAP_VIEW, MapHost } from './map-host';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
 import { MemoryGameStorage, TEST_DEVICE, TEST_TRANSLOCO, squaresInARow } from './testing';
-import { WorldStore } from './world';
+import { flagUrl, WorldStore } from './world';
 
 const world = loadWorld(
   {
@@ -171,10 +172,10 @@ async function render(saved?: unknown, played = world) {
   await fixture.whenStable();
   return {
     fixture,
-    /** The labels of the plates, for the tests that read no icon. */
+    /** The labels of the armies, for the tests that read nothing else of the plates. */
     markers: () => {
       const last = markers.at(-1);
-      return last && new Map([...last].map(([region, { label }]) => [region, label]));
+      return last && new Map([...last].map(([region, { army }]) => [region, army?.label]));
     },
     plates: () => markers.at(-1),
     fills: () => fills,
@@ -282,19 +283,60 @@ describe('MapHost', () => {
     expect((await render(spied(0))).markers()?.get('bavaria')).toBe('0');
   });
 
-  it('puts the tower and level of a fort before the garrison, on an empty or unseen region too', async () => {
+  it('gives every army the flag of its country, and a soldier unless nobody stands there', async () => {
+    const sighted = toSave({
+      ...newGame(world, 'FRA', 1),
+      turn: 3,
+      intel: { FRA: { bavaria: { turn: 2, soldiers: 0 } } },
+    });
+    const { plates } = await render(sighted);
+
+    expect(plates()).toEqual(
+      new Map<string, MapMarker>([
+        [
+          'brittany',
+          {
+            army: {
+              side: 'own',
+              label: compact('en', 13_600),
+              flag: flagUrl('FRA'),
+              figure: SOLDIER,
+            },
+          },
+        ],
+        ['bavaria', { army: { side: 'other', label: '~0', flag: flagUrl('DEU') } }],
+      ]),
+    );
+  });
+
+  it('puts the tower and level of a fort beside the army, and alone in an empty or unseen region', async () => {
     const fortified = toSave({
       ...newGame(world, 'FRA', 1),
       forts: { brittany: 2, normandy: 1, bavaria: 3 },
     });
+    const { plates } = await render(fortified);
+    const fort = (level: string) => ({ icon: ICONS.fort.path, level });
 
-    expect((await render(fortified)).plates()).toEqual(
-      new Map<string, MapMarker>([
-        ['brittany', { label: `2 · ${compact('en', 13_600)}`, icon: ICONS.fort.path }],
-        ['normandy', { label: '1 · 0', icon: ICONS.fort.path }],
-        ['bavaria', { label: '3', icon: ICONS.fort.path }],
-      ]),
-    );
+    expect(plates()?.get('brittany')?.fort).toEqual(fort('2'));
+    expect(plates()?.get('brittany')?.army?.label).toBe(compact('en', 13_600));
+    expect(plates()?.get('normandy')).toEqual({ fort: fort('1') });
+    expect(plates()?.get('bavaria')).toEqual({ fort: fort('3') });
+  });
+
+  it("tells an enemy's army from that of a country at peace, and follows a peace made", async () => {
+    const saved = (wars: GameState['wars']) =>
+      toSave({
+        ...newGame(world, 'FRA', 1),
+        turn: 4,
+        wars,
+        intel: { FRA: { bavaria: { turn: 3, soldiers: 6_300 } } },
+      });
+    const { fixture, plates } = await render(saved([{ sides: ['DEU', 'FRA'], calmSince: 2 }]));
+    expect(plates()?.get('bavaria')?.army?.side).toBe('enemy');
+
+    TestBed.inject(GameStore).makePeace('DEU');
+    await fixture.whenStable();
+    expect(plates()?.get('bavaria')?.army?.side).toBe('other');
   });
 
   it('chooses a country with a tap while choosing, and focuses the map on it', async () => {
@@ -361,24 +403,36 @@ describe('MapHost', () => {
     expect(focus()).toBeUndefined();
   });
 
-  it("marks the game's garrisons and draws its orders as arrows", async () => {
-    const { fixture, markers, arrows } = await render();
+  it('draws a march and an attack as arrows of their own, and marks the army that has an order', async () => {
+    const { fixture, plates, arrows } = await render();
     const game = TestBed.inject(GameStore);
     game.start('FRA');
+    await fixture.whenStable();
+    expect(plates()?.get('brittany')?.army?.side).toBe('own');
 
     game.order({ from: 'brittany', to: 'normandy', size: 6_800 });
     await fixture.whenStable();
 
     // The detachment stays in its garrison until the turn ends.
-    expect(markers()).toEqual(new Map([['brittany', compact('en', 13_600)]]));
-    const march = { from: 'brittany', to: 'normandy', label: compact('en', 6_800) };
-    const colour = world.countries.get('FRA')?.color;
-    expect(arrows()).toEqual([{ ...march, colour }]);
+    expect(plates()?.get('brittany')?.army).toMatchObject({
+      side: 'ordered',
+      label: compact('en', 13_600),
+    });
+    expect(arrows()).toEqual([
+      { from: 'brittany', to: 'normandy', label: compact('en', 6_800), kind: 'march' },
+    ]);
+  });
 
-    // An arrow keeps the colour of its country on the influence map.
-    TestBed.inject(InfluenceStore).toggle();
+  it('draws an order into a foreign region as an attack', async () => {
+    const start = newGame(world, 'FRA', 1);
+    const { fixture, arrows } = await render(
+      toSave({ ...start, army: { ...start.army, normandy: 13_600 } }),
+    );
+
+    TestBed.inject(GameStore).order({ from: 'normandy', to: 'bavaria', size: 500 });
     await fixture.whenStable();
-    expect(arrows()).toEqual([{ ...march, colour }]);
+
+    expect(arrows()).toEqual([{ from: 'normandy', to: 'bavaria', label: '500', kind: 'attack' }]);
   });
 
   it("paints a captured region in the player's colour, and the scenario's again for a new game", async () => {

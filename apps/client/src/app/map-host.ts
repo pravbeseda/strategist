@@ -13,19 +13,33 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { attitudeOf, favourite, fortLevel, knownGarrison } from '@strategist/core';
+import {
+  attitudeOf,
+  enemies,
+  favourite,
+  fortLevel,
+  knownGarrison,
+  orderedOut,
+} from '@strategist/core';
 import { createMapView, DARK_THEME, landNeighbours, LIGHT_THEME } from '@strategist/map-render';
-import type { MapMarker, MapView, Point, Relation } from '@strategist/map-render';
+import type {
+  MapArrow,
+  MapMarker,
+  MapView,
+  MarkerSide,
+  Point,
+  Relation,
+} from '@strategist/map-render';
 
 import { CountryChoice } from './country-choice';
 import { countryColours } from './country-colours';
 import { GameStore } from './game';
-import { ICONS } from './icons';
+import { ICONS, SOLDIER } from './icons';
 import { influenceColour, InfluenceStore } from './influence';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { SelectionStore } from './selection';
-import { WorldStore } from './world';
+import { flagUrl, WorldStore } from './world';
 
 /** Starts the renderer; a token so that component tests can replace PixiJS. */
 export const CREATE_MAP_VIEW = new InjectionToken<typeof createMapView>('create map view', {
@@ -154,45 +168,46 @@ export class MapHost {
   );
   /**
    * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, each
-   * foreign one their spies see, and each other foreign one as last sighted, behind a tilde; none
-   * before a game. A region with a fort shows a tower and its level first, and keeps its plate
-   * empty or unseen. The panel shows the exact number.
+   * foreign one their spies see, an empty one too, since no army reads as unknown, and each other
+   * foreign one as last sighted, behind a tilde; none before a game. A region with a fort shows a
+   * tower and its level, alone where the army is empty or unseen. The panel shows the exact number.
    */
   private readonly markers = computed(() => {
     const state = this.game.state();
     const format = this.compact();
     const markers = new Map<string, MapMarker>();
     if (!state) return markers;
-    for (const region of Object.keys(state.ownership)) {
+    const foes = new Set(enemies(state, state.country));
+    const sideOf = (region: string, holder: string): MarkerSide => {
+      if (holder !== state.country) return foes.has(holder) ? 'enemy' : 'other';
+      return orderedOut(state, region) > 0 ? 'ordered' : 'own';
+    };
+    for (const [region, holder] of Object.entries(state.ownership)) {
       const known = knownGarrison(state, region);
-      const fort = fortLevel(state, region);
-      let army: string | undefined;
-      if (known?.turn !== undefined) army = `~${format.format(known.soldiers)}`;
-      // An empty foreign region keeps its plate, since no plate reads as unknown.
-      else if (
-        known &&
-        (known.soldiers > 0 || fort > 0 || state.ownership[region] !== state.country)
-      ) {
-        army = format.format(known.soldiers);
-      }
-      if (fort > 0) {
-        const label = army === undefined ? String(fort) : `${String(fort)} · ${army}`;
-        markers.set(region, { label, icon: ICONS.fort.path });
-      } else if (army !== undefined) {
-        markers.set(region, { label: army });
-      }
+      const army = known &&
+        (known.soldiers > 0 || holder !== state.country) && {
+          side: sideOf(region, holder),
+          label: `${known.turn === undefined ? '' : '~'}${format.format(known.soldiers)}`,
+          flag: flagUrl(holder),
+          ...(known.soldiers > 0 ? { figure: SOLDIER } : {}),
+        };
+      const level = fortLevel(state, region);
+      const marker: MapMarker = {
+        ...(army ? { army } : {}),
+        ...(level > 0 ? { fort: { icon: ICONS.fort.path, level: String(level) } } : {}),
+      };
+      if (marker.army || marker.fort) markers.set(region, marker);
     }
     return markers;
   });
   /** The player's detachments on the march, each an arrow labelled with its size. */
-  private readonly arrows = computed(() => {
-    const country = this.game.country();
-    if (!country) return [];
-    return (this.game.state()?.orders ?? []).map(({ from, to, size }) => ({
+  private readonly arrows = computed((): MapArrow[] => {
+    const state = this.game.state();
+    return (state?.orders ?? []).map(({ from, to, size }) => ({
       from,
       to,
       label: this.compact().format(size),
-      colour: country.color,
+      kind: state?.ownership[to] === state?.country ? 'march' : 'attack',
     }));
   });
   /**

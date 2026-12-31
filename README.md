@@ -20,7 +20,7 @@ pnpm check                               # every quality gate CI runs
 
 ## Credits
 
-- Icons from [game-icons.net](https://game-icons.net/), under CC BY 3.0; the game's settings name each author.
+- Icons from [game-icons.net](https://game-icons.net/), under CC BY 3.0; the game's settings name each author. The soldier on the map is from "Plastic soldiers" by rones on [Openclipart](https://openclipart.org/detail/220204/plastic-soldiers), in the public domain.
 - Map data from [Natural Earth](https://www.naturalearthdata.com/).
 - The income of countries from the [World Bank](https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.KD), under CC BY 4.0.
 
