@@ -12,6 +12,11 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments. 
 
 - **The mark of a unit is a soldier crouching forward with a submachine gun,** the second figure of "Plastic soldiers" (openclipart.org/detail/220204, CC0), mirrored for an enemy (the owner, 2026-12-31). No icon of game-icons.net shows a soldier advancing, so step 1 adds this source to the icon rule in `AGENTS.md`. Rejected: a helmet; the bayonet charge of the same set; a runner; a pictogram with a pack; a standing rifleman.
 - **The mark of a battle is an explosion,** "Mine explosion" of game-icons.net (Lorc), amber on a dark disc (the owner, 2026-12-31). A region too small for its plates shows the disc alone. Rejected: crossed swords, archaic beside a submachine gun; crossed rifles and pistols; the explosions of Font Awesome, UIX Icons and SVG Repo.
+- **One army of a country in a region,** which merges by itself (the owner, 2026-12-31). Rejected: several of them merged and split by hand, for the clicks and the plates; garrisons beside a few field armies, since garrisons are what the owner wants to leave.
+- **One commander leads an army,** the strongest in it, one by chance among equals; the others take no part. An order to march names the size of the detachment and the commanders who go with it: one, several or none.
+- **On foreign land an army stands only as an ally or as an enemy.** Nobody else lets troops through, open borders included. An army of an ally's ally is grey, neutral to the player.
+- **No order starts a war nobody meant.** Where an ally's army has come into a region this turn, the attack on it by a country at peace with that ally is dropped. So is an order to march into an ally's region where a battle has begun with a country the marching one is at peace with.
+- **Several armies in a region stand in a column,** each plate with the round flag of its country, and the fort with its level beside the side that defends. How exactly is question 2.
 
 ## Today
 
@@ -35,8 +40,7 @@ Each is a plan of its own, simulated first, and leaves the game whole.
 1. **Armies as units.** A region holds an army for each country. The map shows a soldier advancing and a number in the colour of the side, the soldier of an enemy mirrored to face the player's. No rule changes: the simulation has to repeat `main` to the last soldier.
 2. **Battles longer than a turn.** An army enters the region of an enemy and stays in it. Each turn both sides lose a part, either may bring more or withdraw, and the region changes hands once no defender is left.
 3. **Commanders.** They rise from battles, so they come after the battles have their final form.
-4. **Passage of troops** through the land of a country that allows it. The first units on foreign land in peace.
-5. **Defensive alliances.** Armies of two countries defend a region together. The AI has to weigh the strength of whole countries, the allies included, before it declares a war (step 6 of plan 0040), or an alliance deters nobody.
+4. **Defensive alliances,** with them the march into an ally's land and the defence of a region by two countries. Only allies let troops in, so the passage is no step of its own. The AI has to weigh the strength of whole countries, the allies included, before it declares a war (step 6 of plan 0040), or an alliance deters nobody.
 
 What to do with a captured region (step 14 of plan 0040) stays where it is, after these.
 
@@ -46,8 +50,8 @@ Rejected as an order: commanders right after step 1. They would please sooner, b
 
 **Step 1**
 
-1. What a unit is: one army of a country in a region, which merges by itself (recommended); several armies side by side, merged and split by hand; or garrisons that stay, and a few field armies apart from them.
-2. How several armies in a region look: a row, a column (recommended: a Russian plate reads `26 тыс.`, and a column of them fits the most regions), one plate for the region, round tokens, or a column for each side. A battle of two countries against two fits 175 of the 277 regions at the middle zoom as a column, 90 as two columns, 84 as tokens, 47 as one plate and 23 as a row. Shown on a page of the real map. Neutral armies are grey. The green of an ally is light and the red of an enemy dark, since a colour-blind player cannot tell them apart by hue.
+1. What a unit is: decided.
+2. How the flag and the fort sit on a plate: all inside it; the flag as a medal on its edge and the tower attached to the other one, spanning everyone who defends (recommended); the same flag and a wall around the defenders; or small marks at the corners. Shown on a page of the real map. Orders to attack are red; marches are proposed blue into the player's own region and green into an ally's. The green of an ally is light and the red of an enemy dark, since a colour-blind player cannot tell them apart by hue.
 
 **Step 2**
 
@@ -63,14 +67,12 @@ Rejected as an order: commanders right after step 1. They would please sooner, b
 
 **Step 4**
 
-9. Who lets troops through: an ally alone, any country with open borders, or a treaty of its own.
-
-**Step 5**
-
-10. Who joins whose war, and who takes a region two allies have won.
-11. What the army of an enemy's ally does when the region it stands in is attacked (raised by the owner, 2026-12-31). Proposed: each country keeps an army and a plate of its own, both red; one that is bound to defend the region joins the battle and the war, and the order to attack warns of it; one that only passes through is grey and stays out. A side fights with its strengths added and shares its losses by them, and each country withdraws on its own.
+9. Who joins whose war, and who takes a region two allies have won.
+10. What an attack does when an ally of the holder already stands in the region: a war with both, told before the order is given (proposed), or no attack at all.
 
 ## Figures
+
+**How many regions fit a battle of two countries against two** at the middle zoom, of 277, before the flags and forts: 175 as a column, 90 as a column for each side, 84 as tokens, 47 as one plate, 23 as a row.
 
 By scripts on a copy of the core of b580482, not in the repository. An idle player.
 
