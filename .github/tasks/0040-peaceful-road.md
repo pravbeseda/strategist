@@ -37,6 +37,8 @@ Decided by the owner, 2026-12-21: the peaceful stages first. Rejected: war first
 14. **What to do with a captured region:** occupy it, give it back to its former holder, or plunder it and leave.
 15. **Training, and a surcharge for a large army** (plan 0048), taken before the investments of step 4 by the owner's decision of 2026-12-25. Plan 0030 (pull request #73, closed) simulated training alone and found no gain, since recruits buy more strength for a coin; it pays once it is paid for each soldier and a large army costs more for each.
 
+Steps 6, 7 and 11 to 13 are taken before the investments of step 4 by the owner's decision of 2026-12-31, in the order of plan 0058: the look of units, battles longer than a turn, commanders, then alliances. Only an ally lets troops through, so the passage comes with the alliance.
+
 ### Stage 5 — Economy
 
 16. **Industry.**
@@ -94,7 +96,7 @@ By scripts on the core of 4ed9cd8, not in the repository.
 - **Step 3:** decided in plan 0043: trade reaches every country, less with distance, and closed borders sour nothing.
 - **Step 4:** what an investor risks: a war, a change of the holder, a fall of welfare.
 - **Step 10:** what a peaceful victory asks for.
-- **Step 12:** whether open borders let troops through, or an alliance alone.
+- **Step 12:** decided in plan 0058: an alliance alone.
 
 ## Risks
 

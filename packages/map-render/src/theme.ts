@@ -1,3 +1,9 @@
+/** Whose army a plate shows, as the player sees it: `ordered` is their own with an order to march. */
+export type MarkerSide = 'own' | 'ordered' | 'enemy' | 'other';
+
+/** What an order does where it leads. */
+export type ArrowKind = 'attack' | 'march';
+
 /** Everything the map draws except country fills, which are scenario data and the same in both themes. */
 export interface MapTheme {
   /** Beyond the map frame. */
@@ -18,17 +24,36 @@ export interface MapTheme {
   readonly outline: string;
   /** Laid over the regions outside the focus. */
   readonly dim: string;
-  /** Order arrows: their outline, how far their country's colour fades towards white, their labels' text. */
+  /** The plate and the text of an army by its side, and the edge of all of them. */
+  readonly sides: Readonly<Record<MarkerSide, { readonly fill: string; readonly text: string }>>;
+  readonly sideBorder: string;
+  /** The order arrows and their outline. */
+  readonly arrows: Readonly<Record<ArrowKind, string>>;
   readonly arrowOutline: string;
-  readonly arrowTint: number;
-  readonly arrowText: string;
-  /** The plate of an army marker, its outline and its number. */
+  /** The plate of a fort and that of an arrow's size, the edge of the fort's, and their text. */
   readonly marker: string;
   readonly markerBorder: string;
   readonly markerText: string;
 }
 
+/** Drawn over country fills, which are the same in both themes, so these are too. */
+const OVER_FILLS = {
+  sides: {
+    own: { fill: '#1f5fbf', text: '#ffffff' },
+    ordered: { fill: '#8cc4f2', text: '#10233a' },
+    enemy: { fill: '#b3261e', text: '#ffffff' },
+    other: { fill: '#5b6670', text: '#ffffff' },
+  },
+  sideBorder: '#ffffff',
+  arrows: { attack: '#c62828', march: '#2f7de1' },
+  arrowOutline: '#ffffff',
+  marker: '#ffffff',
+  markerBorder: '#3a3a3a',
+  markerText: '#1a1a1a',
+} satisfies Partial<MapTheme>;
+
 export const LIGHT_THEME: MapTheme = {
+  ...OVER_FILLS,
   outside: '#e9e6df',
   sea: '#b8d4e3',
   background: '#d9d4c7',
@@ -41,15 +66,10 @@ export const LIGHT_THEME: MapTheme = {
   selection: '#1a1a1a',
   outline: '#f59e0b',
   dim: '#e9e6df',
-  arrowOutline: '#3a3a3a',
-  arrowTint: 0.55,
-  arrowText: '#1a1a1a',
-  marker: '#ffffff',
-  markerBorder: '#3a3a3a',
-  markerText: '#1a1a1a',
 };
 
 export const DARK_THEME: MapTheme = {
+  ...OVER_FILLS,
   outside: '#0c1117',
   sea: '#16222d',
   background: '#3b3833',
@@ -62,10 +82,4 @@ export const DARK_THEME: MapTheme = {
   selection: '#ffffff',
   outline: '#f59e0b',
   dim: '#0c1117',
-  arrowOutline: '#0a0a0a',
-  arrowTint: 0.45,
-  arrowText: '#1a1a1a',
-  marker: '#1f262e',
-  markerBorder: '#0a0a0a',
-  markerText: '#e8e6e1',
 };
