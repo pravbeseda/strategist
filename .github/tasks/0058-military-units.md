@@ -1,12 +1,12 @@
 # 0058 — Military units: the order of the steps
 
-**Status:** a proposal. Nothing here is decided by the owner but what "The owner's idea" and "Decided" say; each question is asked on its own, and its answer is written there.
+**Status:** the order of the steps is agreed. What the owner has decided stands under "Decided"; each question left is asked on its own, and its answer is written there.
 
 ## The owner's idea
 
 2026-12-31. Leave the static garrisons for military units, shown as a soldier and a number. A unit may be led by a commander, who rises from the ranks after a successful battle and makes it stronger. A unit may enter the land of another country and stand in a region beside a unit of another, to fight it or to defend the region with it against a common enemy, so a region may be fought for over several turns. The player's units are blue, those of allies green, those of enemies red.
 
-This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments. Plan 0040 is updated once the owner agrees to the order.
+This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments.
 
 ## Decided
 
