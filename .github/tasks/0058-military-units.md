@@ -47,7 +47,7 @@ Rejected as an order: commanders right after step 1. They would please sooner, b
 **Step 1**
 
 1. What a unit is: one army of a country in a region, which merges by itself (recommended); several armies side by side, merged and split by hand; or garrisons that stay, and a few field armies apart from them.
-2. How several armies in a region look: a row, a column (recommended: a Russian plate reads `26 тыс.`, and a column of them fits the most regions), one plate for the region, or round tokens. Shown on a page of the real map. Neutral armies are grey. The green of an ally is light and the red of an enemy dark, since a colour-blind player cannot tell them apart by hue.
+2. How several armies in a region look: a row, a column (recommended: a Russian plate reads `26 тыс.`, and a column of them fits the most regions), one plate for the region, round tokens, or a column for each side. A battle of two countries against two fits 175 of the 277 regions at the middle zoom as a column, 90 as two columns, 84 as tokens, 47 as one plate and 23 as a row. Shown on a page of the real map. Neutral armies are grey. The green of an ally is light and the red of an enemy dark, since a colour-blind player cannot tell them apart by hue.
 
 **Step 2**
 
@@ -68,6 +68,7 @@ Rejected as an order: commanders right after step 1. They would please sooner, b
 **Step 5**
 
 10. Who joins whose war, and who takes a region two allies have won.
+11. What the army of an enemy's ally does when the region it stands in is attacked (raised by the owner, 2026-12-31). Proposed: each country keeps an army and a plate of its own, both red; one that is bound to defend the region joins the battle and the war, and the order to attack warns of it; one that only passes through is grey and stays out. A side fights with its strengths added and shares its losses by them, and each country withdraws on its own.
 
 ## Figures
 
