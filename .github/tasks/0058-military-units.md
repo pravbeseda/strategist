@@ -19,6 +19,7 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments.
 - **Several armies in a region stand in a column,** each plate with the round flag of its country, and the fort with its level beside the side that defends. The rest is in plan 0059.
 - **A battle goes on by equal losses** (the owner, 2026-12-31). Each turn both sides lose the same worth: a quarter of the mean of the two, and no more than the weaker has. A side leaves once the other is worth three times as much, for a region of its country next to it; with none, it fights to the end. Rejected: a quarter of what the other is worth, which lets a large army win almost for free; a bar of control, one more number on the map; morale, a second number for every army.
 - **A contested region pays its holder no taxes, and its fort does not rise,** while the battle goes on; it still gives recruits, and the fort it has still defends (the owner, 2026-12-31). Rejected: taxes as before, though the world of the AI is the same with them; no recruits either, which leaves a country of one region nothing to do but watch.
+- **Partisans and rebels fight within one turn,** as today, after the battles of the armies and apart from them (the owner, 2026-12-31). Where they win a region that is fought for, the army of their country there becomes its garrison, the enemies of that country fight on, and the others go home. Rejected: joining the army of their country where it fights already, 27 times in 400 turns of the whole world; a battle of several turns, since rebels often fight for a country at peace with the holder, whose army may not stand there.
 
 ## Today
 
@@ -59,7 +60,7 @@ Rejected as an order: commanders right after step 1. They would please sooner, b
 
 3. How a battle goes on: decided.
 4. What a contested region gives its holder: decided.
-5. Whether partisans and rebels still fight within one turn.
+5. Whether partisans and rebels still fight within one turn: decided.
 6. Whether a war may end in peace while a battle of it goes on.
 
 **Step 3**
