@@ -2,7 +2,7 @@ import type { CountryId, RegionId } from '@strategist/core';
 import { Viewport } from 'pixi-viewport';
 import {
   Application,
-  Assets,
+  CanvasSource,
   Container,
   FederatedPointerEvent,
   Graphics,
@@ -378,25 +378,30 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     }
     return { plate, size };
   };
-  /** The flags by their URL, each loaded once. */
-  const flags = new Map<string, Promise<Texture>>();
-  /** A flag for a unit's plate, empty until its own file is there, however late another's may be. */
-  const drawFlag = (url: string) => {
-    const sprite = new Sprite({ texture: Texture.EMPTY, anchor: 0.5 });
+  /** The flags by their URL, each empty until its own file is there and then filled for every plate. */
+  const flags = new Map<string, Texture>();
+  const flagOf = (url: string): Texture => {
+    const known = flags.get(url);
+    if (known) return known;
     const size = UNIT.height - 2 * FLAG_RING;
-    const data = { width: size, height: size, resolution: window.devicePixelRatio };
-    const loading = flags.get(url) ?? Assets.load<Texture>({ src: url, data });
-    flags.set(url, loading);
-    loading.then(
-      (texture) => {
-        if (sprite.destroyed) return;
-        sprite.texture = texture;
-        changed = true;
-      },
-      // A plate whose flag does not load keeps its white disc.
-      () => undefined,
-    );
-    return sprite;
+    const canvas = document.createElement('canvas');
+    const source = new CanvasSource({
+      resource: canvas,
+      width: size,
+      height: size,
+      resolution: window.devicePixelRatio,
+    });
+    const texture = new Texture({ source });
+    flags.set(url, texture);
+    // A flag that does not load leaves its plates a white disc.
+    const image = new Image();
+    image.onload = () => {
+      canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+      source.update();
+      changed = true;
+    };
+    image.src = url;
+    return texture;
   };
   const fortColours = () => ({
     fill: theme.marker,
@@ -432,7 +437,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       at(plateBack({ width, height: UNIT.height }, colours.fill, theme.sideBorder), width / 2),
       at(text, lead + figureWidth + textWidth / 2),
       at(new Graphics().circle(0, 0, radius).fill(theme.sideBorder), 0),
-      at(drawFlag(flag), 0),
+      at(new Sprite({ texture: flagOf(flag), anchor: 0.5 }), 0),
     );
     if (figure !== undefined) {
       const drawing = drawPath(figure, colours.text, UNIT.figure);
