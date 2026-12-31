@@ -46,7 +46,7 @@ Rejected as an order: commanders right after step 1. They would please sooner, b
 **Step 1**
 
 1. What a unit is: one army of a country in a region, which merges by itself (recommended); several armies side by side, merged and split by hand; or garrisons that stay, and a few field armies apart from them.
-2. How several armies in a region look: a row, a column, one plate for the region (recommended), or round tokens. Shown on a page of the real map. Neutral armies are grey. The green of an ally is light and the red of an enemy dark, since a colour-blind player cannot tell them apart by hue.
+2. How several armies in a region look: a row, a column (recommended: a Russian plate reads `26 тыс.`, and a column of them fits the most regions), one plate for the region, or round tokens. Shown on a page of the real map. Neutral armies are grey. The green of an ally is light and the red of an enemy dark, since a colour-blind player cannot tell them apart by hue.
 
 **Step 2**
 
