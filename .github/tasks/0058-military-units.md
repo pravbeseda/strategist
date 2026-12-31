@@ -1,12 +1,16 @@
 # 0058 — Military units: the order of the steps
 
-**Status:** a proposal. Nothing here is decided by the owner but what "The owner's idea" says; each question is asked on its own, and its answer is written here.
+**Status:** a proposal. Nothing here is decided by the owner but what "The owner's idea" and "Decided" say; each question is asked on its own, and its answer is written there.
 
 ## The owner's idea
 
 2026-12-31. Leave the static garrisons for military units, shown as a soldier and a number. A unit may be led by a commander, who rises from the ranks after a successful battle and makes it stronger. A unit may enter the land of another country and stand in a region beside a unit of another, to fight it or to defend the region with it against a common enemy, so a region may be fought for over several turns. The player's units are blue, those of allies green, those of enemies red.
 
 This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments. Plan 0040 is updated once the owner agrees to the order.
+
+## Decided
+
+- **The mark of a unit is a soldier crouching forward with a submachine gun,** the second figure of "Plastic soldiers" (openclipart.org/detail/220204, CC0), mirrored for an enemy (the owner, 2026-12-31). No icon of game-icons.net shows a soldier advancing, so step 1 adds this source to the icon rule in `AGENTS.md`. Rejected: a helmet; the bayonet charge of the same set; a runner; a pictogram with a pack; a standing rifleman.
 
 ## Today
 
@@ -27,7 +31,7 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments. 
 
 Each is a plan of its own, simulated first, and leaves the game whole.
 
-1. **Armies as units.** A region holds an army for each country. The map shows a soldier advancing and a number in the colour of the side, the soldier of an enemy mirrored to face the player's (the owner, 2026-12-31; a helmet alone was rejected). No rule changes: the simulation has to repeat `main` to the last soldier.
+1. **Armies as units.** A region holds an army for each country. The map shows a soldier advancing and a number in the colour of the side, the soldier of an enemy mirrored to face the player's. No rule changes: the simulation has to repeat `main` to the last soldier.
 2. **Battles longer than a turn.** An army enters the region of an enemy and stays in it. Each turn both sides lose a part, either may bring more or withdraw, and the region changes hands once no defender is left.
 3. **Commanders.** They rise from battles, so they come after the battles have their final form.
 4. **Passage of troops** through the land of a country that allows it. The first units on foreign land in peace.
