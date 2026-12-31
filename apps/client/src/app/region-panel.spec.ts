@@ -360,6 +360,38 @@ describe('RegionPanel', () => {
     expect(rows(element, '.garrison')).toEqual([`Гарнизон: ${grouped('ru', 13_600)}`]);
   });
 
+  it('lists the armies of others that fight for the region', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+      turn: 4,
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+      abroad: { brittany: { DEU: 5_000 } },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    await open(fixture, 'army');
+
+    const heading = () => textOf(element.querySelector('.others'));
+    expect(heading()).toBe(en.panel.battle);
+    expect(rows(element, '.abroad')).toEqual([`Germany: ${grouped('en', 5_000)}`]);
+
+    TestBed.inject(GameStore).makePeace('DEU');
+    await fixture.whenStable();
+    expect(heading()).toBe(en.panel.leaving);
+    expect(rows(element, '.abroad')).toEqual([`Germany: ${grouped('en', 5_000)}`]);
+
+    TestBed.inject(SelectionStore).pick('normandy');
+    await fixture.whenStable();
+    expect(element.querySelector('.others')).toBeNull();
+  });
+
   it("shows a foreign region's army as unknown until the player has sighted it", async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;

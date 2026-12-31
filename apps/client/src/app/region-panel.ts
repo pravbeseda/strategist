@@ -13,6 +13,9 @@ import {
   enemies,
   fortLevel,
   freeTreasury,
+  isContested,
+  isFighting,
+  knownArmiesAbroad,
   knownGarrison,
   knownTraining,
   knownWarChance,
@@ -78,21 +81,22 @@ interface Tab {
 
 /**
  * The selected region in a game, in the player's language: its name, `At war` for a country at war
- * with the player, the partisans that rise there, the rebels with their chance to win or the chance
- * that its people rebel, and four tabs, each a number with its facts above them while it is open.
- * One tab is always open, the country at first, and stays open from region to region. The country's
- * tab has its reputation, its welfare and its culture with what a turn does to each, its relations
- * with the player and each reason for them, the chance that it attacks the player where their spies
- * see it, their open borders or the turns to a new treaty of them, their trade, the turns to peace and its other wars; the people's the part of a foreign
- * region's border that is with the player, and the attitudes towards the countries they like best
- * and towards the player; the army's the garrison, the training of its country's army as far as the
- * player knows it, the orders and the recruitment or the disbanding; the defence's the fort and the
- * factors of a defender's strength. Under the tabs come the player's actions: `Move`, `Recruit`,
- * `Disband` and `Fortify` with the next level's price and strength, disabled while the free
- * treasury does not pay for it, or `Make peace` once the country agrees to it, or what the
- * player's one mission may do there with its cost, what `OpenBorders` gives for a treaty with the
- * country, or `Give back` for a region that has just joined the player. Hidden while no region is
- * selected.
+ * with the player, the partisans that rise there, the rebels with their chance to win or the
+ * chance that its people rebel, and four tabs, each a number with its facts above them while it is
+ * open. One tab is always open, the country at first, and stays open from region to region. The
+ * country's tab has its reputation, its welfare and its culture with what a turn does to each, its
+ * relations with the player and each reason for them, the chance that it attacks the player where
+ * their spies see it, their open borders or the turns to a new treaty of them, their trade, the
+ * turns to peace and its other wars; the people's the part of a foreign region's border that is
+ * with the player, and the attitudes towards the countries they like best and towards the player;
+ * the army's the garrison, the armies of others there, that fight for it or leave, the training of
+ * its country's army as far as the player knows it, the orders and the recruitment or the
+ * disbanding; the defence's the fort and the factors of a defender's strength. Under the tabs come
+ * the player's actions: `Move`, `Recruit`, `Disband` and `Fortify` with the next level's price and
+ * strength, disabled while the free treasury does not pay for it, or `Make peace` once the country
+ * agrees to it, or what the player's one mission may do there with its cost, what `OpenBorders`
+ * gives for a treaty with the country, or `Give back` for a region that has just joined the
+ * player. Hidden while no region is selected.
  */
 @Component({
   selector: 'app-region-panel',
@@ -232,6 +236,20 @@ interface Tab {
                     <dt>{{ 'panel.sighted' | transloco }}</dt>
                     <dd>{{ 'panel.turn' | transloco: { turn } }}</dd>
                   </div>
+                }
+                @for (group of details.others; track group.key) {
+                  <div class="others">
+                    <dt>{{ group.key | transloco }}</dt>
+                    @if (group.armies.length === 0) {
+                      <dd>{{ 'panel.unknown' | transloco }}</dd>
+                    }
+                  </div>
+                  @for (army of group.armies; track army.id) {
+                    <div class="abroad">
+                      <dt><app-country-flag [country]="army.id" />{{ army.name }}</dt>
+                      <dd>{{ army.soldiers }}</dd>
+                    </div>
+                  }
                 }
                 <div class="training">
                   <dt>{{ 'panel.training' | transloco }}</dt>
@@ -521,6 +539,7 @@ interface Tab {
       gap: 0 10px;
     }
     .enemy,
+    .abroad dt,
     .attitude dt,
     .attitude dd {
       display: flex;
@@ -869,6 +888,7 @@ export class RegionPanel {
         }),
       ),
       garrison: garrison && { soldiers, turn: garrison.turn },
+      others: othersIn(state, id, name, grouped),
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,
       orders,
       canMove: orderTargets(state, world, id).length > 0,
@@ -893,6 +913,32 @@ export class RegionPanel {
     this.move.cancel();
     this.selection.clear();
   }
+}
+
+/**
+ * The armies of others in `region` as the player knows them: those that fight for it, with none of
+ * them where they are unseen, and those that leave it as the turn ends; a group without an army is
+ * left out.
+ */
+function othersIn(
+  state: GameState,
+  region: RegionId,
+  name: (country: CountryId) => string,
+  grouped: (count: number) => string,
+): { key: string; armies: { id: CountryId; name: string; soldiers: string }[] }[] {
+  const known = knownArmiesAbroad(state, region);
+  const armies = Object.entries(known ?? {}).map(([id, soldiers]) => ({
+    id,
+    name: name(id),
+    soldiers: grouped(soldiers),
+    fights: isFighting(state, region, id),
+  }));
+  const fighting = armies.filter(({ fights }) => fights);
+  const leaving = armies.filter(({ fights }) => !fights);
+  return [
+    ...(isContested(state, region) ? [{ key: 'panel.battle', armies: fighting }] : []),
+    ...(leaving.length > 0 ? [{ key: 'panel.leaving', armies: leaving }] : []),
+  ];
 }
 
 /** `part` in percent to two digits, since it may be far below a percent. */

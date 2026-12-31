@@ -27,6 +27,8 @@ export interface MapTheme {
   /** The plate and the text of an army by its side, and the edge of all of them. */
   readonly sides: Readonly<Record<MarkerSide, { readonly fill: string; readonly text: string }>>;
   readonly sideBorder: string;
+  /** The disc that marks a battle and the drawing on it. */
+  readonly battle: { readonly fill: string; readonly icon: string };
   /** The order arrows and their outline. */
   readonly arrows: Readonly<Record<ArrowKind, string>>;
   readonly arrowOutline: string;
@@ -45,6 +47,7 @@ const OVER_FILLS = {
     other: { fill: '#5b6670', text: '#ffffff' },
   },
   sideBorder: '#ffffff',
+  battle: { fill: '#1d232a', icon: '#ffc23d' },
   arrows: { attack: '#c62828', march: '#2f7de1' },
   arrowOutline: '#ffffff',
   marker: '#ffffff',

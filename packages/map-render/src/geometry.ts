@@ -252,6 +252,16 @@ export function firstWithRoom<T extends { readonly size: Size }>(
   );
 }
 
+/** Whether the corners of a box of `size` centred on `centre` lie inside the region. */
+export function holdsCorners(shape: RegionShape, centre: Point, { width, height }: Size): boolean {
+  return [-1, 1].every((right) =>
+    [-1, 1].every((down) => {
+      const corner = { x: centre.x + (right * width) / 2, y: centre.y + (down * height) / 2 };
+      return hitTest([shape], corner, 0) === shape.id;
+    }),
+  );
+}
+
 /** How wide and how tall a label centred on a point inside the region can be along its axes. */
 export function roomAround(shape: RegionShape, { x, y }: Point): Size {
   const rings = shape.polygons.flat();

@@ -46,7 +46,7 @@ export function assumedTraining(state: Known, viewer: CountryId, country: Countr
  */
 export function withTraining(
   countries: Readonly<Record<CountryId, CountryState>>,
-  after: Pick<GameState, 'ownership' | 'population' | 'army'>,
+  after: Pick<GameState, 'ownership' | 'population' | 'army' | 'abroad'>,
   spent: ReadonlyMap<CountryId, number>,
 ): Record<CountryId, CountryState> {
   return Object.fromEntries(

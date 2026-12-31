@@ -168,7 +168,10 @@ export function outspied(
  * `GARRISON_ESTIMATE` of the region's people when it has none.
  */
 export function assumedGarrison(
-  state: Pick<GameState, 'turn' | 'country' | 'ownership' | 'population' | 'army' | 'intel'>,
+  state: Pick<
+    GameState,
+    'turn' | 'country' | 'ownership' | 'population' | 'army' | 'abroad' | 'intel'
+  >,
   country: CountryId,
   region: RegionId,
 ): number {

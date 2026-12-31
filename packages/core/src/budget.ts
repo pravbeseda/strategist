@@ -9,7 +9,7 @@ import type { TradeState } from './trade.ts';
 import { taxPerPerson, welfareOf } from './welfare.ts';
 
 /** What the budget of a country follows. */
-export type BudgetState = TradeState & Pick<GameState, 'army' | 'missions'>;
+export type BudgetState = TradeState & Pick<GameState, 'army' | 'abroad' | 'missions'>;
 
 /** What a mission costs in a turn, as a part of the taxes and the trade a country collects. */
 export const MISSION_COST = 0.02;

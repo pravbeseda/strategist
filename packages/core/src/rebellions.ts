@@ -6,16 +6,15 @@ import {
   coolTowards,
   favourite,
 } from './culture.ts';
-import { spiedRegions } from './espionage.ts';
 import { warBetween } from './game.ts';
-import type { GameState, Sighting } from './game.ts';
+import type { GameState } from './game.ts';
 import { standingMissions } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import type { Dice } from './random.ts';
 import { relationsOnReturn } from './relations.ts';
+import { standingSightings } from './sightings.ts';
 import { soldiersWorth } from './strength.ts';
-import { levelsSpied, withTrainingSeen } from './training.ts';
 import { maySign } from './treaties.ts';
 import { welfareOf } from './welfare.ts';
 
@@ -175,36 +174,5 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
       { ...state, ownership, intel: { ...state.intel, [state.country]: seen } },
       world,
     ),
-  };
-}
-
-/**
- * What the countries know once the borders of `state` have moved within a turn: the garrisons and
- * the levels their spies see now, and what they saw this turn and see no more dated by the last
- * one, which left the garrisons as they are; nothing of a region a country holds.
- */
-function standingSightings(
-  state: Pick<GameState, 'turn' | 'countries' | 'ownership' | 'army' | 'intel' | 'seenTraining'>,
-  world: World,
-): Pick<GameState, 'intel' | 'seenTraining'> {
-  const spied = spiedRegions(state, world);
-  const intel = [...new Set([...Object.keys(state.intel), ...spied.keys()])].map(
-    (country): [CountryId, Record<RegionId, Sighting>] => {
-      const before = Object.entries(state.intel[country] ?? {})
-        .filter(([region]) => state.ownership[region] !== country)
-        .map(([region, { turn, soldiers }]): [RegionId, Sighting] => [
-          region,
-          { turn: Math.min(turn, state.turn - 1), soldiers },
-        ]);
-      const now = (spied.get(country) ?? []).map((region): [RegionId, Sighting] => [
-        region,
-        { turn: state.turn, soldiers: state.army[region] ?? 0 },
-      ]);
-      return [country, Object.fromEntries([...before, ...now])];
-    },
-  );
-  return {
-    intel: Object.fromEntries(intel.filter(([, seen]) => Object.keys(seen).length > 0)),
-    seenTraining: withTrainingSeen(state.seenTraining, levelsSpied(state, spied, state.turn)),
   };
 }

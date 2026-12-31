@@ -35,7 +35,7 @@ export interface RankingEntry {
 }
 
 /** What a game has to tell for its countries to be ranked. */
-type Ranked = Pick<GameState, 'countries' | 'ownership' | 'population' | 'army'>;
+type Ranked = Pick<GameState, 'countries' | 'ownership' | 'population' | 'army' | 'abroad'>;
 
 /**
  * What `country` is ranked by for `stat`: for the player's own country to be told, and of another

@@ -141,8 +141,13 @@ export interface GameState {
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
   /** People in each region, unrounded. */
   readonly population: Readonly<Record<RegionId, number>>;
-  /** Soldiers in each region, those ordered out included until their orders run. */
+  /** Soldiers of the holder in each region, those ordered out included until their orders run. */
   readonly army: Readonly<Record<RegionId, number>>;
+  /**
+   * The armies in the regions of others, by region and country; only regions with one. They fight
+   * for the region, or leave it as the turn ends where the player has made peace.
+   */
+  readonly abroad: Readonly<Record<RegionId, Readonly<Record<CountryId, number>>>>;
   /** The player's queue, run in this order; at most one order from a region to each target. */
   readonly orders: readonly Order[];
   /** The soldiers each region of the player's recruits at the end of the turn; recruiting ones only. */
@@ -246,23 +251,25 @@ export function cancelOrder(state: GameState, from: RegionId, to: RegionId): Gam
 
 /**
  * What `country`, the player's unless given, knows of the garrison of `region`: all of it in a
- * region of its own or in one its spies see this turn, the sighting of another, dated by its turn,
- * or nothing.
+ * region of its own, in one it fights for or in one its spies see this turn, the sighting of
+ * another, dated by its turn, or nothing.
  */
 export function knownGarrison(
-  state: Pick<GameState, 'turn' | 'country' | 'ownership' | 'army' | 'intel'>,
+  state: Pick<GameState, 'turn' | 'country' | 'ownership' | 'army' | 'abroad' | 'intel'>,
   region: RegionId,
   country: CountryId = state.country,
 ): { readonly soldiers: number; readonly turn?: number } | undefined {
-  if (state.ownership[region] === country) return { soldiers: state.army[region] ?? 0 };
+  if (state.ownership[region] === country || state.abroad[region]?.[country] !== undefined) {
+    return { soldiers: state.army[region] ?? 0 };
+  }
   const sighting = state.intel[country]?.[region];
   // Foreign garrisons move only as a turn ends, so a sighting of this turn is the garrison.
   return sighting?.turn === state.turn ? { soldiers: sighting.soldiers } : sighting;
 }
 
-/** The people and soldiers in the regions `country` holds. */
+/** The people in the regions `country` holds, and its soldiers there and abroad. */
 export function countryTotals(
-  state: Pick<GameState, 'ownership' | 'population' | 'army'>,
+  state: Pick<GameState, 'ownership' | 'population' | 'army' | 'abroad'>,
   country: CountryId,
 ): { population: number; army: number } {
   let population = 0;
@@ -272,6 +279,7 @@ export function countryTotals(
     population += state.population[region] ?? 0;
     army += state.army[region] ?? 0;
   }
+  for (const armies of Object.values(state.abroad)) army += armies[country] ?? 0;
   return { population, army };
 }
 
@@ -575,8 +583,9 @@ export function ordersAgainst(
 
 /**
  * Ends the war with `country` and drops the player's orders into its regions, which would start it
- * again; every region stays with whoever holds it. Throws `RangeError` for a country at peace or
- * one with calm turns to go.
+ * again; every region stays with whoever holds it, and the armies of the two in each other's
+ * regions leave as the turn ends. Throws `RangeError` for a country at peace or one with calm turns
+ * to go.
  */
 export function makePeace(state: GameState, country: CountryId): GameState {
   if (turnsToPeace(state, country) !== 0) {

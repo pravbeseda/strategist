@@ -1,3 +1,5 @@
+import { homeward, nearestHome } from './abroad.ts';
+import type { Armies } from './abroad.ts';
 import {
   aiDeclarations,
   aiFortify,
@@ -34,6 +36,7 @@ import type { Rebellion } from './rebellions.ts';
 import { relationsAfter } from './relations.ts';
 import { withReputations } from './reputation.ts';
 import { unshared, withinBudget, withShare } from './shares.ts';
+import { withArmiesHome } from './sightings.ts';
 import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
 import { levelsSpied, trainingOf, withTraining, withTrainingSeen } from './training.ts';
 import { treatiesAfter } from './treaties.ts';
@@ -144,7 +147,8 @@ interface CountryOrder extends Order {
  * skipped unless the two are at war by then, save the player's into a region still held by whoever
  * held it as the turn began, which starts a war. A war's calm begins with the next turn, and begins
  * anew whenever a side the AI plays takes a region of the other; a country that loses its last
- * region is destroyed, and a war with a country holding none ends. Once the queues have run, the
+ * region is destroyed, and a war with a country holding none ends. An army abroad that no war keeps
+ * there goes `homeward`, before the budgets of the turn and again once its wars have ended. Once the queues have run, the
  * partisans `uprising` raises in each region from the map as the battles left it leave its people
  * and fight its garrison by the same rule, at `PARTISAN_STRENGTH`, taking the region for the
  * country they fight for; a rising starts no war, moves no relations, costs no reputation and
@@ -355,6 +359,9 @@ export function endTurn(state: GameState, world: World): Turn {
     rebelBattles.push({ ...battle, wentOver, returned });
   }
 
+  const warsFought = [...wars.values()];
+  const armies = homeward({ abroad: state.abroad, army, ownership, wars: warsFought }, world);
+
   const sightings = new Map<CountryId, Map<RegionId, Sighting>>(
     Object.entries(state.intel).map(([country, seen]) => [country, new Map(Object.entries(seen))]),
   );
@@ -381,7 +388,6 @@ export function endTurn(state: GameState, world: World): Turn {
     .sort();
 
   // The budgets of the turn, by the reputations it began with.
-  const warsFought = [...wars.values()];
   const afterFighting = {
     turn: state.turn,
     wars: warsFought,
@@ -390,7 +396,7 @@ export function endTurn(state: GameState, world: World): Turn {
     countries: recruited.countries,
     ownership,
     population,
-    army,
+    ...armies,
   };
   const countries: Record<CountryId, CountryState> = {};
   const unpaid: [CountryId, number][] = [];
@@ -440,8 +446,7 @@ export function endTurn(state: GameState, world: World): Turn {
     }
   }
   for (const [country, deserters] of unpaid) {
-    const regions = [...world.regions.keys()].filter((region) => ownership[region] === country);
-    desert(regions, deserters, army, population);
+    desert(country, deserters, { ownership, population, wars: warsFought, ...armies }, world);
   }
   const attitudes = rebelBattles
     .filter(({ returned }) => returned)
@@ -457,7 +462,7 @@ export function endTurn(state: GameState, world: World): Turn {
     onCulture,
   );
   const developed = withEspionage(
-    withTraining(cultured, { ...land, army }, onTraining),
+    withTraining(cultured, { ...land, ...armies }, onTraining),
     state,
     land,
     onEspionage,
@@ -465,7 +470,7 @@ export function endTurn(state: GameState, world: World): Turn {
   const spied = spiedRegions({ countries: developed, ownership }, world);
   for (const [viewer, regions] of spied) {
     for (const region of regions) {
-      seenBy(viewer).set(region, { turn: state.turn + 1, soldiers: army[region] ?? 0 });
+      seenBy(viewer).set(region, { turn: state.turn + 1, soldiers: armies.army[region] ?? 0 });
     }
   }
   // A country keeps no sighting of a region it holds, and a country destroyed keeps none at all;
@@ -511,7 +516,7 @@ export function endTurn(state: GameState, world: World): Turn {
     population: Object.fromEntries(
       Object.entries(population).map(([region, people]) => [region, people * TURN_GROWTH]),
     ),
-    army,
+    ...armies,
     orders: [],
     recruits: {},
     disbanding: {},
@@ -540,10 +545,13 @@ export function endTurn(state: GameState, world: World): Turn {
   };
   const peace = aiPeace(afterDeclarations, dice);
   const ending = new Set(peace.peace.map((sides) => sides.join()));
-  const afterPeace: GameState = {
-    ...afterDeclarations,
-    wars: afterDeclarations.wars.filter(({ sides }) => !ending.has(sides.join())),
-  };
+  const afterPeace = withArmiesHome(
+    {
+      ...afterDeclarations,
+      wars: afterDeclarations.wars.filter(({ sides }) => !ending.has(sides.join())),
+    },
+    world,
+  );
   const events = { battles, declarations: declared.declarations, rebelBattles };
   const settled: GameState = { ...afterPeace, missions: standingMissions(afterPeace, world) };
   const left: GameState = {
@@ -599,32 +607,57 @@ export function endTurn(state: GameState, world: World): Turn {
 }
 
 /**
- * Sends `deserters` soldiers of `regions`, listed in map order, home to the people of their
- * regions: from each garrison in proportion to its size, rounded down, and the rest one from each
- * of the largest garrisons, the first on the map among equals.
+ * Sends `deserters` soldiers of `country` home to the people of their regions, those of an army
+ * abroad to those of its `nearestHome`: from each garrison and each army in proportion to its size,
+ * rounded down, and the rest one from each of the largest, the garrisons in map order first among
+ * equals.
  */
 function desert(
-  regions: readonly RegionId[],
+  country: CountryId,
   deserters: number,
-  army: Record<RegionId, number>,
-  population: Record<RegionId, number>,
+  state: Armies &
+    Pick<GameState, 'ownership' | 'wars'> & { readonly population: Record<RegionId, number> },
+  world: World,
 ): void {
-  const soldiers = regions.reduce((sum, region) => sum + (army[region] ?? 0), 0);
-  const shares = regions.map((region) => {
-    const garrison = army[region] ?? 0;
-    return { region, garrison, lost: Math.floor((garrison * deserters) / soldiers) };
+  const { ownership, army, abroad, population } = state;
+  const garrisons = [...world.regions.keys()]
+    .filter((region) => ownership[region] === country)
+    .map((region) => ({ region, home: region, soldiers: army[region] ?? 0 }));
+  const away = Object.entries(abroad).flatMap(([region, { [country]: soldiers }]) => {
+    const home = nearestHome(state, world, region, country);
+    return soldiers === undefined || home === undefined ? [] : [{ region, home, soldiers }];
   });
-  let rest = deserters - shares.reduce((sum, { lost }) => sum + lost, 0);
+  const all = [...garrisons, ...away].reduce((sum, { soldiers }) => sum + soldiers, 0);
+  const posts = [...garrisons, ...away].map((post) => ({
+    ...post,
+    lost: Math.floor((post.soldiers * deserters) / all),
+  }));
+  let rest = deserters - posts.reduce((sum, { lost }) => sum + lost, 0);
   // The sort is stable, so equal garrisons keep their order on the map.
-  for (const share of [...shares].sort((a, b) => b.garrison - a.garrison)) {
+  for (const post of [...posts].sort((a, b) => b.soldiers - a.soldiers)) {
     if (rest === 0) break;
-    share.lost += 1;
+    post.lost += 1;
     rest -= 1;
   }
-  for (const { region, lost } of shares) {
-    army[region] = (army[region] ?? 0) - lost;
-    population[region] = (population[region] ?? 0) + lost;
+  for (const { region, home, soldiers, lost } of posts) {
+    population[home] = (population[home] ?? 0) + lost;
+    if (ownership[region] === country) army[region] = soldiers - lost;
+    else withArmy(abroad, region, country, soldiers - lost);
   }
+}
+
+/** Leaves `soldiers` of `country` in `region` of another, and no trace of an army of none. */
+function withArmy(
+  abroad: Armies['abroad'],
+  region: RegionId,
+  country: CountryId,
+  soldiers: number,
+): void {
+  const armies = Object.fromEntries(
+    Object.entries({ ...abroad[region], [country]: soldiers }).filter(([, size]) => size > 0),
+  );
+  if (Object.keys(armies).length > 0) abroad[region] = armies;
+  else Reflect.deleteProperty(abroad, region);
 }
 
 /**

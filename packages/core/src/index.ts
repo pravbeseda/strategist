@@ -1,3 +1,4 @@
+export { armiesAbroad, isContested, isFighting, knownArmiesAbroad } from './abroad.ts';
 export {
   aiDeclarations,
   aiFortify,

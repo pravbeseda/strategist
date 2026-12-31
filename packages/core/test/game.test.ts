@@ -61,6 +61,7 @@ describe('newGame', () => {
         alsace: 1_900_000,
       },
       army: { brittany: 13_600, normandy: 0, corsica: 1_400, bavaria: 52_400, alsace: 30_000 },
+      abroad: {},
       orders: [],
       recruits: {},
       disbanding: {},

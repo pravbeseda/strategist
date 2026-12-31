@@ -339,6 +339,45 @@ describe('MapHost', () => {
     expect(plates()?.get('bavaria')?.army?.side).toBe('other');
   });
 
+  it('marks a battle, with the armies in it for those who see the garrison', async () => {
+    const start = newGame(world, 'FRA', 1);
+    const contested = toSave({
+      ...start,
+      turn: 4,
+      army: { ...start.army, bavaria: 6_300 },
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+      abroad: { brittany: { DEU: 5_000 }, bavaria: { FRA: 700 } },
+    });
+    const { fixture, plates } = await render(contested);
+    const unit = (country: string, side: 'own' | 'enemy', soldiers: number) => ({
+      side,
+      label: compact('en', soldiers),
+      flag: flagUrl(country),
+      figure: SOLDIER,
+    });
+
+    expect(plates()?.get('brittany')).toEqual({
+      army: unit('FRA', 'own', 13_600),
+      others: [unit('DEU', 'enemy', 5_000)],
+      battle: ICONS.battle.path,
+    });
+    expect(plates()?.get('bavaria')).toEqual({
+      army: unit('DEU', 'enemy', 6_300),
+      others: [unit('FRA', 'own', 700)],
+      battle: ICONS.battle.path,
+    });
+
+    // After a peace the armies leave as the turn ends, so they stay on the map without the mark.
+    TestBed.inject(GameStore).makePeace('DEU');
+    await fixture.whenStable();
+    expect(plates()?.get('brittany')).toEqual({
+      army: unit('FRA', 'own', 13_600),
+      others: [{ ...unit('DEU', 'enemy', 5_000), side: 'other' }],
+    });
+    expect(plates()?.get('bavaria')?.battle).toBeUndefined();
+    expect(plates()?.get('bavaria')?.others).toEqual([unit('FRA', 'own', 700)]);
+  });
+
   it('chooses a country with a tap while choosing, and focuses the map on it', async () => {
     const { tap, focus, selection } = await render();
 
