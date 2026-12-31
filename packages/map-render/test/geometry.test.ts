@@ -8,6 +8,7 @@ import {
   firstWithRoom,
   frameOf,
   hitTest,
+  holdsCorners,
   interiorPoint,
   landNeighbours,
   nearestWithin,
@@ -201,6 +202,19 @@ describe('interiorPoint', () => {
     };
 
     expect(interiorPoint(flag)).toEqual({ x: 6, y: 10 });
+  });
+});
+
+describe('holdsCorners', () => {
+  it('wants every corner of the box in the region, not only its middle lines', () => {
+    const triangle: RegionShape = {
+      id: 'triangle',
+      polygons: [[[0, 0, 8, 0, 4, 8, 0, 0]]],
+      bbox: { minX: 0, minY: 0, maxX: 8, maxY: 8 },
+    };
+
+    expect(holdsCorners(triangle, { x: 4, y: 3 }, { width: 2, height: 4 })).toBe(true);
+    expect(holdsCorners(triangle, { x: 4, y: 3 }, { width: 4, height: 4 })).toBe(false);
   });
 });
 

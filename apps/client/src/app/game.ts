@@ -315,7 +315,8 @@ export class GameStore {
   /** Makes peace with `country`, which `turnsToPeace` must give 0. */
   makePeace(country: CountryId): void {
     const state = this.game();
-    if (state) this.play(makePeace(state, country));
+    const loaded = this.world.loaded();
+    if (state && loaded) this.play(makePeace(state, loaded.world, country));
   }
 
   /** Offers `country`, with which the player `maySign`, open borders, which it answers as the turn ends. */

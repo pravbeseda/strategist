@@ -21,6 +21,7 @@ import {
   firstWithRoom,
   frameOf,
   hitTest,
+  holdsCorners,
   interiorPoint,
   nearestWithin,
   roomAround,
@@ -28,6 +29,7 @@ import {
 } from './geometry.ts';
 import type { BorderKind, Point, RegionShape, Relation, Size, Topology } from './geometry.ts';
 import { layoutArrows } from './arrows.ts';
+import { battleColumn } from './column.ts';
 import type { ArrowKind, MapTheme, MarkerSide } from './theme.ts';
 
 /** On-screen widths in CSS pixels, kept constant at every zoom level. */
@@ -55,6 +57,11 @@ const MARKER = { fontSize: 12, paddingX: 5, paddingY: 2, radius: 4, iconGap: 2 }
  * figure stands next to the flag, and the plate of a fort is set apart from the other end.
  */
 const UNIT = { height: 22, figure: 18, flagGap: 2, figureGap: 1, fortGap: 1, fortPadding: 3 };
+/**
+ * The mark of a battle, in CSS pixels: a disc with its drawing, over the edges of the plates it
+ * stands between, `gap` apart, while the plates of one side are `step` apart.
+ */
+const BATTLE = { size: 20, icon: 14, gap: 12, step: 2 };
 /** The width of the white ring around a unit's flag. */
 const FLAG_RING = 1;
 /** The grid an icon's path is drawn on. */
@@ -75,23 +82,32 @@ export interface MapViewInput {
   readonly theme: MapTheme;
 }
 
-/** What the plate of a region shows: its army, as far as it is known, and its fort. */
+/** An army as its plate shows it. */
+export interface MapArmy {
+  readonly side: MarkerSide;
+  readonly label: string;
+  /** The URL of a round flag. */
+  readonly flag: string;
+  /**
+   * The `d` of a single SVG path on a 512 × 512 grid, a figure that faces right; an enemy's is
+   * mirrored. None where nobody stands.
+   */
+  readonly figure?: string;
+}
+
+/** What a region shows: the army of its holder, as far as it is known, its fort and its battle. */
 export interface MapMarker {
-  readonly army?: {
-    readonly side: MarkerSide;
-    readonly label: string;
-    /** The URL of a round flag. */
-    readonly flag: string;
-    /**
-     * The `d` of a single SVG path on a 512 × 512 grid, a figure that faces right; an enemy's is
-     * mirrored. None where nobody stands.
-     */
-    readonly figure?: string;
-  };
+  readonly army?: MapArmy;
   readonly fort?: {
     /** The `d` of a path as above. */
     readonly icon: string;
     readonly level: string;
+  };
+  /** Where the region is fought for: the armies of others there, as far as they are known. */
+  readonly battle?: {
+    /** The `d` of a path as above. */
+    readonly icon: string;
+    readonly armies: readonly MapArmy[];
   };
 }
 
@@ -99,6 +115,10 @@ export interface MapMarker {
 interface Plate {
   readonly plate: Container;
   readonly size: Size;
+  /** How far from its centre its army stands, which a fort at one end moves it. */
+  readonly offset?: number;
+  /** Whether its corners have to lie in the region too, for one as tall as it is wide. */
+  readonly cornersInside?: boolean;
 }
 
 type Listener = (region: RegionId | undefined) => void;
@@ -310,11 +330,18 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const anchors = new Map(
     shapes.map((shape) => {
       const point = interiorPoint(shape);
-      return [shape.id, { point, room: roomAround(shape, point) }];
+      return [shape.id, { shape, point, room: roomAround(shape, point) }];
     }),
   );
   /** The plates of each marker, the fuller first, and the one of them that shows. */
-  let markerPlates: { region: RegionId; forms: Plate[]; room: Size; showing?: Plate }[] = [];
+  let markerPlates: {
+    region: RegionId;
+    shape: RegionShape;
+    point: Point;
+    forms: Plate[];
+    room: Size;
+    showing?: Plate;
+  }[] = [];
   let arrows: readonly MapArrow[] = [];
   // Plates are set in the font the map's element inherits, as the controls around the map are.
   const plateFont = getComputedStyle(container).fontFamily;
@@ -346,6 +373,12 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         fill: colour,
       },
     });
+  const textWidthOf = (text: string) => {
+    const written = writeText(text, theme.markerText);
+    const width = Math.ceil(written.width);
+    written.destroy();
+    return width;
+  };
   const plateBack = ({ width, height }: Size, fill: string, border: string) =>
     new Graphics()
       .roundRect(-width / 2, -height / 2, width, height, MARKER.radius)
@@ -410,15 +443,13 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   });
   /**
    * The whole plate of an army: its flag, its figure and its label, and its fort at the other end,
-   * the lot centred on its position and mirrored for an enemy, who faces the player's armies.
+   * the lot centred on its position and mirrored for an enemy, who faces the player's armies. The
+   * label takes `leastText` pixels at least, for the plates of a column to be as wide.
    */
-  const makeUnit = (
-    { side, label, flag, figure }: NonNullable<MapMarker['army']>,
-    fort?: Plate,
-  ) => {
+  const makeUnit = ({ side, label, flag, figure }: MapArmy, fort?: Plate, leastText = 0): Plate => {
     const colours = theme.sides[side];
     const text = writeText(label, colours.text);
-    const textWidth = Math.ceil(text.width);
+    const textWidth = Math.max(leastText, Math.ceil(text.width));
     const radius = UNIT.height / 2;
     const figureWidth = figure === undefined ? 0 : UNIT.figure + UNIT.figureGap;
     const lead = radius + UNIT.flagGap;
@@ -445,21 +476,93 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       plate.addChild(at(drawing, lead + UNIT.figure / 2));
     }
     if (fort) plate.addChild(at(fort.plate, width + UNIT.fortGap + fort.size.width / 2));
-    return { plate, size };
+    return { plate, size, offset: (-direction * fortWidth) / 2 };
   };
   /**
    * The plates a marker may show as, the fuller first: a unit with its fort beside it, and its
-   * label alone; a fort without an army is as low as the latter, to show in as many regions.
+   * label alone; a fort without an army is as low as the latter, to show in as many regions. Where
+   * the region is fought for, a column of the one or the other, and the mark of the battle alone.
    */
-  const makeForms = ({ army, fort }: MapMarker): Plate[] => {
-    if (!army) return fort ? [makePlate(fort.level, fortColours(), fort.icon)] : [];
+  const makeForms = ({ army, fort, battle }: MapMarker): Plate[] => {
     const beside = { paddingX: UNIT.fortPadding, height: UNIT.height };
-    const { fill, text } = theme.sides[army.side];
-    const label = fort ? `${fort.level} · ${army.label}` : army.label;
+    const whole = (shown: MapArmy, leastText?: number) =>
+      makeUnit(
+        shown,
+        shown === army && fort
+          ? makePlate(fort.level, fortColours(), fort.icon, beside)
+          : undefined,
+        leastText,
+      );
+    const short = (shown: MapArmy) => {
+      const { fill, text } = theme.sides[shown.side];
+      const held = shown === army ? fort : undefined;
+      const label = held ? `${held.level} · ${shown.label}` : shown.label;
+      return makePlate(label, { fill, border: theme.sideBorder, text }, held?.icon);
+    };
+    const tower = () => (fort ? [makePlate(fort.level, fortColours(), fort.icon)] : []);
+    if (!battle) return army ? [whole(army), short(army)] : tower();
+    const { above, below } = battleColumn(army, battle.armies);
+    const column = (plateOf: (shown: MapArmy) => Plate) =>
+      makeColumn(
+        [...(army ? [] : tower()), ...above.map(plateOf)],
+        below.map(plateOf),
+        makeDisc(battle.icon),
+      );
+    const widest = Math.max(0, ...[...above, ...below].map(({ label }) => textWidthOf(label)));
     return [
-      makeUnit(army, fort && makePlate(fort.level, fortColours(), fort.icon, beside)),
-      makePlate(label, { fill, border: theme.sideBorder, text }, fort?.icon),
+      { ...column((shown) => whole(shown, widest)), cornersInside: true },
+      column(short),
+      makeDisc(battle.icon),
     ];
+  };
+  /** The mark of a battle, centred on its position. */
+  const makeDisc = (icon: string): Plate => {
+    const plate = new Container();
+    plate.addChild(
+      new Graphics()
+        .circle(0, 0, BATTLE.size / 2)
+        .fill(theme.battle.fill)
+        .stroke({ width: 1, color: theme.sideBorder }),
+      drawPath(icon, theme.battle.icon, BATTLE.icon),
+    );
+    return { plate, size: { width: BATTLE.size, height: BATTLE.size } };
+  };
+  /**
+   * The plates of a battle one under another, those `above` and those `below` its mark, the lot
+   * centred on its position.
+   */
+  const makeColumn = (above: readonly Plate[], below: readonly Plate[], mark: Plate): Plate => {
+    const plate = new Container();
+    let height = 0;
+    const stack = (plates: readonly Plate[]) => {
+      plates.forEach((row, index) => {
+        if (index > 0) height += BATTLE.step;
+        row.plate.y = height + row.size.height / 2;
+        height += row.size.height;
+        plate.addChild(row.plate);
+      });
+    };
+    stack(above);
+    // Between two sides the disc covers their edges; beside one alone it stands clear of it.
+    const between = above.length > 0 && below.length > 0;
+    mark.plate.y = height + (between ? BATTLE.gap : mark.size.height) / 2;
+    height += between ? BATTLE.gap : mark.size.height;
+    stack(below);
+    plate.addChild(mark.plate);
+    const rows = [...above, ...below];
+    for (const row of rows) row.plate.x = -(row.offset ?? 0);
+    // A fort beside one army moves the middle of the lot, not that of the armies.
+    const ends = [...rows, mark].map(({ plate: { x }, size }) => ({
+      left: x - size.width / 2,
+      right: x + size.width / 2,
+    }));
+    const left = Math.min(...ends.map((end) => end.left));
+    const right = Math.max(...ends.map((end) => end.right));
+    for (const part of plate.children) {
+      part.x -= (left + right) / 2;
+      part.y -= height / 2;
+    }
+    return { plate, size: { width: right - left, height } };
   };
   // Plates keep their on-screen size at every zoom. A marker shows only once its region is larger
   // than one of its plates, so that it covers no neighbour an arrow points at: past the overview
@@ -470,7 +573,11 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     const overview = zoom < filled * MARKER_ZOOM;
     for (const marker of markerPlates) {
       const hidden = overview && marker.region !== selected;
-      const showing = hidden ? undefined : firstWithRoom(marker.forms, marker.room, zoom);
+      const fitting = marker.forms.filter(({ size, cornersInside }) => {
+        const box = { width: size.width / zoom, height: size.height / zoom };
+        return !cornersInside || holdsCorners(marker.shape, marker.point, box);
+      });
+      const showing = hidden ? undefined : firstWithRoom(fitting, marker.room, zoom);
       for (const { plate } of marker.forms) {
         plate.scale.set(1 / zoom);
         plate.visible = plate === showing?.plate;
@@ -492,7 +599,7 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
         plate.position.set(anchor.point.x, anchor.point.y);
         markerLayer.addChild(plate);
       }
-      markerPlates.push({ region, forms, room: anchor.room });
+      markerPlates.push({ region, forms, ...anchor });
     }
     placePlates();
   };

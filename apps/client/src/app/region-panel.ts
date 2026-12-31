@@ -13,6 +13,8 @@ import {
   enemies,
   fortLevel,
   freeTreasury,
+  isContested,
+  knownArmiesAbroad,
   knownGarrison,
   knownTraining,
   knownWarChance,
@@ -85,8 +87,9 @@ interface Tab {
  * with the player and each reason for them, the chance that it attacks the player where their spies
  * see it, their open borders or the turns to a new treaty of them, their trade, the turns to peace and its other wars; the people's the part of a foreign
  * region's border that is with the player, and the attitudes towards the countries they like best
- * and towards the player; the army's the garrison, the training of its country's army as far as the
- * player knows it, the orders and the recruitment or the disbanding; the defence's the fort and the
+ * and towards the player; the army's the garrison, the armies of others that fight for the region,
+ * the training of its country's army as far as the player knows it, the orders and the recruitment
+ * or the disbanding; the defence's the fort and the
  * factors of a defender's strength. Under the tabs come the player's actions: `Move`, `Recruit`,
  * `Disband` and `Fortify` with the next level's price and strength, disabled while the free
  * treasury does not pay for it, or `Make peace` once the country agrees to it, or what the
@@ -232,6 +235,20 @@ interface Tab {
                     <dt>{{ 'panel.sighted' | transloco }}</dt>
                     <dd>{{ 'panel.turn' | transloco: { turn } }}</dd>
                   </div>
+                }
+                @if (details.battle; as battle) {
+                  <div class="battle">
+                    <dt>{{ 'panel.battle' | transloco }}</dt>
+                    @if (!battle.seen) {
+                      <dd>{{ 'panel.unknown' | transloco }}</dd>
+                    }
+                  </div>
+                  @for (army of battle.armies; track army.id) {
+                    <div class="abroad">
+                      <dt><app-country-flag [country]="army.id" />{{ army.name }}</dt>
+                      <dd>{{ army.soldiers }}</dd>
+                    </div>
+                  }
                 }
                 <div class="training">
                   <dt>{{ 'panel.training' | transloco }}</dt>
@@ -521,6 +538,7 @@ interface Tab {
       gap: 0 10px;
     }
     .enemy,
+    .abroad dt,
     .attitude dt,
     .attitude dd {
       display: flex;
@@ -786,6 +804,7 @@ export class RegionPanel {
     );
     const recruits = state.recruits[id];
     const disbanding = state.disbanding[id];
+    const abroad = knownArmiesAbroad(state, id);
     const fort = fortLevel(state, id);
     const training = knownTraining(state, country.id);
     const warChance = knownWarChance(state, world, country.id);
@@ -869,6 +888,16 @@ export class RegionPanel {
         }),
       ),
       garrison: garrison && { soldiers, turn: garrison.turn },
+      battle: isContested(state, id)
+        ? {
+            seen: abroad !== undefined,
+            armies: Object.entries(abroad ?? {}).map(([of, size]) => ({
+              id: of,
+              name: name(of),
+              soldiers: grouped(size),
+            })),
+          }
+        : undefined,
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,
       orders,
       canMove: orderTargets(state, world, id).length > 0,

@@ -1,15 +1,8 @@
-import {
-  enemies,
-  fortify,
-  giveOrder,
-  makePeace,
-  setDisbanding,
-  setRecruitment,
-  warBetween,
-} from './game.ts';
+import { enemies, fortify, giveOrder, setDisbanding, setRecruitment, warBetween } from './game.ts';
 import type { GameState, Order, Shares } from './game.ts';
 import { setMission } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
+import { makePeace } from './peace.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 import { giveBack } from './rebellions.ts';
@@ -268,7 +261,7 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
   try {
     let played = enemies(state, state.country)
       .filter((country) => !entry.wars.includes(country))
-      .reduce((now, country) => makePeace(now, country), state);
+      .reduce((now, country) => makePeace(now, world, country), state);
     // A part may start within a turn, some of its regions given back and borders closed already.
     played = entry.givenBack
       .slice(state.givenBack.length)

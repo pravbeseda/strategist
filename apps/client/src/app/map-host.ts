@@ -18,11 +18,14 @@ import {
   enemies,
   favourite,
   fortLevel,
+  isContested,
+  knownArmiesAbroad,
   knownGarrison,
   orderedOut,
 } from '@strategist/core';
 import { createMapView, DARK_THEME, landNeighbours, LIGHT_THEME } from '@strategist/map-render';
 import type {
+  MapArmy,
   MapArrow,
   MapMarker,
   MapView,
@@ -170,7 +173,9 @@ export class MapHost {
    * The garrisons the player knows, abbreviated: each region of theirs that has soldiers, each
    * foreign one their spies see, an empty one too, since no army reads as unknown, and each other
    * foreign one as last sighted, behind a tilde; none before a game. A region with a fort shows a
-   * tower and its level, alone where the army is empty or unseen. The panel shows the exact number.
+   * tower and its level, alone where the army is empty or unseen. A region that is fought for shows
+   * the mark of the battle to everyone, and the armies of others to those who see its garrison. The
+   * panel shows the exact number.
    */
   private readonly markers = computed(() => {
     const state = this.game.state();
@@ -178,25 +183,37 @@ export class MapHost {
     const markers = new Map<string, MapMarker>();
     if (!state) return markers;
     const foes = new Set(enemies(state, state.country));
-    const sideOf = (region: string, holder: string): MarkerSide => {
-      if (holder !== state.country) return foes.has(holder) ? 'enemy' : 'other';
+    const sideOf = (region: string, country: string): MarkerSide => {
+      if (country !== state.country) return foes.has(country) ? 'enemy' : 'other';
       return orderedOut(state, region) > 0 ? 'ordered' : 'own';
     };
     for (const [region, holder] of Object.entries(state.ownership)) {
       const known = knownGarrison(state, region);
-      const army = known &&
-        (known.soldiers > 0 || holder !== state.country) && {
-          side: sideOf(region, holder),
-          label: `${known.turn === undefined ? '' : '~'}${format.format(known.soldiers)}`,
-          flag: flagUrl(holder),
-          ...(known.soldiers > 0 ? { figure: SOLDIER } : {}),
-        };
+      const armyOf = (country: string, soldiers: number, mark = ''): MapArmy => ({
+        side: sideOf(region, country),
+        label: `${mark}${format.format(soldiers)}`,
+        flag: flagUrl(country),
+        ...(soldiers > 0 ? { figure: SOLDIER } : {}),
+      });
+      const army =
+        known &&
+        (known.soldiers > 0 || holder !== state.country) &&
+        armyOf(holder, known.soldiers, known.turn === undefined ? '' : '~');
+      const others = Object.entries(knownArmiesAbroad(state, region) ?? {});
       const level = fortLevel(state, region);
       const marker: MapMarker = {
         ...(army ? { army } : {}),
         ...(level > 0 ? { fort: { icon: ICONS.fort.path, level: String(level) } } : {}),
+        ...(isContested(state, region)
+          ? {
+              battle: {
+                icon: ICONS.battle.path,
+                armies: others.map(([country, soldiers]) => armyOf(country, soldiers)),
+              },
+            }
+          : {}),
       };
-      if (marker.army || marker.fort) markers.set(region, marker);
+      if (marker.army || marker.fort || marker.battle) markers.set(region, marker);
     }
     return markers;
   });

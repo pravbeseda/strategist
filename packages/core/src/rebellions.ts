@@ -1,3 +1,4 @@
+import { homeward } from './abroad.ts';
 import {
   ATTITUDE_LIMIT,
   attitudeOf,
@@ -6,16 +7,15 @@ import {
   coolTowards,
   favourite,
 } from './culture.ts';
-import { spiedRegions } from './espionage.ts';
 import { warBetween } from './game.ts';
-import type { GameState, Sighting } from './game.ts';
+import type { GameState } from './game.ts';
 import { standingMissions } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import type { Dice } from './random.ts';
 import { relationsOnReturn } from './relations.ts';
+import { standingSightings } from './sightings.ts';
 import { soldiersWorth } from './strength.ts';
-import { levelsSpied, withTrainingSeen } from './training.ts';
 import { maySign } from './treaties.ts';
 import { welfareOf } from './welfare.ts';
 
@@ -137,10 +137,11 @@ export function formerHolder(
 /**
  * Gives `region` back to its `formerHolder` with the garrison that stands there: their relations
  * move as `relationsOnReturn` gives, and the region's people `coolTowards` the player. A rebellion
- * to join that country is over. The player's orders, recruitment and fort there are dropped, and so
- * are the missions and the offers of open borders that lose their border. The player remembers the
- * garrison as the last turn left it, and the spies of every country see by the borders that are
- * left. Throws `RangeError` for a region without a `formerHolder`.
+ * to join that country is over, and an army abroad there that is at peace with it goes home. The
+ * player's orders, recruitment and fort there are dropped, and so are the missions and the offers
+ * of open borders that lose their border. The player remembers the garrison as the last turn left
+ * it, and the spies of every country see by the borders that are left. Throws `RangeError` for a
+ * region without a `formerHolder`.
  */
 export function giveBack(state: GameState, world: World, region: RegionId): GameState {
   const former = formerHolder(state, region);
@@ -150,6 +151,7 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
   const without = <T>(values: Readonly<Record<RegionId, T>>): Record<RegionId, T> =>
     Object.fromEntries(Object.entries(values).filter(([other]) => other !== region));
   const ownership = { ...state.ownership, [region]: former };
+  const armies = homeward({ ...state, ownership }, world);
   const signing = (country: CountryId) =>
     maySign({ ...state, ownership }, world, state.country, country);
   const seen = {
@@ -158,6 +160,7 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
   };
   return {
     ...state,
+    ...armies,
     ownership,
     joined: without(state.joined),
     givenBack: [...state.givenBack, region],
@@ -172,39 +175,8 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     attitudes: coolTowards(state.attitudes, region, state.country),
     relations: relationsOnReturn(state.relations, state.country, former),
     ...standingSightings(
-      { ...state, ownership, intel: { ...state.intel, [state.country]: seen } },
+      { ...state, ...armies, ownership, intel: { ...state.intel, [state.country]: seen } },
       world,
     ),
-  };
-}
-
-/**
- * What the countries know once the borders of `state` have moved within a turn: the garrisons and
- * the levels their spies see now, and what they saw this turn and see no more dated by the last
- * one, which left the garrisons as they are; nothing of a region a country holds.
- */
-function standingSightings(
-  state: Pick<GameState, 'turn' | 'countries' | 'ownership' | 'army' | 'intel' | 'seenTraining'>,
-  world: World,
-): Pick<GameState, 'intel' | 'seenTraining'> {
-  const spied = spiedRegions(state, world);
-  const intel = [...new Set([...Object.keys(state.intel), ...spied.keys()])].map(
-    (country): [CountryId, Record<RegionId, Sighting>] => {
-      const before = Object.entries(state.intel[country] ?? {})
-        .filter(([region]) => state.ownership[region] !== country)
-        .map(([region, { turn, soldiers }]): [RegionId, Sighting] => [
-          region,
-          { turn: Math.min(turn, state.turn - 1), soldiers },
-        ]);
-      const now = (spied.get(country) ?? []).map((region): [RegionId, Sighting] => [
-        region,
-        { turn: state.turn, soldiers: state.army[region] ?? 0 },
-      ]);
-      return [country, Object.fromEntries([...before, ...now])];
-    },
-  );
-  return {
-    intel: Object.fromEntries(intel.filter(([, seen]) => Object.keys(seen).length > 0)),
-    seenTraining: withTrainingSeen(state.seenTraining, levelsSpied(state, spied, state.turn)),
   };
 }

@@ -56,6 +56,8 @@ export interface SavedGame {
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
   readonly population: Readonly<Record<RegionId, number>>;
   readonly army: Readonly<Record<RegionId, number>>;
+  /** Left out while it is empty, as by the builds before the battles of several turns. */
+  readonly abroad?: GameState['abroad'];
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
   /** Left out while it is empty, as by the builds before the disbanding. */
@@ -88,6 +90,7 @@ export function toSave(state: GameState): SavedGame {
     ownership: state.ownership,
     population: state.population,
     army: state.army,
+    ...(Object.keys(state.abroad).length > 0 ? { abroad: state.abroad } : {}),
     orders: state.orders,
     recruits: state.recruits,
     ...(Object.keys(state.disbanding).length > 0 ? { disbanding: state.disbanding } : {}),
@@ -110,6 +113,7 @@ export function toSave(state: GameState): SavedGame {
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, a mission to a country its sender may not visit, an offer of
  * open borders to or from a country the player may sign no treaty with, forts of no level there is,
+ * an army abroad of nobody or of a country that holds no region or is not at war with the holder,
  * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a
  * disbanding outside it, where it recruits or of more than its orders leave there, a turn
  * taken not yet begun or whose people rise no more, a rebellion for the holder of its region, a
@@ -147,6 +151,8 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     (soldiers) => typeof soldiers === 'number' && Number.isSafeInteger(soldiers) && soldiers >= 0,
   );
   if (!countries || !ownership || !population || !army) return undefined;
+  const abroad = readAbroad(world, { ownership, wars }, saved['abroad'] ?? {});
+  if (!abroad) return undefined;
   const missions = readMissions(world, { wars, ownership }, saved['missions']);
   const offers = readOffers(world, { country, wars, relations, ownership }, saved['offers']);
   const offered = readOffers(world, { country, wars, relations, ownership }, saved['offered']);
@@ -180,10 +186,11 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!rebelling || !joined || !givenBack || !warned) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
-  const soldiers = [...Object.values(army), ...Object.values(recruits)].reduce(
-    (sum, count) => sum + count,
-    0,
-  );
+  const soldiers = [
+    ...Object.values(army),
+    ...Object.values(abroad).flatMap((armies) => Object.values(armies)),
+    ...Object.values(recruits),
+  ].reduce((sum, count) => sum + count, 0);
   if (!Number.isSafeInteger(soldiers)) return undefined;
   return {
     turn,
@@ -198,6 +205,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     ownership,
     population,
     army,
+    abroad,
     orders,
     recruits,
     disbanding,
@@ -449,6 +457,37 @@ function readOrders(
   }
   const fit = orders.every(({ from }) => orderedOut({ orders }, from) <= (state.army[from] ?? 0));
   return fit ? orders : undefined;
+}
+
+/**
+ * The armies in regions of the world of countries that hold a region and are at war with the
+ * holder, each of some soldiers, and at least one in each region.
+ */
+function readAbroad(
+  world: World,
+  state: Pick<GameState, 'ownership' | 'wars'>,
+  value: unknown,
+): GameState['abroad'] | undefined {
+  if (!isRecord(value)) return undefined;
+  const alive = new Set(Object.values(state.ownership));
+  const fits = Object.entries(value).every(([region, armies]) => {
+    const holder = state.ownership[region];
+    return (
+      world.regions.has(region) &&
+      holder !== undefined &&
+      isRecord(armies) &&
+      Object.keys(armies).length > 0 &&
+      Object.entries(armies).every(
+        ([country, soldiers]) =>
+          alive.has(country) &&
+          country !== holder &&
+          warBetween(state, country, holder) !== undefined &&
+          isCount(soldiers) &&
+          soldiers > 0,
+      )
+    );
+  });
+  return fits ? (value as GameState['abroad']) : undefined;
 }
 
 /** A fort level from 1 to `MAX_FORT_LEVEL` for regions of the world. */

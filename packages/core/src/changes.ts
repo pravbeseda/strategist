@@ -1,5 +1,5 @@
 import { ARMY } from './army.ts';
-import { fortifyingCost } from './game.ts';
+import { countryTotals, fortifyingCost } from './game.ts';
 import type { GameState } from './game.ts';
 import type { RegionId } from './model.ts';
 import { growthPerTurn } from './turn.ts';
@@ -56,7 +56,7 @@ export function turnChanges(played: GameState, turn: Turn): TurnChanges {
       },
     },
     population: peopleChange(played, turn, was, now),
-    army: armyChange(played, turn, was, now),
+    army: armyChange(played, turn),
     levels: {
       welfare: levelChange(played, turn, 'welfare'),
       culture: levelChange(played, turn, 'culture'),
@@ -114,13 +114,10 @@ function peopleChange(
 }
 
 function armyChange(
-  { country, army, recruits, disbanding }: GameState,
+  played: GameState,
   { state, battles, risings, rebelBattles, deserters }: Turn,
-  was: ReadonlySet<RegionId>,
-  now: ReadonlySet<RegionId>,
 ): TurnChanges['army'] {
-  const soldiers = (regions: ReadonlySet<RegionId>, garrisons: GameState['army']) =>
-    total([...regions].map((region) => garrisons[region] ?? 0));
+  const { country, recruits, disbanding } = played;
   const people = [...risings, ...rebelBattles];
   const defended = [...battles, ...people].filter(({ defender }) => defender === country);
   const attacked = battles.filter(({ attacker }) => attacker === country);
@@ -130,8 +127,8 @@ function armyChange(
     ...rebelBattles.filter(({ defender, returned }) => defender === country && returned),
   ];
   return {
-    before: soldiers(was, army),
-    after: soldiers(now, state.army),
+    before: countryTotals(played, country).army,
+    after: countryTotals(state, country).army,
     causes: {
       recruited: total(Object.values(recruits)),
       joined: total(joined.map(({ attackersLeft }) => attackersLeft)),

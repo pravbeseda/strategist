@@ -299,6 +299,17 @@ describe('toSave and fromSave', () => {
     expect(older && Object.keys(toSave(older))).not.toContain('disbanding');
   });
 
+  it('load the armies abroad, and a game of a build that had none', () => {
+    const saved = { ...save, abroad: { normandy: { DEU: 700 } } };
+    const loaded = fromSave(world, saved);
+    const older = fromSave(world, save);
+
+    expect(loaded?.abroad).toEqual({ normandy: { DEU: 700 } });
+    expect(loaded && toSave(loaded)).toEqual(saved);
+    expect(older?.abroad).toEqual({});
+    expect(older && Object.keys(toSave(older))).not.toContain('abroad');
+  });
+
   it('load the turn each region began to rise in, the one being played included', () => {
     expect(fromSave(world, occupied(1))?.taken).toEqual({ normandy: 1 });
     expect(fromSave(world, occupied(2))?.taken).toEqual({ normandy: 2 });
@@ -498,6 +509,17 @@ describe('toSave and fromSave', () => {
     [
       'a disbanding where the region recruits',
       { ...recruiting(1e9, { normandy: 1 }), disbanding: { normandy: 1 } },
+    ],
+    ['armies abroad that are not an object', { ...save, abroad: [] }],
+    ['an army abroad in a region not on the map', { ...save, abroad: { atlantis: { DEU: 1 } } }],
+    ['a region fought for by nobody', { ...save, abroad: { normandy: {} } }],
+    ['an army of a country not on the map', { ...save, abroad: { normandy: { ITA: 1 } } }],
+    ["an army abroad in its own country's region", { ...save, abroad: { bavaria: { DEU: 1 } } }],
+    ['an army abroad of no soldiers', { ...save, abroad: { normandy: { DEU: 0 } } }],
+    ['an army abroad of a fraction of a soldier', { ...save, abroad: { normandy: { DEU: 1.5 } } }],
+    [
+      'an army abroad at peace with the holder',
+      { ...save, wars: [], abroad: { normandy: { DEU: 1 } } },
     ],
     ['no forts', { ...save, forts: undefined }],
     ['forts that are not an object', { ...save, forts: ['normandy'] }],

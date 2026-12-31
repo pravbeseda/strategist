@@ -339,6 +339,33 @@ describe('MapHost', () => {
     expect(plates()?.get('bavaria')?.army?.side).toBe('other');
   });
 
+  it('marks a battle, with the armies in it for those who see the garrison', async () => {
+    const start = newGame(world, 'FRA', 1);
+    const contested = toSave({
+      ...start,
+      turn: 4,
+      army: { ...start.army, bavaria: 6_300 },
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+      abroad: { brittany: { DEU: 5_000 }, bavaria: { FRA: 700 } },
+    });
+    const { plates } = await render(contested);
+    const unit = (country: string, side: 'own' | 'enemy', soldiers: number) => ({
+      side,
+      label: compact('en', soldiers),
+      flag: flagUrl(country),
+      figure: SOLDIER,
+    });
+
+    expect(plates()?.get('brittany')).toEqual({
+      army: unit('FRA', 'own', 13_600),
+      battle: { icon: ICONS.battle.path, armies: [unit('DEU', 'enemy', 5_000)] },
+    });
+    expect(plates()?.get('bavaria')).toEqual({
+      army: unit('DEU', 'enemy', 6_300),
+      battle: { icon: ICONS.battle.path, armies: [unit('FRA', 'own', 700)] },
+    });
+  });
+
   it('chooses a country with a tap while choosing, and focuses the map on it', async () => {
     const { tap, focus, selection } = await render();
 

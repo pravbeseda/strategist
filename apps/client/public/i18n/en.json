@@ -33,6 +33,7 @@
     "garrison": "Army",
     "unknown": "unknown",
     "sighted": "Sighted",
+    "battle": "Fought for by",
     "turn": "turn {{turn}}",
     "orderedOut": "Ordered out",
     "ordered": "orders given:",

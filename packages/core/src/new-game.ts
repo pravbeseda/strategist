@@ -17,6 +17,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     ownership: Object.fromEntries(world.ownership),
     population: Object.fromEntries(world.population),
     army: Object.fromEntries(world.army),
+    abroad: {},
   };
   const peace = { turn: 1, wars: [], relations: [], missions: {} };
   const poor = Object.fromEntries(
