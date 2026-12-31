@@ -9,10 +9,10 @@ import {
   GraphicsContext,
   Sprite,
   Text,
+  Texture,
   Ticker,
   UPDATE_PRIORITY,
 } from 'pixi.js';
-import type { Texture } from 'pixi.js';
 
 import {
   borderLines,
@@ -378,29 +378,31 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     }
     return { plate, size };
   };
-  /** The flags loaded so far; `undefined` for one on its way, or one that did not load. */
-  const flags = new Map<string, Texture | undefined>();
-  let destroyed = false;
-  const loadFlags = async (urls: Iterable<string>) => {
-    const missing = [...new Set(urls)].filter((url) => !flags.has(url));
-    if (missing.length === 0) return;
-    for (const url of missing) flags.set(url, undefined);
+  /** The flags by their URL, each loaded once. */
+  const flags = new Map<string, Promise<Texture>>();
+  /** A flag for a unit's plate, empty until its own file is there, however late another's may be. */
+  const drawFlag = (url: string) => {
+    const sprite = new Sprite({ texture: Texture.EMPTY, anchor: 0.5 });
     const size = UNIT.height - 2 * FLAG_RING;
     const data = { width: size, height: size, resolution: window.devicePixelRatio };
-    // A plate whose flag does not load keeps its white disc.
-    await Promise.allSettled(
-      missing.map(async (src) => flags.set(src, await Assets.load<Texture>({ src, data }))),
+    const loading = flags.get(url) ?? Assets.load<Texture>({ src: url, data });
+    flags.set(url, loading);
+    loading.then(
+      (texture) => {
+        if (sprite.destroyed) return;
+        sprite.texture = texture;
+        changed = true;
+      },
+      // A plate whose flag does not load keeps its white disc.
+      () => undefined,
     );
-    // Waiting for all of them draws the markers anew once and not once a flag.
-    if (!destroyed) drawMarkers();
+    return sprite;
   };
   const fortColours = () => ({
     fill: theme.marker,
     border: theme.markerBorder,
     text: theme.markerText,
   });
-  const makeFort = ({ icon, level }: NonNullable<MapMarker['fort']>) =>
-    makePlate(level, fortColours(), icon, { paddingX: UNIT.fortPadding, height: UNIT.height });
   /**
    * The whole plate of an army: its flag, its figure and its label, and its fort at the other end,
    * the lot centred on its position and mirrored for an enemy, who faces the player's armies.
@@ -430,25 +432,27 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       at(plateBack({ width, height: UNIT.height }, colours.fill, theme.sideBorder), width / 2),
       at(text, lead + figureWidth + textWidth / 2),
       at(new Graphics().circle(0, 0, radius).fill(theme.sideBorder), 0),
+      at(drawFlag(flag), 0),
     );
     if (figure !== undefined) {
       const drawing = drawPath(figure, colours.text, UNIT.figure);
       drawing.scale.x *= direction;
       plate.addChild(at(drawing, lead + UNIT.figure / 2));
     }
-    const texture = flags.get(flag);
-    if (texture) plate.addChild(at(new Sprite({ texture, anchor: 0.5 }), 0));
     if (fort) plate.addChild(at(fort.plate, width + UNIT.fortGap + fort.size.width / 2));
     return { plate, size };
   };
-  /** The plates a marker may show as, the fuller first: a unit, and its label alone. */
+  /**
+   * The plates a marker may show as, the fuller first: a unit with its fort beside it, and its
+   * label alone; a fort without an army is as low as the latter, to show in as many regions.
+   */
   const makeForms = ({ army, fort }: MapMarker): Plate[] => {
-    const tower = fort && makeFort(fort);
-    if (!army) return tower ? [tower] : [];
+    if (!army) return fort ? [makePlate(fort.level, fortColours(), fort.icon)] : [];
+    const beside = { paddingX: UNIT.fortPadding, height: UNIT.height };
     const { fill, text } = theme.sides[army.side];
     const label = fort ? `${fort.level} · ${army.label}` : army.label;
     return [
-      makeUnit(army, tower),
+      makeUnit(army, fort && makePlate(fort.level, fortColours(), fort.icon, beside)),
       makePlate(label, { fill, border: theme.sideBorder, text }, fort?.icon),
     ];
   };
@@ -486,7 +490,6 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       markerPlates.push({ region, forms, room: anchor.room });
     }
     placePlates();
-    void loadFlags([...markers.values()].flatMap(({ army }) => army?.flag ?? []));
   };
   // Arrows are laid out for the current zoom, between the garrison plates showing at it: arcs in
   // the colour of their kind that stop at those plates, their labels where they cover nothing, and
@@ -731,7 +734,6 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       return markerPlates.filter(({ showing }) => showing).map(({ region }) => region);
     },
     destroy() {
-      destroyed = true;
       clearTimeout(redraw);
       resize.disconnect();
       Ticker.shared.remove(renderIfChanged);
