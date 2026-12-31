@@ -8,6 +8,7 @@ import {
   endTurn,
   fromSave,
   giveBack,
+  giveOrder,
   isContested,
   knownArmiesAbroad,
   knownGarrison,
@@ -231,6 +232,15 @@ describe('the armies abroad and what the player does within a turn', () => {
     expect(isContested(peace, 'alsace')).toBe(true);
     expect(played(peace).abroad['saarland']).toBeUndefined();
     expect(countryTotals(peace, 'FRA').army).toBe(13_700);
+  });
+
+  it('fight on where the player breaks the peace in its own turn', () => {
+    const invadedByGermany = { ...calm, abroad: { alsace: { DEU: 5_000 } } };
+    const peace = makePeace(invadedByGermany, 'DEU');
+    const broken = giveOrder(peace, rhine, { from: 'lorraine', to: 'saarland', size: 1 });
+
+    expect(played(peace).abroad).toEqual({});
+    expect(played(broken).abroad).toEqual({ alsace: { DEU: 5_000 } });
   });
 
   it('go home to the same region in whatever order the player makes two peaces', () => {
