@@ -11,6 +11,7 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments. 
 ## Decided
 
 - **The mark of a unit is a soldier crouching forward with a submachine gun,** the second figure of "Plastic soldiers" (openclipart.org/detail/220204, CC0), mirrored for an enemy (the owner, 2026-12-31). No icon of game-icons.net shows a soldier advancing, so step 1 adds this source to the icon rule in `AGENTS.md`. Rejected: a helmet; the bayonet charge of the same set; a runner; a pictogram with a pack; a standing rifleman.
+- **The mark of a battle is an explosion,** "Mine explosion" of game-icons.net (Lorc), amber on a dark disc (the owner, 2026-12-31). A region too small for its plates shows the disc alone. Rejected: crossed swords, archaic beside a submachine gun; crossed rifles and pistols; the explosions of Font Awesome, UIX Icons and SVG Repo.
 
 ## Today
 
