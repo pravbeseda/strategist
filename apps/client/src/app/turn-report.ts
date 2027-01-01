@@ -35,6 +35,7 @@ import type { Report } from './game';
 import { ICONS } from './icons';
 import type { Icon } from './icons';
 import { MakePeace } from './make-peace';
+import { PetitionAnswer } from './petition-answer';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { ReportNumbers } from './report-numbers';
@@ -54,7 +55,7 @@ interface NewsLine {
   readonly tone: Tone;
   readonly sentence: Sentence;
   /** What the country offers, which the player may accept. */
-  readonly offer: Treaty | 'peace' | 'call' | undefined;
+  readonly offer: Treaty | 'peace' | 'call' | 'petition' | undefined;
   /** What accepting it would give. */
   readonly gain: Sentence | undefined;
   /** The region to look at before the player decides. */
@@ -113,7 +114,8 @@ interface Pair {
  * open borders a partner ended, each with the answers to the player's offers and the offers of
  * others; an offer has the button to accept it. Among them are the calls for the player's help that
  * wait for an answer and the help they have pledged, each with a way to look at a region of the
- * caller first, and what came of both and of the player's own calls.
+ * caller first, and what came of both and of the player's own calls; and the petitions to join the
+ * player, told in the same way, with the countries that joined another.
  * Then the regions, under a heading for each of the `OUTCOMES`: those fought for, and the
  * rebellions broken off or begun for the player or in a region of the player's. Then the regions
  * near the player whose favourite changed, each with a heart, and last the other countries' wars,
@@ -126,6 +128,7 @@ interface Pair {
     CallAnswer,
     CountryFlag,
     MakePeace,
+    PetitionAnswer,
     ReportNumbers,
     ReportRow,
     TranslocoPipe,
@@ -176,6 +179,8 @@ interface Pair {
                       <app-make-peace [country]="country.id" />
                     } @else if (line.offer === 'call') {
                       <app-call-answer [country]="country.id" />
+                    } @else if (line.offer === 'petition') {
+                      <app-petition-answer [country]="country.id" />
                     } @else if (line.offer) {
                       <app-treaty-button [treaty]="line.offer" [country]="country.id" />
                     }
@@ -325,6 +330,7 @@ interface Pair {
       font-size: 13px;
     }
     app-call-answer,
+    app-petition-answer,
     app-treaty-button,
     app-make-peace {
       margin: 4px 0;
@@ -766,6 +772,39 @@ export class TurnReport {
             world && regionInNeed(state, world, country),
           ),
         ),
+        ...state.petitions.map(({ country, agreed }) => {
+          const anew = report.postponed.find((other) => other.country === country);
+          return line(
+            agreed ? 'petitionAgreed' : anew ? 'petitionAnew' : 'petition',
+            ICONS.joining,
+            agreed ? 'good' : 'war',
+            { enemies: anew?.enemies.map((enemy) => named(enemy).name).join(', ') ?? '' },
+            country,
+            'petition',
+            undefined,
+            world && regionInNeed(state, world, country),
+          );
+        }),
+        ...report.joinings.map(({ country, to, regions, enemies }) =>
+          to === player
+            ? line(
+                enemies.length > 0 ? 'joinedUsAtWar' : 'joinedUs',
+                ICONS.joining,
+                'good',
+                {
+                  regions: grouped.format(regions.length),
+                  enemies: enemies.map((enemy) => named(enemy).name).join(', '),
+                },
+                country,
+              )
+            : line(
+                enemies.includes(player) ? 'joinedFoe' : 'joinedOther',
+                ICONS.joining,
+                enemies.includes(player) ? 'war' : 'muted',
+                { to: named(to).name },
+                country,
+              ),
+        ),
         ...report.helpAnswers.map(({ country, enemy, agreed }) =>
           line(
             agreed
@@ -853,8 +892,15 @@ export class TurnReport {
         )
         .map(heartOf),
       pairs: [
-        ...[...report.declarations, ...report.warsBegun, ...report.joined]
-          .filter(({ enemy }) => enemy !== player)
+        ...[
+          ...report.declarations,
+          ...report.warsBegun,
+          ...report.joined,
+          ...report.joinings.flatMap(({ to, enemies }) =>
+            enemies.map((enemy) => ({ country: to, enemy })),
+          ),
+        ]
+          .filter(({ country, enemy }) => enemy !== player && country !== player)
           .map(({ country, enemy }) => pair(false, named(country), named(enemy))),
         ...report.peace.map(([one, other]) => pair(true, named(one), named(other))),
       ],

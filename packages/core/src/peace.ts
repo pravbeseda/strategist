@@ -28,8 +28,9 @@ export function desertedBy(
 
 /**
  * Ends the war with `country` and drops the player's `ordersAgainst` it, which would start it
- * again, and their calls for help against it; every region stays with whoever holds it, and the
- * armies of the two in each other's regions leave as the turn ends. Each ally `desertedBy` it resents
+ * again, their calls for help against it and their consent to take in an enemy of it, whose war with
+ * it would be theirs anew; every region stays with whoever holds it, and the armies of the two in
+ * each other's regions leave as the turn ends. Each ally `desertedBy` it resents
  * that by `ALLIANCE.deserting`. Throws `RangeError` for a country at peace or one with calm turns to
  * go.
  */
@@ -44,6 +45,9 @@ export function makePeace(state: GameState, country: CountryId): GameState {
     wars: state.wars.filter((other) => other !== war),
     orders: state.orders.filter((order) => !against.includes(order)),
     asked: state.asked.filter(({ enemy }) => enemy !== country),
+    petitions: state.petitions.map((petition) =>
+      warBetween(state, petition.country, country) ? { ...petition, agreed: false } : petition,
+    ),
     relations: desertedBy(state, country).reduce(
       (relations, ally) =>
         withGrievance(relations, sidesOf(state.country, ally), ALLIANCE.deserting),

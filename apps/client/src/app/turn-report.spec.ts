@@ -54,7 +54,7 @@ const compact = (language: string, soldiers: number) =>
 
 /** A turn that changed nothing. */
 const changes: TurnChanges = {
-  treasury: { before: 1, after: 1, causes: { budget: 0, recruits: 0, forts: 0 } },
+  treasury: { before: 1, after: 1, causes: { budget: 0, recruits: 0, forts: 0, joined: 0 } },
   population: {
     before: 1,
     after: 1,
@@ -121,6 +121,8 @@ async function render(
       failures: [],
       unanswered: [],
       deserted: [],
+      joinings: [],
+      postponed: [],
       shifts: [],
       rebellions: [],
       declarations: [],
@@ -242,6 +244,61 @@ describe('TurnReport', () => {
     await fixture.whenStable();
     expect(texts('.news .line')).toEqual([
       'Germany : waits for the help we promised against Austria, turns left: 3',
+    ]);
+  });
+
+  it('tells a petition to join the player with its buttons, and that it is agreed to', async () => {
+    stubDialogs();
+    const { fixture, element, texts } = await render(
+      {},
+      {},
+      {
+        turn: 41,
+        wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+        petitions: [{ country: 'DEU', since: 41, agreed: false }],
+      },
+    );
+
+    expect(texts('.news .line')).toEqual(['Germany : asks to join us']);
+    expect(element.querySelectorAll('app-petition-answer > button')).toHaveLength(2);
+    expect(element.querySelector('.look')).not.toBeNull();
+    TestBed.inject(GameStore).consent('DEU', true);
+    await fixture.whenStable();
+    expect(texts('.news .line')).toEqual(['Germany : joins us as the turn ends']);
+  });
+
+  it('tells why a country the player agreed to take in asks again', async () => {
+    const { texts } = await render(
+      { postponed: [{ country: 'DEU', enemies: ['AUT'] }] },
+      {},
+      {
+        turn: 41,
+        wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+        petitions: [{ country: 'DEU', since: 40, agreed: false }],
+      },
+    );
+
+    expect(texts('.news .line')).toEqual([
+      'Germany : asks anew to join us, since it has a new war: Austria',
+    ]);
+  });
+
+  it('tells the countries that joined the player or another, and the wars this brings', async () => {
+    const dowry = { regions: ['bavaria'], people: 1, soldiers: 2, coins: 3 };
+    const { texts } = await render({
+      joinings: [
+        { country: 'DEU', to: 'FRA', ...dowry, enemies: [] },
+        { country: 'DEU', to: 'FRA', ...dowry, enemies: ['AUT'] },
+        { country: 'DEU', to: 'AUT', ...dowry, enemies: ['FRA'] },
+        { country: 'DEU', to: 'AUT', ...dowry, enemies: [] },
+      ],
+    });
+
+    expect(texts('.news .line')).toEqual([
+      'Germany : joins us, regions: 1',
+      'Germany : joins us, regions: 1. Its wars are ours now: Austria',
+      'Germany : joins Austria, which is at war with us now',
+      'Germany : joins Austria',
     ]);
   });
 

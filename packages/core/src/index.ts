@@ -58,6 +58,9 @@ export {
   obliges,
   withdrawCall,
 } from './calls.ts';
+export { dowryOf, likingOf } from './joining.ts';
+export type { Dowry, Joining, JoiningEvents } from './joining.ts';
+export { consent, declinePetition, mayTakeIn } from './petitions.ts';
 export type { CallEvents } from './calls.ts';
 export { turnChanges } from './changes.ts';
 export type { Change, TurnChanges } from './changes.ts';
@@ -147,6 +150,7 @@ export type {
   GameState,
   Help,
   Order,
+  Petition,
   Pledge,
   Relation,
   Shares,

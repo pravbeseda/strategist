@@ -15,7 +15,7 @@ const busy: TurnChanges = {
   treasury: {
     before: 5_306_000_000,
     after: 5_200_000_000,
-    causes: { budget: 22_000_000, recruits: -119_000_000, forts: -9_000_000 },
+    causes: { budget: 22_000_000, recruits: -119_000_000, forts: -9_000_000, joined: 0 },
   },
   population: {
     before: 443_800_000,
@@ -43,7 +43,7 @@ const busy: TurnChanges = {
 
 /** A turn that changed nothing at all. */
 const still: TurnChanges = {
-  treasury: { before: 7, after: 7, causes: { budget: 0, recruits: 0, forts: 0 } },
+  treasury: { before: 7, after: 7, causes: { budget: 0, recruits: 0, forts: 0, joined: 0 } },
   population: { ...busy.population, causes: { growth: 0, gained: 0, lost: 0, army: 0, rebels: 0 } },
   army: busy.army,
   levels: busy.levels,
@@ -176,7 +176,10 @@ describe('ReportNumbers', () => {
   it('names the ways a number can go by the way it went', async () => {
     const { texts, tap } = await render({
       ...busy,
-      treasury: { ...busy.treasury, causes: { budget: -38_600_000, recruits: 0, forts: 0 } },
+      treasury: {
+        ...busy.treasury,
+        causes: { budget: -38_600_000, recruits: 0, forts: 0, joined: 0 },
+      },
       population: {
         ...busy.population,
         causes: { growth: 0, gained: 0, lost: -1_100_000, army: 84_000, rebels: -54_000 },

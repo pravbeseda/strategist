@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ALLIANCE, desertedBy, ordersAgainst, turnsToPeace } from '@strategist/core';
+import { ALLIANCE, desertedBy, ordersAgainst, turnsToPeace, warBetween } from '@strategist/core';
 import type { CountryId } from '@strategist/core';
 
 import { ConfirmDialog } from './confirm-dialog';
@@ -25,7 +25,8 @@ import { WorldStore } from './world';
         [title]="'peace.title' | transloco: agreed"
         [message]="
           ((agreed.cancelsOrders ? 'peace.textCancellingOrders' : 'peace.text') | transloco) +
-          (agreed.allies ? ' ' + ('peace.deserting' | transloco: agreed) : '')
+          (agreed.allies ? ' ' + ('peace.deserting' | transloco: agreed) : '') +
+          (agreed.joining ? ' ' + ('peace.askingAgain' | transloco: agreed) : '')
         "
         [confirmLabel]="'peace.confirm' | transloco"
         [cancelLabel]="'peace.cancel' | transloco"
@@ -66,6 +67,11 @@ export class MakePeace {
       /** Those it would leave at war with the country. */
       allies: desertedBy(state, country).map(name).join(', '),
       cost: ALLIANCE.deserting,
+      /** Those the player agreed to take in whose consent it takes back. */
+      joining: state.petitions
+        .filter((petition) => petition.agreed && warBetween(state, petition.country, country))
+        .map((petition) => name(petition.country))
+        .join(', '),
       cancelsOrders: ordersAgainst(state, country).length > 0,
     };
   });

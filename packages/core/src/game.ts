@@ -145,7 +145,16 @@ export interface Pledge extends Help {
   readonly until: number;
 }
 
-/** What the player answered to the call of `country`. */
+/** The petition of a country about to be lost to join the player, which waits for an answer. */
+export interface Petition {
+  readonly country: CountryId;
+  /** The turn it came in. */
+  readonly since: number;
+  /** Whether the player has agreed, so that it joins as the turn ends. */
+  readonly agreed: boolean;
+}
+
+/** What the player answered to the call of `country`, or that they refused its petition. */
 export interface Answer {
   readonly country: CountryId;
   readonly agreed: boolean;
@@ -193,9 +202,11 @@ export interface GameState {
   readonly calls: readonly Call[];
   /** What the player has agreed to on such calls and not done yet. */
   readonly pledges: readonly Pledge[];
+  /** The countries that ask to join the player, each once. */
+  readonly petitions: readonly Petition[];
   /** The countries the player calls to their help, each once, who answer as the turn ends. */
   readonly asked: readonly Help[];
-  /** The calls the player has answered this turn, in the order answered. */
+  /** The calls answered and the petitions refused by the player this turn, in that order. */
   readonly answered: readonly Answer[];
   /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;

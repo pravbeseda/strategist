@@ -66,6 +66,9 @@ import { GiveBack } from './give-back';
 import { ICONS } from './icons';
 import { MakePeace } from './make-peace';
 import { MoveStore } from './move';
+import { PetitionAnswer } from './petition-answer';
+import { Petitions } from './petitions';
+import type { PetitionTold } from './petitions';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
 import { SelectionStore } from './selection';
@@ -108,13 +111,23 @@ interface Tab {
  * strength, disabled while the free treasury does not pay for it, or `Make peace` once the country
  * agrees to it, or what the player's one mission may do there with its cost, what `TreatyButton`
  * gives for open borders and an alliance with the country, or `Give back` for a region that has just joined the
- * player. A country that calls for the player's help, or waits for the help pledged, has that above
- * all, with who stands there and the buttons of `CallAnswer`; one the player may call has the
+ * player. A country that calls for the player's help, waits for the help pledged or asks to join the
+ * player has that above all, with who stands there and the buttons of `CallAnswer` or of
+ * `PetitionAnswer`; one the player may call has the
  * `CallButton`. Hidden while no region is selected.
  */
 @Component({
   selector: 'app-region-panel',
-  imports: [CallAnswer, CallButton, CountryFlag, GiveBack, MakePeace, TranslocoPipe, TreatyButton],
+  imports: [
+    CallAnswer,
+    CallButton,
+    CountryFlag,
+    GiveBack,
+    MakePeace,
+    PetitionAnswer,
+    TranslocoPipe,
+    TreatyButton,
+  ],
   template: `
     @if (details(); as details) {
       <div class="card">
@@ -134,7 +147,9 @@ interface Tab {
         </div>
         @if (!details.moving && details.call; as call) {
           <div class="call">
-            <p>{{ call.key | transloco: call.params }}</p>
+            @for (line of call.lines; track line.key) {
+              <p>{{ line.key | transloco: line.params }}</p>
+            }
             <p class="sides">
               {{ 'call.armies' | transloco }}
               @for (side of call.sides; track side.id) {
@@ -147,6 +162,7 @@ interface Tab {
               }
             </p>
             <app-call-answer [country]="details.owner" />
+            <app-petition-answer [country]="details.owner" />
           </div>
         }
         <!-- Out of the way while a march needs its target picked on the map. -->
@@ -856,6 +872,7 @@ export class RegionPanel {
   private readonly preferences = inject(Preferences);
   protected readonly game = inject(GameStore);
   protected readonly move = inject(MoveStore);
+  private readonly petitions = inject(Petitions);
   protected readonly recruiting = inject(RecruitStore);
   protected readonly unrestIcon = ICONS.partisans.path;
   protected readonly fortLevels = Array.from({ length: MAX_FORT_LEVEL }, (_, index) => index + 1);
@@ -977,7 +994,7 @@ export class RegionPanel {
               id: enemy,
               name: name(enemy),
             })),
-      call: callLine(state, country.id, name, whole),
+      call: requestOf(state, country.id, this.petitions.of(country.id), name, whole),
       allies: alliesOf(state, country.id)
         .filter((ally) => ally !== state.country)
         .map((ally) => ({ id: ally, name: name(ally) })),
@@ -1218,41 +1235,60 @@ function treatyWith(state: GameState, country: CountryId): 'open' | number | und
 }
 
 /**
- * The call of `country` for the player's help, or the help they have pledged it, with the turns left
- * where it waits for some, and who stands there: each side by the place of its army in the world, which
- * everyone may know.
+ * What `country` asks of the player or waits for: its `petition` with what it brings, its call for
+ * help or the help they have pledged it, with the turns left where it waits for some; and who stands
+ * there, each side by the place of its army in the world, which everyone may know.
  */
-function callLine(
+function requestOf(
   state: GameState,
   country: CountryId,
+  petition: PetitionTold | undefined,
   name: (country: CountryId) => string,
   whole: Intl.NumberFormat,
-):
-  | (Line & {
-      sides: { id: CountryId; name: string; place: string }[];
-    })
-  | undefined {
-  const call = state.calls.find((other) => other.country === country);
-  const pledge = state.pledges.find((other) => other.country === country);
-  const help = call ?? pledge;
-  if (!help) return undefined;
-  const until = pledge?.until ?? (call?.obliged ? call.since + ALLIANCE.callTurns : undefined);
+): { lines: Line[]; sides: { id: CountryId; name: string; place: string }[] } | undefined {
+  const lines = petition ? petitionLines(petition) : callLines(state, country, name, whole);
+  if (lines.length === 0) return undefined;
   const places = new Map(ranking(state, 'army').map(({ country: id, place }) => [id, place]));
   return {
-    key: pledge ? 'call.pledged' : call?.obliged ? 'call.ally' : 'call.neighbour',
-    params: {
-      enemy: name(help.enemy),
-      turns: until === undefined ? '' : whole.format(until - state.turn),
-      unanswered: whole.format(ALLIANCE.unanswered),
-      refusing: whole.format(ALLIANCE.refusing),
-      breaking: whole.format(ALLIANCE.breaking),
-    },
+    lines,
     sides: [country, ...enemies(state, country), state.country].map((id) => ({
       id,
       name: name(id),
       place: whole.format(places.get(id) ?? 0),
     })),
   };
+}
+
+function petitionLines({ agreed, brings, params }: PetitionTold): Line[] {
+  return [
+    { key: agreed ? 'petition.agreed' : 'petition.asks', params },
+    { key: 'petition.dowry', params },
+    ...(brings === 'war' ? [{ key: 'petition.wars', params }] : []),
+    { key: 'petition.liking', params },
+  ];
+}
+
+function callLines(
+  state: GameState,
+  country: CountryId,
+  name: (country: CountryId) => string,
+  whole: Intl.NumberFormat,
+): Line[] {
+  const call = state.calls.find((other) => other.country === country);
+  const pledge = state.pledges.find((other) => other.country === country);
+  const help = call ?? pledge;
+  if (!help) return [];
+  const until = pledge?.until ?? (call?.obliged ? call.since + ALLIANCE.callTurns : undefined);
+  const params = {
+    enemy: name(help.enemy),
+    turns: until === undefined ? '' : whole.format(until - state.turn),
+    unanswered: whole.format(ALLIANCE.unanswered),
+    refusing: whole.format(ALLIANCE.refusing),
+    breaking: whole.format(ALLIANCE.breaking),
+  };
+  return [
+    { key: pledge ? 'call.pledged' : call?.obliged ? 'call.ally' : 'call.neighbour', params },
+  ];
 }
 
 /** The same of an alliance with `country`: it stands, or the turns before the two may sign another. */

@@ -7,6 +7,7 @@ import { spiedRegions } from './espionage.ts';
 import {
   areAllied,
   disbandable,
+  enemies,
   freeTreasury,
   isOrderRoute,
   MAX_FORT_LEVEL,
@@ -27,6 +28,7 @@ import type {
   GameState,
   Help,
   Order,
+  Petition,
   Pledge,
   Relation,
   Sighting,
@@ -36,6 +38,7 @@ import type {
 import type { CountryId, RegionId, World } from './model.ts';
 import { mayVisit } from './missions.ts';
 import { PARTISAN_TURNS } from './partisans.ts';
+import { mayTakeIn } from './petitions.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 import {
@@ -67,6 +70,7 @@ export interface SavedGame {
   /** Each left out while it is empty, as by the builds before the calls for help. */
   readonly calls?: GameState['calls'];
   readonly pledges?: GameState['pledges'];
+  readonly petitions?: GameState['petitions'];
   readonly asked?: GameState['asked'];
   readonly answered?: GameState['answered'];
   readonly seed: Seed;
@@ -109,6 +113,7 @@ export function toSave(state: GameState): SavedGame {
     ...(state.allianceOffered.length > 0 ? { allianceOffered: state.allianceOffered } : {}),
     ...(state.calls.length > 0 ? { calls: state.calls } : {}),
     ...(state.pledges.length > 0 ? { pledges: state.pledges } : {}),
+    ...(state.petitions.length > 0 ? { petitions: state.petitions } : {}),
     ...(state.asked.length > 0 ? { asked: state.asked } : {}),
     ...(state.answered.length > 0 ? { answered: state.answered } : {}),
     seed: state.seed,
@@ -140,9 +145,8 @@ export function toSave(state: GameState): SavedGame {
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, a mission to a country its sender may not visit, an offer of
  * open borders or of an alliance to or from a country the player may sign none with, forts of no
- * level there is, a call, a pledge or an answer about the help in a war that is not on, or that may not
- * stand,
- * an army abroad of nobody or of a country that holds no region,
+ * level there is, a call, a pledge or an answer about the help in a war that is not on, or that may
+ * not stand, a petition of a country the player may not take in, an army abroad of nobody or of a country that holds no region,
  * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a
  * disbanding outside it, where it recruits or of more than its orders leave there, a turn
  * taken not yet begun or whose people rise no more, a rebellion for the holder of its region, a
@@ -191,6 +195,9 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!missions || !offers || !offered || !allianceOffers || !allianceOffered) return undefined;
   const calls = readList(saved['calls'] ?? [], (call) => isCall(standing, turn, call));
   const pledges = readList(saved['pledges'] ?? [], (pledge) => isPledge(standing, turn, pledge));
+  const petitions = readList(saved['petitions'] ?? [], (petition) =>
+    isPetition(standing, turn, petition),
+  );
   const asked = readList(
     saved['asked'] ?? [],
     (help): help is Help =>
@@ -207,7 +214,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
       typeof answer['agreed'] === 'boolean' &&
       typeof answer['allied'] === 'boolean',
   );
-  if (!calls || !pledges || !asked || !answered) return undefined;
+  if (!calls || !pledges || !petitions || !asked || !answered) return undefined;
   const orders = readOrders(
     world,
     { country, ownership, army, abroad, relations, wars },
@@ -261,6 +268,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     allianceOffered,
     calls,
     pledges,
+    petitions,
     asked,
     answered,
     seed,
@@ -505,6 +513,22 @@ const isPledge = (state: Standing, turn: number, value: unknown): value is Pledg
     until > turn &&
     until <= turn + ALLIANCE.callTurns &&
     areAllied(state, state.country, country)
+  );
+};
+
+/** A petition, of a turn there was, of a country at war that holds a region and the player may take in. */
+const isPetition = (state: Standing, turn: number, value: unknown): value is Petition => {
+  if (!isRecord(value)) return false;
+  const { country, since, agreed } = value;
+  return (
+    typeof country === 'string' &&
+    isCount(since) &&
+    since >= 2 &&
+    since <= turn &&
+    typeof agreed === 'boolean' &&
+    Object.values(state.ownership).includes(country) &&
+    enemies(state, country).length > 0 &&
+    mayTakeIn(state, country, state.country)
   );
 };
 

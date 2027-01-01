@@ -9,6 +9,7 @@ import { CallAnswer } from './call-answer';
 import { CallButton } from './call-button';
 import { GameStore } from './game';
 import { MakePeace } from './make-peace';
+import { PetitionAnswer } from './petition-answer';
 import { Preferences } from './preferences';
 import {
   loadTestWorld,
@@ -34,7 +35,7 @@ const war = (one: string, other: string, by: string): War => ({
 
 /** `component` for Germany, a neighbour of France, which the player governs, on turn 41. */
 async function render(
-  component: Type<CallAnswer | CallButton | MakePeace>,
+  component: Type<CallAnswer | CallButton | MakePeace | PetitionAnswer>,
   changes: Partial<GameState>,
 ) {
   stubDialogs();
@@ -128,6 +129,44 @@ describe('CallAnswer', () => {
   });
 });
 
+describe('PetitionAnswer', () => {
+  const asked = {
+    wars: [war('AUT', 'DEU', 'AUT')],
+    petitions: [{ country: 'DEU', since: TURN, agreed: false }],
+  };
+
+  it('agrees once the question is answered, which tells what comes, and takes that back', async () => {
+    const { buttons, labels, questions, confirms, click, state } = await render(
+      PetitionAnswer,
+      asked,
+    );
+
+    expect(labels()).toEqual(['Take in', 'Refuse']);
+    expect(questions()).toEqual([
+      expect.stringMatching(
+        /^It joins us as the turn ends\. It brings 1 reg\., .+ Its wars become ours: Austria\.$/,
+      ),
+    ]);
+    await click(buttons()[0]);
+    expect(state()?.petitions[0]?.agreed).toBe(false);
+    await click(confirms()[0]);
+    expect(state()?.petitions[0]?.agreed).toBe(true);
+    expect(labels()).toEqual(['Take the consent back']);
+    await click(buttons()[0]);
+    expect(labels()).toEqual(['Take in', 'Refuse']);
+  });
+
+  it('refuses at once, in either language', async () => {
+    const { buttons, labels, click, state, speakRussian } = await render(PetitionAnswer, asked);
+    await speakRussian();
+
+    expect(labels()).toEqual(['Принять', 'Отказать']);
+    await click(buttons()[1]);
+    expect(state()?.petitions).toEqual([]);
+    expect(buttons()).toEqual([]);
+  });
+});
+
 describe('CallButton', () => {
   const attacked = {
     wars: [war('AUT', 'FRA', 'AUT')],
@@ -179,6 +218,20 @@ describe('MakePeace beside allies', () => {
 
     expect(questions()).toEqual([
       'Each side keeps the regions it holds. Our allies still at war with it will resent that, relations −10: Germany.',
+    ]);
+  });
+
+  it('names those whose joining it would put to the player again', async () => {
+    const { questions } = await render(MakePeace, {
+      wars: [
+        { sides: ['AUT', 'DEU'], calmSince: 2 },
+        { sides: ['AUT', 'FRA'], calmSince: 2 },
+      ],
+      petitions: [{ country: 'DEU', since: TURN, agreed: true }],
+    });
+
+    expect(questions()).toEqual([
+      'Each side keeps the regions it holds. Those we agreed to take in are at war with it and will ask us again: Germany.',
     ]);
   });
 });

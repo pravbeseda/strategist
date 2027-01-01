@@ -140,7 +140,7 @@
   "turn": {
     "number": "Turn {{turn}}",
     "next": "Next turn",
-    "calls": "calls for help: {{calls}}"
+    "requests": "requests: {{requests}}"
   },
   "influence": {
     "title": "Influence map",
@@ -272,11 +272,25 @@
     "pledged": "Waits for our help against {{enemy}}: a war on it or our army here. Turns left: {{turns}}, or the alliance ends, relations −{{breaking}}.",
     "armies": "Place by army:"
   },
+  "petition": {
+    "agree": "Take in",
+    "refuse": "Refuse",
+    "cancel": "Cancel",
+    "withdraw": "Take the consent back",
+    "title": "Take in {{country}}?",
+    "text": "It joins us as the turn ends.",
+    "asks": "Asks to join us. A refusal is free, silence costs relations −{{unanswered}}.",
+    "agreed": "Joins us as the turn ends.",
+    "dowry": "It brings {{regions}} reg., {{people}} people, {{soldiers}} soldiers and {{coins}} coins.",
+    "wars": "Its wars become ours: {{enemies}}.",
+    "liking": "Its people like us: {{liking}}."
+  },
   "peace": {
     "title": "Make peace with {{country}}?",
     "text": "Each side keeps the regions it holds.",
     "textCancellingOrders": "Each side keeps the regions it holds. Your orders against this country will be cancelled.",
     "deserting": "Our allies still at war with it will resent that, relations −{{cost}}: {{allies}}.",
+    "askingAgain": "Those we agreed to take in are at war with it and will ask us again: {{joining}}.",
     "confirm": "Make peace",
     "cancel": "Cancel"
   },
@@ -336,7 +350,8 @@
         "budgetIn": "left to the treasury",
         "budgetOut": "taken from the treasury",
         "recruits": "recruits",
-        "forts": "forts"
+        "forts": "forts",
+        "joined": "countries that joined"
       },
       "population": {
         "title": "Population",
@@ -394,7 +409,14 @@
       "agreed": "opens its borders with us",
       "refused": "refuses to open its borders",
       "closed": "closes its borders with us",
-      "offered": "offers open borders"
+      "offered": "offers open borders",
+      "petition": "asks to join us",
+      "petitionAnew": "asks anew to join us, since it has a new war: {{enemies}}",
+      "petitionAgreed": "joins us as the turn ends",
+      "joinedUs": "joins us, regions: {{regions}}",
+      "joinedUsAtWar": "joins us, regions: {{regions}}. Its wars are ours now: {{enemies}}",
+      "joinedFoe": "joins {{to}}, which is at war with us now",
+      "joinedOther": "joins {{to}}"
     },
     "peaceGain": "Welfare a turn: now {{now}}, after peace {{after}}",
     "outcomes": {
