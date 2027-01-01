@@ -23,6 +23,8 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments.
 - **One commander leads an army,** the strongest in it, one by chance among equals; the others take no part. An order to march names the size of the detachment and the commanders who go with it: one, several or none.
 - **On foreign land an army stands only as an ally or as an enemy.** Nobody else lets troops through, open borders included. An army of an ally's ally is grey, neutral to the player.
 - **No order starts a war nobody meant.** Where an ally's army has come into a region this turn, the attack on it by a country at peace with that ally is dropped. So is an order to march into an ally's region where a battle has begun with a country the marching one is at peace with.
+- **An alliance obliges to answer a call, not to go to war** (the owner, 2027-01-01). An ally that is attacked calls. Refusing the call ends the alliance and costs reputation; a war the ally started obliges to nothing. A neighbour that is no ally may be called too: it agrees and becomes one, or refuses at no cost. Rejected: joining the war at once, unasked; sharing every war, those an ally starts too.
+- **Help has steps, and only the last of them is a war** (the owner, 2027-01-01). Troops may stand in a region of an ally with no enemy in it, at peace with the ally's enemies. An order into a region of an ally where an enemy of it already stands declares war on that enemy. Later, past this step, coins and armies may be handed to an ally, which declares no war either.
 - **Several armies in a region stand in a column,** each plate with the round flag of its country, and the fort with its level beside the side that defends. The rest is in plan 0059.
 - **A battle goes on by equal losses** (the owner, 2026-12-31). Each turn both sides lose the same worth: a quarter of the mean of the two, and no more than the weaker has. A side leaves once the other is worth three times as much, for a region of its country next to it; with none, it fights to the end. Rejected: a quarter of what the other is worth, which lets a large army win almost for free; a bar of control, one more number on the map; morale, a second number for every army.
 - **A contested region pays its holder no taxes, and its fort does not rise,** while the battle goes on; it still gives recruits, and the fort it has still defends (the owner, 2026-12-31). Rejected: taxes as before, though the world of the AI is the same with them; no recruits either, which leaves a country of one region nothing to do but watch.
@@ -73,11 +75,11 @@ The owner took the alliances before the commanders on 2027-01-01. Rejected as an
 
 **Step 3, alliances**
 
-7. What an alliance obliges to: to answer a call when the other is attacked (recommended); to join at once, unasked; or to share every war, those an ally starts too.
-8. Whom a country that is being beaten asks, and what decides the answer.
-9. How long an alliance lasts, what ends it, and whether an ally may make peace alone.
+7. What an alliance obliges to: decided.
+8. Whom a country that is being beaten asks, and what decides the answer: the relations and its own interest (recommended); the relations alone; or its interest alone.
+9. How long an alliance lasts, what ends it, and whether an ally may make peace alone. Whether troops that only guard a region of the ally answer its call (proposed: they do).
 10. How two countries fight on one side in a region: whose losses, and who takes a region two allies have won.
-11. What an attack does when an ally of the holder already stands in the region: a war with both, told before the order is given (proposed), or no attack at all.
+11. What an attack does when an ally of the holder already stands in the region: a war with both, told before the order is given (proposed), or no attack at all, which would let one soldier shield a region for good. An attack of the same turn is dropped, see "Decided".
 12. What a turn of fighting side by side adds to the relations.
 13. When a small country asks to become a part of a large one, and what becomes of its wars.
 14. How the AI weighs the strength of whole countries, the allies included, before it declares a war.
@@ -145,6 +147,14 @@ By scripts on a copy of the core of b580482, not in the repository. An idle play
 
 - **Help has to come at once:** half of those destroyed are gone within 8 turns.
 - **An alliance deters nobody yet:** half of the wars are declared on the stronger country.
+
+**Whom a beaten country would find,** three trial rules counted in the same games, the calls made and nobody joining a war. Every neighbour at peace with the caller may be asked, one a turn for three turns. The relations count from -20 to 40 and against those with the enemy, the reputation of the caller too; the interest is the strength of both against the enemies, from half to one and a half, and never below 0.05.
+
+| What decides               | Calls answered, new / late | Of them the two outweigh the enemies | Of them half as strong or less |
+| -------------------------- | -------------------------- | ------------------------------------ | ------------------------------ |
+| The relations and interest | 33 % / 36 %                | 78 % / 86 %                          | 5 % / 4 %                      |
+| The relations alone        | 64 % / 62 %                | 32 % / 36 %                          | 38 % / 42 %                    |
+| The interest alone         | 62 % / 62 %                | 75 % / 82 %                          | 5 % / 4 %                      |
 
 ## Risks
 
