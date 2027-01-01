@@ -24,6 +24,7 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments.
 - **On foreign land an army stands only as an ally or as an enemy.** Nobody else lets troops through, open borders included. An army of an ally's ally is grey, neutral to the player.
 - **No order starts a war nobody meant.** Where an ally's army has come into a region this turn, the attack on it by a country at peace with that ally is dropped. So is an order to march into an ally's region where a battle has begun with a country the marching one is at peace with.
 - **An alliance obliges to answer a call, not to go to war** (the owner, 2027-01-01). An ally that is attacked calls. Refusing the call ends the alliance and costs reputation; a war the ally started obliges to nothing. A neighbour that is no ally may be called too: it agrees and becomes one, or refuses at no cost. Rejected: joining the war at once, unasked; sharing every war, those an ally starts too.
+- **A neighbour answers a call by chance, from its relations and its own interest** (the owner, 2027-01-01): whom it likes better, the caller or the enemy, the reputation of the caller, and whether the two outweigh the enemies. Where the caller's position is desperate, its interest alone may be enough, by a chance of its own, whatever the relations. Any neighbour at peace with the caller may be called. Rejected as the rule: the relations alone, since over a third of those who came would be worth half the enemies at most; the interest alone, which makes the relations worth nothing.
 - **Help has steps, and only the last of them is a war** (the owner, 2027-01-01). Troops may stand in a region of an ally with no enemy in it, at peace with the ally's enemies. An order into a region of an ally where an enemy of it already stands declares war on that enemy. Later, past this step, coins and armies may be handed to an ally, which declares no war either.
 - **Several armies in a region stand in a column,** each plate with the round flag of its country, and the fort with its level beside the side that defends. The rest is in plan 0059.
 - **A battle goes on by equal losses** (the owner, 2026-12-31). Each turn both sides lose the same worth: a quarter of the mean of the two, and no more than the weaker has. A side leaves once the other is worth three times as much, for a region of its country next to it; with none, it fights to the end. Rejected: a quarter of what the other is worth, which lets a large army win almost for free; a bar of control, one more number on the map; morale, a second number for every army.
@@ -76,13 +77,13 @@ The owner took the alliances before the commanders on 2027-01-01. Rejected as an
 **Step 3, alliances**
 
 7. What an alliance obliges to: decided.
-8. Whom a country that is being beaten asks, and what decides the answer: the relations and its own interest (recommended); the relations alone; or its interest alone.
-9. How long an alliance lasts, what ends it, and whether an ally may make peace alone. Whether troops that only guard a region of the ally answer its call (proposed: they do).
+8. Whom a country that is being beaten asks, and what decides the answer: decided.
+9. How long an alliance lasts: while there is a common enemy, and after it by a chance that grows with the friendship (recommended); until one of the two leaves it; or 20 turns. And whether an ally may make peace alone. Whether troops that only guard a region of the ally answer its call (proposed: they do).
 10. How two countries fight on one side in a region: whose losses, and who takes a region two allies have won.
 11. What an attack does when an ally of the holder already stands in the region: a war with both, told before the order is given (proposed), or no attack at all, which would let one soldier shield a region for good. An attack of the same turn is dropped, see "Decided".
 12. What a turn of fighting side by side adds to the relations.
 13. When a small country asks to become a part of a large one, and what becomes of its wars.
-14. How the AI weighs the strength of whole countries, the allies included, before it declares a war.
+14. How the AI weighs the strength of whole countries, the allies included, before it declares a war. Without it the alliances double the wars, see "Figures".
 
 **Step 4, commanders**
 
@@ -156,9 +157,38 @@ By scripts on a copy of the core of b580482, not in the repository. An idle play
 | The relations alone        | 64 % / 62 %                | 32 % / 36 %                          | 38 % / 42 %                    |
 | The interest alone         | 62 % / 62 %                | 75 % / 82 %                          | 5 % / 4 %                      |
 
+**The alliances simulated,** by a copy of the core of eea3acd that repeats it exactly with them off. 12 new games of 300 turns and 12 of 150 turns from the late turns of a played game, each rule; ± is the standard error. A country outweighed by its neighbours at war with it calls one neighbour a turn, which agrees by the rule decided and goes to war; friends sign a pact by a chance of 1 % a turn; an ally attacked calls its allies. Helpers march into the regions of their ally, defend them with its garrison and attack from them; a turn side by side adds 10 to the relations. In the last three rows the allies of a target lower the chance of a war on it by their share of the strength of its side. The player has no part in it.
+
+New games:
+
+| Rule                                                | Largest country | Countries left | Wars at once | Beaten and gone in 30 turns | Largest chain of allies, of the regions |
+| --------------------------------------------------- | --------------- | -------------- | ------------ | --------------------------- | --------------------------------------- |
+| No alliances                                        | 16.4 ± 0.8 %    | 27.3 ± 1.1     | 4.7 ± 0.2    | 43 %                        | 16 ± 1 %                                |
+| Calls and pacts, the AI does not reckon with them   | 16.0 ± 1.4 %    | 27.4 ± 0.8     | 12.2 ± 0.6   | 21 %                        | 53 ± 6 %                                |
+| It does; an alliance fades slowly in peace          | 11.6 ± 0.7 %    | 35.6 ± 0.7     | 6.6 ± 0.3    | 25 %                        | 39 ± 5 %                                |
+| It ends with the common war unless they are friends | 12.7 ± 0.7 %    | 33.3 ± 0.6     | 7.1 ± 0.5    | 24 %                        | 41 ± 4 %                                |
+| It ends after 20 turns without a common enemy       | 13.8 ± 1.6 %    | 33.3 ± 1.3     | 8.1 ± 0.6    | 21 %                        | 17 ± 2 %                                |
+
+Late turns:
+
+| Rule                                                | Largest country | Countries left | Wars at once | Beaten and gone in 30 turns | Largest chain of allies, of the regions |
+| --------------------------------------------------- | --------------- | -------------- | ------------ | --------------------------- | --------------------------------------- |
+| No alliances                                        | 23.3 ± 1.7 %    | 19.4 ± 0.6     | 2.7 ± 0.2    | 29 %                        | 23 ± 2 %                                |
+| Calls and pacts, the AI does not reckon with them   | 22.9 ± 2.2 %    | 18.3 ± 0.6     | 6.3 ± 0.9    | 24 %                        | 55 ± 4 %                                |
+| It does; an alliance fades slowly in peace          | 24.1 ± 2.2 %    | 20.0 ± 0.9     | 3.9 ± 0.4    | 27 %                        | 54 ± 4 %                                |
+| It ends with the common war unless they are friends | 19.8 ± 1.9 %    | 20.1 ± 0.9     | 4.4 ± 0.5    | 20 %                        | 49 ± 4 %                                |
+| It ends after 20 turns without a common enemy       | 22.4 ± 2.2 %    | 19.9 ± 0.7     | 5.0 ± 0.6    | 17 %                        | 28 ± 2 %                                |
+
+- **The world does not freeze:** 3 to 8 % of the turns tell nothing in the last three rows, 4 to 5 % without alliances.
+- **Helpers seldom fall for it:** 2 to 6 % of them are gone in 30 turns (new games).
+- **Side by side makes friends:** of the alliances whose common war ended, 62 % were friends by then and stayed allied (new games).
+- **Help out of interest alone is rare:** 7 to 9 % of those who agree, and it changes nothing else beyond the noise.
+- **A chain is not a bloc:** each pair of it is allied, not all with all, and a call reaches only the next country.
+- **Too many calls are answered** for a turn report: an alliance about every third turn in the whole world. The chances are to be tuned.
+
 ## Risks
 
-- **Alliances may freeze the world or feed a bloc.** Simulated before the plan of step 3, over new games and late turns.
+- **Alliances may feed a bloc.** They do not freeze the world, but chains of them come to hold up to half of it, see the figures. A player with allies was not simulated.
 - **The AI has to play every step.** It sends half a garrison at the weakest neighbour and never looks back; with long battles it has to reinforce, withdraw and leave a hopeless attack.
 - **Long battles spare the winner.** The loser leaves with a part of its army, so the stronger side loses less than today's subtraction takes. The world of the AI does not mind, see the figures; a player who gathers a large army may, to be watched in the next played game.
 - **More on the map.** 247 of 277 regions hold soldiers already; a second and a third army in a region must not cost the map its legibility on a phone.
