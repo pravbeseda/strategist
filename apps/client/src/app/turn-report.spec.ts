@@ -35,6 +35,7 @@ const battle = (changes: Partial<Battle>): Battle => ({
   attackersLeft: 0,
   defendersLeft: 1,
   captured: false,
+  goesOn: false,
   fort: 0,
   attackerStrength: 1,
   defenderStrength: 1,
@@ -204,6 +205,135 @@ describe('TurnReport', () => {
       `Казна пуста : дезертировали ${grouped('ru', 2_000)}`,
       'Австрия : объявляет нам войну',
       'Германия : может объявить нам войну, 3\u00a0% за ход',
+    ]);
+  });
+
+  /** France at war with Germany and Austria, with the armies `abroad` of each. */
+  const fighting = (abroad: GameState['abroad']): Partial<GameState> => ({
+    turn: 4,
+    wars: [
+      { sides: ['AUT', 'FRA'], calmSince: 2 },
+      { sides: ['DEU', 'FRA'], calmSince: 2 },
+    ],
+    abroad,
+  });
+
+  it('tells a battle that goes on, with what is left of both sides, and the soldiers who got away', async () => {
+    const { groups, texts, element, tapRows } = await render(
+      {
+        battles: [
+          defence({
+            attackers: 9_000,
+            defenders: 8_000,
+            attackersLeft: 7_000,
+            defendersLeft: 6_500,
+            goesOn: true,
+          }),
+          battle({
+            attackers: 5_000,
+            defenders: 9_000,
+            attackersLeft: 1_200,
+            defendersLeft: 7_000,
+          }),
+        ],
+      },
+      { normandy: 6_500 },
+      fighting({ normandy: { DEU: 7_000 } }),
+    );
+
+    expect(groups()).toEqual([
+      ['The battle goes on', expect.stringContaining('Normandy')],
+      ['Our attack failed', expect.stringContaining('Bavaria')],
+    ]);
+    await tapRows();
+    expect(texts('.more p')).toEqual([
+      `Left fighting: ours ${grouped('en', 6_500)}, theirs ${grouped('en', 7_000)}`,
+      `Got away: ${grouped('en', 1_200)}`,
+    ]);
+    // Neither side of the battle that goes on is beaten yet.
+    expect(element.querySelectorAll('[data-outcome="goesOn"] .beaten')).toHaveLength(0);
+    expect(element.querySelectorAll('[data-outcome="repelled"] .beaten')).toHaveLength(1);
+  });
+
+  it('keeps to the battle that goes on where partisans strike the same garrison after it', async () => {
+    const { groups, texts, tapRows } = await render(
+      {
+        battles: [
+          defence({
+            attackers: 9_000,
+            defenders: 8_000,
+            attackersLeft: 7_000,
+            defendersLeft: 6_500,
+            goesOn: true,
+          }),
+        ],
+        risings: [defence({ attackers: 900, defenders: 6_500, defendersLeft: 6_000 })],
+      },
+      { normandy: 6_000 },
+      fighting({ normandy: { DEU: 7_000 } }),
+    );
+
+    expect(groups()).toEqual([['The battle goes on', expect.stringContaining('Normandy')]]);
+    await tapRows();
+    // What the partisans took of the garrison counted.
+    expect(texts('.more p')).toEqual([
+      `Left fighting: ours ${grouped('en', 6_000)}, theirs ${grouped('en', 7_000)}`,
+    ]);
+  });
+
+  it('tells no battle that goes on once the soldiers of either side have all deserted', async () => {
+    const left = { attackersLeft: 7_000, defendersLeft: 6_500, goesOn: true };
+    const { groups, texts, tapRows } = await render(
+      {
+        battles: [
+          defence({ attackers: 9_000, defenders: 8_000, ...left }),
+          battle({ attackers: 9_000, defenders: 8_000, ...left }),
+        ],
+      },
+      { normandy: 6_500 },
+      fighting({}),
+    );
+
+    expect(groups()).toEqual([
+      ['Attack beaten off', expect.stringContaining('Normandy')],
+      ['Our attack failed', expect.stringContaining('Bavaria')],
+    ]);
+    await tapRows();
+    expect(texts('.more p')).toEqual([]);
+  });
+
+  it('tells who took a region the player attacked too, and where their army is', async () => {
+    const taken = {
+      battles: [
+        battle({
+          attackers: 20_000,
+          defenders: 9_000,
+          attackersLeft: 17_185,
+          defendersLeft: 1_000,
+        }),
+      ],
+    };
+    const austrian = { ...newGame(TEST_WORLD, 'FRA', TEST_SEED).ownership, bavaria: 'AUT' };
+    const still = await render(
+      taken,
+      { bavaria: 34_000 },
+      { ...fighting({ bavaria: { FRA: 17_185 } }), ownership: austrian },
+    );
+
+    expect(still.groups()).toEqual([['The battle goes on', expect.stringContaining('Bavaria')]]);
+    await still.tapRows();
+    expect(still.texts('.more p')).toEqual([
+      'The region was captured and now belongs to Austria',
+      `Left fighting: ours ${grouped('en', 17_185)}, theirs ${grouped('en', 34_000)}`,
+    ]);
+
+    TestBed.resetTestingModule();
+    const gone = await render(taken, { bavaria: 34_000 }, { ...fighting({}), ownership: austrian });
+    expect(gone.groups()).toEqual([['Our attack failed', expect.stringContaining('Bavaria')]]);
+    await gone.tapRows();
+    expect(gone.texts('.more p')).toEqual([
+      'The region was captured and now belongs to Austria',
+      `Got away: ${grouped('en', 17_185)}`,
     ]);
   });
 

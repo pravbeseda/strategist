@@ -133,6 +133,7 @@ describe('describeTurn', () => {
         attackersLeft: 0,
         defendersLeft: 18_000,
         captured: false,
+        goesOn: false,
         fort: 2,
         attackerStrength: 0.95,
         defenderStrength: 3.125,
@@ -205,6 +206,7 @@ describe('describeTurn', () => {
           attackersLeft: 28_000,
           defendersLeft: 0,
           captured: true,
+          goesOn: false,
           fort: 0,
           attackerStrength: 1,
           defenderStrength: 1.78125,
@@ -516,6 +518,7 @@ describe('describeTurn', () => {
         attackers: 4_000,
         attackersLeft: 0,
         captured: false,
+        goesOn: false,
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1,
@@ -545,6 +548,42 @@ describe('describeTurn', () => {
       ]);
     });
 
+    it('tells both sides of a battle that goes on, and where it is fought', () => {
+      const state: GameState = {
+        ...idle,
+        wars: [{ sides: ['DEU', 'FRA'], calmSince: 9 }],
+        army: { ...idle.army, lorraine: 2_000 },
+        abroad: { lorraine: { DEU: 3_000 } },
+      };
+      const turn = quiet({
+        state,
+        battles: [
+          {
+            region: 'lorraine',
+            attacker: 'DEU',
+            defender: 'FRA',
+            attackers: 4_000,
+            defenders: 3_000,
+            attackersLeft: 3_000,
+            defendersLeft: 2_000,
+            captured: false,
+            goesOn: true,
+            fort: 0,
+            attackerStrength: 1,
+            defenderStrength: 1,
+            attackerTraining: 0,
+            defenderTraining: 0,
+          },
+        ],
+      });
+      const lines = describeTurn(world, idle, { played: idle, turn });
+
+      expect(lines).toContainEqual(
+        expect.stringMatching(/^- Lorraine: DEU 4,000 .*, goes on; 3,000 against 2,000 left$/),
+      );
+      expect(lines).toContain('Fought for: Lorraine FRA 2,000 against DEU 3,000');
+    });
+
     it('tells no expectation for soldiers sent to a region of their own that fell before they came', () => {
       // Germany held Saarland with 8,000 as the turn began; France took it before they arrived.
       const turn = quiet({
@@ -558,6 +597,7 @@ describe('describeTurn', () => {
             attackersLeft: 0,
             defendersLeft: 11_000,
             captured: false,
+            goesOn: false,
             fort: 0,
             attackerStrength: 1,
             defenderStrength: 1,
@@ -584,6 +624,7 @@ describe('describeTurn', () => {
             attackersLeft: 0,
             defendersLeft: 1_334,
             captured: false,
+            goesOn: false,
             fort: 0,
             attackerStrength: 1,
             defenderStrength: 1.5,
@@ -609,6 +650,7 @@ describe('describeTurn', () => {
         attackersLeft: 9_500,
         defendersLeft: 0,
         captured: true,
+        goesOn: false,
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.5,

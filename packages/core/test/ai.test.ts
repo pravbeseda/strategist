@@ -301,6 +301,85 @@ describe('aiOrders in the fog', () => {
   });
 });
 
+describe('aiOrders in a battle', () => {
+  /** `atWar` with the armies `abroad`; a defender on its own land has a strength of 1.875. */
+  const fighting = (
+    army: Readonly<Record<RegionId, number>>,
+    abroad: GameState['abroad'],
+  ): GameState => ({ ...atWar(army), abroad });
+
+  it('keeps the garrison of a region that is fought for where it is', () => {
+    const state = fighting({ alsace: 1, lorraine: 1, saarland: 0 }, { baden: { FRA: 1_000 } });
+
+    expect(plan(state, rhine, 'DEU')).toEqual([]);
+  });
+
+  it('counts its army that fights there already in the odds of an attack', () => {
+    // Half of Baden's 10,000 and its 14,000 in Alsace against a worth of 18,750.
+    const state = fighting({ saarland: 0, baden: 10_000 }, { alsace: { DEU: 14_000 } });
+
+    expect(plan(state, rhine, 'DEU')).toEqual([{ from: 'baden', to: 'alsace', size: 5_000 }]);
+    expect(plan({ ...state, abroad: {} }, rhine, 'DEU')).toEqual([]);
+  });
+
+  it('reinforces a battle for its own region where that saves it', () => {
+    // Baden's 10,000 are worth 18,750, and with half of Saarland's 8,000 26,250.
+    const besieged = (french: number) =>
+      plan(
+        fighting({ alsace: 40_000, lorraine: 40_000, baden: 10_000 }, { baden: { FRA: french } }),
+        rhine,
+        'DEU',
+        against(),
+      );
+
+    expect(besieged(20_000)).toEqual([{ from: 'saarland', to: 'baden', size: 4_000 }]);
+    // Safe as it is, at odds of 2.5, and lost all the same, below odds of 0.8.
+    expect(besieged(7_500)).toEqual([]);
+    expect(besieged(33_000)).toEqual([]);
+  });
+
+  it('withdraws an army that is losing, the likelier the worse its odds', () => {
+    // Alsace's 10,000 are worth 18,750, and nobody marches to help.
+    const orders = (german: number, dice: Dice) =>
+      plan(
+        fighting({ saarland: 1, baden: 2 }, { alsace: { DEU: german } }),
+        rhine,
+        'DEU',
+        dice,
+      ).filter(({ from }) => from === 'alsace');
+    const leaves = (size: number) => [{ from: 'alsace', to: 'baden', size }];
+
+    expect(orders(6_250, loaded(0))).toEqual(leaves(6_250));
+    expect(orders(12_500, against())).toEqual(leaves(12_500));
+    expect(orders(12_500, loaded(0))).toEqual([]);
+    expect(orders(18_750, against())).toEqual([]);
+  });
+
+  it('withdraws no army from a battle it reinforces, whatever the dice', () => {
+    // 10,000 and half of Baden's 40,000 against a worth of 33,334: odds of 0.9.
+    const state = fighting(
+      { alsace: 17_778, saarland: 0, baden: 40_000 },
+      { alsace: { DEU: 10_000 } },
+    );
+    const plans = Array.from({ length: 400 }, (_, seed) =>
+      plan(state, rhine, 'DEU', new Dice(seed))
+        .map(({ from, to }) => `${from} → ${to}`)
+        .join(),
+    );
+
+    expect(new Set(plans)).toEqual(new Set(['baden → alsace', 'alsace → baden']));
+  });
+
+  it('stays in a losing battle where no region of its own is next to it', () => {
+    const state = {
+      ...fighting({ saarland: 0, baden: 0 }, { lorraine: { DEU: 100 } }),
+      ownership: { ...atWar().ownership, saarland: 'FRA' },
+    };
+
+    expect(plan(state, rhine, 'DEU', against())).toEqual([]);
+  });
+});
+
 describe('aiOrders behind the front', () => {
   const start = frugalGame(depth, 'FRA', 7);
   const atWar: GameState = { ...start, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };

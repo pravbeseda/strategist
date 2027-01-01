@@ -108,14 +108,17 @@ export function describeTurn(
   const mission = played.missions[played.country];
   if (mission !== undefined) lines.push(`Mission: ${mission}`);
   const fought = (battle: Battle, attacking: string, note: string): string => {
-    const { defender, attackers, defenders, captured, fort } = battle;
+    const { defender, attackers, defenders, captured, goesOn, fort } = battle;
+    const left = [battle.attackersLeft, battle.defendersLeft]
+      .filter((soldiers) => soldiers > 0)
+      .map(count);
     const sides =
       `${attacking} ${count(attackers)}${strength(battle.attackerStrength)} against ` +
       `${defender} ${count(defenders)}${strength(battle.defenderStrength)}`;
-    const left = battle.attackersLeft + battle.defendersLeft;
     return (
       `- ${region(battle.region)}: ${sides}${fort > 0 ? ` behind a fort of level ${String(fort)}` : ''}` +
-      `${note}, ${captured ? 'captured' : 'held'}; ${count(left)} left`
+      `${note}, ${goesOn ? 'goes on' : captured ? 'captured' : 'held'}; ` +
+      `${left.length > 0 ? left.join(' against ') : count(0)} left`
     );
   };
   if (turn.battles.length > 0) lines.push('Battles, in the order fought:');
@@ -221,6 +224,14 @@ export function describeTurn(
       .filter((country) => reputation(state, country) < reputation(played, country))
       .sort()
       .map((country) => `${country} ${signed(reputation(state, country))}`),
+  );
+  add(
+    'Fought for',
+    Object.entries(state.abroad).map(([id, armies]) => {
+      const others = Object.entries(armies).map(([country, size]) => `${country} ${count(size)}`);
+      const garrison = `${state.ownership[id] ?? ''} ${count(state.army[id] ?? 0)}`;
+      return `${region(id)} ${garrison} against ${others.join(' and ')}`;
+    }),
   );
   const others = countriesAtWar(state).filter((country) => country !== state.country);
   lines.push('Standing:');

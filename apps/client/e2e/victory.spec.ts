@@ -3,10 +3,15 @@ import { fromRecord, isVictorious, newGame, replay } from '@strategist/core';
 
 import { openGame, pick, shareRecord, world } from './map-page.ts';
 
-/** Czechoslovakia at turn 30, holding every region but Upper Austria, the last of Austria's. */
+/**
+ * Czechoslovakia at turn 30, holding every region but Upper Austria, the last of Austria's, with
+ * 150,000 soldiers next to it.
+ */
+const start = newGame(world, 'CSK', 7);
 const lastStand = {
-  ...newGame(world, 'CSK', 7),
+  ...start,
   turn: 30,
+  army: { ...start.army, bohemia: 150_000 },
   ownership: Object.fromEntries(
     [...world.regions.keys()].map((region) => [region, region === 'upper-austria' ? 'AUT' : 'CSK']),
   ),
@@ -23,13 +28,13 @@ test('reports the last country destroyed, then the victory, shares its record an
   await expect(page.locator('app-turn-bar')).toContainText('Turn 30');
 
   // Austria raises a fort in Upper Austria as the turn ends, and its 6,270 are worth 2.5 attackers
-  // each behind it: more than half of Bohemia's garrison, less than the whole.
+  // each behind it. With nowhere to go they fight to the end, which so many bring in one turn.
   await pick(page, 'bohemia', isMobile);
   await expect(panel.locator('.region')).toHaveText('Bohemia');
   await panel.getByRole('button', { name: 'Move' }).click();
   await pick(page, 'upper-austria', isMobile);
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('slider').fill(String(world.army.get('bohemia')));
+  await dialog.getByRole('slider').fill('150000');
   await dialog.getByRole('button', { name: 'Send' }).click();
   await nextTurn.click();
 

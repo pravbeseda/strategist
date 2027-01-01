@@ -8,7 +8,6 @@ import {
   fromSave,
   giveOrder,
   newGame,
-  PARTISAN_RATE,
   recordTurn,
   startRecord,
   uprising,
@@ -308,20 +307,25 @@ test('queues half of a garrison for a neighbour, which it joins at the end of th
   expect(await garrison(page)).toBe(moravia + half);
 });
 
-test('captures a neighbour with more attackers than its defenders are worth, holds it against its partisans, and keeps it after a reload', async ({
+test('captures a neighbour whose garrison it far outweighs, holds it against its partisans, and keeps it after a reload', async ({
   page,
   isMobile,
 }) => {
   const panel = page.locator('app-region-panel');
   const region = panel.locator('.region');
-  // The panel hides a foreign garrison, so the scenario gives it.
-  const defenders = world.army.get('upper-austria') ?? 0;
+  const fresh = newGame(world, 'CSK', 1);
+  const strong: GameState = { ...fresh, army: { ...fresh.army, bohemia: 120_000 } };
+  const captured = endTurn(
+    giveOrder(strong, world, { from: 'bohemia', to: 'upper-austria', size: 60_000 }),
+    world,
+  );
+  expect(captured.battles).toMatchObject([{ region: 'upper-austria', captured: true }]);
+  await openGame(page, strong);
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
   await expect(panel.locator('.country dd')).toHaveText('Austria');
   await pick(page, 'bohemia', isMobile);
   await expect(region).toHaveText('Bohemia');
-  const half = Math.ceil((await garrison(page)) / 2);
 
   await panel.getByRole('button', { name: 'Move' }).click();
   await pick(page, 'upper-austria', isMobile);
@@ -338,12 +342,9 @@ test('captures a neighbour with more attackers than its defenders are worth, hol
   await pick(page, 'upper-austria', isMobile);
   await expect(region).toHaveText('Upper Austria');
   await expect(panel.locator('.country dd')).toHaveText('Czechoslovakia');
-  // On Austrian land without a fort, each defender is worth 1.5 × 1.25 attackers; then the region's
-  // partisans strike the survivors, each of whom is worth 1.5 of them off Czechoslovak land.
-  const partisans = Math.floor((world.population.get('upper-austria') ?? 0) * PARTISAN_RATE);
-  expect(await garrison(page)).toBe(
-    half - Math.ceil(1.875 * defenders) - Math.floor(partisans / 1.5),
-  );
+  // The battle drove its garrison out, and then its partisans struck those who took it.
+  expect(captured.risings).toMatchObject([{ region: 'upper-austria', captured: false }]);
+  expect(await garrison(page)).toBe(captured.state.army['upper-austria']);
   // Next turn's rise for Austria, the only country liked there while none has any culture yet.
   const saved = await page.evaluate(() => localStorage.getItem('strategist.game'));
   const next = saved ? fromSave(world, JSON.parse(saved)) : undefined;
@@ -383,6 +384,9 @@ test('answers an attack with a war, and reports the battles of each turn', async
   const panel = page.locator('app-region-panel');
   const report = page.locator('app-turn-report');
   const nextTurn = page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' });
+  const fresh = newGame(world, 'CSK', 1);
+  const weak: GameState = { ...fresh, army: { ...fresh.army, bohemia: 16_000 } };
+  await openGame(page, weak);
   await pick(page, 'saxony', isMobile);
   await expect(panel.locator('[data-tab="army"] b')).toHaveText('?');
   await expect(panel.locator('.relations dd')).toHaveText('neutral 0');
@@ -397,9 +401,11 @@ test('answers an attack with a war, and reports the battles of each turn', async
   await expect(repelled.locator('.name')).toHaveText('Saxony');
   await expect(repelled.locator('.fight')).toHaveCount(0);
   await repelled.getByRole('button', { name: /^Saxony/ }).click();
-  // Each of Saxony's defenders is worth 1.5 × 1.25 attackers on German land.
-  await expect(report).toContainText('Ours: 13,251 · enemy: 15,104 ×1.88 · survived: 0');
-  await expect(report.locator('.fight .ours')).toHaveText('13,251');
+  // Each of Saxony's defenders is worth 1.5 × 1.25 attackers on German land: outweighed more than
+  // three times after a turn, those left of the attackers go home.
+  await expect(report).toContainText('Ours: 8,000 · enemy: 15,104 ×1.88 · survived: 3,460');
+  await expect(repelled).toContainText('Got away: 3,460');
+  await expect(report.locator('.fight .ours')).toHaveText('8,000');
   await expect(report.locator('.fight .foes')).toHaveText('15,104 ×1.88');
   // The open menu lies over the report, its items within reach.
   const menu = page.locator('app-game-menu');
@@ -430,19 +436,23 @@ test('answers an attack with a war, and reports the battles of each turn', async
   );
   await treasury.click();
   await pick(page, 'saxony', isMobile);
-  // The 13,251 attackers took 7,067 of the 15,104 defenders with them.
+  // The battle cost both sides a worth of 4,540: 2,422 of the 15,104 defenders.
   await openTab(page, 'army');
-  await expect(panel.locator('.garrison dd')).toHaveText('8,037');
+  await expect(panel.locator('.garrison dd')).toHaveText('12,682');
   await expect(panel.locator('.sighted dd')).toHaveText('turn 1');
   await openTab(page, 'defence');
   await expect(panel.locator('.factor dd')).toHaveText(['×1.5', '×1.25']);
   await expect(panel.locator('.strength dd')).toHaveText('×1.88');
 
-  // Germany brings its soldiers and recruits to the front in a quiet turn, then takes the 13,250
-  // Bohemia has left with 35,140.
-  await nextTurn.click();
-  await nextTurn.click();
-  await expect(report.locator('[data-outcome="lost"] .name')).toHaveText('Bohemia');
+  // Germany answers, and Bohemia falls in the turn the core says.
+  let game = endTurn(giveOrder(weak, world, { from: 'bohemia', to: 'saxony', size: 8_000 }), world);
+  let turns = 0;
+  while (game.state.ownership['bohemia'] === 'CSK' && turns++ < 10) {
+    game = endTurn(game.state, world);
+    await nextTurn.click();
+  }
+  expect(game.state.ownership['bohemia']).toBe('DEU');
+  await expect(report.locator('[data-outcome="lost"] .name')).toContainText(['Bohemia']);
 });
 
 test('switches the language and the theme in the settings', async ({ page, isMobile }) => {
@@ -1006,7 +1016,7 @@ test.describe('on a narrow phone', () => {
     await page.locator('app-turn-bar').getByRole('button', { name: 'Next turn' }).click();
 
     const card = page.locator('app-turn-report');
-    await expect(card.locator('[data-outcome="repelled"] .name')).toHaveText('Saxony');
+    await expect(card.locator('[data-outcome="goesOn"] .name')).toHaveText('Saxony');
     const [report, bar] = await Promise.all([
       card.boundingBox(),
       page.locator('app-country-bar .bar').boundingBox(),

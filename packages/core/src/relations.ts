@@ -199,6 +199,7 @@ export interface TurnEvents {
     readonly defender: CountryId;
     readonly captured: boolean;
   }[];
+  /** The wars declared, and those an order to attack began, by the country that did. */
   readonly declarations: readonly { readonly country: CountryId; readonly enemy: CountryId }[];
 }
 
@@ -258,8 +259,9 @@ export function relationsOnReturn(
 }
 
 /**
- * The wars a turn started, each once, with the country that started it: whoever first attacked a
- * country at peace with it as the turn began, then whoever declared a war.
+ * The wars a turn started, each once, with the country that started it: whoever declared it, or
+ * ordered an attack on a country at peace, and then whoever first attacked a country at peace with
+ * it as the turn began.
  */
 export function warsStarted(
   before: Pick<GameState, 'wars'>,
@@ -270,10 +272,10 @@ export function warsStarted(
     const pair = sidesOf(aggressor, target).join();
     if (!started.has(pair)) started.set(pair, { aggressor, target });
   };
+  for (const { country, enemy } of turn.declarations) start(country, enemy);
   for (const { attacker, defender } of turn.battles) {
     if (!warBetween(before, attacker, defender)) start(attacker, defender);
   }
-  for (const { country, enemy } of turn.declarations) start(country, enemy);
   return [...started.values()];
 }
 

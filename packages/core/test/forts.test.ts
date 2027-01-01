@@ -54,6 +54,16 @@ describe('nextFort', () => {
     expect(nextFort(fortified(1e9, { brittany: 3 }), 'brittany')).toBeUndefined();
     expect(nextFort(fortify(start, 'brittany'), 'brittany')).toBeUndefined();
   });
+
+  it('is undefined for a region with a foreign army in it, one about to leave after a peace too', () => {
+    const peace: GameState = { ...start, abroad: { brittany: { DEU: 1 } } };
+    const war: GameState = { ...peace, wars: [{ sides: ['DEU', 'FRA'], calmSince: 1 }] };
+
+    expect(nextFort(war, 'brittany')).toBeUndefined();
+    // Or a peace broken in its own turn would raise the fort in the middle of the siege.
+    expect(nextFort(peace, 'brittany')).toBeUndefined();
+    expect(nextFort(peace, 'normandy')).toBeDefined();
+  });
 });
 
 describe('fortify', () => {

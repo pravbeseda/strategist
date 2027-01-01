@@ -8,6 +8,7 @@ import {
   MAX_FORT_LEVEL,
   nextFort,
   orderedOut,
+  ownSoldiers,
   recruitable,
   REPUTATION_LIMIT,
   warBetween,
@@ -157,10 +158,13 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   const offers = readOffers(world, { country, wars, relations, ownership }, saved['offers']);
   const offered = readOffers(world, { country, wars, relations, ownership }, saved['offered']);
   if (!missions || !offers || !offered) return undefined;
-  const orders = readOrders(world, { country, ownership, army }, saved['orders']);
+  const orders = readOrders(world, { country, ownership, army, abroad }, saved['orders']);
   const forts = readForts(world, saved['forts']);
   if (!orders || !forts) return undefined;
-  const fortifying = readFortifying({ country, countries, ownership, forts }, saved['fortifying']);
+  const fortifying = readFortifying(
+    { country, countries, ownership, forts, abroad },
+    saved['fortifying'],
+  );
   if (!fortifying) return undefined;
   const recruits = readRecruits(
     { country, countries, ownership, population, forts, fortifying },
@@ -438,7 +442,7 @@ function readRegions<T>(
  */
 function readOrders(
   world: World,
-  state: Pick<GameState, 'country' | 'ownership' | 'army'>,
+  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'abroad'>,
   value: unknown,
 ): Order[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -455,7 +459,7 @@ function readOrders(
     routes.add(route);
     orders.push({ from, to, size });
   }
-  const fit = orders.every(({ from }) => orderedOut({ orders }, from) <= (state.army[from] ?? 0));
+  const fit = orders.every(({ from }) => orderedOut({ orders }, from) <= ownSoldiers(state, from));
   return fit ? orders : undefined;
 }
 
@@ -568,7 +572,7 @@ function readAttitudes(world: World, value: unknown): Record<RegionId, Attitudes
 
 /** Forts ordered in regions of the player's, each once, that `nextFort` and the treasury allow. */
 function readFortifying(
-  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'forts'>,
+  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'forts' | 'abroad'>,
   value: unknown,
 ): RegionId[] | undefined {
   if (!Array.isArray(value)) return undefined;

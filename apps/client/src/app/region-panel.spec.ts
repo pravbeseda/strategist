@@ -392,6 +392,86 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.others')).toBeNull();
   });
 
+  it('tells the forces in a battle, what it costs the region, and the withdrawal from another', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      turn: 4,
+      wars: [{ sides: ['DEU', 'FRA'], calmSince: 4 }],
+      army: { ...start.army, brittany: 5_000, normandy: 100, bavaria: 4_000 },
+      abroad: { brittany: { DEU: 18_750 }, bavaria: { FRA: 15_000 } },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    const actions = () =>
+      [...element.querySelectorAll('.actions button')].map((button) => textOf(button));
+
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    await open(fixture, 'army');
+    // 5,000 at 1.875 against 18,750, which may be reinforced by the region's own people alone.
+    expect(rows(element, '.forces')).toEqual(['Forces, ours to theirs: 1 : 2']);
+    expect(textOf(element.querySelector('.unquiet'))).toBe(en.panel.unquiet);
+    expect(actions()).not.toContain(expect.stringContaining(en.panel.fortify));
+
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+    expect(rows(element, '.forces')).toEqual(['Forces, ours to theirs: 2 : 1']);
+    expect(element.querySelector('.unquiet')).toBeNull();
+    expect(actions()).toEqual([en.panel.withdraw]);
+    // The facts make way for the map while the target is picked.
+    const facts = () => element.querySelector<HTMLElement>('#region-details');
+    expect(facts()?.hidden).toBe(false);
+    element.querySelector<HTMLButtonElement>('.move')?.click();
+    await fixture.whenStable();
+    expect(facts()?.hidden).toBe(true);
+    TestBed.inject(MoveStore).cancel();
+    await fixture.whenStable();
+    await open(fixture, 'country');
+    expect(textOf(element.querySelector('.assault'))).toBe(en.panel.assault);
+  });
+
+  it('blames an assault only for a peace that is refused and where the enemy is winning', async () => {
+    /** Germany's reason where `besieger` has 18,750 in Brittany and `turns` calm turns have passed. */
+    const reason = async (garrison: number, turns: number, besieger = 'DEU') => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [RegionPanel, TEST_TRANSLOCO],
+        providers: TEST_DEVICE,
+      });
+      const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+      TestBed.inject(MemoryGameStorage).saved = toSave({
+        ...start,
+        turn: 6,
+        wars: [
+          { sides: ['AUT', 'FRA'], calmSince: 6 - turns },
+          { sides: ['DEU', 'FRA'], calmSince: 6 - turns },
+        ],
+        army: { ...start.army, brittany: garrison },
+        abroad: { brittany: { [besieger]: 18_750 } },
+      });
+      await loadTestWorld();
+      const fixture = TestBed.createComponent(RegionPanel);
+      TestBed.inject(SelectionStore).pick('bavaria');
+      await fixture.whenStable();
+      return textOf((fixture.nativeElement as HTMLElement).querySelector('.assault'));
+    };
+
+    // 10,000 of a strength of 1.875 are as many as the 18,750.
+    expect(await reason(9_000, 0)).toBe(en.panel.assault);
+    // Another region taken put the peace off, and this assault has stalled.
+    expect(await reason(20_000, 0)).toBeUndefined();
+    // Partisans thinned the garrison after the battle: the peace is open all the same.
+    expect(await reason(9_000, 2)).toBeUndefined();
+    // The battle Austria is winning is no reason of Germany's.
+    expect(await reason(9_000, 0, 'AUT')).toBeUndefined();
+  });
+
   it("shows a foreign region's army as unknown until the player has sighted it", async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;

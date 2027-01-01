@@ -1,4 +1,4 @@
-export { armiesAbroad, isContested, isFighting, knownArmiesAbroad } from './abroad.ts';
+export { knownArmiesAbroad } from './abroad.ts';
 export {
   aiDeclarations,
   aiFortify,
@@ -23,6 +23,8 @@ export {
   trainingAfter,
 } from './army.ts';
 export type { ArmyRules } from './army.ts';
+export { BATTLE_LOSSES, BATTLE_ODDS, battleOdds, battleTurn } from './battles.ts';
+export type { Battle } from './battles.ts';
 export {
   budget,
   MISSION_COST,
@@ -86,10 +88,14 @@ export {
   makePeace,
   MAX_FORT_LEVEL,
   ATTITUDE_START,
+  armiesAbroad,
+  isContested,
+  isFighting,
   mustered,
   nextFort,
   orderedOut,
   orderTargets,
+  ownSoldiers,
   ordersAgainst,
   PEACE_CALM_TURNS,
   peaceOffers,
@@ -100,6 +106,7 @@ export {
   TURNS_PER_YEAR,
   turnsToPeace,
   WAR_CHANCE,
+  warBetween,
   withForts,
 } from './game.ts';
 export type {
@@ -259,7 +266,7 @@ export {
   welfareAfter,
 } from './welfare.ts';
 export { ANNUAL_GROWTH, endTurn, growthPerTurn } from './turn.ts';
-export type { Battle, RebelBattle, Turn } from './turn.ts';
+export type { RebelBattle, Turn } from './turn.ts';
 export { SUPPORTED_LOCALES } from './model.ts';
 export type {
   Country,

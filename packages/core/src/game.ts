@@ -182,17 +182,32 @@ export interface GameState {
   readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
 }
 
+/** The soldiers the player has in `region`: the garrison of their own, or their army abroad there. */
+export function ownSoldiers(
+  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'abroad'>,
+  region: RegionId,
+): number {
+  return state.ownership[region] === state.country
+    ? (state.army[region] ?? 0)
+    : (state.abroad[region]?.[state.country] ?? 0);
+}
+
 /**
  * Whether a detachment of the player's may march from `from` to `to`: from a region of theirs into
- * a neighbouring one, theirs to move, foreign to attack.
+ * a neighbouring one, theirs to move, foreign to attack; from a foreign one only back into a
+ * neighbouring region of theirs, as an army abroad withdraws.
  */
 export function isOrderRoute(
   world: World,
-  state: Pick<GameState, 'country' | 'ownership'>,
+  state: Pick<GameState, 'country' | 'ownership' | 'abroad'>,
   from: RegionId,
   to: RegionId,
 ): boolean {
-  return state.ownership[from] === state.country && world.neighbours.get(from)?.has(to) === true;
+  if (world.neighbours.get(from)?.has(to) !== true) return false;
+  return (
+    state.ownership[from] === state.country ||
+    (state.abroad[from]?.[state.country] !== undefined && state.ownership[to] === state.country)
+  );
 }
 
 /** The soldiers of `region` that its orders take out of it this turn. */
@@ -205,7 +220,7 @@ export function orderedOut(state: Pick<GameState, 'orders'>, region: RegionId): 
  * it may take.
  */
 export function availableSoldiers(state: GameState, region: RegionId): number {
-  return (state.army[region] ?? 0) - orderedOut(state, region) - (state.disbanding[region] ?? 0);
+  return ownSoldiers(state, region) - orderedOut(state, region) - (state.disbanding[region] ?? 0);
 }
 
 /** The regions a detachment of the player's can march to from `from` this turn. */
@@ -458,13 +473,18 @@ export interface FortStep {
 
 /**
  * The level the fort of the player's `region` may rise to this turn, one above its own; `undefined`
- * for a region not theirs, at `MAX_FORT_LEVEL`, or already ordered to rise.
+ * for a region not theirs, one with an army of another country in it, at `MAX_FORT_LEVEL`, or
+ * already ordered to rise.
  */
 export function nextFort(
-  state: Pick<GameState, 'country' | 'ownership' | 'forts' | 'fortifying'>,
+  state: Pick<GameState, 'country' | 'ownership' | 'forts' | 'fortifying' | 'abroad'>,
   region: RegionId,
 ): FortStep | undefined {
-  if (state.ownership[region] !== state.country || state.fortifying.includes(region)) {
+  if (
+    state.ownership[region] !== state.country ||
+    state.fortifying.includes(region) ||
+    state.abroad[region] !== undefined
+  ) {
     return undefined;
   }
   const level = fortLevel(state, region) + 1;
@@ -532,6 +552,36 @@ export function warBetween(
 ): War | undefined {
   const [first, second] = sidesOf(one, other);
   return state.wars.find(({ sides }) => sides[0] === first && sides[1] === second);
+}
+
+/** The armies of other countries in `region`, by country; empty where none stands. */
+export function armiesAbroad(
+  state: Pick<GameState, 'abroad'>,
+  region: RegionId,
+): Readonly<Record<CountryId, number>> {
+  return state.abroad[region] ?? {};
+}
+
+/** What tells whether an army abroad fights. */
+export type Fought = Pick<GameState, 'ownership' | 'abroad' | 'wars'>;
+
+/** Whether `country` fights for `region`: an army of it stands there, at war with the holder. */
+export function isFighting(state: Fought, region: RegionId, country: CountryId): boolean {
+  const holder = state.ownership[region];
+  return (
+    armiesAbroad(state, region)[country] !== undefined &&
+    holder !== undefined &&
+    holder !== country &&
+    warBetween(state, holder, country) !== undefined &&
+    Object.values(state.ownership).includes(country)
+  );
+}
+
+/** Whether `region` is fought for: an army at war with its holder stands there. */
+export function isContested(state: Fought, region: RegionId): boolean {
+  return Object.keys(armiesAbroad(state, region)).some((country) =>
+    isFighting(state, region, country),
+  );
 }
 
 /** Every country at war, in the order of their ids. */

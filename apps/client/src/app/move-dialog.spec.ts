@@ -57,7 +57,9 @@ async function render(
     moving,
     button,
     dialog: () => element.querySelector('dialog'),
+    title: () => element.querySelector('#move-title')?.textContent,
     defenders: () => element.querySelector('.defenders')?.textContent.trim(),
+    forces: () => element.querySelector('.forces')?.textContent.trim(),
     betrayal: () => element.querySelector('.betrayal')?.textContent.trim(),
     capture: () => element.querySelector('.capture')?.textContent.trim(),
     welfare: () => element.querySelector('.capture-welfare')?.textContent.trim(),
@@ -88,6 +90,54 @@ describe('MoveDialog', () => {
     const title = document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '');
     expect(title?.textContent).toBe('Attack Bavaria');
     expect(defenders()).toBe('Defenders: unknown');
+  });
+
+  /** France at war with Germany, which has 9,375 in Brittany beside its 13,600 and holds Bavaria. */
+  const fighting = (): GameState => ({
+    ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+    turn: 4,
+    wars: [{ sides: ['DEU', 'FRA'], calmSince: 2 }],
+    army: { brittany: 5_000, normandy: 10_000, bavaria: 4_000, tyrol: 0 },
+    abroad: { brittany: { DEU: 9_375 }, bavaria: { FRA: 7_500 } },
+  });
+
+  it('tells the odds of a battle as the detachment grows, for its own region and for another', async () => {
+    const { fixture, title, forces, slider } = await render(
+      undefined,
+      { from: 'normandy', to: 'brittany' },
+      fighting(),
+    );
+    const resize = async (size: number) => {
+      const input = slider();
+      if (!input) throw new Error('no slider');
+      input.value = String(size);
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    };
+
+    // 5,000 and as many more, each worth 1.875, against 9,375.
+    expect(title()).toBe('Send soldiers to Brittany');
+    expect(forces()).toBe('Forces: 2 : 1');
+    await resize(10_000);
+    expect(forces()).toBe('Forces: 3 : 1');
+
+    TestBed.resetTestingModule();
+    const attack = await render(undefined, { from: 'normandy', to: 'bavaria' }, fighting());
+    // 7,500 there and 5,000 more against 4,000, each worth 1.875.
+    expect(attack.title()).toBe('Reinforce the battle for Bavaria');
+    expect(attack.forces()).toBe('Forces: 1.7 : 1');
+  });
+
+  it('offers all of an army abroad to withdraw', async () => {
+    const { title, slider, forces } = await render(
+      undefined,
+      { from: 'bavaria', to: 'normandy' },
+      fighting(),
+    );
+
+    expect(title()).toBe('Send soldiers to Normandy');
+    expect([slider()?.max, slider()?.value]).toEqual(['7500', '7500']);
+    expect(forces()).toBeUndefined();
   });
 
   it('tells what a war on a partner costs the reputation, for some turns after the borders closed too, in either language', async () => {
@@ -185,7 +235,7 @@ describe('MoveDialog', () => {
   });
 
   it('shows the defenders a repelled attack sighted, with its turn', async () => {
-    // One attacker falls without wounding any of Bavaria's 52,400, and leaves Normandy too strong
+    // One attacker falls with one of Bavaria's 52,400, and leaves Normandy too strong
     // for half of them.
     const { defenders } = await render(
       () => {
@@ -196,7 +246,7 @@ describe('MoveDialog', () => {
       { from: 'normandy', to: 'bavaria' },
     );
 
-    expect(defenders()).toBe(`Defenders: ${new Intl.NumberFormat('en').format(52_400)} (turn 1)`);
+    expect(defenders()).toBe(`Defenders: ${new Intl.NumberFormat('en').format(52_399)} (turn 1)`);
   });
 
   it("shows the defenders the player's spies see this turn, without a turn", async () => {

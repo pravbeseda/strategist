@@ -154,12 +154,12 @@ describe('espionage in endTurn', () => {
   });
 
   it('thins the level by the people of a region it takes, and leaves it to one that loses it', () => {
-    // 20,000 of Alsace's 30,000 take Saarland from its 8,000.
+    // 50,000 of Alsace's 60,000 drive Saarland's 8,000 out.
     const armed = spiesAt(
-      { ...start, army: { ...start.army, alsace: 30_000 } },
+      { ...start, army: { ...start.army, alsace: 60_000 } },
       { FRA: 80, DEU: 40 },
     );
-    const next = play({ ...armed, orders: [{ from: 'alsace', to: 'saarland', size: 20_000 }] });
+    const next = play({ ...armed, orders: [{ from: 'alsace', to: 'saarland', size: 50_000 }] });
     const people = countryTotals(next, 'FRA').population;
     const kept = 1 - (next.population.saarland ?? 0) / people;
     const german = budget(next, world, 'DEU').disposable / 100;

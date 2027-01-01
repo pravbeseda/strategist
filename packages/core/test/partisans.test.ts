@@ -128,6 +128,7 @@ describe('risings', () => {
         attackersLeft: 0,
         defendersLeft: 10_000 - 2_200,
         captured: false,
+        goesOn: false,
         fort: 0,
         attackerStrength: 1,
         defenderStrength: 1.5,
