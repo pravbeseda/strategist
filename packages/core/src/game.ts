@@ -727,12 +727,19 @@ export function peaceOffers(state: Pick<GameState, 'turn' | 'country' | 'wars'>)
   return enemies({ wars }, state.country);
 }
 
-/** The player's orders into the regions where `country` is among the `opponentsIn` them. */
+/**
+ * The player's orders that would begin a war with `country` at peace: into the regions of others
+ * where it is among the `opponentsIn` them.
+ */
 export function ordersAgainst(
   state: Met & Pick<GameState, 'country' | 'orders'>,
   country: CountryId,
 ): Order[] {
-  return state.orders.filter(({ to }) => opponentsIn(state, to, state.country).includes(country));
+  return state.orders.filter(
+    ({ to }) =>
+      state.ownership[to] !== state.country &&
+      opponentsIn(state, to, state.country).includes(country),
+  );
 }
 
 /**

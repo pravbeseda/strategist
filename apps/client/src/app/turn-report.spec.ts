@@ -341,7 +341,7 @@ describe('TurnReport', () => {
 
   it('has the button that gives a region won to the ally its people like best', async () => {
     stubDialogs();
-    const { element, fixture, tapRows } = await render(
+    const { element, fixture, groups, tapRows, texts } = await render(
       {
         battles: [battle({ region: 'tyrol', attacker: 'FRA', defender: 'AUT', captured: true })],
       },
@@ -364,6 +364,8 @@ describe('TurnReport', () => {
     element.querySelector<HTMLButtonElement>('app-give-back .confirm')?.click();
     await fixture.whenStable();
     const state = TestBed.inject(GameStore).state();
+    expect(groups()).toEqual([['Won and given to an ally', 'Tyrol Austria']]);
+    expect(texts('.more p')).toEqual([]);
     expect(state?.ownership['tyrol']).toBe('DEU');
     expect(state?.abroad).toEqual({ tyrol: { FRA: 700 } });
   });

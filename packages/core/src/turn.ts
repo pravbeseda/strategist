@@ -148,7 +148,8 @@ interface CountryOrder extends Order {
  * its battle, `fightOn` in the order of the map, the garrison at its `defenderStrength`, its guards
  * at their `guardStrength` and the armies at their `attackerStrength`, by the reputations the turn
  * began with and the training the recruits of the turn leave their countries' armies. A region won
- * whose people like an ally of its captor best waits in `spoils` for the player's `giveBack`; a
+ * with no ally beside whose people like one of its captor best waits in `spoils` for the player's
+ * `giveBack`; a
  * country the AI plays gives it to that ally where `aiGivesBack` decides so, its army left on guard. A region taken from its garrison loses its
  * fort, and one taken empty hands it to its taker whole. A region taken starts the turns
  * `uprising` counts anew. A war's calm begins with the next turn, and begins anew whenever a side
@@ -249,15 +250,16 @@ export function endTurn(state: GameState, world: World): Turn {
     const atPeace = opponentsIn(field, to, country).filter(
       (other) => !wars.has(sidesOf(country, other).join()),
     );
-    // Not out of a battle into another, nor into a war from the land of others.
-    if (!atHome && !friendly && !(isGuarding(field, from, country) && !atPeace.includes(holder))) {
-      return;
-    }
     const stoodThere = (other: CountryId) =>
       other === holder ? state.ownership[to] === other : state.abroad[to]?.[other] !== undefined;
     const first = atPeace.find((other) => areAllied(state, country, other) || !stoodThere(other));
-    if (first !== undefined) {
-      if (country === player) forestalled.push({ from, to, size: ordered, country: first });
+    // From the land of others into that of an enemy only on from a guard, and of none but one at war.
+    const strays =
+      !atHome && !friendly && (atPeace.includes(holder) || !isGuarding(field, from, country));
+    if (first !== undefined || strays) {
+      if (country === player) {
+        forestalled.push({ from, to, size: ordered, country: first ?? holder });
+      }
       return;
     }
     // The AI starts a war by an order only with those who guard the region of an enemy.
@@ -365,6 +367,11 @@ export function endTurn(state: GameState, world: World): Turn {
     const ally = favourite(state, region);
     if (!changedHands.has(region) || country === undefined || ally === undefined) continue;
     if (!alive.has(ally) || !areAllied(state, country, ally)) continue;
+    // Who won it together with an ally that the people like less has settled it with that one.
+    const together = battles.some(
+      (battle) => battle.region === region && areAllied(state, country, battle.attacker),
+    );
+    if (together) continue;
     if (country === player) {
       spoils[region] = ally;
       continue;
@@ -703,7 +710,7 @@ export function endTurn(state: GameState, world: World): Turn {
     dice,
   );
   const next: GameState = {
-    ...left,
+    ...(alliances.departures.length > 0 ? withArmiesHome({ ...left, relations }, world) : left),
     relations,
     offered,
     allianceOffered,
@@ -719,7 +726,8 @@ export function endTurn(state: GameState, world: World): Turn {
     battles,
     warsBegun: begun,
     forestalled,
-    freed,
+    // One the partisans of its people have won since is not kept from them.
+    freed: freed.filter(({ region, country, given }) => given || ownership[region] === country),
     risings,
     rebelBattles,
     shifts: favouriteShifts(state, ended, world),

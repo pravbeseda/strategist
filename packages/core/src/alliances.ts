@@ -1,5 +1,5 @@
 import { ALLIANCE } from './alliance-rules.ts';
-import { alliesOf, areAllied, enemies, sidesOf, warBetween } from './game.ts';
+import { alliesOf, areAllied, armiesAbroad, enemies, sidesOf, warBetween } from './game.ts';
 import type { Alliance, GameState, Relation } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { between } from './random.ts';
@@ -74,7 +74,8 @@ export function withdrawAllianceOffer(state: GameState, country: CountryId): Gam
 /**
  * Ends the player's alliance with `country` at once, which sours their relations as
  * `relationsOnLeaving` gives, and drops the player's orders into its regions, which would attack them
- * now, and out of them, but for those that lead home. Throws `RangeError` where there is none.
+ * now, and out of them, but for those that lead home, and the forts ordered beside its guards. Throws
+ * `RangeError` where there is none.
  */
 export function leaveAlliance(state: GameState, country: CountryId): GameState {
   if (!areAllied(state, state.country, country)) {
@@ -88,6 +89,9 @@ export function leaveAlliance(state: GameState, country: CountryId): GameState {
     orders: state.orders.filter(
       ({ from, to }) =>
         holderOf(to) !== country && (holderOf(from) !== country || holderOf(to) === state.country),
+    ),
+    fortifying: state.fortifying.filter(
+      (region) => armiesAbroad(state, region)[country] === undefined,
     ),
   };
 }

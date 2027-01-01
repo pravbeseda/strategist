@@ -64,7 +64,7 @@ interface NewsLine {
  * took back a region of the player's, as the turn or the game began, and `joined` when they, or its
  * rebels, won one that was the player's at neither, and `goesOn` while an army of the player's
  * fights on there. Of a region of an ally the player guards: `defended` and `fallen`; `shared` for
- * one the player won together with an ally that took it. Of rebels alone: `givenBack` for a region of
+ * one the player won together with an ally that took it, and `given` for one they won and gave to one. Of rebels alone: `givenBack` for a region of
  * the player's that the country its rebels joined gave back, `gaveBack` for one the player did,
  * `putDown` and `crushed` for a rebellion against the player and for them that failed, `brokenOff`
  * for one that ended without its battle, `leaving` and `joining` for one that begins.
@@ -81,6 +81,7 @@ const OUTCOMES = {
   defended: { icon: ICONS.held, tone: 'good' },
   fallen: { icon: ICONS.lost, tone: 'war' },
   shared: { icon: ICONS.captured, tone: 'good' },
+  given: { icon: ICONS.alliance, tone: 'good' },
   putDown: { icon: ICONS.held, tone: 'good' },
   repelled: { icon: ICONS.repelled, tone: 'war' },
   crushed: { icon: ICONS.partisans, tone: 'war' },
@@ -529,20 +530,23 @@ export class TurnReport {
       // the player a region that likes it best and was not the player's as the turn or the game
       // began.
       const partisansWon = last.won && last.people?.side === 'ours';
+      const gaveAway = last.won && !last.people && state.givenBack.includes(region);
       const ours = wasOurs || world?.ownership.get(region) === player;
       const kept = ally
         ? last.won
           ? 'defended'
           : 'fallen'
-        : shared
-          ? 'shared'
-          : wasOurs
-            ? last.won
-              ? 'held'
-              : 'lost'
-            : last.won
-              ? 'captured'
-              : 'repelled';
+        : gaveAway
+          ? 'given'
+          : shared
+            ? 'shared'
+            : wasOurs
+              ? last.won
+                ? 'held'
+                : 'lost'
+              : last.won
+                ? 'captured'
+                : 'repelled';
       // As both sides stand now: soldiers may have deserted since, or a third country come to hold it.
       const garrison = state.army[region] ?? 0;
       const armies = Object.entries(armiesAbroad(state, region));
@@ -568,12 +572,13 @@ export class TurnReport {
               ? 'returned'
               : 'joined'
             : kept;
-      const ofAlly = ally !== undefined || shared;
+      const ofAlly = ally !== undefined || shared || gaveAway;
       const holds = !ofAlly && (last.won || outcome === 'givenBack') && outcome !== 'gaveBack';
       const wentOver = rebels?.wentOver ?? 0;
       const holder = state.ownership[region];
       const taken =
         !own(region) &&
+        !gaveAway &&
         holder !== undefined &&
         ![(ongoing ?? last).enemy.id, ally].includes(holder);
       tell(outcome, region, (ongoing ?? last).enemy.id, {

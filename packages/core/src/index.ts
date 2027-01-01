@@ -36,7 +36,7 @@ export {
 } from './army.ts';
 export type { ArmyRules } from './army.ts';
 export { BATTLE_LOSSES, BATTLE_ODDS, battleOdds, battleTurn } from './battles.ts';
-export type { Battle, Guard } from './battles.ts';
+export type { Battle } from './battles.ts';
 export {
   budget,
   MISSION_COST,

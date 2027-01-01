@@ -165,6 +165,34 @@ describe('an army on guard', () => {
     expect(nextFort({ ...home, relations: [] }, 'alsace')).toBeUndefined();
   });
 
+  it('takes the fort ordered beside it with it as the alliance ends, which a save and a replay allow', () => {
+    const home: GameState = { ...calm, wars: [], abroad: { alsace: { CHE: 1_000 } } };
+    const ordered = fortify(fortify(home, 'alsace'), 'lorraine');
+    const left = leaveAlliance(ordered, 'CHE');
+
+    expect(left.fortifying).toEqual(['lorraine']);
+    expect(fromSave(rhine, JSON.parse(JSON.stringify(toSave(left))))).toEqual(left);
+    const { state: after } = endTurn(left, rhine);
+    const [part] = recordTurn(startRecord(home, 'abc123'), left, after).parts;
+    if (!part) throw new Error('a turn was played');
+    expect([...replay(rhine, part)].map(({ turn }) => turn.state)).toEqual([after]);
+  });
+
+  it('goes home in the turn an ally leaves', () => {
+    const guard: GameState = {
+      ...calm,
+      wars: [],
+      // So bad that Switzerland leaves as often as anyone may.
+      relations: [{ ...allied('CHE', 'FRA', -90) }],
+      abroad: { basel: { FRA: 4_000 } },
+    };
+    const turn = played(guard, 200).find(({ departures }) => departures.length > 0);
+    if (!turn) throw new Error('Switzerland leaves');
+
+    expect(turn.state.abroad).toEqual({});
+    expect(turn.state.army['alsace']).toBe((guard.army['alsace'] ?? 0) + 4_000);
+  });
+
   it('may be told apart from one that leaves by a save, and replays', () => {
     const sent = giveOrder(calm, rhine, { from: 'alsace', to: 'basel', size: 4_000 });
     const first = endTurn(sent, rhine).state;
@@ -240,6 +268,44 @@ describe('who comes first into the region of an ally', () => {
   });
 });
 
+describe('an order from the land of an ally', () => {
+  it('is told as dropped where its target fell to another first', () => {
+    // Switzerland holds an empty Baden too, which Germany takes at peace with France.
+    const open: GameState = seeing(
+      {
+        ...friends,
+        countries: { ...friends.countries, CHE: funds(0) },
+        ownership: { ...start.ownership, baden: 'CHE' },
+        army: { alsace: 10_000, lorraine: 3_000, saarland: 90_000, baden: 0, basel: 24_000 },
+        abroad: { basel: { FRA: 4_000 } },
+      },
+      'DEU',
+    );
+    const sent = giveOrder(open, rhine, { from: 'basel', to: 'baden', size: 4_000 });
+    const lost = played(sent).filter(({ state }) => state.ownership['baden'] === 'DEU');
+
+    expect(lost.length).toBeGreaterThan(0);
+    for (const { state, forestalled } of lost) {
+      expect(forestalled).toMatchObject([{ from: 'basel', to: 'baden', country: 'DEU' }]);
+      expect(armiesAbroad(state, 'basel')).toEqual({ FRA: 4_000 });
+    }
+  });
+
+  it('begins a war with those who guard the region of an enemy, or besiege an ally', () => {
+    const guarded: GameState = {
+      ...friends,
+      wars: [war('CHE', 'DEU'), war('DEU', 'FRA')],
+      relations: [...friends.relations, allied('AUT', 'DEU')],
+      ownership: { ...start.ownership, saarland: 'AUT' },
+      abroad: { basel: { FRA: 4_000 }, baden: { AUT: 500 } },
+    };
+    const sent = giveOrder(guarded, rhine, { from: 'basel', to: 'baden', size: 4_000 });
+
+    expect(warsBegunIn(guarded, 'baden')).toEqual(['AUT']);
+    expect(endTurn(sent, rhine).warsBegun).toEqual([{ country: 'FRA', enemy: 'AUT' }]);
+  });
+});
+
 describe('an attack on a region guarded since an earlier turn', () => {
   const guarded = seeing(
     {
@@ -303,6 +369,10 @@ describe('an order into the battle of an ally', () => {
     const sent = giveOrder(fighting, rhine, { from: 'alsace', to: 'basel', size: 4_000 });
 
     expect(makePeace(sent, 'DEU').orders).toEqual([]);
+    // Nothing in its own region would begin the war again.
+    const invaded = { ...fighting, abroad: { alsace: { DEU: 9_000 } } };
+    const relief = giveOrder(invaded, rhine, { from: 'lorraine', to: 'alsace', size: 1_000 });
+    expect(makePeace(relief, 'DEU').orders).toEqual(relief.orders);
     expect(leaveAlliance(sent, 'CHE').orders).toEqual([]);
     const home = giveOrder({ ...fighting, abroad: { basel: { DEU: 9_000, FRA: 500 } } }, rhine, {
       from: 'basel',
@@ -439,6 +509,23 @@ describe('a region won whose people like an ally best', () => {
     expect(reasonOf(endTurn(left, rhine).state, 'grievance')).toBe(
       GRIEVANCE_HEALING - ALLIANCE.leaving,
     );
+  });
+
+  it("is nobody else's to ask for once two allies have won it together", () => {
+    // France and Switzerland take Baden, whose people like Austria best, an ally of France.
+    const together: GameState = {
+      ...open,
+      ownership: { ...start.ownership, saarland: 'AUT' },
+      relations: [allied('AUT', 'FRA'), ...friends.relations],
+      wars: [war('CHE', 'DEU'), war('DEU', 'FRA')],
+      attitudes: { ...friends.attitudes, baden: { AUT: 60, DEU: 20 } },
+      army: { ...friends.army, baden: 1_000 },
+      abroad: { baden: { CHE: 5_000, FRA: 50_000 } },
+    };
+    const { state } = endTurn(together, rhine);
+
+    expect(state.ownership['baden']).toBe('FRA');
+    expect(state.spoils).toEqual({});
   });
 
   it('is given or kept by the AI, by a chance that grows with the friendship', () => {
