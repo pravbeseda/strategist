@@ -1,3 +1,5 @@
+import { ALLIANCE } from './alliance-rules.ts';
+import { mayAlly } from './alliances.ts';
 import { TRAINING_LIMIT } from './army.ts';
 import { ATTITUDE_LIMIT } from './culture.ts';
 import { spiedRegions } from './espionage.ts';
@@ -14,6 +16,7 @@ import {
   warBetween,
 } from './game.ts';
 import type {
+  Alliance,
   Attitudes,
   Borders,
   CountryState,
@@ -52,6 +55,9 @@ export interface SavedGame {
   readonly missions: Readonly<Record<CountryId, CountryId>>;
   readonly offers: readonly CountryId[];
   readonly offered: readonly CountryId[];
+  /** Both left out while they are empty, as by the builds before the alliances. */
+  readonly allianceOffers?: GameState['allianceOffers'];
+  readonly allianceOffered?: GameState['allianceOffered'];
   readonly seed: Seed;
   readonly countries: Readonly<Record<CountryId, CountryState>>;
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
@@ -82,10 +88,12 @@ export function toSave(state: GameState): SavedGame {
     turn: state.turn,
     country: state.country,
     wars: state.wars,
-    relations: state.relations,
+    relations: state.relations.map(inOneShape),
     missions: state.missions,
     offers: state.offers,
     offered: state.offered,
+    ...(state.allianceOffers.length > 0 ? { allianceOffers: state.allianceOffers } : {}),
+    ...(state.allianceOffered.length > 0 ? { allianceOffered: state.allianceOffered } : {}),
     seed: state.seed,
     countries: state.countries,
     ownership: state.ownership,
@@ -113,7 +121,8 @@ export function toSave(state: GameState): SavedGame {
  * a set of countries or regions other than the world's, wars not of two different countries of the
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, a mission to a country its sender may not visit, an offer of
- * open borders to or from a country the player may sign no treaty with, forts of no level there is,
+ * open borders or of an alliance to or from a country the player may sign none with, forts of no
+ * level there is,
  * an army abroad of nobody or of a country that holds no region,
  * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a
  * disbanding outside it, where it recruits or of more than its orders leave there, a turn
@@ -155,10 +164,17 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   const abroad = readAbroad(world, ownership, saved['abroad'] ?? {});
   if (!abroad) return undefined;
   const missions = readMissions(world, { wars, ownership }, saved['missions']);
-  const offers = readOffers(world, { country, wars, relations, ownership }, saved['offers']);
-  const offered = readOffers(world, { country, wars, relations, ownership }, saved['offered']);
-  if (!missions || !offers || !offered) return undefined;
-  const orders = readOrders(world, { country, ownership, army, abroad }, saved['orders']);
+  const standing = { country, wars, relations, ownership };
+  const offers = readOffers(world, standing, maySign, saved['offers']);
+  const offered = readOffers(world, standing, maySign, saved['offered']);
+  const allianceOffers = readOffers(world, standing, mayAlly, saved['allianceOffers'] ?? []);
+  const allianceOffered = readOffers(world, standing, mayAlly, saved['allianceOffered'] ?? []);
+  if (!missions || !offers || !offered || !allianceOffers || !allianceOffered) return undefined;
+  const orders = readOrders(
+    world,
+    { country, ownership, army, abroad, relations },
+    saved['orders'],
+  );
   const forts = readForts(world, saved['forts']);
   if (!orders || !forts) return undefined;
   const fortifying = readFortifying(
@@ -204,6 +220,8 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     missions,
     offers,
     offered,
+    allianceOffers,
+    allianceOffered,
     seed,
     countries,
     ownership,
@@ -254,8 +272,8 @@ function readWars(world: World, turn: number, value: unknown): War[] | undefined
  * Relations of two different countries of the world, in the order of their ids, each pair once, at
  * peace since a turn up to the game's, each of their points a whole number from 0 to its limit, and
  * none at turn 1, since a turn's end first moves them. A pair at war keeps its grievance alone: its
- * peace counts from the game's turn, no enemy they shared, region given back or mission gives it
- * anything, and no treaty stands between them.
+ * peace counts from the game's turn, no enemy they shared, region given back, mission or alliance
+ * gives it anything, and no treaty or alliance stands between them.
  */
 function readRelations(
   world: World,
@@ -270,6 +288,7 @@ function readRelations(
     if (!isRecord(entry)) return undefined;
     const sides = readSides(world, entry['sides']);
     const { peaceSince, grievance, sharedEnemy, gratitude, missions, borders } = entry;
+    const { alliance, bond } = entry;
     const fits =
       sides !== undefined &&
       !pairs.has(sides.join()) &&
@@ -288,21 +307,48 @@ function readRelations(
           sharedEnemy === 0 &&
           gratitude === 0 &&
           borders === undefined &&
+          alliance === undefined &&
+          bond === undefined &&
           missions.every((points) => points === 0))) &&
-      (borders === undefined || isBorders(turn, borders));
+      (borders === undefined || isBorders(turn, borders)) &&
+      (alliance === undefined || isAlliance(turn, alliance)) &&
+      (bond === undefined || (isCount(bond) && bond >= 1 && bond <= ALLIANCE.bond));
     if (!fits) return undefined;
     pairs.add(sides.join());
-    relations.push({
-      sides,
-      peaceSince,
-      grievance,
-      sharedEnemy,
-      gratitude,
-      missions,
-      ...(borders !== undefined && { borders }),
-    });
+    relations.push(
+      inOneShape({
+        sides,
+        peaceSince,
+        grievance,
+        sharedEnemy,
+        gratitude,
+        missions,
+        borders,
+        alliance,
+        bond,
+      }),
+    );
   }
   return relations;
+}
+
+/**
+ * `relation` with its parts in one order and those it lacks left out, whatever order the turns gave
+ * them in, so that equal games are saved as equal texts.
+ */
+function inOneShape(relation: Relation): Relation {
+  const { borders, alliance, bond } = relation;
+  return {
+    sides: relation.sides,
+    peaceSince: relation.peaceSince,
+    grievance: relation.grievance,
+    sharedEnemy: relation.sharedEnemy,
+    gratitude: relation.gratitude,
+    missions: relation.missions,
+    ...(borders !== undefined && { borders }),
+    ...(alliance !== undefined && { alliance }),
+    ...(bond !== undefined && { bond }),
+  };
 }
 
 /** Borders open since a turn from 2, or closed or refused in one of the last `BORDERS_PAUSE`. */
@@ -314,23 +360,33 @@ const isBorders = (turn: number, value: unknown): value is Borders => {
   return (kind === 'closed' || kind === 'refused') && since >= 1 && turn - since < BORDERS_PAUSE;
 };
 
+/** An alliance standing since a turn from 2, or ended or refused in one of the last `ALLIANCE.pause`. */
+const isAlliance = (turn: number, value: unknown): value is Alliance => {
+  if (!isRecord(value)) return false;
+  const { kind, since } = value;
+  if (!isCount(since) || since > turn) return false;
+  if (kind === 'standing') return since >= 2;
+  return (kind === 'ended' || kind === 'refused') && since >= 1 && turn - since < ALLIANCE.pause;
+};
+
 /** What the missions of the two countries of a pair gave, each a whole number up to its limit. */
 const isMissionPoints = (value: unknown): value is Relation['missions'] =>
   Array.isArray(value) &&
   value.length === 2 &&
   value.every((points) => isCount(points) && points <= MISSION_LIMIT);
 
-/** Countries of the world, each once, that the player may sign a treaty of open borders with. */
+/** Countries of the world, each once, with which the player `may` sign what is offered. */
 function readOffers(
   world: World,
   state: Pick<GameState, 'country' | 'wars' | 'relations' | 'ownership'>,
+  may: typeof maySign,
   value: unknown,
 ): CountryId[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const offers = value as readonly unknown[];
   const fits = (country: unknown, index: number): country is CountryId =>
     typeof country === 'string' &&
-    maySign(state, world, state.country, country) &&
+    may(state, world, state.country, country) &&
     offers.indexOf(country) === index;
   return offers.every(fits) ? [...offers] : undefined;
 }
@@ -442,7 +498,7 @@ function readRegions<T>(
  */
 function readOrders(
   world: World,
-  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'abroad'>,
+  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'abroad' | 'relations'>,
   value: unknown,
 ): Order[] | undefined {
   if (!Array.isArray(value)) return undefined;

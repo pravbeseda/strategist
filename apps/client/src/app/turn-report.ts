@@ -30,13 +30,14 @@ import { ICONS } from './icons';
 import type { Icon } from './icons';
 import { MakePeace } from './make-peace';
 import { MoveStore } from './move';
-import { OpenBorders } from './open-borders';
 import { Preferences } from './preferences';
 import { ReportNumbers } from './report-numbers';
 import { ReportRow } from './report-row';
 import type { Country, Fight, RegionNews, Sentence, Tone } from './report-row';
 import { SelectionStore } from './selection';
 import { signed, tenths } from './signed';
+import { TreatyButton } from './treaty-button';
+import type { Treaty } from './treaty-button';
 import { WorldStore } from './world';
 
 /** News told in a line without a heading. */
@@ -47,7 +48,7 @@ interface NewsLine {
   readonly tone: Tone;
   readonly sentence: Sentence;
   /** What the country offers, which the player may accept. */
-  readonly offer: 'borders' | 'peace' | undefined;
+  readonly offer: Treaty | 'peace' | undefined;
   /** What accepting it would give. */
   readonly gain: Sentence | undefined;
 }
@@ -94,8 +95,9 @@ interface Pair {
  * What the turn just ended tells the player, over the map. First, what it changed in the country.
  * Then, a line each: the shares of the budget lowered as the treasury ran out, the soldiers
  * deserted unpaid, the wars declared on the player, those the player's spies warn of, the peace an
- * enemy offers with what it does to the welfare, the treaties of open borders a partner ended, the
- * answers to the player's offers and the offers of others; an offer has the button to accept it.
+ * enemy offers with what it does to the welfare, the alliances an ally left, and the treaties of
+ * open borders a partner ended, each with the answers to the player's offers and the offers of
+ * others; an offer has the button to accept it.
  * Then the regions, under a heading for each of the `OUTCOMES`: those fought for, and the
  * rebellions broken off or begun for the player or in a region of the player's. Then the regions
  * near the player whose favourite changed, each with a heart, and last the other countries' wars,
@@ -104,7 +106,7 @@ interface Pair {
  */
 @Component({
   selector: 'app-turn-report',
-  imports: [CountryFlag, MakePeace, OpenBorders, ReportNumbers, ReportRow, TranslocoPipe],
+  imports: [CountryFlag, MakePeace, ReportNumbers, ReportRow, TranslocoPipe, TreatyButton],
   template: `
     <div class="card">
       <div class="head">
@@ -141,13 +143,10 @@ interface Pair {
                     <p class="gain">{{ gain.key | transloco: gain.params }}</p>
                   }
                   @if (line.country; as country) {
-                    @switch (line.offer) {
-                      @case ('borders') {
-                        <app-open-borders [country]="country.id" />
-                      }
-                      @case ('peace') {
-                        <app-make-peace [country]="country.id" />
-                      }
+                    @if (line.offer === 'peace') {
+                      <app-make-peace [country]="country.id" />
+                    } @else if (line.offer) {
+                      <app-treaty-button [treaty]="line.offer" [country]="country.id" />
                     }
                   }
                 </li>
@@ -294,7 +293,7 @@ interface Pair {
       color: var(--muted);
       font-size: 13px;
     }
-    app-open-borders,
+    app-treaty-button,
     app-make-peace {
       margin: 4px 0;
     }
@@ -635,6 +634,21 @@ export class TurnReport {
             'peace',
             world && gainOfPeace(state, world, country, language),
           ),
+        ),
+        ...report.allianceLeft.map((country) =>
+          line('allianceLeft', ICONS.alliance, 'war', {}, country),
+        ),
+        ...report.allianceAnswers.map(({ country, agreed }) =>
+          line(
+            agreed ? 'allied' : 'allianceRefused',
+            ICONS.alliance,
+            agreed ? 'good' : 'muted',
+            {},
+            country,
+          ),
+        ),
+        ...report.allianceOffered.map((country) =>
+          line('allianceOffered', ICONS.alliance, 'good', {}, country, 'alliance'),
         ),
         ...report.closed.map((country) => line('closed', ICONS.closedBorders, 'war', {}, country)),
         ...report.answers.map(({ country, agreed }) =>

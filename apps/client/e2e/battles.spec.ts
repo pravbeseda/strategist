@@ -54,10 +54,10 @@ test('fights for a region over two turns, reinforced in the second, and withdraw
     await expect(dialog.getByRole('heading')).toHaveText(heading);
     await dialog.getByRole('button', { name: 'Send' }).click();
   };
-  const goesOn = report.locator('[data-outcome="goesOn"]');
+  // Austria may attack elsewhere in the same turn.
+  const goesOn = report.locator('[data-outcome="goesOn"] li', { hasText: 'Upper Austria' });
   const readBattle = async ({ battles }: typeof first) => {
     const battle = battles.find(({ region }) => region === 'upper-austria');
-    await expect(goesOn.locator('.name')).toHaveText('Upper Austria');
     await goesOn.getByRole('button', { name: /^Upper Austria/ }).click();
     await expect(goesOn).toContainText(
       `Left fighting: ours ${count(battle?.attackersLeft ?? 0)}, ` +

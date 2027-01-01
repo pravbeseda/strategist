@@ -156,6 +156,9 @@ describe('describeTurn', () => {
     answers: [],
     closings: [],
     opened: [],
+    allianceAnswers: [],
+    departures: [],
+    allied: [],
     destroyed: [],
     deserters: 1_200,
   };
@@ -171,7 +174,7 @@ describe('describeTurn', () => {
       'Shares of the budget: welfare 12%; espionage 5%; culture 25%',
       'Battles, in the order fought:',
       '- Basel: FRA 8,000 ×0.95 against CHE 24,000 ×3.125 behind a fort of level 2, held; 18,000 left',
-      'War rolls, declaring below the chance the relations, the trade, the reputation, the culture and the hoard give: CHE on DEU 0.500 of 0.050 at +2; DEU on FRA 0.130 of 0.200 at +2 declares',
+      'War rolls, declaring below the chance the relations, the trade, the reputation, the culture, the hoard and the allies of the enemy give: CHE on DEU 0.500 of 0.050 at +2; DEU on FRA 0.130 of 0.200 at +2 declares',
       'Declarations: DEU on FRA',
       'The spies warn of: CHE at 0.031',
       'Deserters: 1,200',
@@ -226,6 +229,9 @@ describe('describeTurn', () => {
       answers: [],
       closings: [],
       opened: [],
+      allianceAnswers: [],
+      departures: [],
+      allied: [],
       destroyed: ['CHE'],
       deserters: 0,
       paid: undefined,
@@ -243,7 +249,7 @@ describe('describeTurn', () => {
       '## Turn 10',
       'Battles, in the order fought:',
       '- Basel: FRA 100,000 against CHE 24,000 ×1.781, captured; 28,000 left',
-      'War rolls, declaring below the chance the relations, the trade, the reputation, the culture and the hoard give: DEU on FRA 0.500 of 0.200 at +2',
+      'War rolls, declaring below the chance the relations, the trade, the reputation, the culture, the hoard and the allies of the enemy give: DEU on FRA 0.500 of 0.200 at +2',
       'Destroyed: CHE',
       'Standing:',
       '- FRA: 3 regions, 33,500 soldiers, 5,000 coins, welfare 63 at 0%, culture 20 at 0%, training 30 at 0%, spies 0 at 0%, 0.0 a border, at war with DEU',
@@ -278,6 +284,9 @@ describe('describeTurn', () => {
       answers: [],
       closings: [],
       opened: [],
+      allianceAnswers: [],
+      departures: [],
+      allied: [],
       destroyed: [],
       deserters: 0,
       paid: undefined,
@@ -337,6 +346,9 @@ describe('describeTurn', () => {
       answers: [],
       closings: [],
       opened: [],
+      allianceAnswers: [],
+      departures: [],
+      allied: [],
       destroyed: [],
       deserters: 0,
       paid: undefined,
@@ -397,7 +409,7 @@ describe('describeTurn', () => {
       };
 
       expect(describeTurn(world, strained, { played: strained, turn })[1]).toBe(
-        'War rolls, declaring below the chance the relations, the trade, the reputation, the culture and the hoard give: CHE on DEU 0.040 of 0.038 at +12; DEU on FRA 0.250 of 0.188 at +3',
+        'War rolls, declaring below the chance the relations, the trade, the reputation, the culture, the hoard and the allies of the enemy give: CHE on DEU 0.040 of 0.038 at +12; DEU on FRA 0.250 of 0.188 at +3',
       );
       expect(describeTurn(world, hostile, { played: hostile, turn })[1]).toContain(
         'CHE on DEU 0.040 of 0.038 at +12; DEU on FRA 0.250 of 0.188 at -60, reputation -30',
@@ -464,6 +476,9 @@ describe('describeTurn', () => {
       answers: [],
       closings: [],
       opened: [],
+      allianceAnswers: [],
+      departures: [],
+      allied: [],
       destroyed: [],
       deserters: 0,
       paid: undefined,
@@ -492,7 +507,7 @@ describe('describeTurn', () => {
 
       expect(describeTurn(world, idle, { played: idle, turn })).toEqual([
         '## Turn 10',
-        'War rolls, declaring below the chance the relations, the trade, the reputation, the culture and the hoard give: DEU on CHE 0.012 of 0.050 at +2 declares',
+        'War rolls, declaring below the chance the relations, the trade, the reputation, the culture, the hoard and the allies of the enemy give: DEU on CHE 0.012 of 0.050 at +2 declares',
         'Declarations: DEU on CHE',
         'Standing:',
         '- FRA: 2 regions, 13,000 soldiers, 3,867,620 coins, 48,937 a turn from trade, welfare 63 at 0%, culture 0 at 0%, training 0 at 0%, spies 0 at 0%, 0.0 a border',
@@ -705,6 +720,52 @@ describe('describeTurn', () => {
         'Borders closed by: DEU to CHE',
         'Offers to the player: DEU',
       ]);
+    });
+
+    it('tells the alliances offered, left, signed and refused, and who stands with whom', () => {
+      const relation = { peaceSince: 1, grievance: 0, sharedEnemy: 0, gratitude: 0 };
+      const allied = { ...relation, missions: [0, 0] as const };
+      const played: GameState = {
+        ...idle,
+        allianceOffers: ['CHE'],
+        relations: [
+          { ...allied, sides: ['DEU', 'FRA'], alliance: { kind: 'ended', since: idle.turn } },
+        ],
+      };
+      const turn = quiet({
+        allianceAnswers: [
+          { country: 'CHE', agreed: true },
+          { country: 'DEU', agreed: false },
+        ],
+        allied: [['CHE', 'FRA']],
+        departures: [{ country: 'DEU', partner: 'CHE' }],
+        warRolls: [{ country: 'DEU', enemy: 'FRA', roll: 0.5, chance: 0.02, allies: 0.4 }],
+      });
+      const after: GameState = {
+        ...turn.state,
+        allianceOffered: ['DEU'],
+        relations: [
+          {
+            ...allied,
+            sides: ['CHE', 'FRA'],
+            alliance: { kind: 'standing', since: idle.turn + 1 },
+          },
+        ],
+      };
+      const lines = describeTurn(world, idle, { played, turn: { ...turn, state: after } });
+
+      expect(lines).toEqual(
+        expect.arrayContaining([
+          'Alliances left: DEU',
+          'Alliances offered: CHE',
+          'Answers on an alliance: CHE agrees; DEU refuses',
+          'Allied: CHE–FRA',
+          'Alliances left by: DEU with CHE',
+          'Alliances offered to the player: DEU',
+          expect.stringMatching(/^War rolls.* DEU on FRA 0\.500 of 0\.020 at \S+, allies ×0\.40$/),
+          expect.stringMatching(/^- FRA: .*, allied with CHE/),
+        ]),
+      );
     });
 
     it('tells each region whose favourite changed, after the risings', () => {

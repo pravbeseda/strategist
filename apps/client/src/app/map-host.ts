@@ -14,6 +14,7 @@ import {
   untracked,
 } from '@angular/core';
 import {
+  alliesOf,
   attitudeOf,
   enemies,
   favourite,
@@ -154,16 +155,21 @@ export class MapHost {
     );
   });
   /**
-   * Every war and every treaty of open borders, the player's or not: the border between its two
-   * countries is drawn as one of war or as an open one.
+   * Every war, every alliance and every treaty of open borders, the player's or not: the border
+   * between its two countries is drawn as one of war, of allies or as an open one.
    */
   private readonly relations = computed(
     (): Relation[] => {
       const state = this.game.state();
-      const open = state?.relations.filter(({ borders }) => borders?.kind === 'open') ?? [];
       return [
         ...(state?.wars ?? []).map(({ sides }) => ({ sides, kind: 'war' as const })),
-        ...open.map(({ sides }) => ({ sides, kind: 'open' as const })),
+        ...(state?.relations ?? []).flatMap(({ sides, alliance, borders }): Relation[] =>
+          alliance?.kind === 'standing'
+            ? [{ sides, kind: 'allied' }]
+            : borders?.kind === 'open'
+              ? [{ sides, kind: 'open' }]
+              : [],
+        ),
       ];
     },
     // Every turn lists them anew; one that changes none keeps the renderer's borders.
@@ -183,8 +189,11 @@ export class MapHost {
     const markers = new Map<string, MapMarker>();
     if (!state) return markers;
     const foes = new Set(enemies(state, state.country));
+    const allies = new Set(alliesOf(state, state.country));
     const sideOf = (region: string, country: string): MarkerSide => {
-      if (country !== state.country) return foes.has(country) ? 'enemy' : 'other';
+      if (country !== state.country) {
+        return foes.has(country) ? 'enemy' : allies.has(country) ? 'ally' : 'other';
+      }
       return orderedOut(state, region) > 0 ? 'ordered' : 'own';
     };
     for (const [region, holder] of Object.entries(state.ownership)) {

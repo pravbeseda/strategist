@@ -34,6 +34,8 @@ describe('newGame', () => {
       missions: {},
       offers: [],
       offered: [],
+      allianceOffers: [],
+      allianceOffered: [],
       seed: 7,
       // Each with the 162,329 coins their trade brings both, less the army and 6 % of the rest.
       countries: {

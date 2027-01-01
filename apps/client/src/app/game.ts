@@ -23,9 +23,11 @@ import {
   isDefeated,
   isVictorious,
   lacksPast,
+  leaveAlliance,
   makePeace,
   newGame,
   NO_SHARES,
+  offerAlliance,
   offerBorders,
   peaceOffers,
   recordFrame,
@@ -41,6 +43,7 @@ import {
   startRecord,
   toSave,
   turnChanges,
+  withdrawAllianceOffer,
   withdrawOffer,
   withPast,
 } from '@strategist/core';
@@ -103,8 +106,8 @@ export interface ShareCut {
  * player's or next to one, as the turn left them, whose favourite changed, the rebellions for the
  * player or in a region of the player's as they begin and their battles, the countries destroyed,
  * the wars ended in peace, the enemies that offer it to the player, the answers to the player's
- * offers of open borders, the countries that closed theirs or offer to open them, the soldiers
- * deserted.
+ * offers of open borders, the countries that closed theirs or offer to open them, the same of
+ * alliances, the soldiers deserted.
  */
 export type Report = {
   readonly changes: TurnChanges;
@@ -113,6 +116,10 @@ export type Report = {
   readonly closed: readonly CountryId[];
   /** The countries that offer the player open borders. */
   readonly offered: readonly CountryId[];
+  /** The allies that left the player. */
+  readonly allianceLeft: readonly CountryId[];
+  /** The countries that offer the player an alliance. */
+  readonly allianceOffered: readonly CountryId[];
   /** The enemies that offer the player peace. */
   readonly peaceOffers: readonly CountryId[];
   /** The shares of the player's budget the treasury could no longer pay for. */
@@ -129,6 +136,7 @@ export type Report = {
   | 'destroyed'
   | 'peace'
   | 'answers'
+  | 'allianceAnswers'
   | 'deserters'
 >;
 
@@ -337,6 +345,25 @@ export class GameStore {
     if (state) this.play(closeBorders(state, country));
   }
 
+  /** Offers `country`, with which the player `mayAlly`, an alliance, which it answers as the turn ends. */
+  offerAlliance(country: CountryId): void {
+    const state = this.game();
+    const loaded = this.world.loaded();
+    if (state && loaded) this.play(offerAlliance(state, loaded.world, country));
+  }
+
+  /** Takes the offer of an alliance to `country` back. */
+  withdrawAllianceOffer(country: CountryId): void {
+    const state = this.game();
+    if (state) this.play(withdrawAllianceOffer(state, country));
+  }
+
+  /** Leaves the player's alliance with `country`, which must stand. */
+  leaveAlliance(country: CountryId): void {
+    const state = this.game();
+    if (state) this.play(leaveAlliance(state, country));
+  }
+
   /** Gives the player's `region` back to the country it has just left, its `formerHolder`. */
   giveBack(region: RegionId): void {
     const state = this.game();
@@ -484,6 +511,11 @@ function reportOf(played: GameState, turn: Turn, world: World): Report {
       .filter(({ partner }) => partner === state.country)
       .map(({ country }) => country),
     offered: state.offered,
+    allianceAnswers: turn.allianceAnswers,
+    allianceLeft: turn.departures
+      .filter(({ partner }) => partner === state.country)
+      .map(({ country }) => country),
+    allianceOffered: state.allianceOffered,
     peaceOffers: peaceOffers(state),
     deserters,
   };

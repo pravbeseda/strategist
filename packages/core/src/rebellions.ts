@@ -1,3 +1,4 @@
+import { mayAlly } from './alliances.ts';
 import {
   ATTITUDE_LIMIT,
   attitudeOf,
@@ -137,9 +138,9 @@ export function formerHolder(
  * Gives `region` back to its `formerHolder` with the garrison that stands there: their relations
  * move as `relationsOnReturn` gives, and the region's people `coolTowards` the player. A rebellion
  * to join that country is over. The player's orders, recruitment and fort there are dropped, and so
- * are the missions and the offers of open borders that lose their border. The player remembers the
- * garrison as the last turn left it, and the spies of every country see by the borders that are
- * left. Throws `RangeError` for a region without a `formerHolder`.
+ * are the missions and the offers of open borders and of alliances that lose their border. The
+ * player remembers the garrison as the last turn left it, and the spies of every country see by the
+ * borders that are left. Throws `RangeError` for a region without a `formerHolder`.
  */
 export function giveBack(state: GameState, world: World, region: RegionId): GameState {
   const former = formerHolder(state, region);
@@ -151,6 +152,8 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
   const ownership = { ...state.ownership, [region]: former };
   const signing = (country: CountryId) =>
     maySign({ ...state, ownership }, world, state.country, country);
+  const allying = (country: CountryId) =>
+    mayAlly({ ...state, ownership }, world, state.country, country);
   const seen = {
     ...state.intel[state.country],
     [region]: { turn: state.turn, soldiers: state.army[region] ?? 0 },
@@ -166,6 +169,8 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     missions: standingMissions({ ...state, ownership }, world),
     offers: state.offers.filter(signing),
     offered: state.offered.filter(signing),
+    allianceOffers: state.allianceOffers.filter(allying),
+    allianceOffered: state.allianceOffered.filter(allying),
     orders: state.orders.filter(({ from, to }) => from !== region && to !== region),
     fortifying: state.fortifying.filter((other) => other !== region),
     attitudes: coolTowards(state.attitudes, region, state.country),

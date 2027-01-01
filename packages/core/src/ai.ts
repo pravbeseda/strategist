@@ -1,4 +1,5 @@
-import { wayOut } from './abroad.ts';
+import { knownArmiesAbroad, wayOut } from './abroad.ts';
+import { ALLIANCE } from './alliance-rules.ts';
 import { ARMY, cheapestTraining, soldiersFor } from './army.ts';
 import { BATTLE_ODDS } from './battles.ts';
 import { budget, shareFor, tradeShares } from './budget.ts';
@@ -13,6 +14,8 @@ import {
 } from './espionage.ts';
 import {
   AI_PEACE_CHANCE,
+  alliesOf,
+  areAllied,
   armiesAbroad,
   calmTurnsLeft,
   countryTotals,
@@ -563,6 +566,8 @@ export interface WarRisk extends Declaration {
   readonly culture?: number;
   /** The `turnsSaved` of the country, where they make it bolder. */
   readonly hoard?: number;
+  /** What the allies of the enemy leave of the chance, as `unaided` gives it, where it has any. */
+  readonly allies?: number;
 }
 
 /** The number a country rolled to decide on a war, which it declares below the chance. */
@@ -576,8 +581,9 @@ export interface WarRoll extends WarRisk {
  * as it knows, at the chance `declarationChance` gives their relations, `restrained` by its own
  * reputation, less what a betrayal would cost it above any other war, less what is not
  * `uncultured` of it and what its trade with the neighbour takes, as `unbound` gives it, times its
- * `boldness` and never more than `AI_WAR_CHANCE_MOST`, the same against the player as against any
- * other country; none against a friend. In the order of the ids.
+ * `boldness` and never more than `AI_WAR_CHANCE_MOST`, of which the allies of the neighbour leave
+ * what is `unaided`, the same against the player as against any other country; none against a
+ * friend, and no weighing of an ally. In the order of the ids.
  */
 export function warRisks(
   state: GameState,
@@ -591,7 +597,7 @@ export function warRisks(
   const culture = state.countries[country]?.shares.culture ?? 0;
   const saved = turnsSaved(state, world, country);
   return targets(state, world, country)
-    .filter((enemy) => !warBetween(state, country, enemy))
+    .filter((enemy) => !warBetween(state, country, enemy) && !areAllied(state, country, enemy))
     .map((enemy) => {
       // No war is weighed by its own cost, a betrayal by what it costs above that.
       const betrayalCost = warCost(declaring, country, enemy) - REPUTATION_WAR_COST;
@@ -605,12 +611,14 @@ export function warRisks(
           unbound(shares.get(enemy) ?? 0) *
           boldness(saved),
       );
+      const alone = unaided(state, world, country, enemy);
       return {
         country,
         enemy,
-        chance,
+        chance: chance * alone,
         ...(culture > 0 ? { culture } : {}),
         ...(saved > AI_HOARD_FROM ? { hoard: saved } : {}),
+        ...(alone < 1 ? { allies: alone } : {}),
       };
     });
 }
@@ -667,6 +675,32 @@ function uncultured(state: Pick<GameState, 'countries'>, country: CountryId): nu
  */
 function unbound(share: number): number {
   return Math.max(AI_TRADE_FLOOR, 1 - AI_TRADE_CAUTION * share);
+}
+
+/**
+ * The part of the strength of its side that `enemy` has by itself, its allies but for those of
+ * `country` making up the rest, as far as `country` knows their armies, those abroad where it sees
+ * them, and never less than `ALLIANCE.undeterred`; 1 for one without such allies.
+ */
+function unaided(state: GameState, world: World, country: CountryId, enemy: CountryId): number {
+  const allies = alliesOf(state, enemy).filter((ally) => !areAllied(state, ally, country));
+  if (allies.length === 0) return 1;
+  const seenAbroad = Object.keys(state.abroad).map(
+    (region) => knownArmiesAbroad(state, region, country) ?? {},
+  );
+  const worth = (side: CountryId) => {
+    const garrisons = regionsOf(state, world, side).reduce(
+      (sum, region) => sum + assumedGarrison(state, country, region),
+      0,
+    );
+    const abroad = seenAbroad.reduce((sum, armies) => sum + (armies[side] ?? 0), 0);
+    return (
+      (garrisons + abroad) * attackerStrength(state, side, assumedTraining(state, country, side))
+    );
+  };
+  const own = worth(enemy);
+  const all = allies.reduce((sum, ally) => sum + worth(ally), own);
+  return all > 0 ? Math.max(ALLIANCE.undeterred, own / all) : 1;
 }
 
 /**

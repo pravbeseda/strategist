@@ -38,8 +38,11 @@ const LINE_WIDTH: Record<BorderKind, number> = {
   region: 0.7,
   country: 1.8,
   open: 2.4,
+  allied: 4.8,
   war: 2.4,
 };
+/** The width of the gap between the two lines of a border of allies, in CSS pixels. */
+const ALLY_GAP = 1.6;
 const SELECTION_WIDTH = 2.5;
 /** Wide enough to show on both sides of a border drawn over it. */
 const OUTLINE_WIDTH = 6;
@@ -196,11 +199,13 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
   const background = new Graphics();
   const regionFills = new Graphics();
   const dimLayer = new Graphics();
+  const allyGap = new Graphics();
   const lines = {
     coast: new Graphics(),
     region: new Graphics(),
     country: new Graphics(),
     open: new Graphics(),
+    allied: new Graphics(),
     war: new Graphics(),
   };
   const outlineLayer = new Graphics();
@@ -219,6 +224,8 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     outlineLayer,
     lines.country,
     lines.open,
+    lines.allied,
+    allyGap,
     lines.war,
     hoverLayer,
     selectionLayer,
@@ -284,10 +291,12 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
       country: theme.countryBorder,
       war: theme.warBorder,
       open: theme.openBorder,
+      allied: theme.openBorder,
     };
-    for (const kind of ['coast', 'region', 'country', 'open', 'war'] as const) {
+    for (const kind of ['coast', 'region', 'country', 'open', 'allied', 'war'] as const) {
       strokeLines(lines[kind], borders[kind], LINE_WIDTH[kind] / scale(), colours[kind]);
     }
+    strokeLines(allyGap, borders.allied, ALLY_GAP / scale(), theme.allyGap);
     changed = true;
   };
   const drawOutlines = () => {

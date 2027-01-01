@@ -108,8 +108,11 @@ async function render(
       brokenOff: [],
       closed: [],
       offered: [],
+      allianceOffered: [],
+      allianceLeft: [],
       peaceOffers: [],
       answers: [],
+      allianceAnswers: [],
       shifts: [],
       rebellions: [],
       declarations: [],
@@ -1026,11 +1029,41 @@ describe('TurnReport', () => {
     );
     expect(flags('.news')).toHaveLength(4);
 
-    element.querySelector<HTMLButtonElement>('app-open-borders > button')?.click();
+    element.querySelector<HTMLButtonElement>('app-treaty-button > button')?.click();
     await fixture.whenStable();
     expect(TestBed.inject(GameStore).state()?.offers).toEqual(['DEU']);
     await speakRussian();
     expect(texts('.news .line').at(-1)).toBe('Германия : предлагает открыть границы');
+  });
+
+  it('tells the alliances left, answered and offered, and accepts one', async () => {
+    stubDialogs();
+    const { fixture, element, texts, marks, speakRussian } = await render(
+      {
+        allianceLeft: ['AUT'],
+        allianceAnswers: [
+          { country: 'DEU', agreed: true },
+          { country: 'AUT', agreed: false },
+        ],
+        allianceOffered: ['DEU'],
+      },
+      {},
+      { allianceOffered: ['DEU'] },
+    );
+
+    expect(texts('.news .line')).toEqual([
+      'Austria : leaves the alliance with us',
+      'Germany : allies with us',
+      'Austria : refuses an alliance',
+      'Germany : offers an alliance',
+    ]);
+    expect(new Set(marks('.news'))).toEqual(new Set([ICONS.alliance.path]));
+
+    element.querySelector<HTMLButtonElement>('app-treaty-button > button')?.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(GameStore).state()?.allianceOffers).toEqual(['DEU']);
+    await speakRussian();
+    expect(texts('.news .line').at(-1)).toBe('Германия : предлагает союз');
   });
 
   /**

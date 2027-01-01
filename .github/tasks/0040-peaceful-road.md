@@ -37,7 +37,7 @@ Decided by the owner, 2026-12-21: the peaceful stages first. Rejected: war first
 14. **What to do with a captured region:** occupy it, give it back to its former holder, or plunder it and leave.
 15. **Training, and a surcharge for a large army** (plan 0048), taken before the investments of step 4 by the owner's decision of 2026-12-25. Plan 0030 (pull request #73, closed) simulated training alone and found no gain, since recruits buy more strength for a coin; it pays once it is paid for each soldier and a large army costs more for each.
 
-Steps 6, 7 and 11 to 13 are taken before the investments of step 4 by the owner's decision of 2026-12-31, in the order of plan 0058: the look of units, battles longer than a turn, commanders, then alliances. Only an ally lets troops through, so the passage comes with the alliance.
+Steps 6, 7 and 11 to 13 are taken before the investments of step 4 by the owner's decision of 2026-12-31, in the order of plan 0058: the look of units, battles longer than a turn, alliances, then commanders. Only an ally lets troops through, so the passage comes with the alliance.
 
 ### Stage 5 — Economy
 

@@ -1,6 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  ALLIANCE,
+  allianceOf,
+  alliesOf,
   attitudesIn,
   BORDERS_PAUSE,
   borderShare,
@@ -58,11 +61,11 @@ import { GiveBack } from './give-back';
 import { ICONS } from './icons';
 import { MakePeace } from './make-peace';
 import { MoveStore } from './move';
-import { OpenBorders } from './open-borders';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
 import { SelectionStore } from './selection';
 import { signed, tenths } from './signed';
+import { TreatyButton } from './treaty-button';
 import { WorldStore } from './world';
 
 type TabId = 'country' | 'people' | 'army' | 'defence';
@@ -89,21 +92,21 @@ interface Tab {
  * open. One tab is always open, the country at first, and stays open from region to region. The
  * country's tab has its reputation, its welfare and its culture with what a turn does to each, its
  * relations with the player and each reason for them, the chance that it attacks the player where
- * their spies see it, their open borders or the turns to a new treaty of them, their trade, the
- * turns to peace and its other wars; the people's the part of a foreign region's border that is
+ * their spies see it, their alliance and their open borders or the turns to a new one of either,
+ * their trade, the turns to peace, its other wars and its other allies; the people's the part of a foreign region's border that is
  * with the player, and the attitudes towards the countries they like best and towards the player;
  * the army's the garrison, the armies of others there, that fight for it or leave, the training of
  * its country's army as far as the player knows it, the orders and the recruitment or the
  * disbanding; the defence's the fort and the factors of a defender's strength. Under the tabs come
  * the player's actions: `Move`, `Recruit`, `Disband` and `Fortify` with the next level's price and
  * strength, disabled while the free treasury does not pay for it, or `Make peace` once the country
- * agrees to it, or what the player's one mission may do there with its cost, what `OpenBorders`
- * gives for a treaty with the country, or `Give back` for a region that has just joined the
+ * agrees to it, or what the player's one mission may do there with its cost, what `TreatyButton`
+ * gives for open borders and an alliance with the country, or `Give back` for a region that has just joined the
  * player. Hidden while no region is selected.
  */
 @Component({
   selector: 'app-region-panel',
-  imports: [CountryFlag, GiveBack, MakePeace, OpenBorders, TranslocoPipe],
+  imports: [CountryFlag, GiveBack, MakePeace, TranslocoPipe, TreatyButton],
   template: `
     @if (details(); as details) {
       <div class="card">
@@ -160,6 +163,17 @@ interface Tab {
                     <dd>{{ 'panel.aTurn' | transloco: { chance } }}</dd>
                   </div>
                 }
+                @if (details.alliance === 'stands') {
+                  <div class="alliance">
+                    <dt>{{ 'panel.alliance' | transloco }}</dt>
+                    <dd>{{ 'panel.allianceStands' | transloco }}</dd>
+                  </div>
+                } @else if (details.alliance; as turns) {
+                  <div class="alliance-pause">
+                    <dt>{{ 'panel.turnsToAlliance' | transloco }}</dt>
+                    <dd>{{ turns }}</dd>
+                  </div>
+                }
                 @if (details.treaty === 'open') {
                   <div class="borders">
                     <dt>{{ 'panel.borders' | transloco }}</dt>
@@ -195,6 +209,18 @@ interface Tab {
                       @for (enemy of details.wars; track enemy.id) {
                         <span class="enemy">
                           <app-country-flag [country]="enemy.id" />{{ enemy.name }}
+                        </span>
+                      }
+                    </dd>
+                  </div>
+                }
+                @if (details.allies.length > 0) {
+                  <div class="allies">
+                    <dt>{{ 'panel.allies' | transloco }}</dt>
+                    <dd>
+                      @for (ally of details.allies; track ally.id) {
+                        <span class="ally">
+                          <app-country-flag [country]="ally.id" />{{ ally.name }}
                         </span>
                       }
                     </dd>
@@ -450,7 +476,7 @@ interface Tab {
             }
           </div>
         }
-        @if (details.mission || details.treaty === 'open') {
+        @if (details.mission || details.treaty === 'open' || details.alliance === 'stands') {
           <div class="actions">
             @if (details.mission; as mission) {
               <button type="button" class="mission" (click)="game.setMission(mission.to)">
@@ -458,7 +484,8 @@ interface Tab {
                 <small>{{ mission.note.key | transloco: mission.note.params }}</small>
               </button>
             }
-            <app-open-borders [country]="details.owner" />
+            <app-treaty-button treaty="borders" [country]="details.owner" />
+            <app-treaty-button treaty="alliance" [country]="details.owner" />
           </div>
         }
         <app-give-back class="give-back" [region]="details.id" />
@@ -557,6 +584,7 @@ interface Tab {
       justify-content: flex-end;
       gap: 0 10px;
     }
+    .ally,
     .enemy,
     .abroad dt,
     .attitude dt,
@@ -725,7 +753,7 @@ interface Tab {
       margin-top: 8px;
     }
     /* Three actions fit a 320 px phone at 13.5 px; a fourth, or a wider font, starts a new row. */
-    .actions app-open-borders {
+    .actions app-treaty-button {
       flex: 1 1 0;
     }
     .actions button {
@@ -882,6 +910,7 @@ export class RegionPanel {
             },
       warChance: warChance === undefined ? undefined : finePercent(warChance, language),
       treaty: own ? undefined : treatyWith(state, country.id),
+      alliance: own ? undefined : allianceWith(state, country.id),
       trade: partner && signed(partner.coins, language),
       mission: mayVisit(state, world, state.country, country.id)
         ? missionAction(recruited, world, country.id, name, grouped)
@@ -896,6 +925,9 @@ export class RegionPanel {
               id: enemy,
               name: name(enemy),
             })),
+      allies: alliesOf(state, country.id)
+        .filter((ally) => ally !== state.country)
+        .map((ally) => ({ id: ally, name: name(ally) })),
       population: grouped(people),
       border: own ? undefined : borderLine(state, world, id, language),
       attitudes: shownAttitudes(attitudesIn(state, id), state.country).map(
@@ -1126,6 +1158,14 @@ function reasonsOf(
 function treatyWith(state: GameState, country: CountryId): 'open' | number | undefined {
   const borders = bordersOf(state, state.country, country);
   return borders?.kind === 'open' ? 'open' : borders && borders.since + BORDERS_PAUSE - state.turn;
+}
+
+/** The same of an alliance with `country`: it stands, or the turns before the two may sign another. */
+function allianceWith(state: GameState, country: CountryId): 'stands' | number | undefined {
+  const alliance = allianceOf(state, state.country, country);
+  return alliance?.kind === 'standing'
+    ? 'stands'
+    : alliance && alliance.since + ALLIANCE.pause - state.turn;
 }
 
 /**

@@ -1,5 +1,5 @@
 /** Whose army a plate shows, as the player sees it: `ordered` is their own with an order to march. */
-export type MarkerSide = 'own' | 'ordered' | 'enemy' | 'other';
+export type MarkerSide = 'own' | 'ordered' | 'ally' | 'enemy' | 'other';
 
 /** What an order does where it leads. */
 export type ArrowKind = 'attack' | 'march';
@@ -18,6 +18,8 @@ export interface MapTheme {
   readonly warBorder: string;
   /** The border two countries keep open by a treaty, apart from that of a war in lightness too. */
   readonly openBorder: string;
+  /** Between the two lines of `openBorder` that make the border of two allies. */
+  readonly allyGap: string;
   readonly hover: string;
   readonly selection: string;
   /** Around the regions set apart by `setOutlined`, under the borders between countries. */
@@ -43,9 +45,11 @@ const OVER_FILLS = {
   sides: {
     own: { fill: '#1f5fbf', text: '#ffffff' },
     ordered: { fill: '#8cc4f2', text: '#10233a' },
+    ally: { fill: '#7ddb9a', text: '#0d2a17' },
     enemy: { fill: '#b3261e', text: '#ffffff' },
     other: { fill: '#5b6670', text: '#ffffff' },
   },
+  allyGap: '#ffffff',
   sideBorder: '#ffffff',
   battle: { fill: '#1d232a', icon: '#ffc23d' },
   arrows: { attack: '#c62828', march: '#2f7de1' },
