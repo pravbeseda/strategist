@@ -1,0 +1,115 @@
+# 0061 — Alliances
+
+**Goal:** two countries ally, let each other's armies in and fight side by side; a country that is being beaten calls for help; a small one about to be lost joins a large neighbour. Step 3 of plan 0058.
+
+## Scope
+
+**In:** the alliance, its signing and its end; armies in the land of an ally, on guard and in battle; the calls for help; a separate peace; the spoils; the joining; the AI's part in each; the save, the record and the replay tool; the map, the country's tab, the region panel, the dialog of a march, the turn report, both languages.
+
+**Out:** coins and armies handed to an ally, which the owner wants later; an AI that guards an ally at peace with its enemies, since the AI helps by going to war; commanders (step 4); coalitions and a guarantee of independence (plan 0040); a screen of diplomacy.
+
+## Decisions
+
+The owner's, 2027-01-01; plan 0058 has what was rejected and why.
+
+- **An alliance obliges to help, not to go to war.** Help is a war on the ally's enemy or an army in a region of the ally.
+- **On guard without a war.** An army may enter a region of an ally with no enemy in it and stay, at peace with the ally's enemies. Who comes first in a turn decides: an attack by a country at peace with the guard's is dropped if the guard came in before it, and the guard's march is dropped if the attack did.
+- **Into a region of an ally where an enemy stood as the turn began** an order declares war on that enemy.
+- **An attack on a region guarded since an earlier turn** is a war with both countries, told before the order and paid for in reputation as any war begun.
+- **A neighbour answers a call by chance,** from the relations and its own interest. Where the caller is desperate its interest alone may be enough, by a chance of its own.
+- **An alliance has no term; the relations hold it.** It warms them turn by turn, fighting side by side warms them much more, and unfriendly acts sour them. With no common enemy an AI ally may leave, the likelier the worse they are. The player leaves by a button at any time. Leaving sours the relations a little.
+- **An ally may make peace alone,** at a small price in the relations with each ally it leaves at war with that enemy.
+- **A region allies have won** goes to the one of them its people like best, or else to the strongest in the battle. One that won it alone may give it to the ally its people like best, which warms the relations, or keep it, which sours them a little.
+- **A small country about to be lost may ask to join a large one,** which takes over its wars.
+- **No request is a dialog at the start of a turn.** It waits as a line in the report and in the country's tab, with what is at stake, and is answered by a button there at any moment.
+- **A request waits:** one of a country in danger while the danger lasts, the call of an ally for three turns.
+- **Silence and broken words cost relations with the country let down, never the reputation.** From the least to the most: a neighbour's request left unanswered; an ally's call refused or left unanswered, which ends the alliance too; an alliance agreed to on a call, and then no help.
+
+What follows from them, decided here:
+
+- **Saying no to a country that is no ally costs nothing,** so an honest no is better than silence.
+- **Three turns to help** after agreeing to a call; then the alliance ends at the highest price.
+- **Four allies of a country at most,** as in the simulation, which keeps the chains of allies in bounds. An ally counts against the four of both.
+- **Allies never declare war on each other.** One that wants to has to leave first, and the war is then a betrayal for `BETRAYAL_TURNS`, as after closed borders.
+- **An army in the land of an ally** may march on into any region next to it that is its own, of an ally, or of an enemy it is at war with already; a war with anyone else is begun from its own land alone. It can neither recruit nor disband there. It goes home as the turn ends once the alliance is over or the region has changed hands to a country it neither fights nor is allied with.
+- **In battle** the garrison and the guards are one side, as several attackers are: each loses in proportion to its worth, all have the fort, and the garrison alone its own land. A region falls once nobody of them is left or the side leaves. A region without a garrison but with a guard is not empty. Partisans and rebels fight the garrison alone.
+- **That a guard stands in a region is known to everyone,** its size to those whose spies see the garrison.
+- **The AI attacks a guarded region** with its chance of an attack against all who stand there, less the part of the strength of that side the guard's country has.
+- **Before it declares a war the AI reckons with the allies of its target,** by the same part. It does not weigh whole countries without allies, which empties every fourth turn.
+- **The player's own requests** wait like an offer of open borders and are answered as the turn ends, the chance shown on the button: an alliance in peace, a call for help in a war, one to each country a turn.
+
+## Numbers to begin with
+
+All in one table of the core, to be tuned at one place.
+
+| What                                          | Number                                                                      |
+| --------------------------------------------- | --------------------------------------------------------------------------- |
+| Relations by the alliance itself              | 1 a year, up to 20                                                          |
+| By a turn of battle side by side              | 5, up to 60, fading by 1 a year                                             |
+| Leaving an alliance                           | −10                                                                         |
+| A separate peace, for each ally left at war   | −10                                                                         |
+| A neighbour's request unanswered              | −5                                                                          |
+| An ally's call refused or unanswered          | −15                                                                         |
+| Agreed on a call, no help in three turns      | −25                                                                         |
+| An AI ally leaves, with no common enemy       | 0.2 % a turn from relations of 50, up to 5 % at 0                           |
+| Friends sign in peace, from relations of 40   | 1 % a turn, times what both reputations leave                               |
+| A country calls                               | from its enemies next to it as strong as its side, surely at three times    |
+| Trust of the neighbour called                 | relations −20 to 40, those above the enemy's −20 to 20, the reputation      |
+| Its interest                                  | both against the enemies, from half to one and a half, 5 % at least         |
+| Interest alone, where the caller is desperate | up to 30 %, from twice as strong enemies to six times                       |
+| An AI ally called by one attacked             | 40 % to 100 %, by both against the enemy from 0.3 to 1.2                    |
+| A small country asks to join                  | three regions at most, outweighed three times, a neighbour thrice as strong |
+| The chance a turn                             | the neighbour's reputation −50 to 0, times the people's attitude 0 to 50    |
+
+## Figures
+
+All of the decisions together, by a script on a copy of the core of eea3acd that repeats it exactly with the alliances off; not in the repository. 24 games a cell, ± is the standard error. The player has no part in it, no guard stands at peace, and a region won alone is not given back.
+
+|                                         | New games, 300 turns: today | Decided      | Late turns of a played game, 150 turns: today | Decided      |
+| --------------------------------------- | --------------------------- | ------------ | --------------------------------------------- | ------------ |
+| Largest country                         | 16.9 ± 0.6 %                | 11.2 ± 0.7 % | 24.4 ± 1.3 %                                  | 21.1 ± 1.5 % |
+| Three largest                           | 39.8 ± 0.9 %                | 27.2 ± 1.0 % | 53.1 ± 1.6 %                                  | 48.5 ± 2.2 % |
+| Countries left                          | 28.2 ± 0.7                  | 35.5 ± 0.5   | 19.0 ± 0.4                                    | 19.0 ± 0.6   |
+| Wars at once                            | 4.4 ± 0.2                   | 6.3 ± 0.3    | 2.5 ± 0.2                                     | 4.6 ± 0.4    |
+| Beaten countries gone in 30 turns       | 45 %                        | 23 %         | 35 %                                          | 17 %         |
+| Turns without an event                  | 5.5 ± 1.3 %                 | 8.3 ± 1.5 %  | 7.7 ± 1.8 %                                   | 5.8 ± 2.6 %  |
+| Largest chain of allies, of the regions | 17 ± 1 %                    | 53 ± 4 %     | 24 ± 1 %                                      | 58 ± 3 %     |
+| Alliances at once                       |                             | 17           |                                               | 7            |
+| Countries that joined another, a game   |                             | 2.0          |                                               | 1.5          |
+
+## State
+
+- `GameState.allies`: the pairs allied, each since a turn, with the turn by which one of them owes help, if any.
+- `GameState.requests`: what other countries ask of the player, of its kind and since its turn, and `GameState.asked`: what the player asks this turn.
+- `Relation` gets what the alliance and the battles side by side gave; `abroad` holds the guards as it holds the attackers.
+- All of it is left out of the save and the record while there is none, so their versions stay and a game under way goes on.
+
+## The client
+
+- **The country's tab:** the alliance beside the open borders and the peace, one button for what can be done: offer with the chance, withdraw, accept, call for help with the chance, leave with a question that tells the price. A request stands above them with what is at stake: the enemies and their strength as far as the spies know, the regions, people, soldiers and coins that would come, the attitude of its people, the turns left, and `Accept` and `Refuse`.
+- **The turn report:** a line for each request that waits, each answer, an ally that left, and a country that joined another; its button opens the country's tab or answers at once. Alliances of other countries are not told.
+- **The map:** the plate of an ally is light green, as plan 0059 left room for; the order into its land is a green arrow, one that begins a war red. The border of two allies is the green of open borders, drawn double.
+- **The dialog of a march** tells every country the order begins a war with.
+
+## Steps
+
+Four pull requests, each of which leaves the game whole. The world is simulated on the built core after each.
+
+1. **The alliance.** Signing in peace, leaving, the relations, no war between allies, the AI that reckons with the allies of its target; the tab, the report, the border and the plates.
+2. **Armies in the land of an ally.** The march in and on, the guard, the battle of several defenders, side by side, the orders that are dropped, the war with both, the spoils and giving a region to an ally; the AI marches to its allies at war with the same enemy.
+3. **The calls for help.** The AI calls and answers, the player calls and is called, requests that wait, the price of silence and of a broken word, the separate peace.
+4. **The joining** of a small country, with its wars.
+
+## Testing plan
+
+- **Core, test first:** each number of the table at its ends; every order of arrival in one turn, for the player and the AI; a guard at peace, attacked in its first turn and later; a region with a guard and no garrison; the losses of two defenders, and their way out; the spoils with and without a favourite; a request that runs out, is refused, agreed to and not kept; a joining with a war the large country has already, and with its ally among the enemies.
+- **The save and the record:** with none of it, with all of it and malformed; a game begun on `main` goes on; a record of a game with alliances replays to the same state.
+- **The world:** 24 new games and 24 late ones agree with the figures above within their error once step 4 is built.
+- **Client and smoke:** on both screens: an alliance offered and signed, an army into the ally's region and into its battle with the war told before, a request looked at on the map and then answered.
+
+## Risks
+
+- **Chains of allies hold half of the map.** Only direct allies are called, so no world war followed in the simulation. The first knobs are the four allies and how fast an alliance warms.
+- **A player with allies was not simulated:** a strong one may use them as a shield, or gather four large ones. The next played game tells.
+- **Requests may come too often** for a player with many weak neighbours. The world has an alliance about every fourth turn.
+- **A third and a fourth plate** in a region on a phone: where the column does not fit, the mark stands alone, as today.
