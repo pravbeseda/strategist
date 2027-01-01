@@ -264,7 +264,9 @@ export function joiningsAfter(
   return {
     state: joinings.length > 0 ? { ...settled, ...standingSightings(settled, world) } : settled,
     joinings,
-    postponed: postponed.filter(({ country }) => asks(country)),
+    postponed: postponed.filter(({ country }) =>
+      settled.petitions.some((petition) => petition.country === country),
+    ),
     unanswered,
   };
 }

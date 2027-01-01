@@ -290,6 +290,7 @@
     "text": "Each side keeps the regions it holds.",
     "textCancellingOrders": "Each side keeps the regions it holds. Your orders against this country will be cancelled.",
     "deserting": "Our allies still at war with it will resent that, relations −{{cost}}: {{allies}}.",
+    "askingAgain": "Those we agreed to take in are at war with it and will ask us again: {{joining}}.",
     "confirm": "Make peace",
     "cancel": "Cancel"
   },

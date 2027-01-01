@@ -220,4 +220,18 @@ describe('MakePeace beside allies', () => {
       'Each side keeps the regions it holds. Our allies still at war with it will resent that, relations −10: Germany.',
     ]);
   });
+
+  it('names those whose joining it would put to the player again', async () => {
+    const { questions } = await render(MakePeace, {
+      wars: [
+        { sides: ['AUT', 'DEU'], calmSince: 2 },
+        { sides: ['AUT', 'FRA'], calmSince: 2 },
+      ],
+      petitions: [{ country: 'DEU', since: TURN, agreed: true }],
+    });
+
+    expect(questions()).toEqual([
+      'Each side keeps the regions it holds. Those we agreed to take in are at war with it and will ask us again: Germany.',
+    ]);
+  });
 });

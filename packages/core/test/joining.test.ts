@@ -241,6 +241,21 @@ describe('a country that joins another', () => {
     expect(postponed).toEqual([{ country: 'CHE', enemies: ['ITA'] }]);
     expect(state.petitions).toEqual([petition]);
     expect(atWar(state, 'FRA', 'ITA')).toBe(false);
+    // Italy joins an ally of the player in the same turn, its war with it: nothing is left to ask.
+    const dropped = turn(
+      {
+        ...agreed,
+        wars: [war('CHE', 'NONE'), war('CHE', 'ITA')],
+        ownership: { ...lost.ownership, alsace: 'DEU' },
+        relations: [allied('DEU', 'FRA')],
+        attitudes: { ...lost.attitudes, piedmont: { DEU: 50 } },
+      },
+      loaded(0),
+      { ...agreed, wars: [war('CHE', 'NONE')] },
+    );
+    expect(dropped.joinings).toMatchObject([{ country: 'ITA', to: 'DEU' }]);
+    expect(dropped.state.petitions).toEqual([]);
+    expect(dropped.postponed).toEqual([]);
     // One the player is in already is no news.
     const fighting = { ...agreed, wars: [...wars, war('FRA', 'ITA')] };
     expect(turn(fighting, against(), agreed).joinings).toHaveLength(1);
