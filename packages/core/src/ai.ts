@@ -24,6 +24,7 @@ import {
   fortPrice,
   isContested,
   isFighting,
+  knownGarrison,
   MAX_FORT_LEVEL,
   recruitLimit,
   REPUTATION_LIMIT,
@@ -679,17 +680,26 @@ function unbound(share: number): number {
 
 /**
  * The part of the strength of its side that `enemy` has by itself, its allies but for those of
- * `country` making up the rest, as far as `country` knows their armies, and never less than
- * `ALLIANCE.undeterred`; 1 for one without such allies.
+ * `country` making up the rest, as far as `country` knows their armies, those abroad where it sees
+ * them, and never less than `ALLIANCE.undeterred`; 1 for one without such allies.
  */
 function unaided(state: GameState, world: World, country: CountryId, enemy: CountryId): number {
   const allies = alliesOf(state, enemy).filter((ally) => !areAllied(state, ally, country));
   if (allies.length === 0) return 1;
-  const worth = (side: CountryId) =>
-    regionsOf(state, world, side).reduce(
+  const seenAbroad = Object.entries(state.abroad).filter(([region]) => {
+    const known = knownGarrison(state, region, country);
+    return known !== undefined && known.turn === undefined;
+  });
+  const worth = (side: CountryId) => {
+    const garrisons = regionsOf(state, world, side).reduce(
       (sum, region) => sum + assumedGarrison(state, country, region),
       0,
-    ) * attackerStrength(state, side, assumedTraining(state, country, side));
+    );
+    const abroad = seenAbroad.reduce((sum, [, armies]) => sum + (armies[side] ?? 0), 0);
+    return (
+      (garrisons + abroad) * attackerStrength(state, side, assumedTraining(state, country, side))
+    );
+  };
   const own = worth(enemy);
   const all = allies.reduce((sum, ally) => sum + worth(ally), own);
   return all > 0 ? Math.max(ALLIANCE.undeterred, own / all) : 1;

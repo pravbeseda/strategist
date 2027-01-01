@@ -88,7 +88,7 @@ export function toSave(state: GameState): SavedGame {
     turn: state.turn,
     country: state.country,
     wars: state.wars,
-    relations: state.relations,
+    relations: state.relations.map(inOneShape),
     missions: state.missions,
     offers: state.offers,
     offered: state.offered,
@@ -315,19 +315,40 @@ function readRelations(
       (bond === undefined || (isCount(bond) && bond >= 1 && bond <= ALLIANCE.bond));
     if (!fits) return undefined;
     pairs.add(sides.join());
-    relations.push({
-      sides,
-      peaceSince,
-      grievance,
-      sharedEnemy,
-      gratitude,
-      missions,
-      ...(borders !== undefined && { borders }),
-      ...(alliance !== undefined && { alliance }),
-      ...(bond !== undefined && { bond }),
-    });
+    relations.push(
+      inOneShape({
+        sides,
+        peaceSince,
+        grievance,
+        sharedEnemy,
+        gratitude,
+        missions,
+        borders,
+        alliance,
+        bond,
+      }),
+    );
   }
   return relations;
+}
+
+/**
+ * `relation` with its parts in one order and those it lacks left out, whatever order the turns gave
+ * them in, so that equal games are saved as equal texts.
+ */
+function inOneShape(relation: Relation): Relation {
+  const { borders, alliance, bond } = relation;
+  return {
+    sides: relation.sides,
+    peaceSince: relation.peaceSince,
+    grievance: relation.grievance,
+    sharedEnemy: relation.sharedEnemy,
+    gratitude: relation.gratitude,
+    missions: relation.missions,
+    ...(borders !== undefined && { borders }),
+    ...(alliance !== undefined && { alliance }),
+    ...(bond !== undefined && { bond }),
+  };
 }
 
 /** Borders open since a turn from 2, or closed or refused in one of the last `BORDERS_PAUSE`. */

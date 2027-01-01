@@ -180,7 +180,10 @@ export function alliancesAfter(
   }
   return {
     relations,
-    allianceOffered,
+    // A later pair may have taken the last room of either side.
+    allianceOffered: allianceOffered.filter((country) =>
+      areFree({ wars: after.wars, relations }, country, player),
+    ),
     allianceAnswers: played.allianceOffers.flatMap((country) => {
       const agreed = answers.get(country);
       return agreed === undefined ? [] : [{ country, agreed }];

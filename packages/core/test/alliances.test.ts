@@ -10,6 +10,7 @@ import {
   alliesOf,
   areAllied,
   BETRAYAL_TURNS,
+  fromSave,
   isBetrayal,
   leaveAlliance,
   leftThisTurn,
@@ -18,6 +19,7 @@ import {
   relationsBetween,
   relationsReasons,
   REPUTATION_BETRAYAL_COST,
+  toSave,
   TURNS_PER_YEAR,
   warCost,
   withdrawAllianceOffer,
@@ -236,6 +238,26 @@ describe('aiDeclarations', () => {
     expect(helped.chance).toBeCloseTo((alone.chance * 5_100) / 15_100);
   });
 
+  it('reckons with the soldiers of those allies abroad, where it sees them', () => {
+    const allies = between('DEU', 'FRA', 0, allied(), tempting);
+    /** 4,000 of Germany's 10,000 stand in Lorraine, which Switzerland last saw in `turn`. */
+    const marched = (turn: number): GameState => ({
+      ...allies,
+      army: { ...allies.army, baden: 1_000 },
+      intel: {
+        CHE: {
+          ...allies.intel['CHE'],
+          baden: { turn: TURN, soldiers: 1_000 },
+          lorraine: { turn, soldiers: 5_000 },
+        },
+      },
+      abroad: { lorraine: { DEU: 4_000 } },
+    });
+
+    expect(chanceOn(marched(TURN), 'FRA')?.allies).toBeCloseTo(5_100 / 15_100);
+    expect(chanceOn(marched(TURN - 1), 'FRA')?.allies).toBeCloseTo(5_100 / 11_100);
+  });
+
   it('reckons with no ally of its own, and never lets allies rule a war out', () => {
     const shared = between('CHE', 'DEU', 0, allied(), between('DEU', 'FRA', 0, allied(), tempting));
     expect(chanceOn(shared, 'FRA')?.allies).toBeUndefined();
@@ -298,6 +320,22 @@ describe('alliancesAfter', () => {
     expect(turn.allianceAnswers).toEqual([]);
   });
 
+  it('keeps no offer of a country once the player has all the allies they may', () => {
+    const friends = between('CHE', 'FRA', trust.full, {}, friendly);
+    const many = Array.from({ length: ALLIANCE.most - 1 }, (_, i) => `A${String(i)}`).reduce(
+      (state, ally) => between(ally, 'FRA', 0, allied(), state),
+      friends,
+    );
+    const staying = Array.from({ length: ALLIANCE.most - 1 }, () => 0.999);
+    // Nothing between the two others, then Switzerland offers and Germany agrees.
+    const offering = (state: GameState) => end(state, loaded(...staying, 0.999, 0, 0));
+
+    expect(offering(many).allianceOffered).toEqual(['CHE', 'DEU']);
+    const full = offering(offerAlliance(many, rhine, 'DEU'));
+    expect(full.allied).toEqual([['DEU', 'FRA']]);
+    expect(full.allianceOffered).toEqual([]);
+  });
+
   it('has an ally without a common enemy leave, the likelier the worse the relations', () => {
     const leaving = (value: number, roll: number, state = start) =>
       end(between('DEU', 'FRA', value, allied(), state), loaded(roll, 0.999)).departures;
@@ -333,6 +371,25 @@ describe('alliancesAfter', () => {
     const far = apart(between('CHE', 'FRA', 80, allied()));
 
     expect(areAllied(end(far), 'CHE', 'FRA')).toBe(true);
+  });
+});
+
+describe('a save', () => {
+  it('tells the same of a game played on and of one loaded again', () => {
+    const through = (state: GameState) => {
+      const loadedAgain = fromSave(rhine, JSON.parse(JSON.stringify(toSave(state))));
+      if (!loadedAgain) throw new Error('the save fits');
+      return loadedAgain;
+    };
+    const told = (state: GameState) => JSON.stringify(toSave(state));
+    // One that is signed in the session, so that it has to take its place among what was there.
+    let state = offerAlliance(between('DEU', 'FRA', 50), rhine, 'DEU');
+    for (let turns = 0; turns < 2 * TURNS_PER_YEAR; turns++) {
+      const next = endTurn(state, rhine).state;
+      expect(told(endTurn(through(state), rhine).state)).toBe(told(next));
+      state = next;
+    }
+    expect(allianceOf(state, 'FRA', 'DEU')?.kind).toBe('standing');
   });
 });
 
