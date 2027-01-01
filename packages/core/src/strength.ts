@@ -84,6 +84,19 @@ export function attackerStrength(
   return reputationStrength(reputation) * soldierStrength(training);
 }
 
+/**
+ * The strength of a soldier of `country`, trained as its army is or to `training`, that guards
+ * `region` of an ally: an attacker's behind the fort there.
+ */
+export function guardStrength(
+  state: Pick<GameState, 'countries' | 'forts'>,
+  region: RegionId,
+  country: CountryId,
+  training: number = trainingOf(state, country),
+): number {
+  return attackerStrength(state, country, training) * fortStrength(fortLevel(state, region));
+}
+
 /** The soldiers of strength `against` that `soldiers` of strength `strength` are worth. */
 export function soldiersWorth(soldiers: number, strength: number, against: number): number {
   // Strengths are fractions with small denominators, so a millionth off a whole number is the

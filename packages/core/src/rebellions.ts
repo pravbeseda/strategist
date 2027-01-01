@@ -1,3 +1,4 @@
+import { leftOnGuard } from './abroad.ts';
 import { mayAlly } from './alliances.ts';
 import {
   ATTITUDE_LIMIT,
@@ -7,7 +8,7 @@ import {
   coolTowards,
   favourite,
 } from './culture.ts';
-import { warBetween } from './game.ts';
+import { areAllied, warBetween } from './game.ts';
 import type { GameState } from './game.ts';
 import { standingMissions } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -116,54 +117,63 @@ export function rebelOdds(militia: number, garrison: number, defence: number): n
 }
 
 /**
- * The country the player may give `region` back to this turn: the one it left by a rebellion as the
- * last turn ended, while the player holds it beside another, is at peace with that country, and
- * that country still holds a region.
+ * The country the player may give `region` to this turn: the one it left by a rebellion as the last
+ * turn ended, or the ally its people like best, where the player won it then, while the player holds
+ * it beside another, is at peace with that country, allied with the ally still, and that country
+ * still holds a region.
  */
-export function formerHolder(
-  state: Pick<GameState, 'country' | 'joined' | 'ownership' | 'wars'>,
+export function heirOf(
+  state: Pick<GameState, 'country' | 'joined' | 'spoils' | 'ownership' | 'wars' | 'relations'>,
   region: RegionId,
 ): CountryId | undefined {
-  const former = state.joined[region];
-  if (former === undefined || state.ownership[region] !== state.country) return undefined;
+  const ally = state.spoils[region];
+  const heir = state.joined[region] ?? ally;
+  if (heir === undefined || state.ownership[region] !== state.country) return undefined;
+  if (heir === ally && !areAllied(state, state.country, heir)) return undefined;
   const holders = Object.values(state.ownership);
-  return holders.includes(former) &&
+  return holders.includes(heir) &&
     holders.filter((holder) => holder === state.country).length > 1 &&
-    !warBetween(state, state.country, former)
-    ? former
+    !warBetween(state, state.country, heir)
+    ? heir
     : undefined;
 }
 
 /**
- * Gives `region` back to its `formerHolder` with the garrison that stands there: their relations
- * move as `relationsOnReturn` gives, and the region's people `coolTowards` the player. A rebellion
- * to join that country is over. The player's orders, recruitment and fort there are dropped, and so
- * are the missions and the offers of open borders and of alliances that lose their border. The
- * player remembers the garrison as the last turn left it, and the spies of every country see by the
- * borders that are left. Throws `RangeError` for a region without a `formerHolder`.
+ * Gives `region` to its `heirOf` it: their relations move as `relationsOnReturn` gives. One that had
+ * joined the player goes back with the garrison that stands there, and its people `coolTowards` the
+ * player; in one won for an ally the player's army stays and guards it. A rebellion to join that
+ * country is over. The player's orders, recruitment and fort there are dropped, and so are the
+ * missions and the offers of open borders and of alliances that lose their border. The player
+ * remembers the garrison as the last turn left it, and the spies of every country see by the borders
+ * that are left. Throws `RangeError` for a region without one to give it to.
  */
 export function giveBack(state: GameState, world: World, region: RegionId): GameState {
-  const former = formerHolder(state, region);
-  if (former === undefined) {
-    throw new RangeError(`${state.country} has no one to give "${region}" back to`);
+  const heir = heirOf(state, region);
+  if (heir === undefined) {
+    throw new RangeError(`${state.country} has no one to give "${region}" to`);
   }
   const without = <T>(values: Readonly<Record<RegionId, T>>): Record<RegionId, T> =>
     Object.fromEntries(Object.entries(values).filter(([other]) => other !== region));
-  const ownership = { ...state.ownership, [region]: former };
+  const ownership = { ...state.ownership, [region]: heir };
   const signing = (country: CountryId) =>
     maySign({ ...state, ownership }, world, state.country, country);
   const allying = (country: CountryId) =>
     mayAlly({ ...state, ownership }, world, state.country, country);
+  const won = state.spoils[region] !== undefined;
+  const { army, abroad } = won ? leftOnGuard(state, region, state.country) : state;
   const seen = {
     ...state.intel[state.country],
-    [region]: { turn: state.turn, soldiers: state.army[region] ?? 0 },
+    [region]: { turn: state.turn, soldiers: army[region] ?? 0 },
   };
   return {
     ...state,
     ownership,
+    army,
+    abroad,
     joined: without(state.joined),
+    spoils: without(state.spoils),
     givenBack: [...state.givenBack, region],
-    rebelling: state.rebelling[region] === former ? without(state.rebelling) : state.rebelling,
+    rebelling: state.rebelling[region] === heir ? without(state.rebelling) : state.rebelling,
     recruits: without(state.recruits),
     disbanding: without(state.disbanding),
     missions: standingMissions({ ...state, ownership }, world),
@@ -173,10 +183,10 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     allianceOffered: state.allianceOffered.filter(allying),
     orders: state.orders.filter(({ from, to }) => from !== region && to !== region),
     fortifying: state.fortifying.filter((other) => other !== region),
-    attitudes: coolTowards(state.attitudes, region, state.country),
-    relations: relationsOnReturn(state.relations, state.country, former),
+    attitudes: won ? state.attitudes : coolTowards(state.attitudes, region, state.country),
+    relations: relationsOnReturn(state.relations, state.country, heir),
     ...standingSightings(
-      { ...state, ownership, intel: { ...state.intel, [state.country]: seen } },
+      { ...state, ownership, army, intel: { ...state.intel, [state.country]: seen } },
       world,
     ),
   };

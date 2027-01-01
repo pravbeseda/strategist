@@ -6,7 +6,7 @@ import {
   ARMY,
   AVERAGE_WELFARE,
   endTurn,
-  formerHolder,
+  heirOf,
   fromSave,
   giveBack,
   giveOrder,
@@ -470,14 +470,14 @@ describe('a region that joins the player', () => {
 
     expect(state.ownership['normandy']).toBe('FRA');
     expect(state.joined).toEqual({ normandy: 'DEU' });
-    expect(formerHolder(state, 'normandy')).toBe('DEU');
+    expect(heirOf(state, 'normandy')).toBe('DEU');
     expect(seeds.some((seed) => returned(endTurn({ ...risen(1_000, 'FRA'), seed }, world)))).toBe(
       false,
     );
 
     const later = endTurn(state, world).state;
     expect(later.joined).toEqual({});
-    expect(formerHolder(later, 'normandy')).toBeUndefined();
+    expect(heirOf(later, 'normandy')).toBeUndefined();
     expect(() => giveBack(later, world, 'normandy')).toThrow(RangeError);
   });
 
@@ -501,7 +501,7 @@ describe('a region that joins the player', () => {
     expect(back.attitudes['normandy']?.['FRA']).toBeCloseTo(
       (state.attitudes['normandy']?.['FRA'] ?? 0) / 2,
     );
-    expect(formerHolder(back, 'normandy')).toBeUndefined();
+    expect(heirOf(back, 'normandy')).toBeUndefined();
   });
 
   it('aggrieves its former holder once the player has kept it through the turn', () => {
@@ -641,7 +641,7 @@ describe('a region that joins the player', () => {
     };
 
     for (const kept of [{ ...state, wars: [war] }, gone, last]) {
-      expect(formerHolder(kept, 'normandy')).toBeUndefined();
+      expect(heirOf(kept, 'normandy')).toBeUndefined();
       expect(() => giveBack(kept, world, 'normandy')).toThrow(RangeError);
     }
   });

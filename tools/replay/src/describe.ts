@@ -8,6 +8,7 @@ import {
   countriesAtWar,
   countryTotals,
   enemies,
+  isGuarding,
   leftThisTurn,
   NO_SHARES,
   outspied,
@@ -49,8 +50,9 @@ export function describePart(part: RecordPart, index: number, parts: number): st
 
 /**
  * A turn played again, for reading: the player's input, the battles in the order fought, each with
- * the strength of each side other than 1, the fort that stood and the garrison another country
- * planned its attack against where it met another, the risings of partisans that followed and the
+ * the strength of each side other than 1, the allies that stood by the garrison, the fort that stood
+ * and the garrison another country planned its attack against where it met another, the wars orders
+ * began, those dropped for an army that came first, the regions won where an ally is liked best, the risings of partisans that followed and the
  * battles of the rebels, with the soldiers that went over to them, the regions whose favourite the
  * turn changed, the war rolls of every pair, each with the chance it was rolled against, the
  * relations of the pair as it was rolled, a reputation below 0 of the country that rolled as the
@@ -83,7 +85,9 @@ export function describeTurn(
   );
   add(
     'Given back',
-    played.givenBack.map((id) => `${region(id)} to ${before.joined[id] ?? '?'}`),
+    played.givenBack.map(
+      (id) => `${region(id)} to ${before.joined[id] ?? before.spoils[id] ?? '?'}`,
+    ),
   );
   add('Borders closed', closedThisTurn(played));
   add('Offers', played.offers);
@@ -112,13 +116,16 @@ export function describeTurn(
   const mission = played.missions[played.country];
   if (mission !== undefined) lines.push(`Mission: ${mission}`);
   const fought = (battle: Battle, attacking: string, note: string): string => {
-    const { defender, attackers, defenders, captured, goesOn, fort } = battle;
-    const left = [battle.attackersLeft, battle.defendersLeft]
+    const { defender, attackers, defenders, captured, goesOn, fort, guards = [] } = battle;
+    const left = [battle.attackersLeft, battle.defendersLeft, ...guards.map((guard) => guard.left)]
       .filter((soldiers) => soldiers > 0)
       .map(count);
+    const beside = guards.map(
+      (guard) => ` and ${guard.country} ${count(guard.soldiers)}${strength(guard.strength)}`,
+    );
     const sides =
       `${attacking} ${count(attackers)}${strength(battle.attackerStrength)} against ` +
-      `${defender} ${count(defenders)}${strength(battle.defenderStrength)}`;
+      `${defender} ${count(defenders)}${strength(battle.defenderStrength)}${beside.join('')}`;
     return (
       `- ${region(battle.region)}: ${sides}${fort > 0 ? ` behind a fort of level ${String(fort)}` : ''}` +
       `${note}, ${goesOn ? 'goes on' : captured ? 'captured' : 'held'}; ` +
@@ -135,6 +142,18 @@ export function describeTurn(
     const surprised = planned && expected !== defenders;
     lines.push(fought(battle, attacker, surprised ? ` (expected ${count(expected)})` : ''));
   }
+  add('Wars begun by orders', turn.warsBegun.map(declaration));
+  add(
+    'Orders dropped for an army that came first',
+    turn.forestalled.map(({ from, to, country }) => `${region(from)} → ${region(to)}, ${country}`),
+  );
+  add(
+    'Won where an ally is liked best',
+    turn.freed.map(
+      ({ region: id, country, ally, given }) =>
+        `${region(id)} by ${country}, ${given ? 'given to' : 'kept from'} ${ally}`,
+    ),
+  );
   if (turn.risings.length > 0) lines.push('Risings, in the order of the map:');
   for (const rising of turn.risings) lines.push(fought(rising, `${rising.attacker} partisans`, ''));
   if (turn.rebelBattles.length > 0) lines.push('Rebels, in the order of the map:');
@@ -243,11 +262,18 @@ export function describeTurn(
       .map((country) => `${country} ${signed(reputation(state, country))}`),
   );
   add(
-    'Fought for',
+    'Armies abroad',
     Object.entries(state.abroad).map(([id, armies]) => {
-      const others = Object.entries(armies).map(([country, size]) => `${country} ${count(size)}`);
+      const told = (guards: boolean) =>
+        Object.entries(armies)
+          .filter(([country]) => isGuarding(state, id, country) === guards)
+          .map(([country, size]) => `${country} ${count(size)}`);
       const garrison = `${state.ownership[id] ?? ''} ${count(state.army[id] ?? 0)}`;
-      return `${region(id)} ${garrison} against ${others.join(' and ')}`;
+      const fighting = told(false);
+      return (
+        `${region(id)} ${[garrison, ...told(true)].join(' and ')}` +
+        (fighting.length > 0 ? ` against ${fighting.join(' and ')}` : '')
+      );
     }),
   );
   const others = countriesAtWar(state).filter((country) => country !== state.country);

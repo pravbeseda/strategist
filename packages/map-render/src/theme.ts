@@ -1,8 +1,8 @@
 /** Whose army a plate shows, as the player sees it: `ordered` is their own with an order to march. */
 export type MarkerSide = 'own' | 'ordered' | 'ally' | 'enemy' | 'other';
 
-/** What an order does where it leads. */
-export type ArrowKind = 'attack' | 'march';
+/** What an order does where it leads: attack, help an ally or march home. */
+export type ArrowKind = 'attack' | 'help' | 'march';
 
 /** Everything the map draws except country fills, which are scenario data and the same in both themes. */
 export interface MapTheme {
@@ -52,7 +52,7 @@ const OVER_FILLS = {
   allyGap: '#ffffff',
   sideBorder: '#ffffff',
   battle: { fill: '#1d232a', icon: '#ffc23d' },
-  arrows: { attack: '#c62828', march: '#2f7de1' },
+  arrows: { attack: '#c62828', help: '#1f8f4d', march: '#2f7de1' },
   arrowOutline: '#ffffff',
   marker: '#ffffff',
   markerBorder: '#3a3a3a',

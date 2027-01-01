@@ -1,4 +1,13 @@
-import { armiesAbroad, isContested, isFighting, knownGarrison } from './game.ts';
+import {
+  armiesAbroad,
+  enemies,
+  isContested,
+  isFighting,
+  isGuarding,
+  knownGarrison,
+  opponentsIn,
+  warBetween,
+} from './game.ts';
 import type { Fought, GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 
@@ -94,17 +103,48 @@ export interface Armies {
   readonly abroad: Record<RegionId, Record<CountryId, number>>;
 }
 
+/** The armies once the garrison of `region` stays there as that of `country` abroad. */
+export function leftOnGuard(
+  state: Pick<GameState, 'army' | 'abroad'>,
+  region: RegionId,
+  country: CountryId,
+): Armies {
+  const abroad = { ...state.abroad };
+  setArmyAbroad(abroad, region, country, state.army[region] ?? 0);
+  return { army: { ...state.army, [region]: 0 }, abroad };
+}
+
+/** What tells whether an army abroad stays where it stands. */
+type Posts = Homes & Pick<GameState, 'country' | 'relations'>;
+
 /**
- * The armies once each one abroad that no longer fights where it stands has left: it joins the
- * garrison of a region its own country holds by now, goes to its `nearestHome` from one whose holder
- * it is at peace with, and is disbanded where its country holds no region.
+ * Whether the army of `country` in `region` stays there: it fights for it, or it guards it and is at
+ * war with all who do; a guard of a country the AI plays only while it shares an enemy with the
+ * holder.
  */
-export function homeward(state: Homes, world: World): Armies {
+function staysIn(state: Posts, region: RegionId, country: CountryId): boolean {
+  if (isFighting(state, region, country)) return true;
+  const holder = state.ownership[region];
+  if (holder === undefined || !isGuarding(state, region, country)) return false;
+  const faced = opponentsIn(state, region, country);
+  if (!faced.every((enemy) => warBetween(state, country, enemy))) return false;
+  return (
+    country === state.country ||
+    enemies(state, holder).some((enemy) => warBetween(state, country, enemy))
+  );
+}
+
+/**
+ * The armies once each one abroad that no longer `staysIn` its region has left: it joins the
+ * garrison of a region its own country holds by now, goes to its `nearestHome` from any other, and
+ * is disbanded where its country holds no region.
+ */
+export function homeward(state: Posts, world: World): Armies {
   const army = { ...state.army };
   const abroad: Armies['abroad'] = {};
   for (const [region, armies] of Object.entries(state.abroad)) {
     for (const [country, soldiers] of Object.entries(armies)) {
-      if (isFighting(state, region, country)) {
+      if (staysIn(state, region, country)) {
         (abroad[region] ??= {})[country] = soldiers;
         continue;
       }

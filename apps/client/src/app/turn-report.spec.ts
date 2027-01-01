@@ -109,6 +109,9 @@ async function render(
       closed: [],
       offered: [],
       allianceOffered: [],
+      warsBegun: [],
+      forestalled: [],
+      freed: [],
       allianceLeft: [],
       peaceOffers: [],
       answers: [],
@@ -209,6 +212,169 @@ describe('TurnReport', () => {
       'Австрия : объявляет нам войну',
       'Германия : может объявить нам войну, 3\u00a0% за ход',
     ]);
+  });
+
+  /** France allied with Germany, whose Bavaria it guards against Austria. */
+  const guarding = (changes: Partial<GameState> = {}): Partial<GameState> => ({
+    turn: 4,
+    wars: [
+      { sides: ['AUT', 'DEU'], calmSince: 2 },
+      { sides: ['AUT', 'FRA'], calmSince: 2 },
+    ],
+    relations: [
+      {
+        ...{ sides: ['DEU', 'FRA'], peaceSince: 1, grievance: 0, sharedEnemy: 0, gratitude: 0 },
+        missions: [0, 0],
+        alliance: { kind: 'standing', since: 2 },
+      },
+    ],
+    ...changes,
+  });
+  const stand = battle({
+    region: 'bavaria',
+    attacker: 'AUT',
+    defender: 'DEU',
+    attackers: 9_000,
+    attackersLeft: 7_000,
+    defenders: 5_000,
+    defendersLeft: 4_000,
+    guards: [{ country: 'FRA', soldiers: 3_000, left: 2_500, strength: 1.5 }],
+  });
+
+  it('tells a battle the player guards the region of an ally in, both armies on their side', async () => {
+    const { groups, sentences, texts, tapRows } = await render(
+      { battles: [stand] },
+      {},
+      guarding({ abroad: { bavaria: { FRA: 2_500 } } }),
+    );
+
+    expect(groups()).toEqual([['Defended with an ally', 'Bavaria Austria']]);
+    await tapRows();
+    expect(sentences()).toEqual([
+      `Ours: ${grouped('en', 5_000)} + ${grouped('en', 3_000)} ×1.5 · enemy: ${grouped('en', 9_000)} · survived: ${grouped('en', 6_500)}`,
+    ]);
+    expect(texts('.more p')).toEqual([]);
+  });
+
+  it('tells one that goes on by all who stand there, and one the ally lost', async () => {
+    const going = await render(
+      { battles: [{ ...stand, goesOn: true }] },
+      {},
+      guarding({
+        abroad: { bavaria: { AUT: 7_000, FRA: 2_500 } },
+        army: { brittany: 1, normandy: 1, bavaria: 4_000, tyrol: 1 },
+      }),
+    );
+    expect(going.groups()).toEqual([['The battle goes on', 'Bavaria Austria']]);
+    await going.tapRows();
+    expect(going.texts('.more p')).toEqual([
+      `Left fighting: ours ${grouped('en', 6_500)}, theirs ${grouped('en', 7_000)}`,
+    ]);
+
+    TestBed.resetTestingModule();
+    const lost = await render(
+      { battles: [{ ...stand, captured: true }] },
+      {},
+      guarding({ ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'AUT', tyrol: 'AUT' } }),
+    );
+    expect(lost.groups()).toEqual([['Our ally lost the region', 'Bavaria Austria']]);
+    await lost.tapRows();
+    expect(lost.texts('.more p')).toEqual([`Got away: ${grouped('en', 2_500)}`]);
+  });
+
+  it('names the allies that stood by the garrison the player attacked', async () => {
+    const { element, tapRows } = await render({
+      battles: [
+        battle({
+          ...{ region: 'bavaria', attacker: 'FRA', defender: 'DEU' },
+          guards: [{ country: 'AUT', soldiers: 3_000, left: 2_500, strength: 1.5 }],
+        }),
+      ],
+    });
+    await tapRows();
+
+    expect(element.querySelector('.row .side')?.textContent).toBe('Germany');
+    expect(element.querySelector('.more')?.textContent).toContain('Germany + Austria');
+  });
+
+  it('tells a region the player won together with the ally that took it', async () => {
+    const { groups } = await render(
+      {
+        battles: [
+          battle({
+            region: 'tyrol',
+            attacker: 'FRA',
+            defender: 'AUT',
+            attackersLeft: 100,
+            captured: false,
+          }),
+        ],
+      },
+      {},
+      guarding({
+        ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'DEU' },
+        abroad: { tyrol: { FRA: 100 } },
+        wars: [],
+      }),
+    );
+
+    expect(groups()).toEqual([['Won together, our ally holds it', 'Tyrol Austria']]);
+  });
+
+  it('tells the wars begun on guard, the orders dropped and the regions an ally won for the player', async () => {
+    const { texts } = await render({
+      warsBegun: [{ country: 'AUT', enemy: 'FRA' }],
+      forestalled: [{ from: 'normandy', to: 'bavaria', size: 5, country: 'AUT' }],
+      freed: [
+        { region: 'bavaria', country: 'DEU', ally: 'FRA', given: true },
+        { region: 'tyrol', country: 'DEU', ally: 'FRA', given: false },
+      ],
+    });
+
+    expect(texts('.news .line')).toEqual([
+      'Austria : declares war on us',
+      'Austria : came into Bavaria first, our order is dropped',
+      'Germany : gives us Bavaria, whose people like us best',
+      'Germany : keeps Tyrol, whose people like us best',
+    ]);
+  });
+
+  it('has the button that gives a region won to the ally its people like best', async () => {
+    stubDialogs();
+    const { element, fixture, groups, tapRows, texts } = await render(
+      {
+        battles: [battle({ region: 'tyrol', attacker: 'FRA', defender: 'AUT', captured: true })],
+        // As its people do in the turn a region is won against their will.
+        risings: [
+          battle({
+            ...{ region: 'tyrol', attacker: 'DEU', defender: 'FRA', captured: false },
+            defendersLeft: 700,
+          }),
+        ],
+      },
+      {},
+      guarding({
+        ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'DEU', tyrol: 'FRA' },
+        army: { brittany: 1, normandy: 1, bavaria: 1, tyrol: 700 },
+        wars: [],
+        spoils: { tyrol: 'DEU' },
+      }),
+    );
+    await tapRows();
+    const give = element.querySelector<HTMLButtonElement>('app-give-back > button');
+
+    expect(give?.textContent.trim()).toBe('Give to Germany');
+    expect(element.querySelector('app-give-back dialog p')?.textContent).toBe(
+      'Its people like this country, our ally, best. Our army stays there on guard, and our orders there are dropped. Relations grow by 20. If we keep the region, relations fall by 5 as the turn ends.',
+    );
+    give?.click();
+    element.querySelector<HTMLButtonElement>('app-give-back .confirm')?.click();
+    await fixture.whenStable();
+    const state = TestBed.inject(GameStore).state();
+    expect(groups()).toEqual([['Won and given to an ally', 'Tyrol Germany']]);
+    expect(texts('.more p')).toEqual([]);
+    expect(state?.ownership['tyrol']).toBe('DEU');
+    expect(state?.abroad).toEqual({ tyrol: { FRA: 700 } });
   });
 
   /** France at war with Germany and Austria, with the armies `abroad` of each. */

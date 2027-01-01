@@ -392,6 +392,40 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.others')).toBeNull();
   });
 
+  it('tells who guards a region, seen or not, and sends the army on guard there on', async () => {
+    const alliance = { kind: 'standing', since: 2 } as const;
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const guarded = async (sides: readonly [string, string], abroad: GameState['abroad']) => {
+      TestBed.configureTestingModule({
+        imports: [RegionPanel, TEST_TRANSLOCO],
+        providers: TEST_DEVICE,
+      });
+      TestBed.inject(MemoryGameStorage).saved = toSave({
+        ...start,
+        turn: 4,
+        relations: [{ ...standing(...sides, 9), alliance }],
+        abroad,
+      });
+      await loadTestWorld();
+      const fixture = TestBed.createComponent(RegionPanel);
+      TestBed.inject(SelectionStore).pick('bavaria');
+      await fixture.whenStable();
+      await open(fixture, 'army');
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const ours = await guarded(['DEU', 'FRA'], { bavaria: { FRA: 1_500 } });
+    expect(textOf(ours.querySelector('.others'))).toBe(en.panel.guards);
+    expect(rows(ours, '.abroad')).toEqual([`France: ${grouped('en', 1_500)}`]);
+    expect(textOf(ours.querySelector('.actions .move'))).toBe(en.panel.move);
+    expect(ours.querySelector('.unquiet')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const unseen = await guarded(['AUT', 'DEU'], { bavaria: { AUT: 1_500 } });
+    expect(textOf(unseen.querySelector('.others'))).toBe(en.panel.guards);
+    expect(rows(unseen, '.abroad')).toEqual(['Austria: ?']);
+  });
+
   it('tells the forces in a battle, what it costs the region, and the withdrawal from another', async () => {
     TestBed.configureTestingModule({
       imports: [RegionPanel, TEST_TRANSLOCO],

@@ -611,6 +611,51 @@ describe('MapHost', () => {
     expect(plates()?.get('bavaria')?.army?.side).toBe('other');
   });
 
+  it('draws the help of an ally apart from an attack, and a guard nobody of the player sees without its size', async () => {
+    const alliance = { kind: 'standing', since: 2 } as const;
+    const pair = (sides: readonly [string, string]) => ({
+      ...{ sides, peaceSince: 1, grievance: 0, sharedEnemy: 0, gratitude: 0, alliance },
+      missions: [0, 0] as const,
+    });
+    const order = { from: 'normandy', to: 'bavaria', size: 500 };
+    const start = newGame(twins, 'FRA', 1);
+    const saved = (changes: Partial<GameState>) =>
+      toSave({
+        ...start,
+        army: { ...start.army, normandy: 13_600 },
+        turn: 3,
+        relations: [pair(['DEU', 'FRA'])],
+        orders: [order],
+        ...changes,
+      });
+
+    const helping = await render(saved({}), twins);
+    expect(helping.arrows()[0]?.kind).toBe('help');
+
+    TestBed.resetTestingModule();
+    const warring = await render(
+      saved({
+        wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+        abroad: { bavaria: { AUT: 9_000 } },
+      }),
+      twins,
+    );
+    expect(warring.arrows()[0]?.kind).toBe('attack');
+
+    TestBed.resetTestingModule();
+    const guarded = await render(
+      saved({
+        relations: [pair(['AUT', 'DEU'])],
+        orders: [],
+        abroad: { bavaria: { AUT: 9_000 } },
+      }),
+      twins,
+    );
+    expect(guarded.plates()?.get('bavaria')?.others).toEqual([
+      { side: 'other', label: '?', flag: flagUrl('AUT'), figure: SOLDIER },
+    ]);
+  });
+
   it("draws every open border, the player's or not, as one, and as any other once closed", async () => {
     const treaty = (sides: readonly [string, string]) => ({
       ...{ sides, peaceSince: 1, grievance: 0, sharedEnemy: 0, gratitude: 0 },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { aiDeclarations, endTurn, giveBack, giveOrder, orderTargets } from '../src/index.ts';
+import { aiDeclarations, endTurn, giveBack, giveOrder } from '../src/index.ts';
 import {
   ALLIANCE,
   allianceChance,
@@ -191,18 +191,6 @@ describe('the relations of allies', () => {
     expect(bondOf(left)).toBe(2);
     expect(bondOf(years(left, 1))).toBe(1);
     expect(bondOf(years(left, 2))).toBeUndefined();
-  });
-});
-
-describe('an army', () => {
-  it('may not march on an ally', () => {
-    const allies = between('DEU', 'FRA', 0, allied());
-
-    expect(orderTargets(start, rhine, 'alsace')).toContain('baden');
-    expect(orderTargets(allies, rhine, 'alsace')).toEqual(['lorraine', 'basel']);
-    expect(() => giveOrder(allies, rhine, { from: 'alsace', to: 'baden', size: 1 })).toThrow(
-      RangeError,
-    );
   });
 });
 

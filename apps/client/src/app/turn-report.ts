@@ -1,9 +1,13 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  areAllied,
   armiesAbroad,
   budget,
   enemies,
+  isContested,
+  isFighting,
+  isGuarding,
   makePeace,
   mayRebel,
   mustered,
@@ -59,7 +63,8 @@ interface NewsLine {
  * was before the first fight and whose it is after the last: `returned` when the player's partisans
  * took back a region of the player's, as the turn or the game began, and `joined` when they, or its
  * rebels, won one that was the player's at neither, and `goesOn` while an army of the player's
- * fights on there. Of rebels alone: `givenBack` for a region of
+ * fights on there. Of a region of an ally the player guards: `defended` and `fallen`; `shared` for
+ * one the player won together with an ally that took it, and `given` for one they won and gave to one. Of rebels alone: `givenBack` for a region of
  * the player's that the country its rebels joined gave back, `gaveBack` for one the player did,
  * `putDown` and `crushed` for a rebellion against the player and for them that failed, `brokenOff`
  * for one that ended without its battle, `leaving` and `joining` for one that begins.
@@ -73,6 +78,10 @@ const OUTCOMES = {
   gaveBack: { icon: ICONS.peace, tone: 'good' },
   goesOn: { icon: ICONS.battle, tone: 'muted' },
   held: { icon: ICONS.held, tone: 'good' },
+  defended: { icon: ICONS.held, tone: 'good' },
+  fallen: { icon: ICONS.lost, tone: 'war' },
+  shared: { icon: ICONS.captured, tone: 'good' },
+  given: { icon: ICONS.alliance, tone: 'good' },
   putDown: { icon: ICONS.held, tone: 'good' },
   repelled: { icon: ICONS.repelled, tone: 'war' },
   crushed: { icon: ICONS.partisans, tone: 'war' },
@@ -94,8 +103,9 @@ interface Pair {
 /**
  * What the turn just ended tells the player, over the map. First, what it changed in the country.
  * Then, a line each: the shares of the budget lowered as the treasury ran out, the soldiers
- * deserted unpaid, the wars declared on the player, those the player's spies warn of, the peace an
- * enemy offers with what it does to the welfare, the alliances an ally left, and the treaties of
+ * deserted unpaid, the wars declared on the player or begun with them, those the player's spies warn
+ * of, the peace an enemy offers with what it does to the welfare, the orders dropped because an army
+ * came first, the regions an ally won for the player, the alliances an ally left, and the treaties of
  * open borders a partner ended, each with the answers to the player's offers and the offers of
  * others; an offer has the button to accept it.
  * Then the regions, under a heading for each of the `OUTCOMES`: those fought for, and the
@@ -381,6 +391,7 @@ export class TurnReport {
       name: world?.countries.get(id)?.names[language] ?? id,
     });
     const own = (region: RegionId) => state.ownership[region] === player;
+    const nameOf = (region: RegionId) => world?.regions.get(region)?.names[language] ?? region;
     /** The row of `region` in `group`, the player on its left, but for what `parts` tell. */
     const rowOf = (
       group: string,
@@ -390,7 +401,7 @@ export class TurnReport {
     ): RegionNews => ({
       key: `${String(state.turn)} ${group} ${region}`,
       region,
-      name: world?.regions.get(region)?.names[language] ?? region,
+      name: nameOf(region),
       left: player,
       other: named(other),
       garrison: undefined,
@@ -401,33 +412,55 @@ export class TurnReport {
       ...parts,
     });
 
+    /** Whether the player attacked in `battle` beside an ally that took the region. */
+    const isShared = ({ attacker, defender, region, captured }: Battle): boolean => {
+      const holder = state.ownership[region];
+      return (
+        attacker === player &&
+        !captured &&
+        holder !== undefined &&
+        holder !== defender &&
+        areAllied(state, holder, player)
+      );
+    };
     const fightOf = (battle: Battle, people?: 'Partisans' | 'Rebels'): Fight => {
+      const { guards = [] } = battle;
       const attacked = battle.attacker === player;
-      const [ours, foes, left, ourStrength, foeStrength] = attacked
-        ? [
-            battle.attackers,
-            battle.defenders,
-            battle.attackersLeft,
-            battle.attackerStrength,
-            battle.defenderStrength,
-          ]
-        : [
-            battle.defenders,
-            battle.attackers,
-            battle.defendersLeft,
-            battle.defenderStrength,
-            battle.attackerStrength,
-          ];
-      const sides = { ours: side(ours, ourStrength), foes: side(foes, foeStrength) };
-      const words = { ours: sides.ours, enemy: sides.foes, survived: grouped.format(left) };
+      const sum = (soldiers: number[]) => soldiers.reduce((all, size) => all + size, 0);
+      const attack = {
+        began: battle.attackers,
+        left: battle.attackersLeft,
+        text: side(battle.attackers, battle.attackerStrength),
+      };
+      const defence = {
+        began: battle.defenders + sum(guards.map(({ soldiers }) => soldiers)),
+        left: battle.defendersLeft + sum(guards.map((guard) => guard.left)),
+        text: [
+          ...(battle.defenders > 0 || guards.length === 0
+            ? [side(battle.defenders, battle.defenderStrength)]
+            : []),
+          ...guards.map(({ soldiers, strength }) => side(soldiers, strength)),
+        ].join(' + '),
+      };
+      const [ours, foes] = attacked ? [attack, defence] : [defence, attack];
+      const guard = guards.find(({ country }) => country === player);
+      const sides = { ours: ours.text, foes: foes.text };
+      const words = { ours: ours.text, enemy: foes.text, survived: grouped.format(ours.left) };
       const key = `report.sides${people && attacked ? 'Our' : ''}${people ?? ''}`;
       return {
-        enemy: named(attacked ? battle.defender : battle.attacker),
-        ours,
-        foes,
-        won: attacked === battle.captured,
+        enemy: attacked
+          ? {
+              id: battle.defender,
+              name: [battle.defender, ...guards.map(({ country }) => country)]
+                .map((country) => named(country).name)
+                .join(' + '),
+            }
+          : named(battle.attacker),
+        ours: ours.began,
+        foes: foes.began,
+        won: attacked ? battle.captured || isShared(battle) : !battle.captured,
         goesOn: battle.goesOn,
-        left,
+        left: attacked ? battle.attackersLeft : (guard?.left ?? battle.defendersLeft),
         sides,
         training: trainingOf(battle, attacked, people !== undefined, grouped),
         fort:
@@ -447,6 +480,9 @@ export class TurnReport {
       RegionId,
       {
         wasOurs: boolean;
+        /** The ally whose region the player guards. */
+        ally: CountryId | undefined;
+        shared: boolean;
         last: Fight;
         fights: Fight[];
         /** The battle that goes on, unless a rising after it won the region. */
@@ -472,6 +508,8 @@ export class TurnReport {
       const last = fightOf(battle, people);
       fought.set(battle.region, {
         wasOurs: before?.wasOurs ?? battle.defender === player,
+        ally: [battle.attacker, battle.defender].includes(player) ? undefined : battle.defender,
+        shared: isShared(battle),
         last,
         fights: [...(before?.fights ?? []), last],
         ongoing: last.goesOn ? last : battle.captured ? undefined : before?.ongoing,
@@ -487,23 +525,45 @@ export class TurnReport {
     ) => {
       (rows[outcome] ??= []).push(rowOf(outcome, region, other, parts));
     };
-    for (const [region, { wasOurs, last, fights, ongoing, rebels }] of fought) {
+    for (const [region, { wasOurs, ally, shared, last, fights, ongoing, rebels }] of fought) {
       // The player's partisans take back what the turn's battles may have lost first, or win for
       // the player a region that likes it best and was not the player's as the turn or the game
       // began.
       const partisansWon = last.won && last.people?.side === 'ours';
+      // Its people may have risen against the player before, in vain.
+      const gaveAway = last.won && !rebels && state.givenBack.includes(region);
       const ours = wasOurs || world?.ownership.get(region) === player;
-      const kept = wasOurs ? (last.won ? 'held' : 'lost') : last.won ? 'captured' : 'repelled';
+      const kept = ally
+        ? last.won
+          ? 'defended'
+          : 'fallen'
+        : gaveAway
+          ? 'given'
+          : shared
+            ? 'shared'
+            : wasOurs
+              ? last.won
+                ? 'held'
+                : 'lost'
+              : last.won
+                ? 'captured'
+                : 'repelled';
       // As both sides stand now: soldiers may have deserted since, or a third country come to hold it.
       const garrison = state.army[region] ?? 0;
-      const others = Object.values(armiesAbroad(state, region)).reduce(
-        (sum, size) => sum + size,
-        0,
-      );
-      const fighting = own(region)
-        ? { ours: garrison, foes: others }
-        : { ours: ownSoldiers(state, region), foes: garrison };
-      const goesOn = own(region) ? ongoing !== undefined && fighting.foes > 0 : fighting.ours > 0;
+      const armies = Object.entries(armiesAbroad(state, region));
+      const count = (stands: typeof isFighting | typeof isGuarding) =>
+        armies.reduce(
+          (sum, [country, size]) => sum + (stands(state, region, country) ? size : 0),
+          0,
+        );
+      const attacking = isFighting(state, region, player);
+      const defence = garrison + count(isGuarding);
+      const fighting = attacking
+        ? { ours: ownSoldiers(state, region), foes: defence }
+        : { ours: defence, foes: count(isFighting) };
+      const goesOn =
+        isContested(state, region) &&
+        (own(region) ? ongoing !== undefined : attacking || isGuarding(state, region, player));
       const outcome = goesOn
         ? 'goesOn'
         : rebels
@@ -513,11 +573,17 @@ export class TurnReport {
               ? 'returned'
               : 'joined'
             : kept;
-      const holds = (last.won || outcome === 'givenBack') && outcome !== 'gaveBack';
+      const ofAlly = ally !== undefined || shared || gaveAway;
+      const holds = !ofAlly && (last.won || outcome === 'givenBack') && outcome !== 'gaveBack';
       const wentOver = rebels?.wentOver ?? 0;
       const holder = state.ownership[region];
-      const taken = !own(region) && holder !== undefined && holder !== (ongoing ?? last).enemy.id;
-      tell(outcome, region, (ongoing ?? last).enemy.id, {
+      const taken =
+        !own(region) &&
+        !gaveAway &&
+        holder !== undefined &&
+        ![(ongoing ?? last).enemy.id, ally].includes(holder);
+      const other = gaveAway && holder !== undefined ? holder : (ongoing ?? last).enemy.id;
+      tell(outcome, region, other, {
         // Not the survivors of the last battle: a detachment may have marched in or out since.
         garrison: holds ? compact.format(garrison) : undefined,
         notes: [
@@ -543,7 +609,7 @@ export class TurnReport {
             : []),
         ],
         fights,
-        joined: outcome === 'joined',
+        joined: outcome === 'joined' || state.spoils[region] !== undefined,
       });
     }
     for (const { region, country, holder, orphaned } of report.brokenOff) {
@@ -618,7 +684,7 @@ export class TurnReport {
               }),
             ]
           : []),
-        ...report.declarations
+        ...[...report.declarations, ...report.warsBegun]
           .filter(({ enemy }) => enemy === player)
           .map(({ country }) => line('declared', ICONS.war, 'war', {}, country)),
         ...report.warnings.map(({ country, chance }) =>
@@ -633,6 +699,18 @@ export class TurnReport {
             country,
             'peace',
             world && gainOfPeace(state, world, country, language),
+          ),
+        ),
+        ...report.forestalled.map(({ to, country }) =>
+          line('forestalled', ICONS.army, 'muted', { region: nameOf(to) }, country),
+        ),
+        ...report.freed.map(({ region, country, given }) =>
+          line(
+            given ? 'gift' : 'keeps',
+            ICONS.alliance,
+            given ? 'good' : 'war',
+            { region: nameOf(region) },
+            country,
           ),
         ),
         ...report.allianceLeft.map((country) =>
@@ -674,7 +752,7 @@ export class TurnReport {
         )
         .map(heartOf),
       pairs: [
-        ...report.declarations
+        ...[...report.declarations, ...report.warsBegun]
           .filter(({ enemy }) => enemy !== player)
           .map(({ country, enemy }) => pair(false, named(country), named(enemy))),
         ...report.peace.map(([one, other]) => pair(true, named(one), named(other))),

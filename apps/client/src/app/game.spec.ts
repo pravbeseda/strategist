@@ -138,6 +138,7 @@ describe('GameStore', () => {
       taken: {},
       rebelling: {},
       joined: {},
+      spoils: {},
       givenBack: [],
       warned: { DEU: 2 },
       attitudes: {

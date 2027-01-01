@@ -157,6 +157,9 @@ describe('describeTurn', () => {
     closings: [],
     opened: [],
     allianceAnswers: [],
+    warsBegun: [],
+    forestalled: [],
+    freed: [],
     departures: [],
     allied: [],
     destroyed: [],
@@ -230,6 +233,9 @@ describe('describeTurn', () => {
       closings: [],
       opened: [],
       allianceAnswers: [],
+      warsBegun: [],
+      forestalled: [],
+      freed: [],
       departures: [],
       allied: [],
       destroyed: ['CHE'],
@@ -285,6 +291,9 @@ describe('describeTurn', () => {
       closings: [],
       opened: [],
       allianceAnswers: [],
+      warsBegun: [],
+      forestalled: [],
+      freed: [],
       departures: [],
       allied: [],
       destroyed: [],
@@ -347,6 +356,9 @@ describe('describeTurn', () => {
       closings: [],
       opened: [],
       allianceAnswers: [],
+      warsBegun: [],
+      forestalled: [],
+      freed: [],
       departures: [],
       allied: [],
       destroyed: [],
@@ -477,6 +489,9 @@ describe('describeTurn', () => {
       closings: [],
       opened: [],
       allianceAnswers: [],
+      warsBegun: [],
+      forestalled: [],
+      freed: [],
       departures: [],
       allied: [],
       destroyed: [],
@@ -596,7 +611,7 @@ describe('describeTurn', () => {
       expect(lines).toContainEqual(
         expect.stringMatching(/^- Lorraine: DEU 4,000 .*, goes on; 3,000 against 2,000 left$/),
       );
-      expect(lines).toContain('Fought for: Lorraine FRA 2,000 against DEU 3,000');
+      expect(lines).toContain('Armies abroad: Lorraine FRA 2,000 against DEU 3,000');
     });
 
     it('tells no expectation for soldiers sent to a region of their own that fell before they came', () => {
@@ -764,6 +779,29 @@ describe('describeTurn', () => {
           'Alliances offered to the player: DEU',
           expect.stringMatching(/^War rolls.* DEU on FRA 0\.500 of 0\.020 at \S+, allies ×0\.40$/),
           expect.stringMatching(/^- FRA: .*, allied with CHE/),
+        ]),
+      );
+    });
+
+    it('tells who stood by a garrison, and what the armies with allies did', () => {
+      const [fought] = turn.battles;
+      if (!fought) throw new Error('the turn has a battle');
+      const told = quiet({
+        battles: [
+          { ...fought, guards: [{ country: 'DEU', soldiers: 2_000, left: 1_500, strength: 1.5 }] },
+        ],
+        warsBegun: [{ country: 'FRA', enemy: 'DEU' }],
+        forestalled: [{ from: 'alsace', to: 'basel', size: 5, country: 'DEU' }],
+        freed: [{ region: 'saarland', country: 'CHE', ally: 'DEU', given: true }],
+      });
+      const lines = describeTurn(world, idle, { played: idle, turn: told });
+
+      expect(lines).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^- Basel: FRA .* and DEU 2,000 ×1\.5.*1,500 left$/),
+          'Wars begun by orders: FRA on DEU',
+          'Orders dropped for an army that came first: Alsace → Basel, DEU',
+          'Won where an ally is liked best: Saarland by CHE, given to DEU',
         ]),
       );
     });

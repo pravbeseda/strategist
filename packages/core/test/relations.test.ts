@@ -56,11 +56,11 @@ const held = {
   ownership: { alsace: 'FRA', baden: 'DEU', basel: 'CHE', tyrol: 'AUT', savoy: 'ITA' },
   missions: {},
 };
-const quiet = { battles: [], declarations: [], rebelBattles: [] };
+const quiet = { battles: [], declarations: [], rebelBattles: [], comrades: [], freed: [] };
 
 /** The relations a quiet turn of `wars` leaves `relations` as `turn` begins. */
 const settled = (relations: Relation[], wars: War[] = [], turn = TURN): Relation[] =>
-  relationsAfter({ relations, wars, joined: {} }, quiet, { ...held, turn, wars });
+  relationsAfter({ relations, wars, joined: {}, spoils: {} }, quiet, { ...held, turn, wars });
 
 /** France and Germany as `turn` begins, with `values` between them. */
 const standing = (values: Partial<Omit<Relation, 'sides'>> = {}, turn = 1, wars: War[] = []) => ({
@@ -200,7 +200,7 @@ describe('relationsAfter', () => {
 
   it('takes WAR_GRIEVANCE for a war a battle started, once however many battles it had', () => {
     const relations = relationsAfter(
-      { relations: [], wars: [], joined: {} },
+      { relations: [], wars: [], joined: {}, spoils: {} },
       { ...quiet, battles: [battle('FRA', 'DEU'), battle('FRA', 'DEU')] },
       { ...held, wars: [war('DEU', 'FRA')] },
     );
@@ -210,7 +210,12 @@ describe('relationsAfter', () => {
 
   it('takes WAR_GRIEVANCE for a war declared, and all a shared enemy gave', () => {
     const relations = relationsAfter(
-      { relations: [pair('CHE', 'DEU', { grievance: 10, sharedEnemy: 30 })], wars: [], joined: {} },
+      {
+        relations: [pair('CHE', 'DEU', { grievance: 10, sharedEnemy: 30 })],
+        wars: [],
+        joined: {},
+        spoils: {},
+      },
       { ...quiet, declarations: [{ country: 'DEU', enemy: 'CHE' }] },
       { ...held, wars: [war('CHE', 'DEU')] },
     );
@@ -224,7 +229,7 @@ describe('relationsAfter', () => {
     const wars = [war('DEU', 'FRA')];
 
     const relations = relationsAfter(
-      { relations: [pair('DEU', 'FRA', { grievance: 40 })], wars, joined: {} },
+      { relations: [pair('DEU', 'FRA', { grievance: 40 })], wars, joined: {}, spoils: {} },
       {
         ...quiet,
         battles: [battle('FRA', 'DEU', true), battle('DEU', 'FRA', true), battle('DEU', 'FRA')],
@@ -238,7 +243,7 @@ describe('relationsAfter', () => {
 
   it('takes both from a war that starts with a region taken', () => {
     const relations = relationsAfter(
-      { relations: [], wars: [], joined: {} },
+      { relations: [], wars: [], joined: {}, spoils: {} },
       { ...quiet, battles: [battle('FRA', 'DEU', true)] },
       { ...held, wars: [war('DEU', 'FRA')] },
     );
@@ -250,7 +255,12 @@ describe('relationsAfter', () => {
     const wars = [war('AUT', 'ITA')];
 
     const relations = relationsAfter(
-      { relations: [pair('AUT', 'ITA', { grievance: RELATIONS_LIMIT - 1 })], wars, joined: {} },
+      {
+        relations: [pair('AUT', 'ITA', { grievance: RELATIONS_LIMIT - 1 })],
+        wars,
+        joined: {},
+        spoils: {},
+      },
       { ...quiet, battles: [battle('AUT', 'ITA', true)] },
       { ...held, wars },
     );
@@ -272,6 +282,7 @@ describe('relationsAfter', () => {
         relations: [pair('CHE', 'DEU', { peaceSince: TURN - 1, grievance: 50 })],
         wars: [war('CHE', 'DEU')],
         joined: {},
+        spoils: {},
       },
       quiet,
       { ...held, wars: [] },
@@ -329,7 +340,7 @@ describe('relationsAfter', () => {
     const left = { ...battle('CHE', 'DEU', true), returned: false };
     const relations = (rebelBattles: (typeof left)[], wars: War[] = []) =>
       relationsAfter(
-        { relations: [], wars, joined: {} },
+        { relations: [], wars, joined: {}, spoils: {} },
         { ...quiet, rebelBattles },
         { ...held, wars },
       );
@@ -344,7 +355,7 @@ describe('relationsAfter', () => {
     const left = { ...battle('FRA', 'DEU', true), returned: false };
     const relations = (joined: Record<string, string>, rebelBattles: (typeof left)[]) =>
       relationsAfter(
-        { relations: [], wars: [], joined },
+        { relations: [], wars: [], joined, spoils: {} },
         { ...quiet, rebelBattles },
         {
           ...held,
@@ -362,7 +373,7 @@ describe('relationsAfter', () => {
     const back = { ...battle('FRA', 'DEU', true), returned: true };
     const relations = (gratitude: number, wars: War[] = []) =>
       relationsAfter(
-        { relations: [pair('DEU', 'FRA', { gratitude })], wars: [], joined: {} },
+        { relations: [pair('DEU', 'FRA', { gratitude })], wars: [], joined: {}, spoils: {} },
         { ...quiet, rebelBattles: [back] },
         { ...held, wars },
       )[0]?.gratitude;
@@ -376,7 +387,7 @@ describe('relationsAfter', () => {
     const thankful = [pair('CHE', 'DEU', { gratitude: 9 })];
     const left = (turn: number) => settled(thankful, [], turn)[0]?.gratitude;
     const declared = relationsAfter(
-      { relations: thankful, wars: [], joined: {} },
+      { relations: thankful, wars: [], joined: {}, spoils: {} },
       { ...quiet, declarations: [{ country: 'DEU', enemy: 'CHE' }] },
       { ...held, wars: [war('CHE', 'DEU')] },
     );
@@ -394,7 +405,11 @@ describe('relationsAfter', () => {
     const missions = { FRA: 'ITA', ITA: 'CHE' };
 
     expect(
-      relationsAfter({ relations: before, wars, joined: {} }, quiet, { ...held, wars, missions }),
+      relationsAfter({ relations: before, wars, joined: {}, spoils: {} }, quiet, {
+        ...held,
+        wars,
+        missions,
+      }),
     ).toEqual([
       pair('CHE', 'ITA', { missions: [4, 2] }),
       pair('DEU', 'FRA', { peaceSince: TURN }),
@@ -417,12 +432,12 @@ describe('relationsAfter', () => {
       wars,
     });
 
-    expect(relationsAfter({ relations, wars, joined: {} }, quiet, fallen('ITA'))).toEqual([
-      relations[0],
-    ]);
-    expect(relationsAfter({ relations, wars, joined: {} }, quiet, fallen('FRA'))).toEqual(
-      relations,
-    );
+    expect(
+      relationsAfter({ relations, wars, joined: {}, spoils: {} }, quiet, fallen('ITA')),
+    ).toEqual([relations[0]]);
+    expect(
+      relationsAfter({ relations, wars, joined: {}, spoils: {} }, quiet, fallen('FRA')),
+    ).toEqual(relations);
   });
 
   it('lists the pairs in their order', () => {
