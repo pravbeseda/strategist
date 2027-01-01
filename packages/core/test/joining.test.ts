@@ -111,6 +111,22 @@ describe('a country about to be lost', () => {
     const calls = callsAfter(asking, { ...asking, turn: TURN + 1 }, alps, loaded(0), [], []).calls;
     expect(calls).toEqual([]);
   });
+
+  it('calls an ally that has refused it as one attacked of late, and not before', () => {
+    const attack = { by: 'DEU', turn: TURN };
+    const state: GameState = {
+      ...asking,
+      wars: [{ sides: ['CHE', 'DEU'], calmSince: TURN, attack }],
+      relations: [allied('CHE', 'FRA')],
+    };
+    const called = (played: GameState) =>
+      callsAfter(played, { ...played, turn: TURN + 1 }, alps, loaded(0), [], []).calls;
+
+    expect(called(state)).toEqual([]);
+    expect(called(declinePetition(state, 'CHE'))).toMatchObject([
+      { country: 'CHE', obliged: true },
+    ]);
+  });
 });
 
 describe('a petition to the player', () => {
@@ -143,6 +159,10 @@ describe('a petition to the player', () => {
     const army = { ...lost.army, piedmont: 40_000 };
     const attitudes = { ...lost.attitudes, basel: { ITA: 50 } };
     const elsewhere = turn({ ...asking, ownership, army, attitudes });
+    // One put off that joins another has nothing more to ask.
+    const wars = [...lost.wars, war('CHE', 'NONE')];
+    const late = { ...consent(asking, 'CHE'), ownership, army, attitudes };
+    expect(turn({ ...late, wars }, loaded(0), late).postponed).toEqual([]);
     expect(elsewhere.joinings).toMatchObject([{ country: 'CHE', to: 'ITA' }]);
     expect(elsewhere.state.petitions).toEqual([]);
 
@@ -162,6 +182,17 @@ describe('a petition to the player', () => {
 
 describe('a country that joins another', () => {
   const agreed = consent(asking, 'CHE');
+
+  it('asks again once the player has made peace with an enemy of it, whom they fought till then', () => {
+    const wars = [war('CHE', 'DEU'), war('DEU', 'FRA')];
+    const peaceful = makePeace({ ...agreed, wars }, 'DEU');
+
+    expect(peaceful.petitions).toEqual([petition]);
+    // Who knows of the war may take it up anew.
+    expect(turn(consent(peaceful, 'CHE')).joinings).toMatchObject([{ enemies: ['DEU'] }]);
+    const other = makePeace({ ...agreed, wars: [war('CHE', 'DEU'), war('FRA', 'ITA')] }, 'ITA');
+    expect(other.petitions).toEqual(agreed.petitions);
+  });
 
   it('waits for the end of the turn, and may be told no till then', () => {
     expect(agreed.petitions).toEqual([{ ...petition, agreed: true }]);
@@ -213,6 +244,22 @@ describe('a country that joins another', () => {
     // One the player is in already is no news.
     const fighting = { ...agreed, wars: [...wars, war('FRA', 'ITA')] };
     expect(turn(fighting, against(), agreed).joinings).toHaveLength(1);
+  });
+
+  it('takes its guards home from the land of an ally the other is no ally of, and lets theirs go', () => {
+    const state: GameState = {
+      ...agreed,
+      wars: [war('CHE', 'DEU'), war('FRA', 'ITA')],
+      relations: [allied('CHE', 'ITA')],
+      abroad: { piedmont: { CHE: 400 }, basel: { ITA: 300 } },
+    };
+    const { joinings, state: after } = turn(state, against());
+
+    expect(joinings).toMatchObject([{ country: 'CHE', to: 'FRA' }]);
+    expect(after.abroad).toEqual({});
+    expect(after.army['piedmont']).toBe(300);
+    const french = ['alsace', 'lorraine', 'basel'].map((region) => after.army[region] ?? 0);
+    expect(french.reduce((sum, soldiers) => sum + soldiers, 0)).toBe(42_400);
   });
 
   it('leaves the levels of the two their means by the people, and no more spies', () => {

@@ -846,7 +846,7 @@ describe('describeTurn', () => {
 
       expect(describeTurn(world, idle, { played, turn: { ...told, state: after } })).toEqual(
         expect.arrayContaining([
-          'Calls answered: DEU refused',
+          'Calls and petitions answered: DEU refused',
           'Called for help: CHE against DEU',
           'Answers to the calls of the player: CHE against DEU comes',
           'Came to the help of another: CHE against DEU',

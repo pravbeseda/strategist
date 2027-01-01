@@ -1,11 +1,19 @@
-import { setArmyAbroad } from './abroad.ts';
+import { nearestHome, setArmyAbroad } from './abroad.ts';
 import type { Armies } from './abroad.ts';
 import { ALLIANCE } from './alliance-rules.ts';
 import { isDoneWith, refusalPause } from './calls.ts';
 import { attitudeOf, cultureOf } from './culture.ts';
 import { pressure, survey } from './danger.ts';
 import type { Survey } from './danger.ts';
-import { countriesAtWar, countryTotals, enemies, sidesOf, warBetween } from './game.ts';
+import {
+  areAllied,
+  countriesAtWar,
+  countryTotals,
+  enemies,
+  isGuarding,
+  sidesOf,
+  warBetween,
+} from './game.ts';
 import type { GameState, Petition } from './game.ts';
 import { mixed } from './mixing.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -90,9 +98,10 @@ function joiningChance(state: GameState, found: Survey, country: CountryId, to: 
 /**
  * The state once `country` has joined `to` with its `dowryOf`: its regions with their garrisons, its
  * coins, its armies abroad and its wars, calm from this turn where `to` was at peace. The levels of
- * `to` are then the means by the people of both, its spies none the more.
+ * `to` are then the means by the people of both, its spies none the more. An army on guard whose
+ * country and the holder of its region are allies no more by it goes to its `nearestHome`.
  */
-function withJoined(state: GameState, country: CountryId, to: CountryId): GameState {
+function withJoined(state: GameState, world: World, country: CountryId, to: CountryId): GameState {
   const ownership = Object.fromEntries(
     Object.entries(state.ownership).map(([region, holder]) => [
       region,
@@ -101,11 +110,15 @@ function withJoined(state: GameState, country: CountryId, to: CountryId): GameSt
   );
   const army = { ...state.army };
   const abroad: Armies['abroad'] = {};
+  const leaving: { region: RegionId; owner: CountryId; soldiers: number }[] = [];
   for (const [region, armies] of Object.entries(state.abroad)) {
     for (const [owner, soldiers] of Object.entries(armies)) {
       const now = owner === country ? to : owner;
-      if (ownership[region] === now) army[region] = (army[region] ?? 0) + soldiers;
-      else setArmyAbroad(abroad, region, now, (abroad[region]?.[now] ?? 0) + soldiers);
+      const holder = ownership[region] ?? now;
+      if (holder === now) army[region] = (army[region] ?? 0) + soldiers;
+      else if (isGuarding(state, region, owner) && !areAllied(state, now, holder)) {
+        leaving.push({ region, owner: now, soldiers });
+      } else setArmyAbroad(abroad, region, now, (abroad[region]?.[now] ?? 0) + soldiers);
     }
   }
   const large = state.countries[to];
@@ -119,7 +132,7 @@ function withJoined(state: GameState, country: CountryId, to: CountryId): GameSt
     return Math.max(Math.min(own, brings), Math.min(Math.max(own, brings), value));
   };
   const spies = (id: CountryId) => state.countries[id]?.espionage ?? 0;
-  return {
+  const joined: GameState = {
     ...state,
     ownership,
     army,
@@ -145,6 +158,11 @@ function withJoined(state: GameState, country: CountryId, to: CountryId): GameSt
     },
     intel: Object.fromEntries(Object.entries(state.intel).filter(([viewer]) => viewer !== country)),
   };
+  for (const { region, owner, soldiers } of leaving) {
+    const home = nearestHome(joined, world, region, owner);
+    if (home !== undefined) army[home] = (army[home] ?? 0) + soldiers;
+  }
+  return joined;
 }
 
 /** What a turn did between the countries about to be lost and those they ask to take them in. */
@@ -190,7 +208,7 @@ export function joiningsAfter(
 
   const join = (country: CountryId, to: CountryId) => {
     joinings.push({ country, to, ...dowryOf(now, country, to) });
-    now = withJoined(now, country, to);
+    now = withJoined(now, world, country, to);
     found = survey(now, world);
   };
 
@@ -246,7 +264,7 @@ export function joiningsAfter(
   return {
     state: joinings.length > 0 ? { ...settled, ...standingSightings(settled, world) } : settled,
     joinings,
-    postponed,
+    postponed: postponed.filter(({ country }) => asks(country)),
     unanswered,
   };
 }

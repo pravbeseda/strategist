@@ -96,7 +96,7 @@ export function describeTurn(
   add('Alliances offered', played.allianceOffers);
   const against = ({ country, enemy }: Declaration) => `${country} against ${enemy}`;
   add(
-    'Calls answered',
+    'Calls and petitions answered',
     played.answered.map(({ country, agreed }) => `${country} ${agreed ? 'agreed' : 'refused'}`),
   );
   add('Called for help', played.asked.map(against));
