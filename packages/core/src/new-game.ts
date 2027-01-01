@@ -43,6 +43,10 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     offered: [],
     allianceOffers: [],
     allianceOffered: [],
+    calls: [],
+    pledges: [],
+    asked: [],
+    answered: [],
     country,
     seed,
     countries: Object.fromEntries(

@@ -45,7 +45,7 @@ export function mayAlly(
 }
 
 /** Whether nothing between `one` and `other` but the want of a common border keeps them from it. */
-function areFree(state: Free, one: CountryId, other: CountryId): boolean {
+export function areFree(state: Free, one: CountryId, other: CountryId): boolean {
   return (
     !warBetween(state, one, other) &&
     allianceOf(state, one, other) === undefined &&
@@ -72,20 +72,52 @@ export function withdrawAllianceOffer(state: GameState, country: CountryId): Gam
 }
 
 /**
- * Ends the player's alliance with `country` at once, which sours their relations as
- * `relationsOnLeaving` gives, and drops the player's orders into its regions, which would attack them
- * now, and out of them, but for those that lead home, and the forts ordered beside its guards. Throws
- * `RangeError` where there is none.
+ * Ends the player's alliance with `country` at once, as `partedWith` gives: for `ALLIANCE.leaving`,
+ * or what it costs not to help where the player owes an answer or help. Throws `RangeError` where
+ * there is none, or where the player has only just agreed to help.
  */
 export function leaveAlliance(state: GameState, country: CountryId): GameState {
-  if (!areAllied(state, state.country, country)) {
-    throw new RangeError(`${state.country} has no alliance with ${country}`);
+  if (!mayLeave(state, country)) {
+    throw new RangeError(`${state.country} may leave no alliance with ${country}`);
   }
+  const owes = (list: readonly { readonly country: CountryId }[]) =>
+    list.some((other) => other.country === country);
+  return partedWith(
+    state,
+    country,
+    owes(state.pledges)
+      ? ALLIANCE.breaking
+      : owes(state.calls.filter(({ obliged }) => obliged))
+        ? ALLIANCE.refusing
+        : ALLIANCE.leaving,
+  );
+}
+
+/** Whether the player may leave an alliance with `country`: not one they agreed to help this turn. */
+export function mayLeave(
+  state: Pick<GameState, 'country' | 'relations' | 'answered'>,
+  country: CountryId,
+): boolean {
+  return (
+    areAllied(state, state.country, country) &&
+    !state.answered.some((answer) => answer.country === country && answer.agreed)
+  );
+}
+
+/**
+ * The state once the player's alliance with `country` is over, which takes `cost` from their
+ * relations. It drops the player's orders into its regions, which would attack them now, and out of
+ * them, but for those that lead home, the forts ordered beside its guards, and what the two asked of
+ * each other.
+ */
+export function partedWith(state: GameState, country: CountryId, cost: number): GameState {
   const sides = sidesOf(state.country, country);
   const holderOf = (region: RegionId) => state.ownership[region];
+  const ofOthers = <T extends { readonly country: CountryId }>(list: readonly T[]) =>
+    list.filter((other) => other.country !== country);
   return {
     ...state,
-    relations: relationsOnLeaving(state.relations, sides, state.turn),
+    relations: relationsOnLeaving(state.relations, sides, state.turn, cost),
     orders: state.orders.filter(
       ({ from, to }) =>
         holderOf(to) !== country && (holderOf(from) !== country || holderOf(to) === state.country),
@@ -93,6 +125,9 @@ export function leaveAlliance(state: GameState, country: CountryId): GameState {
     fortifying: state.fortifying.filter(
       (region) => armiesAbroad(state, region)[country] === undefined,
     ),
+    calls: ofOthers(state.calls),
+    pledges: ofOthers(state.pledges),
+    asked: ofOthers(state.asked),
   };
 }
 

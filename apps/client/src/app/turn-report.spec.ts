@@ -116,6 +116,11 @@ async function render(
       peaceOffers: [],
       answers: [],
       allianceAnswers: [],
+      helpAnswers: [],
+      joined: [],
+      failures: [],
+      unanswered: [],
+      deserted: [],
       shifts: [],
       rebellions: [],
       declarations: [],
@@ -211,6 +216,59 @@ describe('TurnReport', () => {
       `Казна пуста : дезертировали ${grouped('ru', 2_000)}`,
       'Австрия : объявляет нам войну',
       'Германия : может объявить нам войну, 3\u00a0% за ход',
+    ]);
+  });
+
+  it('tells the calls for help that wait, with a way to look at the map first, and the help pledged', async () => {
+    stubDialogs();
+    const { fixture, element, closed, texts } = await render(
+      {},
+      {},
+      {
+        turn: 41,
+        wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+        calls: [{ country: 'DEU', enemy: 'AUT', since: 41, obliged: false }],
+      },
+    );
+
+    expect(texts('.news .line')).toEqual(['Germany : calls us for help against Austria']);
+    expect(element.querySelectorAll('app-call-answer > button')).toHaveLength(2);
+    element.querySelector<HTMLButtonElement>('.look')?.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(SelectionStore).regionShown()).toBe('bavaria');
+    expect(closed()).toBe(1);
+
+    TestBed.inject(GameStore).answerCall('DEU', true);
+    await fixture.whenStable();
+    expect(texts('.news .line')).toEqual([
+      'Germany : waits for the help we promised against Austria, turns left: 3',
+    ]);
+  });
+
+  it('tells what came of the calls of both sides', async () => {
+    const { texts } = await render({
+      helpAnswers: [
+        { country: 'DEU', enemy: 'AUT', agreed: true },
+        { country: 'AUT', enemy: 'DEU', agreed: false },
+      ],
+      failures: [
+        { country: 'AUT', ally: 'FRA', reason: 'refused' },
+        { country: 'FRA', ally: 'DEU', reason: 'refused' },
+        { country: 'FRA', ally: 'AUT', reason: 'broken' },
+      ],
+      joined: [{ country: 'DEU', enemy: 'FRA' }],
+      unanswered: ['DEU'],
+      deserted: [{ country: 'DEU', ally: 'FRA', enemy: 'AUT' }],
+    });
+
+    expect(texts('.news .line')).toEqual([
+      'Germany : declares war on us',
+      'Germany : comes to our help against Austria',
+      'Austria : refuses to help us against Germany, the alliance is over',
+      'Germany : had no answer from us: the alliance is over, relations −15',
+      'Austria : never got the help we promised: the alliance is over, relations −25',
+      'Germany : came through without our answer, relations −5',
+      'Germany : makes peace with Austria and leaves us at war with it',
     ]);
   });
 

@@ -1,0 +1,457 @@
+import { describe, expect, it } from 'vitest';
+
+import { callsAfter } from '../src/calls.ts';
+import {
+  ALLIANCE,
+  allianceOf,
+  answerCall,
+  areAllied,
+  callForHelp,
+  desertedBy,
+  endTurn,
+  enemyToCallAgainst,
+  fromRecord,
+  fromSave,
+  giveOrder,
+  GRIEVANCE_HEALING,
+  helpChance,
+  leaveAlliance,
+  makePeace,
+  mayAgree,
+  mayLeave,
+  obliges,
+  offerAlliance,
+  recordTurn,
+  relationsReasons,
+  replay,
+  startRecord,
+  toSave,
+  warBetween,
+  withdrawCall,
+} from '../src/index.ts';
+import type { Call, CountryId, GameState, Pledge, Relation, War } from '../src/index.ts';
+import { against, frugalGame, funds, loaded, rhine, standing } from './worlds.ts';
+
+const TURN = 41;
+/** France, the player, Germany and Switzerland are neighbours of each other. */
+const start: GameState = {
+  ...frugalGame(rhine, 'FRA', 7),
+  turn: TURN,
+  countries: { FRA: funds(0), DEU: funds(0), CHE: funds(0) },
+};
+const pair = (
+  one: CountryId,
+  other: CountryId,
+  value = 0,
+  extra: Partial<Relation> = {},
+): Relation => ({ ...standing(one, other, value), peaceSince: TURN, ...extra });
+const allied = (one: CountryId, other: CountryId, value = 0) =>
+  pair(one, other, value, { alliance: { kind: 'standing', since: 2 } });
+/** A war `by` began by an attack for `turn`, or one somebody joined. */
+const war = (one: CountryId, other: CountryId, by?: CountryId, turn = TURN): War => ({
+  sides: one < other ? [one, other] : [other, one],
+  calmSince: 2,
+  ...(by !== undefined && { attack: { by, turn } }),
+});
+const game = (relations: Relation[], wars: War[], changes: Partial<GameState> = {}): GameState => ({
+  ...start,
+  relations: [...relations].sort((a, b) => (a.sides.join() < b.sides.join() ? -1 : 1)),
+  wars,
+  ...changes,
+});
+const grievanceOf = (state: GameState, other: CountryId, one: CountryId = 'FRA') =>
+  relationsReasons(state, one, other).find(({ kind }) => kind === 'grievance')?.value ?? 0;
+const atWar = (state: GameState, one: CountryId, other: CountryId) =>
+  warBetween(state, one, other) !== undefined;
+/** The calls of a turn that did nothing else, from `state` played to the next turn. */
+const settle = (state: GameState, dice = against(), changes: Partial<GameState> = {}) =>
+  callsAfter(state, { ...state, turn: TURN + 1, ...changes }, rhine, dice, [], []);
+/** Nobody of them is beaten: every army is worth as much. */
+const even = { alsace: 5_000, lorraine: 5_000, saarland: 5_000, baden: 5_000, basel: 10_000 };
+const { help, obliged, callTurns } = ALLIANCE;
+
+describe('obliges', () => {
+  it('holds for an ally attacked of late, not for one that began the war or joined it', () => {
+    const in1 = (wars: War[], relations = [allied('CHE', 'FRA')]) =>
+      obliges(game(relations, wars), 'CHE', 'FRA', 'DEU');
+
+    expect(in1([war('DEU', 'FRA', 'DEU')])).toBe(true);
+    expect(in1([war('DEU', 'FRA', 'DEU')], [])).toBe(false);
+    expect(in1([war('DEU', 'FRA', 'FRA')])).toBe(false);
+    expect(in1([war('DEU', 'FRA')])).toBe(false);
+    expect(in1([war('DEU', 'FRA', 'DEU', TURN - callTurns + 1)])).toBe(true);
+    expect(in1([war('DEU', 'FRA', 'DEU', TURN - callTurns)])).toBe(false);
+  });
+});
+
+describe('helpChance', () => {
+  const chance = (relations: Relation[], army: Partial<GameState['army']>, by?: CountryId) =>
+    helpChance(
+      game(relations, [war('DEU', 'FRA', by)], { army: { ...even, ...army } }),
+      rhine,
+      'CHE',
+      'FRA',
+      'DEU',
+    );
+
+  it('goes by the relations with the two and the odds of both for one that nothing obliges', () => {
+    // 10,000 French and as many Swiss against 10,000 Germans: more than enough.
+    expect(chance([pair('CHE', 'FRA', help.trust.full)], {})).toBe(1);
+    expect(chance([pair('CHE', 'FRA', 10), pair('CHE', 'DEU')], {})).toBeCloseTo(
+      (30 / 60) * (30 / 40),
+    );
+    expect(chance([pair('CHE', 'FRA', 10), pair('CHE', 'DEU', 30)], {})).toBe(0);
+    // As many as the enemies together: half of the way.
+    expect(chance([pair('CHE', 'FRA', 40)], { saarland: 15_000 })).toBeCloseTo(0.5);
+  });
+
+  it('keeps a little in a hopeless war, and has the interest alone do where the caller is desperate', () => {
+    expect(chance([pair('CHE', 'FRA', 40)], { saarland: 4_000_000 })).toBeCloseTo(
+      help.interest.least,
+    );
+    // Germany is six times as strong as France alone, and no match for both.
+    const desperate = { alsace: 1_000, lorraine: 0, saarland: 6_000, baden: 0 };
+    expect(chance([pair('CHE', 'FRA', -90)], desperate)).toBeCloseTo(help.desperate.most);
+    expect(chance([pair('CHE', 'FRA', -90)], {})).toBe(0);
+  });
+
+  it('is never small for an ally it obliges, and goes by the odds alone', () => {
+    const hated = [allied('CHE', 'FRA', -90)];
+
+    expect(chance(hated, {}, 'DEU')).toBe(1);
+    expect(chance(hated, { saarland: 4_000_000 }, 'DEU')).toBe(obliged.least);
+    expect(chance(hated, {}, 'FRA')).toBe(0);
+  });
+});
+
+describe("the player's call for help", () => {
+  const alone = game([pair('CHE', 'FRA', 40)], [war('DEU', 'FRA', 'DEU')], { army: even });
+  const call = { country: 'CHE', enemy: 'DEU' };
+
+  it('goes to a neighbour or an ally against an enemy it may fight, and may be taken back', () => {
+    expect(enemyToCallAgainst(alone, rhine, 'CHE')).toBe('DEU');
+    expect(enemyToCallAgainst(alone, rhine, 'DEU')).toBeUndefined();
+    expect(enemyToCallAgainst({ ...alone, wars: [] }, rhine, 'CHE')).toBeUndefined();
+    const sided = { ...alone, relations: [allied('CHE', 'DEU'), pair('CHE', 'FRA', 40)] };
+    expect(enemyToCallAgainst(sided, rhine, 'CHE')).toBeUndefined();
+
+    const called = callForHelp(alone, rhine, call);
+    expect(called.asked).toEqual([call]);
+    expect(callForHelp(called, rhine, call)).toBe(called);
+    expect(withdrawCall(called, 'CHE').asked).toEqual([]);
+    expect(withdrawCall(alone, 'CHE')).toBe(alone);
+    expect(() => callForHelp(sided, rhine, call)).toThrow(RangeError);
+    expect(makePeace({ ...called, wars: [war('DEU', 'FRA')] }, 'DEU').asked).toEqual([]);
+  });
+
+  it('brings one that agrees to war at once, as an ally, and costs it no reputation', () => {
+    const { state, helpAnswers, joined, pacts } = endTurn(callForHelp(alone, rhine, call), rhine);
+
+    expect(helpAnswers).toEqual([{ ...call, agreed: true }]);
+    expect(joined).toContainEqual(call);
+    expect(pacts).toEqual([['CHE', 'FRA']]);
+    expect(atWar(state, 'CHE', 'DEU')).toBe(true);
+    expect(warBetween(state, 'CHE', 'DEU')?.attack).toBeUndefined();
+    expect(allianceOf(state, 'CHE', 'FRA')).toEqual({ kind: 'standing', since: TURN + 1 });
+    expect(state.countries['CHE']?.reputation).toBe(0);
+    expect(state.asked).toEqual([]);
+  });
+
+  it('keeps one that refuses from being called for a while, at no cost', () => {
+    const cold = { ...alone, relations: [pair('CHE', 'FRA', -40)] };
+    const { state, helpAnswers } = endTurn(callForHelp(cold, rhine, call), rhine);
+
+    expect(helpAnswers).toEqual([{ ...call, agreed: false }]);
+    expect(allianceOf(state, 'CHE', 'FRA')).toEqual({ kind: 'refused', since: TURN });
+    expect(grievanceOf(state, 'CHE')).toBe(-40 + GRIEVANCE_HEALING);
+    expect(enemyToCallAgainst(state, rhine, 'CHE')).toBeUndefined();
+  });
+
+  it('ends the alliance with one that refuses though it obliges', () => {
+    const allies = game([allied('CHE', 'FRA', 20)], [war('DEU', 'FRA', 'DEU')], {
+      army: { ...even, saarland: 4_000_000 },
+    });
+    const events = settle(callForHelp(allies, rhine, call), loaded(obliged.least));
+
+    expect(events.helpAnswers).toEqual([{ ...call, agreed: false }]);
+    expect(events.failures).toEqual([{ country: 'CHE', ally: 'FRA', reason: 'refused' }]);
+  });
+});
+
+describe('the allies of a country attacked', () => {
+  const league = game([allied('CHE', 'DEU', 40)], [], { army: { ...even, alsace: 90_000 } });
+  const attack = giveOrder(league, rhine, { from: 'alsace', to: 'baden', size: 60_000 });
+
+  it('come to its help against the player too, or end the alliance', () => {
+    const turns = Array.from({ length: 40 }, (_, seed) =>
+      endTurn({ ...attack, seed: seed + 1 }, rhine),
+    );
+    const came = turns.filter(({ state }) => atWar(state, 'CHE', 'FRA'));
+    const refused = turns.filter(({ failures }) => failures.length > 0);
+
+    expect(came.length).toBeGreaterThan(0);
+    expect(refused.length).toBeGreaterThan(0);
+    for (const { joined } of came) expect(joined).toEqual([{ country: 'CHE', enemy: 'FRA' }]);
+    for (const { failures, state } of refused) {
+      expect(failures).toEqual([{ country: 'CHE', ally: 'DEU', reason: 'refused' }]);
+      expect(areAllied(state, 'CHE', 'DEU')).toBe(false);
+      expect(grievanceOf(state, 'DEU', 'CHE')).toBe(-ALLIANCE.refusing);
+    }
+  });
+
+  it('are not called where the ally holds no region any more', () => {
+    const gone = { ...league, ownership: { ...league.ownership, basel: 'DEU' } };
+    const events = callsAfter(
+      gone,
+      { ...gone, turn: TURN + 1, wars: [war('DEU', 'FRA', 'FRA', TURN + 1)] },
+      rhine,
+      loaded(0),
+      [{ country: 'FRA', enemy: 'DEU' }],
+      [],
+    );
+
+    expect(events.joined).toEqual([]);
+    expect(events.failures).toEqual([]);
+  });
+});
+
+describe("an ally's call to the player", () => {
+  const attacked = game([allied('CHE', 'FRA')], [war('CHE', 'DEU', 'DEU', TURN + 1)], {
+    army: even,
+  });
+  const called = (state: GameState) =>
+    callsAfter(
+      { ...state, wars: [] },
+      { ...state, turn: TURN + 1 },
+      rhine,
+      against(),
+      [{ country: 'DEU', enemy: 'CHE' }],
+      [],
+    );
+  const call: Call = { country: 'CHE', enemy: 'DEU', since: TURN, obliged: true };
+
+  it('comes as it is attacked, unless the player helps it already', () => {
+    expect(called(attacked).calls).toEqual([{ ...call, since: TURN + 1 }]);
+    expect(called({ ...attacked, abroad: { basel: { FRA: 1 } } }).calls).toEqual([]);
+    expect(called({ ...attacked, wars: [...attacked.wars, war('DEU', 'FRA')] }).calls).toEqual([]);
+  });
+
+  it('waits for some turns, and is a refusal then', () => {
+    const waiting = (since: number) =>
+      settle({ ...attacked, wars: [war('CHE', 'DEU', 'DEU')], calls: [{ ...call, since }] });
+
+    expect(waiting(TURN + 2 - callTurns).calls).toHaveLength(1);
+    const late = waiting(TURN + 1 - callTurns);
+    expect(late.calls).toEqual([]);
+    expect(late.failures).toEqual([{ country: 'FRA', ally: 'CHE', reason: 'refused' }]);
+  });
+
+  it('is done with once its war is over, or the player has come', () => {
+    const state = { ...attacked, calls: [call] };
+
+    for (const changes of [
+      { wars: [] },
+      { wars: [war('CHE', 'DEU', 'DEU'), war('DEU', 'FRA')] },
+      { wars: [war('CHE', 'DEU', 'DEU')], abroad: { basel: { FRA: 500 } } },
+    ]) {
+      const events = settle(state, against(), changes);
+      expect(events.calls).toEqual([]);
+      expect(events.failures).toEqual([]);
+    }
+  });
+
+  it('refused ends the alliance at once, for more than leaving it costs', () => {
+    const refused = answerCall({ ...attacked, calls: [call] }, 'CHE', false);
+
+    expect(allianceOf(refused, 'CHE', 'FRA')).toEqual({ kind: 'ended', since: TURN });
+    expect(grievanceOf(refused, 'CHE')).toBe(-ALLIANCE.refusing);
+    expect(refused.calls).toEqual([]);
+    expect(refused.answered).toEqual([{ country: 'CHE', agreed: false }]);
+    // Nor is leaving the alliance instead any cheaper.
+    const left = leaveAlliance({ ...attacked, calls: [call] }, 'CHE');
+    expect(grievanceOf(left, 'CHE')).toBe(-ALLIANCE.refusing);
+    expect(left.calls).toEqual([]);
+  });
+});
+
+describe("a neighbour's call to the player", () => {
+  const call: Call = { country: 'CHE', enemy: 'DEU', since: TURN - 9, obliged: false };
+  const beaten = game([pair('CHE', 'FRA', 10)], [war('CHE', 'DEU', 'DEU', 2)], {
+    army: { ...even, basel: 1_000 },
+    calls: [call],
+  });
+
+  it('comes from one in danger, and waits while it is', () => {
+    const fresh = settle({ ...beaten, calls: [] }, loaded(0));
+    expect(fresh.calls).toEqual([{ ...call, since: TURN + 1 }]);
+    expect(settle(beaten).calls).toEqual([call]);
+
+    const safe = settle(beaten, against(), { army: { ...even, basel: 12_000 } });
+    expect(safe.calls).toEqual([]);
+    expect(safe.unanswered).toEqual(['CHE']);
+  });
+
+  it('left unanswered costs a little, and refused nothing', () => {
+    const passed = { ...beaten, army: { ...even, basel: 90_000, saarland: 10, baden: 10 } };
+    const { state: silent } = endTurn(passed, rhine);
+    expect(grievanceOf(silent, 'CHE')).toBe(-ALLIANCE.unanswered);
+    expect(allianceOf(silent, 'CHE', 'FRA')).toEqual({ kind: 'refused', since: TURN });
+
+    const refused = answerCall(beaten, 'CHE', false);
+    expect(grievanceOf(refused, 'CHE')).toBe(0);
+    expect(allianceOf(refused, 'CHE', 'FRA')).toEqual({ kind: 'refused', since: TURN });
+    // Which keeps it from calling again at once.
+    expect(settle(refused, loaded(0)).calls).toEqual([]);
+  });
+
+  it('agreed to allies the two at once, with a pledge, and drops what may not stand beside it', () => {
+    const offering = offerAlliance(beaten, rhine, 'CHE');
+    const agreed = answerCall(offering, 'CHE', true);
+
+    expect(allianceOf(agreed, 'CHE', 'FRA')).toEqual({ kind: 'standing', since: TURN });
+    expect(agreed.pledges).toEqual([{ country: 'CHE', enemy: 'DEU', until: TURN + callTurns }]);
+    expect(agreed.allianceOffers).toEqual([]);
+    expect(atWar(agreed, 'DEU', 'FRA')).toBe(false);
+    expect(mayLeave(agreed, 'CHE')).toBe(false);
+    expect(() => leaveAlliance(agreed, 'CHE')).toThrow(RangeError);
+    expect(() => answerCall(agreed, 'CHE', true)).toThrow(RangeError);
+  });
+
+  it('may not be agreed to without room for an ally', () => {
+    const many = Array.from({ length: ALLIANCE.most }, (_, i) => allied(`A${String(i)}`, 'FRA'));
+    const full = { ...beaten, relations: [...many, ...beaten.relations] };
+
+    expect(mayAgree(full, 'CHE')).toBe(false);
+    expect(() => answerCall(full, 'CHE', true)).toThrow(RangeError);
+  });
+});
+
+describe('a pledge', () => {
+  const pledge: Pledge = { country: 'CHE', enemy: 'DEU', until: TURN + 1 };
+  const pledged = game([allied('CHE', 'FRA')], [war('CHE', 'DEU', 'DEU', 2)], {
+    army: even,
+    pledges: [pledge],
+  });
+
+  it('is kept by a war on the enemy or an army in the land of the ally', () => {
+    for (const changes of [
+      { wars: [...pledged.wars, war('DEU', 'FRA')] },
+      { abroad: { basel: { FRA: 1 } } },
+      { wars: [] },
+    ]) {
+      const events = settle(pledged, against(), changes);
+      expect([events.pledges, events.failures]).toEqual([[], []]);
+    }
+  });
+
+  it('waits until its turn, and costs the alliance and the most once broken', () => {
+    const later = { ...pledged, pledges: [{ ...pledge, until: TURN + 2 }] };
+    expect(settle(later).pledges).toHaveLength(1);
+
+    const { state, failures } = endTurn(pledged, rhine);
+    expect(failures).toContainEqual({ country: 'FRA', ally: 'CHE', reason: 'broken' });
+    expect(areAllied(state, 'CHE', 'FRA')).toBe(false);
+    expect(grievanceOf(state, 'CHE')).toBe(-ALLIANCE.breaking);
+    expect(grievanceOf(leaveAlliance(later, 'CHE'), 'CHE')).toBe(-ALLIANCE.breaking);
+  });
+});
+
+describe('a peace alone', () => {
+  const both = game([allied('CHE', 'FRA', 30)], [war('CHE', 'DEU'), war('DEU', 'FRA')]);
+
+  it('costs the relations with each ally left at war, whatever the player does first', () => {
+    expect(desertedBy(both, 'DEU')).toEqual(['CHE']);
+    expect(grievanceOf(makePeace(both, 'DEU'), 'CHE')).toBe(-ALLIANCE.deserting);
+    expect(desertedBy({ ...both, relations: [pair('CHE', 'FRA', 30)] }, 'DEU')).toEqual([]);
+
+    const peaceFirst = leaveAlliance(makePeace(both, 'DEU'), 'CHE');
+    const leftFirst = makePeace(leaveAlliance(both, 'CHE'), 'DEU');
+    expect(peaceFirst.relations).toEqual(leftFirst.relations);
+  });
+
+  it('costs an AI as much', () => {
+    const after = { ...both, turn: TURN + 1, wars: [war('DEU', 'FRA')] };
+    const events = callsAfter(both, after, rhine, against(), [], [['CHE', 'DEU']]);
+
+    expect(events.deserted).toEqual([{ country: 'CHE', ally: 'FRA', enemy: 'DEU' }]);
+  });
+});
+
+describe('the save and the record', () => {
+  const beaten = game(
+    [pair('CHE', 'FRA', 10)],
+    [war('CHE', 'DEU', 'DEU'), war('DEU', 'FRA', 'DEU')],
+    {
+      army: { ...even, basel: 1_000 },
+    },
+  );
+  const through = (state: GameState) => fromSave(rhine, JSON.parse(JSON.stringify(toSave(state))));
+
+  it('hold the calls of both sides, the pledges and the answers', () => {
+    const calls: Call[] = [{ country: 'CHE', enemy: 'DEU', since: TURN, obliged: false }];
+    const called = { ...beaten, wars: [war('CHE', 'DEU', 'DEU')], calls };
+    const agreed = answerCall(called, 'CHE', true);
+    const refused = answerCall(called, 'CHE', false);
+    const asking = callForHelp(game([pair('CHE', 'FRA', 10)], [war('DEU', 'FRA', 'DEU')]), rhine, {
+      country: 'CHE',
+      enemy: 'DEU',
+    });
+    for (const state of [called, agreed, refused, asking]) expect(through(state)).toEqual(state);
+
+    const broken: Partial<GameState>[] = [
+      { calls: [{ country: 'CHE', enemy: 'DEU', since: TURN + 1, obliged: false }] },
+      { calls: [{ country: 'CHE', enemy: 'DEU', since: TURN, obliged: true }] },
+      { calls: [...calls, ...calls] },
+      { calls, wars: [] },
+      { pledges: [{ country: 'CHE', enemy: 'DEU', until: TURN + 1 }] },
+      { asked: [{ country: 'CHE', enemy: 'DEU' }] },
+      { answered: [{ country: 'ATL', agreed: true }] },
+      { wars: [{ ...war('CHE', 'DEU'), attack: { by: 'FRA', turn: TURN } }] },
+      { wars: [{ ...war('CHE', 'DEU'), attack: { by: 'DEU', turn: TURN + 1 } }] },
+    ];
+    for (const changes of broken) expect(through({ ...called, ...changes })).toBeUndefined();
+  });
+
+  it('replay the answers and the calls, from within the turn too', () => {
+    const calls: Call[] = [{ country: 'CHE', enemy: 'DEU', since: TURN, obliged: false }];
+    const called = { ...beaten, wars: [war('CHE', 'DEU', 'DEU')], calls };
+    const attacked = game([pair('CHE', 'FRA', 10)], [war('DEU', 'FRA', 'DEU')]);
+    const help = { country: 'CHE', enemy: 'DEU' };
+    // An ally that began its war obliges the player to nothing, and the alliance may be left apart.
+    const friendly = game([allied('CHE', 'FRA')], [war('CHE', 'DEU', 'CHE')], { calls });
+    const bound = game([allied('CHE', 'FRA')], [war('CHE', 'DEU', 'DEU')], {
+      calls: [{ ...help, since: TURN, obliged: true }],
+    });
+    for (const [from, played] of [
+      [called, answerCall(called, 'CHE', true)],
+      [called, answerCall(called, 'CHE', false)],
+      [answerCall(called, 'CHE', true), answerCall(called, 'CHE', true)],
+      [attacked, callForHelp(attacked, rhine, help)],
+      [friendly, leaveAlliance(answerCall(friendly, 'CHE', false), 'CHE')],
+      [bound, answerCall(bound, 'CHE', false)],
+      [bound, leaveAlliance(bound, 'CHE')],
+    ] as const) {
+      const { state: ended } = endTurn(played, rhine);
+      const record = recordTurn(startRecord(from, 'abc123'), played, ended);
+      const [part] = fromRecord(rhine, JSON.parse(JSON.stringify(record)))?.parts ?? [];
+      if (!part) throw new Error('the record fits');
+      expect([...replay(rhine, part)].map(({ turn }) => turn.state)).toEqual([ended]);
+    }
+  });
+
+  it('refuse a record whose calls or answers are malformed', () => {
+    const { state: ended } = endTurn(beaten, rhine);
+    const record = recordTurn(startRecord(beaten, 'abc123'), beaten, ended);
+    for (const strange of [
+      { asked: ['CHE'] },
+      { asked: [{ country: 'CHE', enemy: 'ATL' }] },
+      { answered: [{ country: 'CHE' }] },
+    ]) {
+      const parts = record.parts.map((part) => ({
+        ...part,
+        turns: part.turns.map((turn) => ({ ...turn, ...strange })),
+      }));
+      expect(fromRecord(rhine, { ...record, parts })).toBeUndefined();
+    }
+  });
+});

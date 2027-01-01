@@ -60,7 +60,8 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * earnings in its treasury once they make it bolder, and the part the allies of the enemy leave of
  * the chance, the declarations, the peace rolls of every war between two other countries, the wars
  * they ended, the answers to the player's offers of open borders, the borders opened and closed, the
- * offers to the player, the same of the alliances, the countries destroyed, the shares of the budget
+ * offers to the player, the same of the alliances, the calls for help of either side, what came of
+ * them and the help pledged, the countries destroyed, the shares of the budget
  * the treasury could not pay for, the deserters, the player's relations that more than the years of
  * peace moved, each country with its new value, and the reputations that fell, then where the player
  * and every country at war stand after it, with what trade, welfare and culture with the shares for
@@ -93,6 +94,12 @@ export function describeTurn(
   add('Offers', played.offers);
   add('Alliances left', leftThisTurn(played));
   add('Alliances offered', played.allianceOffers);
+  const against = ({ country, enemy }: Declaration) => `${country} against ${enemy}`;
+  add(
+    'Calls answered',
+    played.answered.map(({ country, agreed }) => `${country} ${agreed ? 'agreed' : 'refused'}`),
+  );
+  add('Called for help', played.asked.map(against));
   add(
     'Orders',
     played.orders.map(({ from, to, size }) => `${region(from)} → ${region(to)} ${count(size)}`),
@@ -229,6 +236,31 @@ export function describeTurn(
     turn.departures.map(({ country, partner }) => `${country} with ${partner}`),
   );
   add('Alliances offered to the player', turn.state.allianceOffered);
+  add(
+    'Answers to the calls of the player',
+    turn.helpAnswers.map((help) => `${against(help)} ${help.agreed ? 'comes' : 'refuses'}`),
+  );
+  add('Came to the help of another', turn.joined.map(against));
+  add('Allied for it', turn.pacts.map(pair));
+  add(
+    'Alliances ended without help',
+    turn.failures.map(({ country, ally, reason }) => `${ally} by ${country}, ${reason}`),
+  );
+  add(
+    'Left at war by an ally',
+    turn.deserted.map(({ country, ally, enemy }) => `${ally} by ${country} against ${enemy}`),
+  );
+  add('Calls passed over by the player', turn.unanswered);
+  add(
+    'Calls to the player',
+    turn.state.calls.map(
+      (call) => `${against(call)} since ${String(call.since)}${call.obliged ? ', as an ally' : ''}`,
+    ),
+  );
+  add(
+    'Help pledged by the player',
+    turn.state.pledges.map((pledge) => `${against(pledge)} until ${String(pledge.until)}`),
+  );
   add('Destroyed', turn.destroyed);
   const left = turn.state.countries[played.country]?.shares ?? NO_SHARES;
   add(

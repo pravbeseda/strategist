@@ -10,6 +10,7 @@ import {
   hasOpenBorders,
   leaveAlliance,
   mayAlly,
+  mayLeave,
   maySign,
   offerChance,
   relationsBetween,
@@ -28,6 +29,8 @@ export type Treaty = 'borders' | 'alliance';
 /** What the rules say of a treaty of the player's, whichever it is. */
 interface TreatyRules {
   readonly stands: (state: GameState, country: CountryId) => boolean;
+  /** Whether the player may end it now. */
+  readonly mayEnd: (state: GameState, country: CountryId) => boolean;
   /** The state once the player has ended it. */
   readonly ended: (state: GameState, country: CountryId) => GameState;
   readonly offers: (state: GameState) => readonly CountryId[];
@@ -41,6 +44,7 @@ interface TreatyRules {
 const RULES: Readonly<Record<Treaty, TreatyRules>> = {
   borders: {
     stands: (state, country) => hasOpenBorders(state, state.country, country),
+    mayEnd: () => true,
     ended: closeBorders,
     offers: (state) => state.offers,
     offered: (state) => state.offered,
@@ -50,6 +54,7 @@ const RULES: Readonly<Record<Treaty, TreatyRules>> = {
   },
   alliance: {
     stands: (state, country) => areAllied(state, state.country, country),
+    mayEnd: mayLeave,
     ended: leaveAlliance,
     offers: (state) => state.allianceOffers,
     offered: (state) => state.allianceOffered,
@@ -150,6 +155,7 @@ export class TreatyButton {
     if (!state || !world) return undefined;
     const language = this.preferences.language();
     if (rules.stands(state, country)) {
+      if (!rules.mayEnd(state, country)) return undefined;
       const number = new Intl.NumberFormat(language);
       const relations = (of: GameState) => relationsBetween(of, state.country, country);
       return {

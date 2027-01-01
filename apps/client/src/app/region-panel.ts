@@ -32,6 +32,7 @@ import {
   nextFort,
   orderedOut,
   orderTargets,
+  ranking,
   rebelOdds,
   rebelsOf,
   recruitable,
@@ -57,6 +58,8 @@ import type {
 } from '@strategist/core';
 
 import { oddsText } from './battle-odds';
+import { CallAnswer } from './call-answer';
+import { CallButton } from './call-button';
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import { GiveBack } from './give-back';
@@ -105,11 +108,13 @@ interface Tab {
  * strength, disabled while the free treasury does not pay for it, or `Make peace` once the country
  * agrees to it, or what the player's one mission may do there with its cost, what `TreatyButton`
  * gives for open borders and an alliance with the country, or `Give back` for a region that has just joined the
- * player. Hidden while no region is selected.
+ * player. A country that calls for the player's help, or waits for the help pledged, has that above
+ * all, with who stands there and the buttons of `CallAnswer`; one the player may call has the
+ * `CallButton`. Hidden while no region is selected.
  */
 @Component({
   selector: 'app-region-panel',
-  imports: [CountryFlag, GiveBack, MakePeace, TranslocoPipe, TreatyButton],
+  imports: [CallAnswer, CallButton, CountryFlag, GiveBack, MakePeace, TranslocoPipe, TreatyButton],
   template: `
     @if (details(); as details) {
       <div class="card">
@@ -127,6 +132,23 @@ interface Tab {
             ✕
           </button>
         </div>
+        @if (!details.moving && details.call; as call) {
+          <div class="call">
+            <p>{{ call.key | transloco: call.params }}</p>
+            <p class="sides">
+              {{ 'call.armies' | transloco }}
+              @for (side of call.sides; track side.id) {
+                <span>
+                  <app-country-flag [country]="side.id" /><span class="unseen">{{
+                    side.name
+                  }}</span>
+                  {{ side.place }}
+                </span>
+              }
+            </p>
+            <app-call-answer [country]="details.owner" />
+          </div>
+        }
         <!-- Out of the way while a march needs its target picked on the map. -->
         <div id="region-details" class="details" [hidden]="details.moving">
           @switch (tab()) {
@@ -491,6 +513,7 @@ interface Tab {
             <app-treaty-button treaty="alliance" [country]="details.owner" />
           </div>
         }
+        <app-call-button [country]="details.owner" />
         <app-give-back class="give-back" [region]="details.id" />
         <app-make-peace [country]="details.owner" />
       </div>
@@ -591,7 +614,8 @@ interface Tab {
     .enemy,
     .abroad dt,
     .attitude dt,
-    .attitude dd {
+    .attitude dd,
+    .sides > span {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -743,11 +767,36 @@ interface Tab {
       background: var(--on-accent);
       color: var(--accent);
     }
+    /* Before the facts, since it waits for the player. */
+    .call {
+      display: grid;
+      gap: 6px;
+      margin: 4px 6px 8px 0;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+    .sides {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 12px;
+      color: var(--muted);
+    }
+    .sides > span {
+      color: var(--text);
+      font-weight: 600;
+    }
     .give-back {
       display: block;
     }
+    app-call-button,
     app-make-peace {
-      margin-top: 8px;
+      margin: 8px 6px 0 0;
+    }
+    /* On the lowest screens a panel full of news scrolls, above the turn bar and clear of the top. */
+    .card {
+      max-height: calc(100dvh - 84px);
+      overflow-y: auto;
     }
     .actions {
       display: flex;
@@ -928,6 +977,7 @@ export class RegionPanel {
               id: enemy,
               name: name(enemy),
             })),
+      call: callLine(state, country.id, name, whole),
       allies: alliesOf(state, country.id)
         .filter((ally) => ally !== state.country)
         .map((ally) => ({ id: ally, name: name(ally) })),
@@ -1165,6 +1215,44 @@ function reasonsOf(
 function treatyWith(state: GameState, country: CountryId): 'open' | number | undefined {
   const borders = bordersOf(state, state.country, country);
   return borders?.kind === 'open' ? 'open' : borders && borders.since + BORDERS_PAUSE - state.turn;
+}
+
+/**
+ * The call of `country` for the player's help, or the help they have pledged it, with the turns left
+ * where it waits for some, and who stands there: each side by the place of its army in the world, which
+ * everyone may know.
+ */
+function callLine(
+  state: GameState,
+  country: CountryId,
+  name: (country: CountryId) => string,
+  whole: Intl.NumberFormat,
+):
+  | (Line & {
+      sides: { id: CountryId; name: string; place: string }[];
+    })
+  | undefined {
+  const call = state.calls.find((other) => other.country === country);
+  const pledge = state.pledges.find((other) => other.country === country);
+  const help = call ?? pledge;
+  if (!help) return undefined;
+  const until = pledge?.until ?? (call?.obliged ? call.since + ALLIANCE.callTurns : undefined);
+  const places = new Map(ranking(state, 'army').map(({ country: id, place }) => [id, place]));
+  return {
+    key: pledge ? 'call.pledged' : call?.obliged ? 'call.ally' : 'call.neighbour',
+    params: {
+      enemy: name(help.enemy),
+      turns: until === undefined ? '' : whole.format(until - state.turn),
+      unanswered: whole.format(ALLIANCE.unanswered),
+      refusing: whole.format(ALLIANCE.refusing),
+      breaking: whole.format(ALLIANCE.breaking),
+    },
+    sides: [country, ...enemies(state, country), state.country].map((id) => ({
+      id,
+      name: name(id),
+      place: whole.format(places.get(id) ?? 0),
+    })),
+  };
 }
 
 /** The same of an alliance with `country`: it stands, or the turns before the two may sign another. */

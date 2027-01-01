@@ -45,6 +45,27 @@ describe('TurnBar', () => {
     expect(element.textContent).toContain('Turn 2');
   });
 
+  it('tells how many calls for help wait for an answer in the report', async () => {
+    TestBed.configureTestingModule({ imports: [TurnBar, TEST_TRANSLOCO], providers: TEST_DEVICE });
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+      turn: 41,
+      wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+      calls: [{ country: 'DEU', enemy: 'AUT', since: 41, obliged: false }],
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(TurnBar);
+    await fixture.whenStable();
+    const report = (fixture.nativeElement as HTMLElement).querySelector('button.report');
+
+    expect(report?.querySelector('.calls')?.textContent).toBe('1');
+    expect(report?.getAttribute('aria-label')).toBe('Turn report, calls for help: 1');
+    TestBed.inject(GameStore).answerCall('DEU', false);
+    await fixture.whenStable();
+    expect(report?.querySelector('.calls')).toBeNull();
+    expect(report?.getAttribute('aria-label')).toBe(en.report.title);
+  });
+
   it('turns the map to the influence of the player and back', async () => {
     const fixture = await render();
     const influence = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(

@@ -94,6 +94,10 @@ describe('GameStore', () => {
       offered: [],
       allianceOffers: [],
       allianceOffered: [],
+      calls: [],
+      pledges: [],
+      asked: [],
+      answered: [],
       seed: 9,
       countries: {
         FRA: {
@@ -685,12 +689,15 @@ describe('GameStore', () => {
     expect(await told(ours)).toEqual([{ region: 'bavaria', country: 'DEU', holder: 'FRA' }]);
     TestBed.resetTestingModule();
     // The same rebellion against Austria is no business of the player's.
-    const theirs: GameState = {
+    const calm: GameState = {
       ...ours,
       countries: { FRA: poor, DEU: poor, AUT: { ...poor, reputation: -50 } },
       ownership: { ...ours.ownership, bavaria: 'AUT' },
     };
-    expect(endTurn(theirs, TEST_WORLD).rebellions).toHaveLength(1);
+    const theirs = Array.from({ length: 50 }, (_, seed) => ({ ...calm, seed })).find(
+      (state) => endTurn(state, TEST_WORLD).rebellions.length === 1,
+    );
+    if (!theirs) throw new Error('Bavaria rebels under some seed');
     expect((await told(theirs)) ?? []).toEqual([]);
 
     /** The regions whose rebellion the report tells the end of, once one there is fought. */

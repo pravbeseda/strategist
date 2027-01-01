@@ -278,17 +278,28 @@ export function relationsOnReturn(
 }
 
 /**
- * `relations` once one of `sides` has left their alliance in `turn`: it is over, and takes
- * `ALLIANCE.leaving` from their relations.
+ * `relations` once one of `sides` has left their alliance in `turn`: it is over, and takes `cost`
+ * from their relations.
  */
 export function relationsOnLeaving(
   relations: readonly Relation[],
   sides: Relation['sides'],
   turn: number,
+  cost: number = ALLIANCE.leaving,
 ): Relation[] {
   const pair = relationOf({ relations }, ...sides) ?? unmet(sides);
   const alliance: Alliance = { kind: 'ended', since: turn };
-  return withRelations(relations, [[sides, { ...aggrieved(pair, ALLIANCE.leaving), alliance }]]);
+  return withRelations(relations, [[sides, { ...aggrieved(pair, cost), alliance }]]);
+}
+
+/** `relations` with `cost` more of a grievance between `sides`. */
+export function withGrievance(
+  relations: readonly Relation[],
+  sides: Relation['sides'],
+  cost: number,
+): Relation[] {
+  const pair = relationOf({ relations }, ...sides) ?? unmet(sides);
+  return withRelations(relations, [[sides, aggrieved(pair, cost)]]);
 }
 
 /**

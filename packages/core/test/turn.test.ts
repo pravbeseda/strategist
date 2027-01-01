@@ -648,7 +648,9 @@ describe('war in endTurn', () => {
   it('starts a war at a battle, a repelled attack too, calm from the next turn, and keeps it', () => {
     const turn = endTurn(repelled, rhine);
 
-    expect(turn.state.wars).toEqual<War[]>([{ sides: ['DEU', 'FRA'], calmSince: 2 }]);
+    expect(turn.state.wars).toEqual<War[]>([
+      { sides: ['DEU', 'FRA'], calmSince: 2, attack: { by: 'FRA', turn: 2 } },
+    ]);
     expect(turn.battles).toEqual<Battle[]>([
       {
         region: 'baden',
@@ -795,7 +797,9 @@ describe('war in endTurn', () => {
 
     const turn = endTurn(order(peace, 'alsace', 'baden', 5_000), rhine);
 
-    expect(turn.state.wars).toEqual<War[]>([{ sides: ['DEU', 'FRA'], calmSince: 4 }]);
+    expect(turn.state.wars).toEqual<War[]>([
+      { sides: ['DEU', 'FRA'], calmSince: 4, attack: { by: 'FRA', turn: 4 } },
+    ]);
   });
 
   it('answers from the turn after, the garrison it drives out leaving for the next region', () => {
@@ -985,7 +989,9 @@ describe('declarations of war in endTurn', () => {
     it('declares war at the end of the turn under some seeds, calm from the next turn', () => {
       expect(declared?.declarations).toEqual([{ country: 'DEU', enemy: 'FRA' }]);
       expect(declared?.battles).toEqual([]);
-      expect(declared?.state.wars).toEqual<War[]>([{ sides: ['DEU', 'FRA'], calmSince: 2 }]);
+      expect(declared?.state.wars).toEqual<War[]>([
+        { sides: ['DEU', 'FRA'], calmSince: 2, attack: { by: 'DEU', turn: 2 } },
+      ]);
       expect(outcomes.find(({ declarations }) => declarations.length === 0)?.state.wars).toEqual(
         [],
       );
@@ -1390,7 +1396,9 @@ describe('wars between countries in endTurn', () => {
     it('lets a country declare war on a neighbour other than the player below WAR_CHANCE, calm from the next turn', () => {
       expect(declared?.declarations).toEqual([{ country: 'DEU', enemy: 'CHE' }]);
       expect(declared?.warRolls[0]?.roll).toBeLessThan(WAR_CHANCE);
-      expect(declared?.state.wars).toEqual<War[]>([{ sides: ['CHE', 'DEU'], calmSince: 2 }]);
+      expect(declared?.state.wars).toEqual<War[]>([
+        { sides: ['CHE', 'DEU'], calmSince: 2, attack: { by: 'DEU', turn: 2 } },
+      ]);
       expect(outcomes.find(({ declarations }) => declarations.length === 0)?.state.wars).toEqual(
         [],
       );
