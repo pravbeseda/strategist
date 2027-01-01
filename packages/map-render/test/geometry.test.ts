@@ -102,6 +102,20 @@ describe('borderLines', () => {
     expect([lines.war, lines.country]).toEqual([[], []]);
   });
 
+  it('draws it as the border of allies while they stand together', () => {
+    const lines = borderLines(
+      twoSquares,
+      new Map([
+        ['west', 'FRA'],
+        ['east', 'BEL'],
+      ]),
+      [{ sides: ['BEL', 'FRA'], kind: 'allied' }],
+    );
+
+    expect(lines.allied).toEqual([[0, 0, 0, -1]]);
+    expect([lines.war, lines.open, lines.country]).toEqual([[], [], []]);
+  });
+
   it('draws it as a region border once both sides belong to one country', () => {
     const lines = borderLines(
       twoSquares,

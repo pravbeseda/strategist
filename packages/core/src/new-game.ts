@@ -41,6 +41,8 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     ...peace,
     offers: [],
     offered: [],
+    allianceOffers: [],
+    allianceOffered: [],
     country,
     seed,
     countries: Object.fromEntries(

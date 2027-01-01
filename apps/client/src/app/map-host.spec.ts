@@ -582,6 +582,35 @@ describe('MapHost', () => {
     expect(relations()).toEqual([]);
   });
 
+  it("draws the border of two allies as theirs, open or not, and the player's allies apart from others", async () => {
+    const pair = (sides: readonly [string, string], open: boolean) => ({
+      ...{ sides, peaceSince: 1, grievance: 0, sharedEnemy: 0, gratitude: 0 },
+      missions: [0, 0] as const,
+      alliance: { kind: 'standing', since: 2 } as const,
+      ...(open && { borders: { kind: 'open', since: 2 } as const }),
+    });
+    const { fixture, relations, plates } = await render(
+      toSave({
+        ...newGame(twins, 'FRA', 1),
+        turn: 3,
+        relations: [pair(['AUT', 'DEU'], false), pair(['DEU', 'FRA'], true)],
+        intel: { FRA: { bavaria: { turn: 2, soldiers: 6_300 } } },
+      }),
+      twins,
+    );
+
+    expect(relations()).toEqual([
+      { sides: ['AUT', 'DEU'], kind: 'allied' },
+      { sides: ['DEU', 'FRA'], kind: 'allied' },
+    ]);
+    expect(plates()?.get('bavaria')?.army?.side).toBe('ally');
+
+    TestBed.inject(GameStore).leaveAlliance('DEU');
+    await fixture.whenStable();
+    expect(relations()[1]).toEqual({ sides: ['DEU', 'FRA'], kind: 'open' });
+    expect(plates()?.get('bavaria')?.army?.side).toBe('other');
+  });
+
   it("draws every open border, the player's or not, as one, and as any other once closed", async () => {
     const treaty = (sides: readonly [string, string]) => ({
       ...{ sides, peaceSince: 1, grievance: 0, sharedEnemy: 0, gratitude: 0 },

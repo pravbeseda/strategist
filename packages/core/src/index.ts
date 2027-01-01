@@ -1,4 +1,16 @@
 export { knownArmiesAbroad } from './abroad.ts';
+export { ALLIANCE } from './alliance-rules.ts';
+export {
+  allianceChance,
+  allianceOfferChance,
+  alliancesAfter,
+  leaveAlliance,
+  leftThisTurn,
+  mayAlly,
+  offerAlliance,
+  withdrawAllianceOffer,
+} from './alliances.ts';
+export type { AllianceEvents } from './alliances.ts';
 export {
   aiDeclarations,
   aiFortify,
@@ -67,6 +79,8 @@ export {
 } from './espionage.ts';
 export {
   AI_PEACE_CHANCE,
+  alliesOf,
+  areAllied,
   availableSoldiers,
   cancelFortify,
   cancelOrder,
@@ -110,6 +124,7 @@ export {
   withForts,
 } from './game.ts';
 export type {
+  Alliance,
   Attitudes,
   Borders,
   CountryState,
@@ -157,6 +172,7 @@ export {
 } from './rebellions.ts';
 export type { Rebellion } from './rebellions.ts';
 export {
+  allianceOf,
   bordersOf,
   CAPTURE_GRIEVANCE,
   declarationChance,

@@ -36,30 +36,32 @@ What follows from them, decided here:
 - **That a guard stands in a region is known to everyone,** its size to those whose spies see the garrison.
 - **The AI attacks a guarded region** with its chance of an attack against all who stand there, less the part of the strength of that side the guard's country has.
 - **Before it declares a war the AI reckons with the allies of its target,** by the same part. It does not weigh whole countries without allies, which empties every fourth turn.
-- **The player's own requests** wait like an offer of open borders and are answered as the turn ends, the chance shown on the button: an alliance in peace, a call for help in a war, one to each country a turn.
+- **The player's own requests** wait like an offer of open borders and are answered as the turn ends, the chance shown on the button: an alliance in peace, a call for help in a war, one to each country a turn. An AI's offer of an alliance in peace stands for a turn, as its offer of open borders does, and costs nothing to pass over.
+- **Peace and open borders alone make no ally:** together they give 35, from which the chance to agree begins; it takes a mission, a shared enemy or a region given back. Only neighbours sign, and an alliance outlives the common border.
 
 ## Numbers to begin with
 
 All in one table of the core, to be tuned at one place.
 
-| What                                          | Number                                                                      |
-| --------------------------------------------- | --------------------------------------------------------------------------- |
-| Relations by the alliance itself              | 1 a year, up to 20                                                          |
-| By a turn of battle side by side              | 5, up to 60, fading by 1 a year                                             |
-| Leaving an alliance                           | −10                                                                         |
-| A separate peace, for each ally left at war   | −10                                                                         |
-| A neighbour's request unanswered              | −5                                                                          |
-| An ally's call refused or unanswered          | −15                                                                         |
-| Agreed on a call, no help in three turns      | −25                                                                         |
-| An AI ally leaves, with no common enemy       | 0.2 % a turn from relations of 50, up to 5 % at 0                           |
-| Friends sign in peace, from relations of 40   | 1 % a turn, times what both reputations leave                               |
-| A country calls                               | from its enemies next to it as strong as its side, surely at three times    |
-| Trust of the neighbour called                 | relations −20 to 40, those above the enemy's −20 to 20, the reputation      |
-| Its interest                                  | both against the enemies, from half to one and a half, 5 % at least         |
-| Interest alone, where the caller is desperate | up to 30 %, from twice as strong enemies to six times                       |
-| An AI ally called by one attacked             | 40 % to 100 %, by both against the enemy from 0.3 to 1.2                    |
-| A small country asks to join                  | three regions at most, outweighed three times, a neighbour thrice as strong |
-| The chance a turn                             | the neighbour's reputation −50 to 0, times the people's attitude 0 to 50    |
+| What                                          | Number                                                                                                            |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Relations by the alliance itself              | 1 a year, up to 20                                                                                                |
+| By a turn of battle side by side              | 5, up to 60, fading by 1 a year                                                                                   |
+| Leaving an alliance                           | −10                                                                                                               |
+| A separate peace, for each ally left at war   | −10                                                                                                               |
+| A neighbour's request unanswered              | −5                                                                                                                |
+| An ally's call refused or unanswered          | −15                                                                                                               |
+| Agreed on a call, no help in three turns      | −25                                                                                                               |
+| An AI ally leaves, with no common enemy       | 0.2 % a turn from relations of 50, up to 5 % at 0                                                                 |
+| Agreeing to an alliance in peace              | a straight line from relations of 35 to a certainty at 50, times what the reputation of the other leaves, squared |
+| An AI offers or signs one in peace            | 1 % a turn of that chance                                                                                         |
+| A country calls                               | from its enemies next to it as strong as its side, surely at three times                                          |
+| Trust of the neighbour called                 | relations −20 to 40, those above the enemy's −20 to 20, the reputation                                            |
+| Its interest                                  | both against the enemies, from half to one and a half, 5 % at least                                               |
+| Interest alone, where the caller is desperate | up to 30 %, from twice as strong enemies to six times                                                             |
+| An AI ally called by one attacked             | 40 % to 100 %, by both against the enemy from 0.3 to 1.2                                                          |
+| A small country asks to join                  | three regions at most, outweighed three times, a neighbour thrice as strong                                       |
+| The chance a turn                             | the neighbour's reputation −50 to 0, times the people's attitude 0 to 50                                          |
 
 ## Figures
 
@@ -79,9 +81,9 @@ All of the decisions together, by a script on a copy of the core of eea3acd that
 
 ## State
 
-- `GameState.allies`: the pairs allied, each since a turn, with the turn by which one of them owes help, if any.
-- `GameState.requests`: what other countries ask of the player, of its kind and since its turn, and `GameState.asked`: what the player asks this turn.
-- `Relation` gets what the alliance and the battles side by side gave; `abroad` holds the guards as it holds the attackers.
+- `Relation` gets the alliance as it has the open borders: standing since a turn, or ended or refused in one, kept for the 8 turns in which the two sign no other, and what its years gave. So no list of allies stands beside it.
+- `GameState` gets the alliances the player offers this turn and those offered to them, and with step 3 `requests`: what other countries ask of the player, of its kind and since its turn.
+- With step 2 `Relation` gets what the battles side by side gave; `abroad` holds the guards as it holds the attackers.
 - All of it is left out of the save and the record while there is none, so their versions stay and a game under way goes on.
 
 ## The client
@@ -95,7 +97,7 @@ All of the decisions together, by a script on a copy of the core of eea3acd that
 
 Four pull requests, each of which leaves the game whole. The world is simulated on the built core after each.
 
-1. **The alliance.** Signing in peace, leaving, the relations, no war between allies, the AI that reckons with the allies of its target; the tab, the report, the border and the plates.
+1. **The alliance.** Signing in peace, leaving, the relations, no war between allies, the AI that reckons with the allies of its target; the tab, the report, the border and the plates. Nobody is called yet, so until step 3 an alliance only deters and the world is calmer: 3.6 wars at once in new games against 4.4, and 12 % of the turns without an event against 5.5 %; 16 alliances are signed in 300 turns, as in the simulation.
 2. **Armies in the land of an ally.** The march in and on, the guard, the battle of several defenders, side by side, the orders that are dropped, the war with both, the spoils and giving a region to an ally; the AI marches to its allies at war with the same enemy.
 3. **The calls for help.** The AI calls and answers, the player calls and is called, requests that wait, the price of silence and of a broken word, the separate peace.
 4. **The joining** of a small country, with its wars.

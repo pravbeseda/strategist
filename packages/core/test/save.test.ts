@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ALLIANCE,
   endTurn,
   fortify,
   fromSave,
@@ -416,6 +417,33 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, offers)?.offered).toEqual(['DEU']);
   });
 
+  it('load what stands of an alliance, and the offers of one', () => {
+    for (const extra of [
+      { alliance: { kind: 'standing', since: 2 }, bond: ALLIANCE.bond },
+      { alliance: { kind: 'ended', since: 3 }, bond: 1 },
+      { alliance: { kind: 'refused', since: 1 } },
+      { bond: 1 },
+    ]) {
+      const told = between(extra);
+      expect(fromSave(world, told)?.relations).toEqual(told.relations);
+    }
+    const offers = { ...save, wars: [], relations: [] };
+    const told = { ...offers, allianceOffers: ['DEU'], allianceOffered: ['DEU'] };
+    const state = fromSave(world, told);
+    expect(state).toMatchObject({ allianceOffers: ['DEU'], allianceOffered: ['DEU'] });
+    expect(state && toSave(state)).toMatchObject({
+      allianceOffers: ['DEU'],
+      allianceOffered: ['DEU'],
+    });
+  });
+
+  it('fit as the builds before the alliances left them', () => {
+    const state = fromSave(world, { ...save, wars: [], relations: [] });
+
+    expect(state).toMatchObject({ allianceOffers: [], allianceOffered: [] });
+    expect(Object.keys(state ? toSave(state) : {})).not.toContain('allianceOffers');
+  });
+
   it('load the regions up in rebellion and those that have just joined the player', () => {
     const told = {
       ...save,
@@ -594,6 +622,25 @@ describe('toSave and fromSave', () => {
     ['gratitude to a pair at war', atWar({ gratitude: 6 })],
     ['something from a mission to a pair at war', atWar({ missions: [0, 4] })],
     ['open borders at war', atWar({ borders: { kind: 'open', since: 2 } })],
+    ['an alliance at war', atWar({ alliance: { kind: 'standing', since: 2 } })],
+    ['what an alliance gave at war', atWar({ bond: 1 })],
+    ['an alliance that is not an object', between({ alliance: 'standing' })],
+    ['an alliance of no kind there is', between({ alliance: { kind: 'secret', since: 2 } })],
+    ['an alliance since the first turn', between({ alliance: { kind: 'standing', since: 1 } })],
+    ['an alliance since a turn to come', between({ alliance: { kind: 'standing', since: 4 } })],
+    ['an alliance ended in no turn', between({ alliance: { kind: 'ended' } })],
+    ['an alliance ended before the first turn', between({ alliance: { kind: 'ended', since: 0 } })],
+    [
+      'an alliance ended too long ago',
+      { ...between({ alliance: { kind: 'ended', since: 1 } }), turn: 9 },
+    ],
+    ['an alliance that gave nothing told', between({ bond: 0 })],
+    ['an alliance that gave too much', between({ bond: ALLIANCE.bond + 1 })],
+    [
+      'an offer of an alliance to an ally',
+      { ...between({ alliance: { kind: 'standing', since: 2 } }), allianceOffers: ['DEU'] },
+    ],
+    ['an offer of an alliance at war', { ...save, allianceOffered: ['DEU'] }],
     ['borders that are not an object', between({ borders: 'open' })],
     ['borders of no kind there is', between({ borders: { kind: 'ajar', since: 2 } })],
     ['borders open since the first turn', between({ borders: { kind: 'open', since: 1 } })],

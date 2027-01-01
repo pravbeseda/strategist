@@ -90,6 +90,10 @@ export interface Relation {
   readonly missions: readonly [number, number];
   /** What stands of a treaty of open borders between them; nothing for most. */
   readonly borders?: Borders | undefined;
+  /** What stands of an alliance between them; nothing for most. */
+  readonly alliance?: Alliance | undefined;
+  /** What the years of their alliance gave, up to `ALLIANCE.bond`; nothing for most. */
+  readonly bond?: number | undefined;
 }
 
 /**
@@ -98,6 +102,15 @@ export interface Relation {
  */
 export interface Borders {
   readonly kind: 'open' | 'closed' | 'refused';
+  readonly since: number;
+}
+
+/**
+ * The alliance of two countries: standing since a turn, or ended by one of them or refused to the
+ * player in it, kept for the `ALLIANCE.pause` in which the two sign none.
+ */
+export interface Alliance {
+  readonly kind: 'standing' | 'ended' | 'refused';
   readonly since: number;
 }
 
@@ -133,6 +146,10 @@ export interface GameState {
   readonly offers: readonly CountryId[];
   /** The neighbours who offer the player open borders for this turn. */
   readonly offered: readonly CountryId[];
+  /** The neighbours the player offers an alliance, who answer as the turn ends. */
+  readonly allianceOffers: readonly CountryId[];
+  /** The neighbours who offer the player an alliance for this turn. */
+  readonly allianceOffered: readonly CountryId[];
   /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */
@@ -194,16 +211,17 @@ export function ownSoldiers(
 
 /**
  * Whether a detachment of the player's may march from `from` to `to`: from a region of theirs into
- * a neighbouring one, theirs to move, foreign to attack; from a foreign one only back into a
- * neighbouring region of theirs, as an army abroad withdraws.
+ * a neighbouring one, theirs to move, foreign to attack, but for an ally's; from a foreign one only
+ * back into a neighbouring region of theirs, as an army abroad withdraws.
  */
 export function isOrderRoute(
   world: World,
-  state: Pick<GameState, 'country' | 'ownership' | 'abroad'>,
+  state: Pick<GameState, 'country' | 'ownership' | 'abroad' | 'relations'>,
   from: RegionId,
   to: RegionId,
 ): boolean {
   if (world.neighbours.get(from)?.has(to) !== true) return false;
+  if (areAllied(state, state.country, state.ownership[to] ?? state.country)) return false;
   return (
     state.ownership[from] === state.country ||
     (state.abroad[from]?.[state.country] !== undefined && state.ownership[to] === state.country)
@@ -552,6 +570,33 @@ export function warBetween(
 ): War | undefined {
   const [first, second] = sidesOf(one, other);
   return state.wars.find(({ sides }) => sides[0] === first && sides[1] === second);
+}
+
+/** What stands between `one` and `other`; nothing for a pair as one that never met. */
+export function relationOf(
+  state: Pick<GameState, 'relations'>,
+  one: CountryId,
+  other: CountryId,
+): Relation | undefined {
+  const [first, second] = sidesOf(one, other);
+  return state.relations.find(({ sides }) => sides[0] === first && sides[1] === second);
+}
+
+/** Whether an alliance stands between `one` and `other`. */
+export function areAllied(
+  state: Pick<GameState, 'relations'>,
+  one: CountryId,
+  other: CountryId,
+): boolean {
+  return relationOf(state, one, other)?.alliance?.kind === 'standing';
+}
+
+/** The allies of `country`, in the order of their ids. */
+export function alliesOf(state: Pick<GameState, 'relations'>, country: CountryId): CountryId[] {
+  return state.relations
+    .filter(({ sides, alliance }) => alliance?.kind === 'standing' && sides.includes(country))
+    .map(({ sides }) => (sides[0] === country ? sides[1] : sides[0]))
+    .sort();
 }
 
 /** The armies of other countries in `region`, by country; empty where none stands. */

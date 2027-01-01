@@ -510,7 +510,8 @@ describe('RegionPanel', () => {
     expect(rows(element, 'dl > div')).toEqual([
       `Army: ${grouped('en', 52_400)}`,
       'Sighted: turn 6',
-      'Army training: 9 (turn 6)',
+      // The AI trains it by chance.
+      expect.stringMatching(/^Army training: \d+ \(turn 6\)$/),
     ]);
   });
 
@@ -1394,6 +1395,45 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.trade')).toBeNull();
   });
 
+  it('tells of an alliance and what it gave, or the turns to a new one, in the chosen language', async () => {
+    const pact = (alliance: Relation['alliance'], bond?: number) =>
+      renderWars([], [{ ...standing('DEU', 'FRA', 9), alliance, bond }], {}, 41);
+    const { element, fixture } = await pact({ kind: 'standing', since: 33 }, 2);
+
+    expect(rows(element, '.reason')).toContain('Alliance: +2');
+    expect(rows(element, '.alliance, .alliance-pause')).toEqual(['Alliance: in force']);
+    expect(element.querySelector('app-treaty-button[treaty="alliance"] > button')).not.toBeNull();
+    // A country's own allies are listed for the player's too.
+    expect(rows(element, '.allies')).toEqual([]);
+    TestBed.inject(SelectionStore).pick('brittany');
+    await fixture.whenStable();
+    expect(rows(element, '.allies')).toEqual(['Allies: Germany']);
+
+    TestBed.resetTestingModule();
+    const ended = await pact({ kind: 'ended', since: 38 });
+    expect(rows(ended.element, '.alliance, .alliance-pause')).toEqual([
+      'Turns to a new alliance: 5',
+    ]);
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await ended.fixture.whenStable();
+    expect(rows(ended.element, '.alliance, .alliance-pause')).toEqual(['Ходов до нового союза: 5']);
+  });
+
+  it('keeps the way out of an alliance with a country that is no neighbour any more', async () => {
+    const { element, fixture } = await renderWars(
+      [],
+      [{ ...standing('AUT', 'FRA', 9), alliance: { kind: 'standing', since: 3 } }],
+      {},
+      41,
+    );
+    TestBed.inject(SelectionStore).pick('tyrol');
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-treaty-button[treaty="alliance"] > button')).not.toBeNull();
+    expect(element.querySelector('.mission')).toBeNull();
+  });
+
   it('tells whether the borders with a neighbour are open, and the turns to a new treaty, in the chosen language', async () => {
     const treaty = (borders: Relation['borders']) =>
       renderWars([], [{ ...standing('DEU', 'FRA', 9), borders }], {}, 41);
@@ -1401,14 +1441,14 @@ describe('RegionPanel', () => {
 
     expect(rows(element, '.reason')).toContain('Open borders: +2');
     expect(rows(element, '.borders, .pause')).toEqual(['Borders: open']);
-    expect(element.querySelector('app-open-borders > button')).not.toBeNull();
+    expect(element.querySelector('app-treaty-button[treaty="borders"] > button')).not.toBeNull();
     TestBed.inject(SelectionStore).pick('tyrol');
     await fixture.whenStable();
     expect(rows(element, '.borders, .pause')).toEqual([]);
     TestBed.inject(SelectionStore).pick('brittany');
     await fixture.whenStable();
     expect(rows(element, '.borders, .pause')).toEqual([]);
-    expect(element.querySelector('app-open-borders')).toBeNull();
+    expect(element.querySelector('app-treaty-button')).toBeNull();
 
     TestBed.resetTestingModule();
     const refused = await treaty({ kind: 'refused', since: 38 });

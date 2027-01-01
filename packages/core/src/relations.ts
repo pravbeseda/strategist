@@ -1,12 +1,14 @@
+import { ALLIANCE } from './alliance-rules.ts';
 import {
   countriesAtWar,
   enemies,
+  relationOf,
   sidesOf,
   TURNS_PER_YEAR,
   WAR_CHANCE,
   warBetween,
 } from './game.ts';
-import type { Borders, GameState, Relation } from './game.ts';
+import type { Alliance, Borders, GameState, Relation } from './game.ts';
 import type { CountryId } from './model.ts';
 
 /** The best relations two countries can have, and below 0 the worst. */
@@ -67,22 +69,13 @@ export interface RelationsReason {
   readonly kind:
     | 'peace'
     | 'openBorders'
+    | 'alliance'
     | 'sharedEnemy'
     | 'gratitude'
     | 'ownMission'
     | 'theirMission'
     | 'grievance';
   readonly value: number;
-}
-
-/** What stands between `one` and `other`; nothing for a pair as one that never met. */
-function relationOf(
-  state: Pick<GameState, 'relations'>,
-  one: CountryId,
-  other: CountryId,
-): Relation | undefined {
-  const [first, second] = sidesOf(one, other);
-  return state.relations.find(({ sides }) => sides[0] === first && sides[1] === second);
 }
 
 /** What stands of a treaty of open borders between `one` and `other`. */
@@ -103,14 +96,23 @@ export function hasOpenBorders(
   return bordersOf(state, one, other)?.kind === 'open';
 }
 
-/** `relations` with the borders of each pair in `changes`, in the order of the pairs. */
-export function withBorders(
+/** What stands of an alliance between `one` and `other`. */
+export function allianceOf(
+  state: Pick<GameState, 'relations'>,
+  one: CountryId,
+  other: CountryId,
+): Alliance | undefined {
+  return relationOf(state, one, other)?.alliance;
+}
+
+/** `relations` with what `changes` give each pair, in the order of the pairs. */
+export function withRelations(
   relations: readonly Relation[],
-  changes: readonly (readonly [Relation['sides'], Borders | undefined])[],
+  changes: readonly (readonly [Relation['sides'], Partial<Omit<Relation, 'sides'>>])[],
 ): Relation[] {
   const pairs = new Map(relations.map((relation) => [relation.sides.join(), relation]));
-  for (const [sides, borders] of changes) {
-    pairs.set(sides.join(), { ...(pairs.get(sides.join()) ?? unmet(sides)), borders });
+  for (const [sides, change] of changes) {
+    pairs.set(sides.join(), { ...(pairs.get(sides.join()) ?? unmet(sides)), ...change });
   }
   return inOrder([...pairs.values()]);
 }
@@ -129,7 +131,7 @@ export function peaceTurns(
  * The reasons for the relations of `one` and `other`, those of no points left out: a point for each
  * whole year since their last war, or since the game began, up to `PEACE_RELATIONS_LIMIT` and none
  * at war; one for each whole year their borders have been open, up to `OPEN_BORDERS_LIMIT`; what
- * the enemies they shared gave; what the regions given back gave; what the mission of `one` gave
+ * the years of their alliance gave; what the enemies they shared gave; what the regions given back gave; what the mission of `one` gave
  * and that of `other`; and what their wars and the regions that left took.
  */
 export function relationsReasons(
@@ -148,6 +150,7 @@ export function relationsReasons(
       kind: 'openBorders',
       value: Math.min(OPEN_BORDERS_LIMIT, Math.floor(open / TURNS_PER_YEAR)),
     },
+    { kind: 'alliance', value: found?.bond ?? 0 },
     { kind: 'sharedEnemy', value: found?.sharedEnemy ?? 0 },
     { kind: 'gratitude', value: found?.gratitude ?? 0 },
     { kind: 'ownMission', value: own },
@@ -259,6 +262,20 @@ export function relationsOnReturn(
 }
 
 /**
+ * `relations` once one of `sides` has left their alliance in `turn`: it is over, and takes
+ * `ALLIANCE.leaving` from their relations.
+ */
+export function relationsOnLeaving(
+  relations: readonly Relation[],
+  sides: Relation['sides'],
+  turn: number,
+): Relation[] {
+  const pair = relationOf({ relations }, ...sides) ?? unmet(sides);
+  const alliance: Alliance = { kind: 'ended', since: turn };
+  return withRelations(relations, [[sides, { ...aggrieved(pair, ALLIANCE.leaving), alliance }]]);
+}
+
+/**
  * The wars a turn started, each once, with the country that started it: whoever declared it, or
  * ordered an attack on a country at peace, and then whoever first attacked a country at peace with
  * it as the turn began.
@@ -290,7 +307,9 @@ export function warsStarted(
  * `SHARED_ENEMY_GAIN` while both are at war with one same country, once however many they share, or
  * else a point less of that as each year of the calendar ends, and of the gratitude too; the
  * mission of each with the other adds `MISSION_GAIN`, and what one gave fades by as much without
- * it, all of it at war, which ends a treaty of open borders too. Last, each region rebels won for a
+ * it, all of it at war, which ends a treaty of open borders and what was left of an alliance too. An
+ * alliance adds a point as each year of the calendar ends, up to `ALLIANCE.bond`, and what one gave
+ * fades by as much once it is over. Last, each region rebels won for a
  * country the AI plays, and each that had joined the player and that they kept through the turn,
  * adds `JOINING_GRIEVANCE` to the grievance of the two; one the AI gave back, the two at peace,
  * adds `RETURN_GRATITUDE` to their gratitude. A pair as one that never met is left out, and so is a
@@ -325,7 +344,12 @@ export function relationsAfter(
   }
 
   for (const { sides } of after.wars) {
-    change(sides, () => ({ missions: [0, 0], borders: undefined }));
+    change(sides, () => ({
+      missions: [0, 0],
+      borders: undefined,
+      alliance: undefined,
+      bond: undefined,
+    }));
   }
   // Every pair with a mission has what stands between it told below.
   for (const [from, to] of Object.entries(after.missions)) change(sidesOf(from, to), () => ({}));
@@ -353,12 +377,19 @@ export function relationsAfter(
   for (const [key, { sides }] of pairs) {
     if (atWar.has(key)) continue;
     const [one, other] = sides;
-    change(sides, ({ grievance, sharedEnemy, gratitude, missions: [ofOne, ofOther] }) => ({
-      grievance: Math.max(0, grievance - GRIEVANCE_HEALING),
-      sharedEnemy: sharing.has(key) ? sharedEnemy : Math.max(0, sharedEnemy - forgotten),
-      gratitude: Math.max(0, gratitude - forgotten),
-      missions: [visited(one, other, ofOne), visited(other, one, ofOther)],
-    }));
+    change(
+      sides,
+      ({ grievance, sharedEnemy, gratitude, alliance, bond = 0, missions: [ofOne, ofOther] }) => ({
+        bond:
+          (alliance?.kind === 'standing'
+            ? Math.min(ALLIANCE.bond, bond + forgotten)
+            : Math.max(0, bond - forgotten)) || undefined,
+        grievance: Math.max(0, grievance - GRIEVANCE_HEALING),
+        sharedEnemy: sharing.has(key) ? sharedEnemy : Math.max(0, sharedEnemy - forgotten),
+        gratitude: Math.max(0, gratitude - forgotten),
+        missions: [visited(one, other, ofOne), visited(other, one, ofOther)],
+      }),
+    );
   }
   for (const sides of sharing.values()) {
     change(sides, ({ sharedEnemy }) => ({
@@ -379,12 +410,14 @@ export function relationsAfter(
   for (const former of Object.values(before.joined)) resent(sidesOf(after.country, former));
 
   const inGame = new Set([after.country, ...Object.values(after.ownership)]);
-  const met = ({ peaceSince, grievance, sharedEnemy, gratitude, missions, borders }: Relation) =>
+  const met = ({ peaceSince, grievance, sharedEnemy, gratitude, missions, ...pair }: Relation) =>
     peaceSince > 1 ||
     grievance > 0 ||
     sharedEnemy > 0 ||
     gratitude > 0 ||
-    borders !== undefined ||
+    pair.borders !== undefined ||
+    pair.alliance !== undefined ||
+    pair.bond !== undefined ||
     missions.some((points) => points > 0);
   return inOrder(
     [...pairs.values()].filter(

@@ -4,11 +4,12 @@ import type { CountryId, World } from './model.ts';
 import { between } from './random.ts';
 import type { Dice } from './random.ts';
 import {
+  allianceOf,
   bordersOf,
   FRIENDLY_RELATIONS,
   hasOpenBorders,
   relationsBetween,
-  withBorders,
+  withRelations,
 } from './relations.ts';
 import { neighbourCountries } from './trade.ts';
 
@@ -28,10 +29,10 @@ export const AI_CLOSING_RATE = 0.05;
 export const AI_CLOSING_RELATIONS = -40;
 
 /** What the trust of others in `country` follows. */
-type TrustState = Pick<GameState, 'turn' | 'wars' | 'relations' | 'countries'>;
+export type TrustState = Pick<GameState, 'turn' | 'wars' | 'relations' | 'countries'>;
 
 /** What its reputation leaves `country` of the trust of others: the square of what it is short of the worst. */
-function esteem(state: Pick<GameState, 'countries'>, country: CountryId): number {
+export function esteem(state: Pick<GameState, 'countries'>, country: CountryId): number {
   return (1 - Math.abs(state.countries[country]?.reputation ?? 0) / REPUTATION_LIMIT) ** 2;
 }
 
@@ -104,7 +105,9 @@ export function closeBorders(state: GameState, country: CountryId): GameState {
   const closed: Borders = { kind: 'closed', since: state.turn };
   return {
     ...state,
-    relations: withBorders(state.relations, [[sidesOf(state.country, country), closed]]),
+    relations: withRelations(state.relations, [
+      [sidesOf(state.country, country), { borders: closed }],
+    ]),
   };
 }
 
@@ -120,17 +123,19 @@ export function closedThisTurn(
 }
 
 /**
- * Whether a war between `one` and `other` at `turn` betrays a treaty: their borders are open, or
- * were closed, by either, no more than `BETRAYAL_TURNS` ago.
+ * Whether a war between `one` and `other` at `turn` betrays a treaty or an alliance: it stands, or
+ * was ended, by either, no more than `BETRAYAL_TURNS` ago.
  */
 export function isBetrayal(
   state: Pick<GameState, 'turn' | 'relations'>,
   one: CountryId,
   other: CountryId,
 ): boolean {
-  const borders = bordersOf(state, one, other);
-  if (borders?.kind === 'closed') return state.turn - borders.since <= BETRAYAL_TURNS;
-  return borders?.kind === 'open';
+  return [bordersOf(state, one, other), allianceOf(state, one, other)].some((treaty) => {
+    if (treaty?.kind === 'open' || treaty?.kind === 'standing') return true;
+    const broken = treaty?.kind === 'closed' || treaty?.kind === 'ended';
+    return broken && state.turn - treaty.since <= BETRAYAL_TURNS;
+  });
 }
 
 /** What a turn did to the treaties of open borders. */
@@ -160,9 +165,9 @@ export function treatiesAfter(
   dice: Dice,
 ): TreatyEvents & Pick<GameState, 'relations' | 'offered'> {
   const player = after.country;
-  const changes = new Map<string, [Relation['sides'], Borders | undefined]>();
+  const changes = new Map<string, [Relation['sides'], Pick<Relation, 'borders'>]>();
   const change = (sides: Relation['sides'], borders?: Borders) =>
-    changes.set(sides.join(), [sides, borders]);
+    changes.set(sides.join(), [sides, { borders }]);
   const neighbours = new Map(
     [...world.countries.keys()]
       .sort()
@@ -201,7 +206,7 @@ export function treatiesAfter(
     opened.push(sides);
     change(sides, { kind: 'open', since: after.turn });
   };
-  const standing = { ...after, relations: withBorders(after.relations, [...changes.values()]) };
+  const standing = { ...after, relations: withRelations(after.relations, [...changes.values()]) };
   for (const [one, others] of neighbours) {
     for (const other of [...others].sort()) {
       if (one > other || !areFree(standing, one, other)) continue;
@@ -223,7 +228,7 @@ export function treatiesAfter(
     }
   }
   return {
-    relations: withBorders(after.relations, [...changes.values()]),
+    relations: withRelations(after.relations, [...changes.values()]),
     offered,
     answers: played.offers.flatMap((country) => {
       const agreed = answers.get(country);

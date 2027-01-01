@@ -8,8 +8,10 @@ import {
   fromRecord,
   giveBack,
   giveOrder,
+  leaveAlliance,
   makePeace,
   newGame,
+  offerAlliance,
   offerBorders,
   RECORD_VERSION,
   recordTurn,
@@ -292,6 +294,42 @@ describe('replay', () => {
 
     const strange = { ...part, turns: part.turns.map((turn) => ({ ...turn, closed: ['CHE'] })) };
     expect(() => [...replay(rhine, strange)]).toThrow(ReplayError);
+  });
+
+  it('leaves the alliances the player left and offers those they offered', () => {
+    const allies: GameState = {
+      ...start,
+      wars: [],
+      orders: [],
+      relations: [
+        { ...standing('DEU', 'FRA', 50), alliance: { kind: 'standing', since: 5 }, bond: 3 },
+      ],
+    };
+    const left = leaveAlliance(allies, 'DEU');
+    const played = offerAlliance(left, rhine, 'CHE');
+    const { state: ended } = endTurn(played, rhine);
+    const replayed = (from: GameState) => {
+      const [part] = recordTurn(startRecord(from, 'abc123'), played, ended).parts;
+      if (!part) throw new Error('a turn was played');
+      return { part, states: [...replay(rhine, part)].map(({ turn }) => turn.state) };
+    };
+    const { part, states } = replayed(allies);
+
+    expect(part.turns[0]).toMatchObject({ alliancesLeft: ['DEU'], allianceOffers: ['CHE'] });
+    expect(states).toEqual([ended]);
+    expect(replayed(left).states).toEqual([ended]);
+    expect(replayed(played).states).toEqual([ended]);
+    const record = startRecord(allies, 'abc123');
+    expect(fromRecord(rhine, { ...record, parts: [part] })?.parts).toEqual([part]);
+    for (const strange of [{ alliancesLeft: ['ATL'] }, { allianceOffers: 'CHE' }]) {
+      const turns = part.turns.map((turn) => ({ ...turn, ...strange }));
+      expect(fromRecord(rhine, { ...record, parts: [{ ...part, turns }] })).toBeUndefined();
+    }
+    const unknown = {
+      ...part,
+      turns: part.turns.map((turn) => ({ ...turn, alliancesLeft: ['CHE'] })),
+    };
+    expect(() => [...replay(rhine, unknown)]).toThrow(ReplayError);
   });
 
   it('stops at the first turn whose seed differs from the recorded one', () => {

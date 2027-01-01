@@ -1,5 +1,6 @@
 import {
   AI_PEACE_CHANCE,
+  alliesOf,
   assumedGarrison,
   borderRegions,
   budget,
@@ -7,6 +8,7 @@ import {
   countriesAtWar,
   countryTotals,
   enemies,
+  leftThisTurn,
   NO_SHARES,
   outspied,
   relationsBetween,
@@ -52,17 +54,17 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * battles of the rebels, with the soldiers that went over to them, the regions whose favourite the
  * turn changed, the war rolls of every pair, each with the chance it was rolled against, the
  * relations of the pair as it was rolled, a reputation below 0 of the country that rolled as the
- * turn began, the share of its budget that country spent on culture, if any, and the turns of its
- * earnings in its treasury once they make it bolder, the declarations,
- * the peace rolls of every war between two other countries, the wars they ended, the answers to the
- * player's offers of open borders, the borders opened and closed, the offers to the player, the
- * countries destroyed, the shares of the budget the treasury could not pay for, the deserters, the
- * player's relations that more than the years of peace moved, each country with its new value, and
- * the reputations that fell, then where the player and every country at war stand after it, with
- * what trade, welfare and culture with the shares for them, and reputation and at war with whom,
- * and the neighbours whose border garrisons the player's spies see through the turn that begins,
- * and those whose spies see the player's. `before` is the state the turn began in. A part the turn
- * did not have is left out.
+ * turn began, the share of its budget that country spent on culture, if any, the turns of its
+ * earnings in its treasury once they make it bolder, and the part the allies of the enemy leave of
+ * the chance, the declarations, the peace rolls of every war between two other countries, the wars
+ * they ended, the answers to the player's offers of open borders, the borders opened and closed, the
+ * offers to the player, the same of the alliances, the countries destroyed, the shares of the budget
+ * the treasury could not pay for, the deserters, the player's relations that more than the years of
+ * peace moved, each country with its new value, and the reputations that fell, then where the player
+ * and every country at war stand after it, with what trade, welfare and culture with the shares for
+ * them, and reputation, allied and at war with whom, and the neighbours whose border garrisons the
+ * player's spies see through the turn that begins, and those whose spies see the player's. `before`
+ * is the state the turn began in. A part the turn did not have is left out.
  */
 export function describeTurn(
   world: World,
@@ -85,6 +87,8 @@ export function describeTurn(
   );
   add('Borders closed', closedThisTurn(played));
   add('Offers', played.offers);
+  add('Alliances left', leftThisTurn(played));
+  add('Alliances offered', played.allianceOffers);
   add(
     'Orders',
     played.orders.map(({ from, to, size }) => `${region(from)} → ${region(to)} ${count(size)}`),
@@ -155,7 +159,7 @@ export function describeTurn(
   const rolled = { ...played, turn: turn.state.turn };
   const declared = new Set(turn.declarations.map(declaration));
   add(
-    'War rolls, declaring below the chance the relations, the trade, the reputation, the culture and the hoard give',
+    'War rolls, declaring below the chance the relations, the trade, the reputation, the culture, the hoard and the allies of the enemy give',
     turn.warRolls.map((roll) => {
       const named = declaration(roll);
       const relations = relationsBetween(rolled, roll.country, roll.enemy);
@@ -165,6 +169,7 @@ export function describeTurn(
         (reputation < 0 ? `, reputation ${signed(reputation)}` : '') +
         (roll.culture === undefined ? '' : `, culture ${String(roll.culture)}%`) +
         (roll.hoard === undefined ? '' : `, hoard ${count(roll.hoard)} turns`) +
+        (roll.allies === undefined ? '' : `, allies ×${roll.allies.toFixed(2)}`) +
         (declared.has(named) ? ' declares' : '')
       );
     }),
@@ -193,6 +198,18 @@ export function describeTurn(
     turn.closings.map(({ country, partner }) => `${country} to ${partner}`),
   );
   add('Offers to the player', turn.state.offered);
+  add(
+    'Answers on an alliance',
+    turn.allianceAnswers.map(
+      ({ country, agreed }) => `${country} ${agreed ? 'agrees' : 'refuses'}`,
+    ),
+  );
+  add('Allied', turn.allied.map(pair));
+  add(
+    'Alliances left by',
+    turn.departures.map(({ country, partner }) => `${country} with ${partner}`),
+  );
+  add('Alliances offered to the player', turn.state.allianceOffered);
   add('Destroyed', turn.destroyed);
   const left = turn.state.countries[played.country]?.shares ?? NO_SHARES;
   add(
@@ -249,6 +266,7 @@ export function describeTurn(
     const { trade } = budget(state, world, country);
     const visited = state.missions[country];
     const foes = enemies(state, country);
+    const allies = alliesOf(state, country);
     lines.push(
       `- ${country}: ${String(regions)} ${regions === 1 ? 'region' : 'regions'}, ` +
         `${count(army)} soldiers, ${count(treasury)} coins` +
@@ -262,6 +280,7 @@ export function describeTurn(
           ? `, reputation ${signed(reputation(state, country))}`
           : '') +
         (visited === undefined ? '' : `, mission to ${visited}`) +
+        (allies.length > 0 ? `, allied with ${allies.join(', ')}` : '') +
         (foes.length > 0 ? `, at war with ${foes.join(', ')}` : ''),
     );
   }

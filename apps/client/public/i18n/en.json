@@ -26,6 +26,10 @@
     "levelMoving": "{{level}} ({{change}} a turn)",
     "turnsToPeace": "Turns to peace",
     "wars": "Wars",
+    "alliance": "Alliance",
+    "allianceStands": "in force",
+    "turnsToAlliance": "Turns to a new alliance",
+    "allies": "Allies",
     "population": "Population",
     "borderWithUs": "Border with us",
     "attitudes": "Attitude towards countries",
@@ -85,6 +89,7 @@
   "reasons": {
     "peace": "Years of peace",
     "openBorders": "Open borders",
+    "alliance": "Alliance",
     "sharedEnemy": "Shared enemy",
     "sharedEnemyNamed": "Shared enemy: {{enemies}}",
     "ownMission": "Your mission",
@@ -215,18 +220,28 @@
     "confirm": "Give back",
     "cancel": "Cancel"
   },
-  "borders": {
-    "offer": "Open borders",
+  "treaty": {
     "chance": "chance: {{chance}}",
     "theirOffer": "they offer it",
-    "withdraw": "Withdraw the offer",
     "awaited": "answer as the turn ends",
-    "close": "Close the borders",
-    "closeTitle": "Close the borders with {{country}}?",
-    "closeRelations": "Relations lose {{points}}.",
-    "closeText": "Trade with this country falls by a factor of {{times}}. A new treaty may be signed in {{pause}} turns. A war on them in the next {{betrayal}} turns is still a betrayal.",
-    "closeConfirm": "Close",
+    "relations": "Relations lose {{points}}.",
     "cancel": "Cancel"
+  },
+  "borders": {
+    "offer": "Open borders",
+    "withdraw": "Withdraw the offer",
+    "end": "Close the borders",
+    "endTitle": "Close the borders with {{country}}?",
+    "endText": "Trade with this country falls by a factor of {{times}}. A new treaty may be signed in {{pause}} turns. A war on them in the next {{betrayal}} turns is still a betrayal.",
+    "endConfirm": "Close"
+  },
+  "alliance": {
+    "offer": "Offer an alliance",
+    "withdraw": "Withdraw the offer of alliance",
+    "end": "Leave the alliance",
+    "endTitle": "Leave the alliance with {{country}}?",
+    "endText": "A new one may be signed in {{pause}} turns. A war on them in the next {{betrayal}} turns is still a betrayal.",
+    "endConfirm": "Leave"
   },
   "peace": {
     "title": "Make peace with {{country}}?",
@@ -326,6 +341,10 @@
       "declared": "declares war on us",
       "warning": "may declare war on us, {{chance}} a turn",
       "peaceOffered": "offers peace",
+      "allied": "allies with us",
+      "allianceRefused": "refuses an alliance",
+      "allianceLeft": "leaves the alliance with us",
+      "allianceOffered": "offers an alliance",
       "agreed": "opens its borders with us",
       "refused": "refuses to open its borders",
       "closed": "closes its borders with us",

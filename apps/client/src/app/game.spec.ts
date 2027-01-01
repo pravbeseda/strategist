@@ -92,6 +92,8 @@ describe('GameStore', () => {
       missions: {},
       offers: [],
       offered: [],
+      allianceOffers: [],
+      allianceOffered: [],
       seed: 9,
       countries: {
         FRA: {
