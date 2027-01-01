@@ -101,6 +101,11 @@ export interface Relation {
   readonly bond?: number | undefined;
   /** What the battles they fought side by side gave, up to `ALLIANCE.sideBySide`; nothing for most. */
   readonly sideBySide?: number | undefined;
+  /**
+   * The turn in which the player last refused it help or was refused it, or left its call without an
+   * answer, kept for the `ALLIANCE.pause` in which neither calls the other; nothing for most.
+   */
+  readonly refusedHelp?: number | undefined;
 }
 
 /**
@@ -138,6 +143,14 @@ export interface Call extends Help {
 /** The player's word to help `country` against `enemy` before the turn `until` begins. */
 export interface Pledge extends Help {
   readonly until: number;
+}
+
+/** What the player answered to the call of `country`. */
+export interface Answer {
+  readonly country: CountryId;
+  readonly agreed: boolean;
+  /** Whether it allied the two. */
+  readonly allied: boolean;
 }
 
 /**
@@ -183,7 +196,7 @@ export interface GameState {
   /** The countries the player calls to their help, each once, who answer as the turn ends. */
   readonly asked: readonly Help[];
   /** The calls the player has answered this turn, in the order answered. */
-  readonly answered: readonly { readonly country: CountryId; readonly agreed: boolean }[];
+  readonly answered: readonly Answer[];
   /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */

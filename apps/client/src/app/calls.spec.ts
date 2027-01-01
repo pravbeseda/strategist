@@ -109,7 +109,7 @@ describe('CallAnswer', () => {
   it('sends a neighbour away at once, and an ally after a question that tells the price', async () => {
     const free = await render(CallAnswer, neighbour);
     await free.click(free.buttons()[1]);
-    expect(free.state()?.answered).toEqual([{ country: 'DEU', agreed: false }]);
+    expect(free.state()?.answered).toEqual([{ country: 'DEU', agreed: false, allied: false }]);
 
     TestBed.resetTestingModule();
     const { buttons, questions, confirms, click, state } = await render(CallAnswer, ally);
@@ -154,6 +154,14 @@ describe('CallButton', () => {
     TestBed.resetTestingModule();
     const hated = [relation(['DEU', 'FRA'], { grievance: 90 })];
     const { buttons } = await render(CallButton, { ...attacked, relations: hated });
+    expect(buttons()[0]?.disabled).toBe(true);
+  });
+
+  it('tells how long a country that refused is not called again', async () => {
+    const refused = [relation(['DEU', 'FRA'], { sharedEnemy: 10, refusedHelp: TURN - 1 })];
+    const { buttons, labels } = await render(CallButton, { ...attacked, relations: refused });
+
+    expect(labels()).toEqual(['Call for help against Austria, turns to wait: 7']);
     expect(buttons()[0]?.disabled).toBe(true);
   });
 });

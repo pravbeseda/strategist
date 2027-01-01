@@ -19,6 +19,7 @@ import {
 } from './game.ts';
 import type {
   Alliance,
+  Answer,
   Attitudes,
   Borders,
   Call,
@@ -199,11 +200,12 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   );
   const answered = readList(
     saved['answered'] ?? [],
-    (answer): answer is GameState['answered'][number] =>
+    (answer): answer is Answer =>
       isRecord(answer) &&
       typeof answer['country'] === 'string' &&
       world.countries.has(answer['country']) &&
-      typeof answer['agreed'] === 'boolean',
+      typeof answer['agreed'] === 'boolean' &&
+      typeof answer['allied'] === 'boolean',
   );
   if (!calls || !pledges || !asked || !answered) return undefined;
   const orders = readOrders(
@@ -342,7 +344,7 @@ function readRelations(
     if (!isRecord(entry)) return undefined;
     const sides = readSides(world, entry['sides']);
     const { peaceSince, grievance, sharedEnemy, gratitude, missions, borders } = entry;
-    const { alliance, bond, sideBySide } = entry;
+    const { alliance, bond, sideBySide, refusedHelp } = entry;
     const fits =
       sides !== undefined &&
       !pairs.has(sides.join()) &&
@@ -369,7 +371,12 @@ function readRelations(
       (alliance === undefined || isAlliance(turn, alliance)) &&
       (bond === undefined || (isCount(bond) && bond >= 1 && bond <= ALLIANCE.bond)) &&
       (sideBySide === undefined ||
-        (isCount(sideBySide) && sideBySide >= 1 && sideBySide <= ALLIANCE.sideBySide.most));
+        (isCount(sideBySide) && sideBySide >= 1 && sideBySide <= ALLIANCE.sideBySide.most)) &&
+      (refusedHelp === undefined ||
+        (isCount(refusedHelp) &&
+          refusedHelp >= 1 &&
+          refusedHelp <= turn &&
+          turn - refusedHelp < ALLIANCE.pause));
     if (!fits) return undefined;
     pairs.add(sides.join());
     relations.push(
@@ -384,6 +391,7 @@ function readRelations(
         alliance,
         bond,
         sideBySide,
+        refusedHelp,
       }),
     );
   }
@@ -395,7 +403,7 @@ function readRelations(
  * them in, so that equal games are saved as equal texts.
  */
 function inOneShape(relation: Relation): Relation {
-  const { borders, alliance, bond, sideBySide } = relation;
+  const { borders, alliance, bond, sideBySide, refusedHelp } = relation;
   return {
     sides: relation.sides,
     peaceSince: relation.peaceSince,
@@ -407,6 +415,7 @@ function inOneShape(relation: Relation): Relation {
     ...(alliance !== undefined && { alliance }),
     ...(bond !== undefined && { bond }),
     ...(sideBySide !== undefined && { sideBySide }),
+    ...(refusedHelp !== undefined && { refusedHelp }),
   };
 }
 

@@ -22,7 +22,7 @@ export function desertedBy(
     .filter(
       (ally) =>
         warBetween(state, ally, country) &&
-        !state.answered.some((answer) => answer.country === ally && answer.agreed),
+        !state.answered.some((answer) => answer.country === ally && answer.allied),
     );
 }
 

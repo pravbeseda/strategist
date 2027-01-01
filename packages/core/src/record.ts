@@ -1,7 +1,7 @@
 import { leaveAlliance, leftThisTurn, offerAlliance } from './alliances.ts';
 import { answerCall, callForHelp } from './calls.ts';
 import { enemies, fortify, giveOrder, setDisbanding, setRecruitment, warBetween } from './game.ts';
-import type { GameState, Order, Shares } from './game.ts';
+import type { Answer, GameState, Order, Shares } from './game.ts';
 import { setMission } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { makePeace } from './peace.ts';
@@ -38,7 +38,7 @@ export interface RecordedTurn {
   /** The neighbours the player offered an alliance, in the order offered; left out without any. */
   readonly allianceOffers?: readonly CountryId[];
   /** The calls for help the player answered, in the order answered; left out without any. */
-  readonly answered?: GameState['answered'];
+  readonly answered?: readonly Pick<Answer, 'country' | 'agreed'>[];
   /** The countries the player called to their help, in the order called; left out without any. */
   readonly asked?: GameState['asked'];
   readonly orders: readonly Order[];
@@ -104,7 +104,9 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     offers,
     ...(alliancesLeft.length > 0 && { alliancesLeft }),
     ...(allianceOffers.length > 0 && { allianceOffers }),
-    ...(answered.length > 0 && { answered }),
+    ...(answered.length > 0 && {
+      answered: answered.map(({ country, agreed }) => ({ country, agreed })),
+    }),
     ...(asked.length > 0 && { asked }),
     orders,
     recruits,

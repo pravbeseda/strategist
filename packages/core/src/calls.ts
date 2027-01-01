@@ -1,12 +1,13 @@
 import type { Declaration } from './ai.ts';
 import { ALLIANCE } from './alliance-rules.ts';
-import { areFree, partedWith } from './alliances.ts';
+import { areFree, haveRoom, partedWith } from './alliances.ts';
 import {
   alliesOf,
   areAllied,
   countriesAtWar,
   countryTotals,
   enemies,
+  relationOf,
   sidesOf,
   warBetween,
 } from './game.ts';
@@ -180,6 +181,21 @@ function mayCome(state: Stands, country: CountryId, caller: CountryId, enemy: Co
   );
 }
 
+/**
+ * The turns before `caller` may call `country` against `enemy` again, since a refusal of one of the
+ * two; 0 without one of late, and for one its alliance `obliges`.
+ */
+export function callPause(
+  state: Pick<GameState, 'turn' | 'relations' | 'wars'>,
+  country: CountryId,
+  caller: CountryId,
+  enemy: CountryId,
+): number {
+  const refused = relationOf(state, country, caller)?.refusedHelp;
+  if (refused === undefined || obliges(state, country, caller, enemy)) return 0;
+  return Math.max(0, refused + ALLIANCE.pause - state.turn);
+}
+
 /** The one of `countries` with the largest army, the first among equals, as everyone may know. */
 function strongest(state: GameState, countries: readonly CountryId[]): CountryId | undefined {
   const army = (country: CountryId) => countryTotals(state, country).army;
@@ -191,7 +207,7 @@ function strongest(state: GameState, countries: readonly CountryId[]): CountryId
 
 /**
  * The enemy the player would call `country` to their help against: the strongest of those it may be
- * called against, if any.
+ * called against, if any, one without a `callPause` before the others.
  */
 export function enemyToCallAgainst(
   state: GameState,
@@ -199,19 +215,23 @@ export function enemyToCallAgainst(
   country: CountryId,
 ): CountryId | undefined {
   const { country: player } = state;
-  return strongest(
-    state,
-    enemies(state, player).filter((enemy) => mayBeCalled(state, world, country, player, enemy)),
+  const against = enemies(state, player).filter((enemy) =>
+    mayBeCalled(state, world, country, player, enemy),
   );
+  const now = against.filter((enemy) => callPause(state, country, player, enemy) === 0);
+  return strongest(state, now.length > 0 ? now : against);
 }
 
 /**
  * Calls `country` to the player's help against `enemy`, which it answers as the turn ends. Throws
- * `RangeError` for one that `mayBeCalled` no more.
+ * `RangeError` for one that `mayBeCalled` no more, or not before a `callPause`.
  */
 export function callForHelp(state: GameState, world: World, { country, enemy }: Help): GameState {
   const fights = warBetween(state, state.country, enemy) !== undefined;
-  if (!fights || !mayBeCalled(state, world, country, state.country, enemy)) {
+  const may =
+    mayBeCalled(state, world, country, state.country, enemy) &&
+    callPause(state, country, state.country, enemy) === 0;
+  if (!fights || !may) {
     throw new RangeError(`${state.country} may not call ${country} for help against ${enemy}`);
   }
   if (state.asked.some((other) => other.country === country)) return state;
@@ -226,15 +246,15 @@ export function withdrawCall(state: GameState, country: CountryId): GameState {
 
 /** Whether the player may agree to the call of `country`: an ally, or with room for one more. */
 export function mayAgree(state: GameState, country: CountryId): boolean {
-  return areAllied(state, state.country, country) || areFree(state, state.country, country);
+  return areAllied(state, state.country, country) || haveRoom(state, state.country, country);
 }
 
 /**
  * The state once the player has answered the call of `country`. Agreeing allies the two where they are
  * not, and pledges help within `ALLIANCE.callTurns`: a war on the enemy, or an army in the land of the
  * ally. Refusing one that `obliges` ends the alliance as `partedWith` gives, for `ALLIANCE.refusing`;
- * any other costs nothing, and a country that is no ally calls again after `ALLIANCE.pause` turns at
- * the earliest. Throws `RangeError` without a call, and for one the player `mayAgree` to no more.
+ * any other costs nothing, and the two call each other again after `callPause` at the earliest. Throws
+ * `RangeError` without a call, and for one the player `mayAgree` to no more.
  */
 export function answerCall(state: GameState, country: CountryId, agreed: boolean): GameState {
   const call = state.calls.find((other) => other.country === country);
@@ -243,27 +263,25 @@ export function answerCall(state: GameState, country: CountryId, agreed: boolean
     throw new RangeError(`${state.country} has no room for an alliance with ${country}`);
   }
   const sides = sidesOf(state.country, country);
+  const allies = agreed && !areAllied(state, state.country, country);
   const answered = {
     ...state,
     calls: state.calls.filter((other) => other !== call),
-    answered: [...state.answered, { country, agreed }],
+    answered: [...state.answered, { country, agreed, allied: allies }],
   };
-  const allied = areAllied(state, state.country, country);
   if (!agreed) {
     if (call.obliged) return partedWith(answered, country, ALLIANCE.refusing);
-    if (allied) return answered;
-    const alliance = { kind: 'refused', since: state.turn } as const;
-    return withRoom({
-      ...answered,
-      relations: withRelations(state.relations, [[sides, { alliance }]]),
-    });
+    return {
+      ...withdrawCall(answered, country),
+      relations: withRelations(state.relations, [[sides, { refusedHelp: state.turn }]]),
+    };
   }
   const alliance = { kind: 'standing', since: state.turn } as const;
   const until = state.turn + ALLIANCE.callTurns;
   return withRoom({
     ...answered,
     pledges: [...state.pledges, { country, enemy: call.enemy, until }],
-    relations: allied ? state.relations : withRelations(state.relations, [[sides, { alliance }]]),
+    relations: allies ? withRelations(state.relations, [[sides, { alliance }]]) : state.relations,
   });
 }
 
@@ -274,7 +292,9 @@ function withRoom(state: GameState): GameState {
     ...state,
     allianceOffers: state.allianceOffers.filter(free),
     allianceOffered: state.allianceOffered.filter(free),
-    asked: state.asked.filter(({ country }) => mayAgree(state, country)),
+    asked: state.asked.filter(
+      ({ country }) => areAllied(state, state.country, country) || free(country),
+    ),
   };
 }
 
@@ -309,14 +329,15 @@ export interface CallEvents {
 /**
  * The calls for help as a turn ends: `played` is the state the player ended it in, `after` the one
  * after the `attacks` and the `peace` of the turn, its turn the one that begins. First those the
- * player called answer, by the `helpChance` of `played`. Then each country attacked calls its allies,
- * in the order of their ids. Then the calls to the player and their pledges are settled: one whose war
- * is over, or whom the player helps, is done with; an ally's call that obliges waits for
- * `ALLIANCE.callTurns`, as a pledge does, and any other while the caller is in danger. Last, each
- * other country at war calls one of those it may, the likeliest to come, with a chance that rises with
- * the danger as `ALLIANCE.calls` tells. A country the AI plays that comes goes to war with the enemy at
- * once and allies with the caller; the player's call waits in `calls`. An ally that refuses where it is
- * obliged to come ends the alliance.
+ * player called answer, by the `helpChance` of `played`. Then the pledges of the player and the calls
+ * that oblige them are settled: one whose war is over, or whom the player helps, is done with, any
+ * other waits for `ALLIANCE.callTurns`. Then each country attacked calls its allies, in the order of
+ * their ids. The other calls to the player wait while the caller is in danger. Last, each other country
+ * at war calls one of those it may and that no `callPause` keeps from it, the likeliest to come, with a
+ * chance that rises with the danger as `ALLIANCE.calls` tells. A country the AI plays that comes goes
+ * to war with the enemy at once and allies with the caller; the player's call waits in `calls`, one at
+ * most of each country, and none beside a pledge to it. An ally that refuses where it is obliged to
+ * come ends the alliance.
  */
 export function callsAfter(
   played: GameState,
@@ -351,11 +372,17 @@ export function callsAfter(
     const sides = sidesOf(country, ally);
     now = { ...now, relations: relationsOnLeaving(now.relations, sides, played.turn, 0) };
   };
-  /** Has `country`, which the AI plays, answer the call of `caller`, at `chance`. */
-  const answer = (country: CountryId, caller: CountryId, enemy: CountryId, chance: number) => {
+  /** Has `country`, which the AI plays, answer the call of `caller` as things stand in `state`. */
+  const answer = (
+    state: GameState,
+    country: CountryId,
+    caller: CountryId,
+    enemy: CountryId,
+    chance: number,
+  ) => {
     const agreed = dice.roll() < chance;
     if (agreed) come(country, caller, enemy);
-    else if (obliges(now, country, caller, enemy)) fail(country, caller, 'refused');
+    else if (obliges(state, country, caller, enemy)) fail(country, caller, 'refused');
     return agreed;
   };
 
@@ -364,50 +391,48 @@ export function callsAfter(
     if (!warBetween(now, player, enemy) || !mayBeCalled(now, world, country, player, enemy)) {
       return [];
     }
-    const agreed = answer(
-      country,
-      player,
-      enemy,
-      helpChance(played, world, country, player, enemy),
-    );
-    return [{ country, enemy, agreed }];
+    const chance = helpChance(played, world, country, player, enemy);
+    return [{ country, enemy, agreed: answer(played, country, player, enemy, chance) }];
   });
-
-  for (const { country: foe, enemy: attacked } of attacks) {
-    if (attacked === player || !warBetween(now, foe, attacked)) continue;
-    for (const ally of alliesOf(now, attacked)) {
-      if (!holds(ally) || !mayCome(now, ally, attacked, foe)) continue;
-      if (ally !== player) {
-        answer(ally, attacked, foe, chanceToCome(now, found, ally, attacked, foe));
-      } else if (!helps(now, player, attacked, foe)) {
-        calls.push({ country: attacked, enemy: foe, since: after.turn, obliged: true });
-      }
-    }
-  }
 
   const over = ({ country, enemy }: Help) =>
     !holds(country) ||
     !warBetween(now, country, enemy) ||
     warBetween(now, country, player) !== undefined ||
     helps(now, player, country, enemy);
-  const unanswered: CountryId[] = [];
-  for (const call of played.calls) {
-    if (over(call) || calls.some(({ country }) => country === call.country)) continue;
-    if (call.obliged) {
-      if (after.turn - call.since < ALLIANCE.callTurns) calls.push(call);
-      else if (areAllied(now, player, call.country)) fail(player, call.country, 'refused');
-    } else if (pressure(now, found, call.country) < ALLIANCE.calls.from) {
-      unanswered.push(call.country);
-    } else calls.push(call);
-  }
+  const bound = (country: CountryId) =>
+    [...calls, ...pledges].some((other) => other.country === country);
   for (const pledge of played.pledges) {
-    if (over(pledge) || !areAllied(now, player, pledge.country)) continue;
+    if (over(pledge)) continue;
     if (after.turn < pledge.until) pledges.push(pledge);
     else fail(player, pledge.country, 'broken');
   }
+  for (const call of played.calls) {
+    if (!call.obliged || over(call)) continue;
+    if (after.turn - call.since < ALLIANCE.callTurns) calls.push(call);
+    else fail(player, call.country, 'refused');
+  }
 
-  const bound = (country: CountryId) =>
-    [...calls, ...pledges].some((other) => other.country === country);
+  for (const { country: foe, enemy: attacked } of attacks) {
+    // Who came to the help of an ally has attacked nobody.
+    if (attacked === player || warBetween(now, foe, attacked)?.attack?.by !== foe) continue;
+    for (const ally of alliesOf(now, attacked)) {
+      if (!holds(ally) || !mayCome(now, ally, attacked, foe)) continue;
+      if (ally !== player) {
+        answer(now, ally, attacked, foe, chanceToCome(now, found, ally, attacked, foe));
+      } else if (!bound(attacked) && !helps(now, player, attacked, foe)) {
+        calls.push({ country: attacked, enemy: foe, since: after.turn, obliged: true });
+      }
+    }
+  }
+
+  const unanswered: CountryId[] = [];
+  for (const call of played.calls) {
+    if (call.obliged || over(call) || bound(call.country)) continue;
+    if (pressure(now, found, call.country) < ALLIANCE.calls.from) unanswered.push(call.country);
+    else calls.push(call);
+  }
+
   for (const caller of countriesAtWar(now)) {
     if (caller === player || !holds(caller)) continue;
     const enemy = strongest(
@@ -421,11 +446,12 @@ export function callsAfter(
     for (const country of [...new Set([...near(caller), ...alliesOf(now, caller)])].sort()) {
       if (!holds(country) || !mayCome(now, country, caller, enemy)) continue;
       if (country === player && (bound(caller) || helps(now, player, caller, enemy))) continue;
+      if (callPause(now, country, caller, enemy) > 0) continue;
       const chance = chanceToCome(now, found, country, caller, enemy);
       if (!best || chance > best.chance) best = { country, chance };
     }
     if (!best) continue;
-    if (best.country !== player) answer(best.country, caller, enemy, best.chance);
+    if (best.country !== player) answer(now, best.country, caller, enemy, best.chance);
     else {
       const obliged = obliges(now, player, caller, enemy);
       calls.push({ country: caller, enemy, since: after.turn, obliged });
@@ -452,50 +478,49 @@ export function callsAfter(
     unanswered,
     deserted,
     wars: now.wars,
-    calls,
+    // A caller may have come to the help of an enemy of the player since.
+    calls: calls.filter((call) => !over(call)),
     pledges,
   };
 }
 
 /**
- * `relations` once the `events` of the calls of `turn` are told in them: the alliances that help
- * began, those a failure ended with what it costs, `ALLIANCE.unanswered` for a neighbour the player
- * left without an answer and `ALLIANCE.deserting` for an ally left at war, and the refusal that keeps
- * a neighbour the player called, or one they did not answer, from calling or being called again for
- * `ALLIANCE.pause` turns.
+ * `relations` once the `events` of the calls of a turn are told in them, `after` what it leaves: the
+ * alliances that help began, those a failure ended with what it costs, `ALLIANCE.unanswered` for a
+ * neighbour the player left without an answer and `ALLIANCE.deserting` for an ally left at war, and
+ * the refusals of the player's calls and by their silence, for `callPause`, those of `ALLIANCE.pause`
+ * turns ago forgotten. Of an alliance nothing stands between two that are at war by the end.
  */
 export function relationsOnCalls(
   relations: readonly Relation[],
   events: CallEvents,
-  player: CountryId,
-  turn: number,
+  after: Pick<GameState, 'turn' | 'country' | 'wars'>,
 ): Relation[] {
-  let now = [...relations];
+  const { turn, country: player } = after;
+  let now = relations.map((relation) =>
+    turn - (relation.refusedHelp ?? turn) < ALLIANCE.pause
+      ? relation
+      : { ...relation, refusedHelp: undefined },
+  );
   for (const sides of events.pacts) {
     now = withRelations(now, [[sides, { alliance: { kind: 'standing', since: turn } }]]);
   }
   for (const { country, ally, reason } of events.failures) {
+    const sides = sidesOf(country, ally);
     const cost = reason === 'broken' ? ALLIANCE.breaking : ALLIANCE.refusing;
-    now = relationsOnLeaving(now, sidesOf(country, ally), turn - 1, cost);
+    now = warBetween(after, country, ally)
+      ? withGrievance(now, sides, cost)
+      : relationsOnLeaving(now, sides, turn - 1, cost);
   }
   for (const country of events.unanswered) {
     now = withGrievance(now, sidesOf(player, country), ALLIANCE.unanswered);
   }
   const refused = events.helpAnswers.filter(({ agreed }) => !agreed).map(({ country }) => country);
   for (const country of [...refused, ...events.unanswered]) {
-    const sides = sidesOf(player, country);
-    if (relationsHold(now, sides)) continue;
-    now = withRelations(now, [[sides, { alliance: { kind: 'refused', since: turn - 1 } }]]);
+    now = withRelations(now, [[sidesOf(player, country), { refusedHelp: turn - 1 }]]);
   }
   for (const { country, ally } of events.deserted) {
     now = withGrievance(now, sidesOf(country, ally), ALLIANCE.deserting);
   }
   return now;
 }
-
-/** Whether anything stands of an alliance between `sides`, or of the end of one. */
-const relationsHold = (relations: readonly Relation[], sides: Relation['sides']): boolean =>
-  relations.some(
-    ({ sides: [one, other], alliance }) =>
-      one === sides[0] && other === sides[1] && alliance !== undefined,
-  );

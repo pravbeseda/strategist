@@ -28,10 +28,10 @@ The owner's, 2027-01-01; plan 0058 has what was rejected and why.
 What follows from them, decided here:
 
 - **Saying no to a country that is no ally costs nothing,** so an honest no is better than silence.
-- **Three turns to help** after agreeing to a call; then the alliance ends at the highest price. Leaving the alliance meanwhile costs as much, and leaving one whose call waits as much as refusing it. An alliance just agreed to on a call is not left in the same turn.
-- **Only an attack obliges the allies of the one attacked,** for three turns from its beginning. A war remembers who began it by an attack, and one a country joined to help another obliges nobody, or every helper would bring the allies of the other side with it: built so at first, it gave 10 wars at once in place of 7.
+- **Three turns to help** after agreeing to a call; then the alliance ends at the highest price. Leaving the alliance meanwhile costs as much, and leaving one whose call waits as much as refusing it. An alliance just agreed to on a call is not left in the same turn. A country has one call or one pledge with the player at a time, and an ally does not leave while it waits for either.
+- **Only an attack obliges the allies of the one attacked,** for three turns from its beginning. A war remembers who began it by an attack, and one a country joined to help another obliges nobody, or every helper would bring the allies of the other side with it: built so at first, it gave 10 wars at once in place of 7. Nor does one begun by marching into the battle of an ally, though who marches pays for it in reputation.
 - **Who calls tells how things stand,** so the chance to come goes by the armies as they are and not as the spies of the one called see them. By what those see it took the enemies for weaker than they are, and two thirds more came.
-- **The player calls** any neighbour or ally at peace from its tab, against the strongest enemy it may fight, by the button that names it and the chance. One that agrees allies with the player and goes to war at once. An ally that is obliged and refuses ends the alliance; any other keeps from being called for 8 turns, as one the player refused or did not answer keeps from calling. The player's allies are not called by themselves when the player is attacked: that is the player's to do.
+- **The player calls** any neighbour or ally at peace from its tab, against the strongest enemy it may fight, by the button that names it and the chance. One that agrees allies with the player and goes to war at once. An ally that is obliged and refuses ends the alliance; any other refusal, of an ally too, keeps the two from calling each other for 8 turns, as the silence of the player does, but for an attack that obliges. The player's allies are not called by themselves when the player is attacked: that is the player's to do.
 - **An AI that comes goes to war at once,** and pays no reputation for it.
 - **Four allies of a country at most,** as in the simulation, which keeps the chains of allies in bounds. An ally counts against the four of both.
 - **Allies never declare war on each other.** One that wants to has to leave first, and the war is then a betrayal for `BETRAYAL_TURNS`, as after closed borders.
@@ -90,7 +90,7 @@ All of the decisions together, by a script on a copy of the core of eea3acd that
 ## State
 
 - `Relation` gets the alliance as it has the open borders: standing since a turn, or ended or refused in one, kept for the 8 turns in which the two sign no other, and what its years gave. So no list of allies stands beside it.
-- `GameState` gets the alliances the player offers this turn and those offered to them, and with step 3 the `calls` that wait for the player's answer, their `pledges` of help, whom they have `asked` and what they have `answered` this turn. A `War` gets the attack that began it.
+- `GameState` gets the alliances the player offers this turn and those offered to them, and with step 3 the `calls` that wait for the player's answer, their `pledges` of help, whom they have `asked` and what they have `answered` this turn. A `War` gets the attack that began it, and a `Relation` the turn of the last refusal of help.
 - With step 2 `Relation` gets what the battles side by side gave, and `GameState` the `spoils`: the regions the player has just won whose people like an ally best; `abroad` holds the guards as it holds the attackers.
 - All of it is left out of the save and the record while there is none, so their versions stay and a game under way goes on.
 

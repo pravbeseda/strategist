@@ -49,8 +49,17 @@ export function areFree(state: Free, one: CountryId, other: CountryId): boolean 
   return (
     !warBetween(state, one, other) &&
     allianceOf(state, one, other) === undefined &&
-    [one, other].every((side) => alliesOf(state, side).length < ALLIANCE.most)
+    haveRoom(state, one, other)
   );
+}
+
+/** Whether `one` and `other` have room for one more ally each. */
+export function haveRoom(
+  state: Pick<GameState, 'relations'>,
+  one: CountryId,
+  other: CountryId,
+): boolean {
+  return [one, other].every((side) => alliesOf(state, side).length < ALLIANCE.most);
 }
 
 /**
@@ -165,10 +174,11 @@ function leavingChance(relations: number): number {
  * The alliances as a turn ends: `played` is the state the player ended it in, `after` the one it
  * leaves, its turn the one that begins. The ends and the refusals of `ALLIANCE.pause` turns ago are
  * forgotten. Then each alliance without a common enemy ends by its `leavingChance`, left by the side
- * the AI plays, the first of two. Last, the pairs that `mayAlly`, in the order of their ids: a
- * country the player made an offer answers it by the `allianceOfferChance` of `played`, any other
- * offers the player an alliance for the turn that begins with `ALLIANCE.signs` of its
- * `allianceChance`, and two the AI plays sign one with as much of theirs, by the reputations of both.
+ * the AI plays, the first of two, unless that waits for an answer of the player or for help pledged.
+ * Last, the pairs that `mayAlly`, in the order of their ids: a country the player made an offer answers
+ * it by the `allianceOfferChance` of `played`, any other offers the player an alliance for the turn
+ * that begins with `ALLIANCE.signs` of its `allianceChance`, and two the AI plays sign one with as much
+ * of theirs, by the reputations of both.
  */
 export function alliancesAfter(
   played: GameState,
@@ -183,6 +193,7 @@ export function alliancesAfter(
   };
 
   const departures: { country: CountryId; partner: CountryId }[] = [];
+  const waiting = new Set([...after.calls, ...after.pledges].map(({ country }) => country));
   for (const { sides, alliance } of after.relations) {
     if (!alliance) continue;
     const [one, other] = sides;
@@ -192,6 +203,7 @@ export function alliancesAfter(
     }
     const foes = new Set(enemies(after, one));
     if (enemies(after, other).some((enemy) => foes.has(enemy))) continue;
+    if (sides.includes(player) && waiting.has(one === player ? other : one)) continue;
     if (dice.roll() >= leavingChance(relationsBetween(after, one, other))) continue;
     departures.push(
       one === player ? { country: other, partner: one } : { country: one, partner: other },

@@ -265,6 +265,7 @@
     "refuseText": "The alliance is over, and relations lose {{refusing}}.",
     "ask": "Call for help",
     "against": "against {{name}}, chance: {{chance}}",
+    "paused": "against {{name}}, turns to wait: {{turns}}",
     "withdraw": "Withdraw the call",
     "neighbour": "Calls us for help against {{enemy}}. A refusal is free, silence costs relations −{{unanswered}}.",
     "ally": "Our ally, attacked, calls us against {{enemy}}. Turns to answer: {{turns}}, or the alliance ends, relations −{{refusing}}.",

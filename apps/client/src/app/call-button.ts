@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { enemyToCallAgainst, helpChance } from '@strategist/core';
+import { callPause, enemyToCallAgainst, helpChance } from '@strategist/core';
 import type { CountryId } from '@strategist/core';
 
 import { GameStore } from './game';
@@ -9,7 +9,8 @@ import { WorldStore } from './world';
 
 /**
  * The button that calls `country` to the player's help, with the enemy and the chance that it comes, or
- * takes the call back before it is answered; nothing while it may not be called.
+ * the turns to wait after a refusal, or takes the call back before it is answered; nothing while it
+ * may not be called.
  */
 @Component({
   selector: 'app-call-button',
@@ -24,11 +25,11 @@ import { WorldStore } from './world';
       } @else {
         <button
           type="button"
-          [disabled]="call.hopeless"
+          [disabled]="call.hopeless || call.paused"
           (click)="game.callForHelp({ country: country(), enemy: call.enemy })"
         >
           {{ 'call.ask' | transloco }}
-          <small>{{ 'call.against' | transloco: call }}</small>
+          <small>{{ (call.paused ? 'call.paused' : 'call.against') | transloco: call }}</small>
         </button>
       }
     }
@@ -76,12 +77,15 @@ export class CallButton {
     if (enemy === undefined) return undefined;
     const language = this.preferences.language();
     const chance = helpChance(state, world, country, state.country, enemy);
+    const pause = callPause(state, country, state.country, enemy);
     return {
       asked: asked !== undefined,
       enemy,
       name: world.countries.get(enemy)?.names[language] ?? enemy,
       chance: new Intl.NumberFormat(language, { style: 'percent' }).format(chance),
       hopeless: chance === 0,
+      paused: pause > 0,
+      turns: new Intl.NumberFormat(language).format(pause),
     };
   });
 }

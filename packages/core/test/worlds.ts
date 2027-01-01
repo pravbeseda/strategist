@@ -197,6 +197,47 @@ export const rhine = loadWorld(
   },
 );
 
+const same = (text: string) => ({ en: text, ru: text });
+
+/** The `rhine` with Italy in Piedmont, a neighbour of Alsace and of Basel, for four countries. */
+export const alps = loadWorld(
+  {
+    regions: ['alsace', 'lorraine', 'saarland', 'baden', 'basel', 'piedmont'].map((id) => ({
+      id,
+      names: same(id),
+    })),
+    neighbours: {
+      alsace: { lorraine: 100, saarland: 100, baden: 100, basel: 100, piedmont: 100 },
+      lorraine: { alsace: 100, saarland: 100 },
+      saarland: { lorraine: 100, alsace: 100, baden: 100 },
+      baden: { alsace: 100, saarland: 100, basel: 100 },
+      basel: { alsace: 100, baden: 100, piedmont: 100 },
+      piedmont: { alsace: 100, basel: 100 },
+    },
+  },
+  {
+    countries: ['FRA', 'DEU', 'CHE', 'ITA'].map((id) => ({
+      id,
+      names: same(id),
+      nation: same(id),
+      color: '#3a6ea5',
+    })),
+    welfare: { FRA: 63, DEU: 63, CHE: 63, ITA: 63 },
+    ownership: {
+      ...{ alsace: 'FRA', lorraine: 'FRA', saarland: 'DEU', baden: 'DEU', basel: 'CHE' },
+      piedmont: 'ITA',
+    },
+    population: {
+      ...{ alsace: 1_900_000, lorraine: 2_300_000, saarland: 1_000_000, baden: 2_800_000 },
+      ...{ basel: 2_000_000, piedmont: 2_000_000 },
+    },
+    army: {
+      ...{ alsace: 5_000, lorraine: 5_000, saarland: 5_000, baden: 5_000, basel: 5_000 },
+      piedmont: 5_000,
+    },
+  },
+);
+
 /**
  * Germany in depth behind Alsace, France's one region: Baden is the front, Palatinate and Swabia a
  * step behind it, Franconia two steps behind either, and Heligoland cut off from them all.

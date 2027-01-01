@@ -272,7 +272,8 @@ export function endTurn(state: GameState, world: World): Turn {
       wars.set(sidesOf(country, enemy).join(), {
         sides: sidesOf(country, enemy),
         calmSince: state.turn + 1,
-        attack: { by: country, turn: state.turn + 1 },
+        // Who marches into the battle of an ally comes to its help.
+        ...(!friendly && { attack: { by: country, turn: state.turn + 1 } }),
       });
       begun.push({ country, enemy });
     }
@@ -705,8 +706,7 @@ export function endTurn(state: GameState, world: World): Turn {
     relations: relationsOnCalls(
       relationsAfter(state, { ...events, declarations: [...attacks, ...called.joined] }, settled),
       called,
-      player,
-      ended.turn,
+      settled,
     ),
     countries: withReputations(afterPeace.countries, state, events),
   };

@@ -51,6 +51,7 @@ export type { Budget, BudgetState } from './budget.ts';
 export {
   answerCall,
   callForHelp,
+  callPause,
   enemyToCallAgainst,
   helpChance,
   mayAgree,
@@ -139,6 +140,7 @@ export type {
   Alliance,
   Attitudes,
   Borders,
+  Answer,
   Call,
   CountryState,
   FortStep,

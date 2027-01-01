@@ -818,7 +818,7 @@ describe('describeTurn', () => {
       const played: GameState = {
         ...idle,
         asked: [help],
-        answered: [{ country: 'DEU', agreed: false }],
+        answered: [{ country: 'DEU', agreed: false, allied: false }],
       };
       const told = quiet({
         helpAnswers: [{ ...help, agreed: true }],
