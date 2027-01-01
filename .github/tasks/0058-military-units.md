@@ -8,6 +8,13 @@
 
 This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments.
 
+2027-01-01, on alliances, which come before the commanders now:
+
+- An army cannot enter the land of a friendly country, since there are no allies yet.
+- An alliance is not only for two very friendly countries. One that is being beaten may ask a neighbour for help at fairly neutral relations, and the neighbour may agree to an alliance.
+- Fighting side by side in one region against a common enemy improves relations very strongly.
+- A small country whose existence is threatened may ask to become a part of a large neighbour. The neighbour's reputation, the attitude of the people to it and chance decide; it is no frequent event.
+
 ## Decided
 
 - **The mark of a unit is a soldier crouching forward with a submachine gun,** the second figure of "Plastic soldiers" (openclipart.org/detail/220204, CC0), mirrored for an enemy (the owner, 2026-12-31). No icon of game-icons.net shows a soldier advancing, so step 1 adds this source to the icon rule in `AGENTS.md`. Rejected: a helmet; the bayonet charge of the same set; a runner; a pictogram with a pack; a standing rifleman.
@@ -43,12 +50,12 @@ Each is a plan of its own, simulated first, and leaves the game whole.
 
 1. **The look of units** (plan 0059). A soldier, a flag and a number in the colour of the side, the tower beside them, the arrows by where they lead. No rule changes, and the save stays, so a game under way goes on.
 2. **Battles longer than a turn** (plan 0060). First a region comes to hold an army for each country, with no change of the rules: the simulation has to repeat `main` to the last soldier. Then an army enters the region of an enemy and stays in it. Each turn both sides lose a part, either may bring more or withdraw, and the region changes hands once no defender is left.
-3. **Commanders.** They rise from battles, so they come after the battles have their final form.
-4. **Defensive alliances,** with them the march into an ally's land and the defence of a region by two countries. Only allies let troops in, so the passage is no step of its own. The AI has to weigh the strength of whole countries, the allies included, before it declares a war (step 6 of plan 0040), or an alliance deters nobody.
+3. **Alliances,** with them the march into an ally's land and the defence of a region by two countries. Only allies let troops in, so the passage is no step of its own. The AI has to weigh the strength of whole countries, the allies included, before it declares a war (step 6 of plan 0040), or an alliance deters nobody.
+4. **Commanders.** They rise from battles, so they come after the battles have their final form.
 
 What to do with a captured region (step 14 of plan 0040) stays where it is, after these.
 
-Rejected as an order: commanders right after step 1. They would please sooner, but their chance and their worth would be tuned to battles of one turn and then again.
+The owner took the alliances before the commanders on 2027-01-01. Rejected as an order: commanders right after step 1. They would please sooner, but their chance and their worth would be tuned to battles of one turn and then again.
 
 ## Questions
 
@@ -64,16 +71,22 @@ Rejected as an order: commanders right after step 1. They would please sooner, b
 5. Whether partisans and rebels still fight within one turn: decided.
 6. Whether a war may end in peace while a battle of it goes on: decided.
 
-**Step 3**
+**Step 3, alliances**
 
-7. What a commander is: a name and up to three stars, each a tenth of strength (recommended); a set of traits; or an unnamed level.
-8. When one rises: by chance after a hard victory (recommended); by points gathered in battles; or by the player's choice of candidates.
-9. What ends a commander: a chance to fall in a lost battle, age, or nothing.
-
-**Step 4**
-
-10. Who joins whose war, and who takes a region two allies have won.
+7. What an alliance obliges to: to answer a call when the other is attacked (recommended); to join at once, unasked; or to share every war, those an ally starts too.
+8. Whom a country that is being beaten asks, and what decides the answer.
+9. How long an alliance lasts, what ends it, and whether an ally may make peace alone.
+10. How two countries fight on one side in a region: whose losses, and who takes a region two allies have won.
 11. What an attack does when an ally of the holder already stands in the region: a war with both, told before the order is given (proposed), or no attack at all.
+12. What a turn of fighting side by side adds to the relations.
+13. When a small country asks to become a part of a large one, and what becomes of its wars.
+14. How the AI weighs the strength of whole countries, the allies included, before it declares a war.
+
+**Step 4, commanders**
+
+15. What a commander is: a name and up to three stars, each a tenth of strength (recommended); a set of traits; or an unnamed level.
+16. When one rises: by chance after a hard victory (recommended); by points gathered in battles; or by the player's choice of candidates.
+17. What ends a commander: a chance to fall in a lost battle, age, or nothing.
 
 ## Figures
 
@@ -113,8 +126,29 @@ By scripts on a copy of the core of b580482, not in the repository. An idle play
 - **Length by equal losses:** 61 % of the battles end in their first turn, 22 % in the second, 15 % in the third to the fifth, 3 % later.
 - **An army of 200 against 100,** at equal strength and with no reinforcement, keeps 100 today, 134 by equal losses, 175 by the worth of the other, 162 by the bar, 170 by morale. A player who gathers a large army was not simulated.
 
+**What the alliances have to work with,** by the core of eea3acd with no alliance in it: 24 new games of 400 turns, and 24 of 200 turns from turns 650, 800 and 950 of a played game.
+
+| A game                                                                                           | New, 400 turns   | Late, 200 turns   |
+| ------------------------------------------------------------------------------------------------ | ---------------- | ----------------- |
+| A country is being beaten: its enemies next to it outweigh it twice, and it lost a region lately | 46 times         | 15 times          |
+| by how many times they outweigh it, the median                                                   | 5.4              | 5.9               |
+| and it is destroyed afterwards                                                                   | 46 %, in 8 turns | 37 %, in 12 turns |
+| It has a friendly neighbour, of relations from 40                                                | 32 %             | 55 %              |
+| It has a neighbour next to an enemy of it, of relations from 0 and no worse than with the enemy  | 64 %             | 64 %              |
+| the strongest such neighbour with it outweighs the enemies                                       | 44 % of those    | 51 % of those     |
+| A country of three regions or fewer is outweighed three times                                    | 46 times         | 13 times          |
+| and has a neighbour three times as strong at peace with it                                       | 67 %             | 60 %              |
+| whose reputation is -20 or better and whom its people like from 20 of 100                        | 19 %             | 47 %              |
+| Wars declared                                                                                    | 134              | 36                |
+| on a country of a stronger army                                                                  | 68               | 20                |
+| on one of an army twice as strong                                                                | 45               | 16                |
+
+- **Help has to come at once:** half of those destroyed are gone within 8 turns.
+- **An alliance deters nobody yet:** half of the wars are declared on the stronger country.
+
 ## Risks
 
+- **Alliances may freeze the world or feed a bloc.** Simulated before the plan of step 3, over new games and late turns.
 - **The AI has to play every step.** It sends half a garrison at the weakest neighbour and never looks back; with long battles it has to reinforce, withdraw and leave a hopeless attack.
 - **Long battles spare the winner.** The loser leaves with a part of its army, so the stronger side loses less than today's subtraction takes. The world of the AI does not mind, see the figures; a player who gathers a large army may, to be watched in the next played game.
 - **More on the map.** 247 of 277 regions hold soldiers already; a second and a third army in a region must not cost the map its legibility on a phone.
