@@ -386,6 +386,12 @@ export function callsAfter(
     return agreed;
   };
 
+  /** Keeps `country` and the player from calling each other for the rest of the turn too. */
+  const pause = (country: CountryId) => {
+    const refusal = [sidesOf(player, country), { refusedHelp: played.turn }] as const;
+    now = { ...now, relations: withRelations(now.relations, [refusal]) };
+  };
+
   const helpAnswers = played.asked.flatMap(({ country, enemy }) => {
     if (!holds(country) || !holds(enemy)) return [];
     if (!warBetween(now, player, enemy) || !mayBeCalled(now, world, country, player, enemy)) {
@@ -393,10 +399,7 @@ export function callsAfter(
     }
     const chance = helpChance(played, world, country, player, enemy);
     const agreed = answer(played, country, player, enemy, chance);
-    if (!agreed) {
-      const refusal = [sidesOf(player, country), { refusedHelp: played.turn }] as const;
-      now = { ...now, relations: withRelations(now.relations, [refusal]) };
-    }
+    if (!agreed) pause(country);
     return [{ country, enemy, agreed }];
   });
 
@@ -434,8 +437,10 @@ export function callsAfter(
   const unanswered: CountryId[] = [];
   for (const call of played.calls) {
     if (call.obliged || over(call) || bound(call.country)) continue;
-    if (pressure(now, found, call.country) < ALLIANCE.calls.from) unanswered.push(call.country);
-    else calls.push(call);
+    if (pressure(now, found, call.country) < ALLIANCE.calls.from) {
+      unanswered.push(call.country);
+      pause(call.country);
+    } else calls.push(call);
   }
 
   for (const caller of countriesAtWar(now)) {

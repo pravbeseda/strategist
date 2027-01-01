@@ -447,6 +447,20 @@ describe("a neighbour's call to the player", () => {
     expect(settle(refused, loaded(0)).calls).toEqual([]);
   });
 
+  it('left unanswered does not come anew as the same turn ends, whoever joins the war', () => {
+    // Switzerland, in danger, has Italy come, and Germany is in danger again.
+    const state = game([allied('CHE', 'ITA', 40)], [war('CHE', 'DEU', 'DEU', 2)], {
+      army: { ...even, baden: 30_000, basel: 20_000, saarland: 60_000, piedmont: 60_000 },
+      ownership: { ...start.ownership, saarland: 'ITA', piedmont: 'ITA' },
+      calls: [{ country: 'DEU', enemy: 'CHE', since: TURN - 3, obliged: false }],
+    });
+    const events = callsAfter(state, { ...state, turn: TURN + 1 }, alps, loaded(0), [], []);
+
+    expect(events.joined).toContainEqual({ country: 'ITA', enemy: 'DEU' });
+    expect(events.unanswered).toEqual(['DEU']);
+    expect(events.calls).toEqual([]);
+  });
+
   it('agreed to allies the two at once, with a pledge, and drops what may not stand beside it', () => {
     const offering = offerAlliance(beaten, rhine, 'CHE');
     const agreed = answerCall(offering, 'CHE', true);
