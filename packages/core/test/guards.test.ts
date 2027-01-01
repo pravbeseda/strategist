@@ -303,6 +303,15 @@ describe('an order from the land of an ally', () => {
 
     expect(warsBegunIn(guarded, 'baden')).toEqual(['AUT']);
     expect(endTurn(sent, rhine).warsBegun).toEqual([{ country: 'FRA', enemy: 'AUT' }]);
+
+    // Out of the siege of Baden into Basel, which Austria besieges.
+    const besieged: GameState = {
+      ...guarded,
+      wars: [war('AUT', 'CHE'), war('DEU', 'FRA')],
+      abroad: { baden: { FRA: 4_000 }, basel: { AUT: 60_000 } },
+    };
+    const relief = giveOrder(besieged, rhine, { from: 'baden', to: 'basel', size: 4_000 });
+    expect(endTurn(relief, rhine).warsBegun).toEqual([{ country: 'FRA', enemy: 'AUT' }]);
   });
 });
 
@@ -563,6 +572,32 @@ describe('a region won whose people like an ally best', () => {
         .flatMap(({ freed }) => freed)
         .filter((one) => one.given).length,
     ).toBeLessThan(given.length / 2);
+  });
+});
+
+describe('a region the AI keeps from an ally', () => {
+  it('sours nothing once its people have won it for that ally in the same turn', () => {
+    // Switzerland takes an empty Alsace with too few to hold it against the Germans there.
+    const state: GameState = seeing(
+      {
+        ...start,
+        countries: { FRA: funds(0), DEU: funds(0), CHE: funds(0) },
+        relations: [allied('CHE', 'DEU', 50)],
+        wars: [war('CHE', 'FRA')],
+        army: { alsace: 0, lorraine: 0, saarland: 0, baden: 0, basel: 500 },
+        attitudes: { ...start.attitudes, alsace: { DEU: 60, FRA: 20 } },
+      },
+      'CHE',
+    );
+    const risen = played(state, 100).filter(
+      ({ state: after, risings, freed }) =>
+        after.ownership['alsace'] === 'DEU' && risings.length > 0 && freed.length === 0,
+    );
+
+    expect(risen.length).toBeGreaterThan(0);
+    for (const { state: after } of risen) {
+      expect(reasonOf(after, 'grievance', 'CHE', 'DEU')).toBeUndefined();
+    }
   });
 });
 

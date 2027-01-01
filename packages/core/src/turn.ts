@@ -87,8 +87,8 @@ export interface Turn extends TreatyEvents, AllianceEvents {
   /** The wars the orders of the turn began, the player's and those on the guards of a region. */
   readonly warsBegun: readonly Declaration[];
   /**
-   * The player's orders dropped because an army of `country`, at peace with them, came into the
-   * region first.
+   * The player's orders dropped because an army of `country` came into the region first, at peace
+   * with them or where theirs may not follow.
    */
   readonly forestalled: readonly (Order & { readonly country: CountryId })[];
   /**
@@ -463,6 +463,10 @@ export function endTurn(state: GameState, world: World): Turn {
     rebelBattles.push({ ...battle, wentOver, returned });
   }
 
+  // One the partisans of its people have won for the ally since is not kept from it.
+  const freedForGood = freed.filter(
+    ({ region, country, given }) => given || ownership[region] === country,
+  );
   const warsFought = [...wars.values()];
   armies = posted(armies);
 
@@ -677,7 +681,7 @@ export function endTurn(state: GameState, world: World): Turn {
     declarations: [...begun, ...declared.declarations],
     rebelBattles,
     comrades: sideBySide(battles),
-    freed,
+    freed: freedForGood,
   };
   const settled: GameState = { ...afterPeace, missions: standingMissions(afterPeace, world) };
   const left: GameState = {
@@ -726,8 +730,7 @@ export function endTurn(state: GameState, world: World): Turn {
     battles,
     warsBegun: begun,
     forestalled,
-    // One the partisans of its people have won since is not kept from them.
-    freed: freed.filter(({ region, country, given }) => given || ownership[region] === country),
+    freed: freedForGood,
     risings,
     rebelBattles,
     shifts: favouriteShifts(state, ended, world),

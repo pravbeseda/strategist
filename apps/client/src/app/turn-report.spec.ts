@@ -344,6 +344,13 @@ describe('TurnReport', () => {
     const { element, fixture, groups, tapRows, texts } = await render(
       {
         battles: [battle({ region: 'tyrol', attacker: 'FRA', defender: 'AUT', captured: true })],
+        // As its people do in the turn a region is won against their will.
+        risings: [
+          battle({
+            ...{ region: 'tyrol', attacker: 'DEU', defender: 'FRA', captured: false },
+            defendersLeft: 700,
+          }),
+        ],
       },
       {},
       guarding({
@@ -364,7 +371,7 @@ describe('TurnReport', () => {
     element.querySelector<HTMLButtonElement>('app-give-back .confirm')?.click();
     await fixture.whenStable();
     const state = TestBed.inject(GameStore).state();
-    expect(groups()).toEqual([['Won and given to an ally', 'Tyrol Austria']]);
+    expect(groups()).toEqual([['Won and given to an ally', 'Tyrol Germany']]);
     expect(texts('.more p')).toEqual([]);
     expect(state?.ownership['tyrol']).toBe('DEU');
     expect(state?.abroad).toEqual({ tyrol: { FRA: 700 } });

@@ -530,7 +530,8 @@ export class TurnReport {
       // the player a region that likes it best and was not the player's as the turn or the game
       // began.
       const partisansWon = last.won && last.people?.side === 'ours';
-      const gaveAway = last.won && !last.people && state.givenBack.includes(region);
+      // Its people may have risen against the player before, in vain.
+      const gaveAway = last.won && !rebels && state.givenBack.includes(region);
       const ours = wasOurs || world?.ownership.get(region) === player;
       const kept = ally
         ? last.won
@@ -581,7 +582,8 @@ export class TurnReport {
         !gaveAway &&
         holder !== undefined &&
         ![(ongoing ?? last).enemy.id, ally].includes(holder);
-      tell(outcome, region, (ongoing ?? last).enemy.id, {
+      const other = gaveAway && holder !== undefined ? holder : (ongoing ?? last).enemy.id;
+      tell(outcome, region, other, {
         // Not the survivors of the last battle: a detachment may have marched in or out since.
         garrison: holds ? compact.format(garrison) : undefined,
         notes: [
