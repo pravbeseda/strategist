@@ -1,4 +1,4 @@
-import { wayOut } from './abroad.ts';
+import { knownArmiesAbroad, wayOut } from './abroad.ts';
 import { ALLIANCE } from './alliance-rules.ts';
 import { ARMY, cheapestTraining, soldiersFor } from './army.ts';
 import { BATTLE_ODDS } from './battles.ts';
@@ -24,7 +24,6 @@ import {
   fortPrice,
   isContested,
   isFighting,
-  knownGarrison,
   MAX_FORT_LEVEL,
   recruitLimit,
   REPUTATION_LIMIT,
@@ -686,16 +685,15 @@ function unbound(share: number): number {
 function unaided(state: GameState, world: World, country: CountryId, enemy: CountryId): number {
   const allies = alliesOf(state, enemy).filter((ally) => !areAllied(state, ally, country));
   if (allies.length === 0) return 1;
-  const seenAbroad = Object.entries(state.abroad).filter(([region]) => {
-    const known = knownGarrison(state, region, country);
-    return known !== undefined && known.turn === undefined;
-  });
+  const seenAbroad = Object.keys(state.abroad).map(
+    (region) => knownArmiesAbroad(state, region, country) ?? {},
+  );
   const worth = (side: CountryId) => {
     const garrisons = regionsOf(state, world, side).reduce(
       (sum, region) => sum + assumedGarrison(state, country, region),
       0,
     );
-    const abroad = seenAbroad.reduce((sum, [, armies]) => sum + (armies[side] ?? 0), 0);
+    const abroad = seenAbroad.reduce((sum, armies) => sum + (armies[side] ?? 0), 0);
     return (
       (garrisons + abroad) * attackerStrength(state, side, assumedTraining(state, country, side))
     );

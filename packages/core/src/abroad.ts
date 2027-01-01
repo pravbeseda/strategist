@@ -3,15 +3,16 @@ import type { Fought, GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 
 /**
- * The `armiesAbroad` in `region` as the player knows them: whoever sees its garrison sees them too;
- * `undefined` for armies they do not see.
+ * The `armiesAbroad` in `region` as `country`, the player's unless given, knows them: whoever sees
+ * its garrison sees them too; `undefined` for armies it does not see.
  */
 export function knownArmiesAbroad(
   state: Pick<GameState, 'turn' | 'country' | 'ownership' | 'army' | 'abroad' | 'intel'>,
   region: RegionId,
+  country: CountryId = state.country,
 ): Readonly<Record<CountryId, number>> | undefined {
   if (state.abroad[region] === undefined) return {};
-  const known = knownGarrison(state, region);
+  const known = knownGarrison(state, region, country);
   return known && known.turn === undefined ? armiesAbroad(state, region) : undefined;
 }
 
