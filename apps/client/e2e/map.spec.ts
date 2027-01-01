@@ -91,6 +91,25 @@ test('shows the armies of regions with room once the map is zoomed in', async ({
   expect(await visibleMarkers(page)).not.toContain('faroe-islands');
 });
 
+test('closes the menu on a press on the map, and sends no click after a tap to what it may open', async ({
+  page,
+  isMobile,
+}) => {
+  const settings = page.getByRole('button', { name: 'Settings' });
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(settings).toBeVisible();
+  await page.evaluate(() => {
+    document.addEventListener('click', () => (document.body.dataset['clicked'] = 'yes'), true);
+  });
+
+  await pick(page, 'moravia', isMobile);
+  await expect(page.locator('app-region-panel .region')).toHaveText('Moravia');
+  await expect(settings).toBeHidden();
+  const body = page.locator('body');
+  if (isMobile) await expect(body).not.toHaveAttribute('data-clicked');
+  else await expect(body).toHaveAttribute('data-clicked', 'yes');
+});
+
 test('drags the edge of the map to the middle of the screen, where the first tap selects', async ({
   page,
   isMobile,
