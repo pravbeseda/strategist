@@ -26,6 +26,7 @@ export type Side = 'ours' | 'foes';
 
 /** A battle, a rising or a rebellion from the player's side. */
 export interface Fight {
+  /** The other country, named with the allies that stood by it. */
   readonly enemy: Country;
   /** The soldiers each side began with, which its part of the bar is as wide as. */
   readonly ours: number;
@@ -67,7 +68,7 @@ export interface RegionNews {
   readonly notes: readonly Sentence[];
   /** The fights for the region, in the order fought. */
   readonly fights: readonly Fight[];
-  /** Whether it joined the player this turn, who may still give it back. */
+  /** Whether the player may give it away: it joined them this turn, or was won for an ally. */
   readonly joined: boolean;
 }
 

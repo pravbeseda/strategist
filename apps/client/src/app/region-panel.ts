@@ -4,6 +4,7 @@ import {
   ALLIANCE,
   allianceOf,
   alliesOf,
+  armiesAbroad,
   attitudesIn,
   BORDERS_PAUSE,
   borderShare,
@@ -18,6 +19,7 @@ import {
   freeTreasury,
   isContested,
   isFighting,
+  isGuarding,
   knownArmiesAbroad,
   knownGarrison,
   knownTraining,
@@ -95,7 +97,8 @@ interface Tab {
  * their spies see it, their alliance and their open borders or the turns to a new one of either,
  * their trade, the turns to peace, its other wars and its other allies; the people's the part of a foreign region's border that is
  * with the player, and the attitudes towards the countries they like best and towards the player;
- * the army's the garrison, the armies of others there, that fight for it or leave, the training of
+ * the army's the garrison, the armies of others there, that fight for it, guard it or leave, the
+ * training of
  * its country's army as far as the player knows it, the orders and the recruitment or the
  * disbanding; the defence's the fort and the factors of a defender's strength. Under the tabs come
  * the player's actions: `Move`, `Recruit`, `Disband` and `Fortify` with the next level's price and
@@ -449,7 +452,7 @@ interface Tab {
           <div class="actions">
             @if (details.canMove) {
               <button type="button" class="move" (click)="move.start(details.id)">
-                {{ (details.own ? 'panel.move' : 'panel.withdraw') | transloco }}
+                {{ (details.besieging ? 'panel.withdraw' : 'panel.move') | transloco }}
               </button>
             }
             @if (details.canRecruit) {
@@ -943,6 +946,7 @@ export class RegionPanel {
       others: othersIn(state, id, name, grouped),
       odds: odds === undefined || !isContested(state, id) ? undefined : oddsText(odds, language),
       unquiet: own && isContested(state, id),
+      besieging: isFighting(state, id, state.country),
       assaulting: isAssaulting(state, country.id),
       orderedOut: ordered > 0 ? grouped(ordered) : undefined,
       orders,
@@ -972,8 +976,8 @@ export class RegionPanel {
 
 /**
  * The armies of others in `region` as the player knows them: those that fight for it, with none of
- * them where they are unseen, and those that leave it as the turn ends; a group without an army is
- * left out.
+ * them where they are unseen, those that guard it, with their number where it is seen, and those
+ * that leave it as the turn ends; a group without an army is left out.
  */
 function othersIn(
   state: GameState,
@@ -982,16 +986,19 @@ function othersIn(
   grouped: (count: number) => string,
 ): { key: string; armies: { id: CountryId; name: string; soldiers: string }[] }[] {
   const known = knownArmiesAbroad(state, region);
-  const armies = Object.entries(known ?? {}).map(([id, soldiers]) => ({
-    id,
-    name: name(id),
-    soldiers: grouped(soldiers),
-    fights: isFighting(state, region, id),
-  }));
-  const fighting = armies.filter(({ fights }) => fights);
-  const leaving = armies.filter(({ fights }) => !fights);
+  const armiesOf = (stands: (country: CountryId) => boolean) =>
+    Object.keys(armiesAbroad(state, region))
+      .filter(stands)
+      .map((id) => ({ id, name: name(id), soldiers: known ? grouped(known[id] ?? 0) : '?' }));
+  const fights = (country: CountryId) => isFighting(state, region, country);
+  const guards = (country: CountryId) => isGuarding(state, region, country);
+  const guarding = armiesOf(guards);
+  const leaving = known ? armiesOf((country) => !fights(country) && !guards(country)) : [];
   return [
-    ...(isContested(state, region) ? [{ key: 'panel.battle', armies: fighting }] : []),
+    ...(isContested(state, region)
+      ? [{ key: 'panel.battle', armies: known ? armiesOf(fights) : [] }]
+      : []),
+    ...(guarding.length > 0 ? [{ key: 'panel.guards', armies: guarding }] : []),
     ...(leaving.length > 0 ? [{ key: 'panel.leaving', armies: leaving }] : []),
   ];
 }

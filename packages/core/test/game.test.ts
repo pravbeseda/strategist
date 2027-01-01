@@ -74,6 +74,7 @@ describe('newGame', () => {
       taken: {},
       rebelling: {},
       joined: {},
+      spoils: {},
       givenBack: [],
       warned: {},
       attitudes: {

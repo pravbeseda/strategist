@@ -36,7 +36,7 @@ export {
 } from './army.ts';
 export type { ArmyRules } from './army.ts';
 export { BATTLE_LOSSES, BATTLE_ODDS, battleOdds, battleTurn } from './battles.ts';
-export type { Battle } from './battles.ts';
+export type { Battle, Guard } from './battles.ts';
 export {
   budget,
   MISSION_COST,
@@ -105,6 +105,7 @@ export {
   armiesAbroad,
   isContested,
   isFighting,
+  isGuarding,
   mustered,
   nextFort,
   orderedOut,
@@ -121,6 +122,7 @@ export {
   turnsToPeace,
   WAR_CHANCE,
   warBetween,
+  warsBegunIn,
   withForts,
 } from './game.ts';
 export type {
@@ -162,8 +164,8 @@ export type { Seed } from './random.ts';
 export { isPublicStat, RANKED_STATS, rankedValue, ranking } from './ranking.ts';
 export type { RankedStat, RankingEntry } from './ranking.ts';
 export {
-  formerHolder,
   giveBack,
+  heirOf,
   mayRebel,
   MILITIA_RATE,
   REBELLION_RATE,

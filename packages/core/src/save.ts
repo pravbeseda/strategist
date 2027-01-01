@@ -76,6 +76,8 @@ export interface SavedGame {
   readonly taken: Readonly<Record<RegionId, number>>;
   readonly rebelling: Readonly<Record<RegionId, CountryId>>;
   readonly joined: Readonly<Record<RegionId, CountryId>>;
+  /** Left out while it is empty, as by the builds before the armies in the land of allies. */
+  readonly spoils?: GameState['spoils'];
   readonly givenBack: readonly RegionId[];
   /** Left out while it is empty, as by the builds before the warnings. */
   readonly warned?: GameState['warned'];
@@ -110,6 +112,7 @@ export function toSave(state: GameState): SavedGame {
     taken: state.taken,
     rebelling: state.rebelling,
     joined: state.joined,
+    ...(Object.keys(state.spoils).length > 0 ? { spoils: state.spoils } : {}),
     givenBack: state.givenBack,
     ...(Object.keys(state.warned).length > 0 ? { warned: state.warned } : {}),
     attitudes: state.attitudes,
@@ -127,7 +130,7 @@ export function toSave(state: GameState): SavedGame {
  * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a
  * disbanding outside it, where it recruits or of more than its orders leave there, a turn
  * taken not yet begun or whose people rise no more, a rebellion for the holder of its region, a
- * region that joined the player and is not theirs or came from them, spies, a reputation, a culture,
+ * region that joined the player, or that they won for an ally, and is not theirs or came from them, spies, a reputation, a culture,
  * a welfare or a training out of its bounds or, before a turn has ended, other than the start's,
  * shares of the budget `areShares` refuses, a country's sightings of its own regions or its own
  * training, of a turn not yet played, or of this turn where its spies see nothing or a training is
@@ -172,13 +175,13 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!missions || !offers || !offered || !allianceOffers || !allianceOffered) return undefined;
   const orders = readOrders(
     world,
-    { country, ownership, army, abroad, relations },
+    { country, ownership, army, abroad, relations, wars },
     saved['orders'],
   );
   const forts = readForts(world, saved['forts']);
   if (!orders || !forts) return undefined;
   const fortifying = readFortifying(
-    { country, countries, ownership, forts, abroad },
+    { country, countries, ownership, forts, abroad, relations },
     saved['fortifying'],
   );
   if (!fortifying) return undefined;
@@ -195,15 +198,14 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   const taken = readTaken(world, turn, saved['taken']);
   const attitudes = readAttitudes(world, saved['attitudes']);
   const rebelling = readClaims(world, saved['rebelling'], (region, to) => ownership[region] !== to);
-  const joined = readClaims(
-    world,
-    saved['joined'],
-    (region, from) => ownership[region] === country && from !== country,
-  );
+  const theirs = (region: RegionId, other: CountryId) =>
+    ownership[region] === country && other !== country;
+  const joined = readClaims(world, saved['joined'], theirs);
+  const spoils = readClaims(world, saved['spoils'] ?? {}, theirs);
   const givenBack = readGivenBack(world, { country, ownership }, saved['givenBack']);
   const warned = readWarned(world, turn, saved['warned'] ?? {});
   if (!recruits || !disbanding || !intel || !seenTraining || !taken || !attitudes) return undefined;
-  if (!rebelling || !joined || !givenBack || !warned) return undefined;
+  if (!rebelling || !joined || !spoils || !givenBack || !warned) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
   const soldiers = [
@@ -238,6 +240,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     taken,
     rebelling,
     joined,
+    spoils,
     givenBack,
     warned,
     attitudes,
@@ -288,7 +291,7 @@ function readRelations(
     if (!isRecord(entry)) return undefined;
     const sides = readSides(world, entry['sides']);
     const { peaceSince, grievance, sharedEnemy, gratitude, missions, borders } = entry;
-    const { alliance, bond } = entry;
+    const { alliance, bond, sideBySide } = entry;
     const fits =
       sides !== undefined &&
       !pairs.has(sides.join()) &&
@@ -309,10 +312,13 @@ function readRelations(
           borders === undefined &&
           alliance === undefined &&
           bond === undefined &&
+          sideBySide === undefined &&
           missions.every((points) => points === 0))) &&
       (borders === undefined || isBorders(turn, borders)) &&
       (alliance === undefined || isAlliance(turn, alliance)) &&
-      (bond === undefined || (isCount(bond) && bond >= 1 && bond <= ALLIANCE.bond));
+      (bond === undefined || (isCount(bond) && bond >= 1 && bond <= ALLIANCE.bond)) &&
+      (sideBySide === undefined ||
+        (isCount(sideBySide) && sideBySide >= 1 && sideBySide <= ALLIANCE.sideBySide.most));
     if (!fits) return undefined;
     pairs.add(sides.join());
     relations.push(
@@ -326,6 +332,7 @@ function readRelations(
         borders,
         alliance,
         bond,
+        sideBySide,
       }),
     );
   }
@@ -337,7 +344,7 @@ function readRelations(
  * them in, so that equal games are saved as equal texts.
  */
 function inOneShape(relation: Relation): Relation {
-  const { borders, alliance, bond } = relation;
+  const { borders, alliance, bond, sideBySide } = relation;
   return {
     sides: relation.sides,
     peaceSince: relation.peaceSince,
@@ -348,6 +355,7 @@ function inOneShape(relation: Relation): Relation {
     ...(borders !== undefined && { borders }),
     ...(alliance !== undefined && { alliance }),
     ...(bond !== undefined && { bond }),
+    ...(sideBySide !== undefined && { sideBySide }),
   };
 }
 
@@ -498,7 +506,7 @@ function readRegions<T>(
  */
 function readOrders(
   world: World,
-  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'abroad' | 'relations'>,
+  state: Pick<GameState, 'country' | 'ownership' | 'army' | 'abroad' | 'relations' | 'wars'>,
   value: unknown,
 ): Order[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -628,7 +636,7 @@ function readAttitudes(world: World, value: unknown): Record<RegionId, Attitudes
 
 /** Forts ordered in regions of the player's, each once, that `nextFort` and the treasury allow. */
 function readFortifying(
-  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'forts' | 'abroad'>,
+  state: Pick<GameState, 'country' | 'countries' | 'ownership' | 'forts' | 'abroad' | 'relations'>,
   value: unknown,
 ): RegionId[] | undefined {
   if (!Array.isArray(value)) return undefined;

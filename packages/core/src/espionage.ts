@@ -175,6 +175,10 @@ export function assumedGarrison(
   country: CountryId,
   region: RegionId,
 ): number {
-  const known = knownGarrison(state, region, country);
-  return known ? known.soldiers : Math.round((state.population[region] ?? 0) * GARRISON_ESTIMATE);
+  return knownGarrison(state, region, country)?.soldiers ?? estimatedGarrison(state, region);
+}
+
+/** The soldiers a country takes an army in `region` that it has never seen to have. */
+export function estimatedGarrison(state: Pick<GameState, 'population'>, region: RegionId): number {
+  return Math.round((state.population[region] ?? 0) * GARRISON_ESTIMATE);
 }

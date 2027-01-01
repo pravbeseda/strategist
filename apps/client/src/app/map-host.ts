@@ -15,17 +15,23 @@ import {
 } from '@angular/core';
 import {
   alliesOf,
+  areAllied,
+  armiesAbroad,
   attitudeOf,
   enemies,
   favourite,
   fortLevel,
   isContested,
+  isGuarding,
   knownArmiesAbroad,
   knownGarrison,
   orderedOut,
+  warsBegunIn,
 } from '@strategist/core';
+import type { GameState, RegionId } from '@strategist/core';
 import { createMapView, DARK_THEME, landNeighbours, LIGHT_THEME } from '@strategist/map-render';
 import type {
+  ArrowKind,
   MapArmy,
   MapArrow,
   MapMarker,
@@ -180,8 +186,8 @@ export class MapHost {
    * foreign one their spies see, an empty one too, since no army reads as unknown, and each other
    * foreign one as last sighted, behind a tilde; none before a game. A region with a fort shows a
    * tower and its level, alone where the army is empty or unseen. A region that is fought for shows
-   * the mark of the battle to everyone, and the armies of others to those who see its garrison. The
-   * panel shows the exact number.
+   * the mark of the battle to everyone, and the armies of others to those who see its garrison; an
+   * ally's that guards it shows unseen too, without its size. The panel shows the exact number.
    */
   private readonly markers = computed(() => {
     const state = this.game.state();
@@ -208,28 +214,32 @@ export class MapHost {
         known &&
         (known.soldiers > 0 || holder !== state.country) &&
         armyOf(holder, known.soldiers, known.turn === undefined ? '' : '~');
-      const others = Object.entries(knownArmiesAbroad(state, region) ?? {});
+      // That an ally guards a region everyone knows, and its size who sees the garrison.
+      const others = knownArmiesAbroad(state, region);
+      const armies = Object.keys(armiesAbroad(state, region)).flatMap((country): MapArmy[] => {
+        const soldiers = others?.[country];
+        if (soldiers !== undefined) return [armyOf(country, soldiers)];
+        return isGuarding(state, region, country) ? [{ ...armyOf(country, 1), label: '?' }] : [];
+      });
       const level = fortLevel(state, region);
       const marker: MapMarker = {
         ...(army ? { army } : {}),
         ...(level > 0 ? { fort: { icon: ICONS.fort.path, level: String(level) } } : {}),
-        ...(others.length > 0
-          ? { others: others.map(([country, soldiers]) => armyOf(country, soldiers)) }
-          : {}),
+        ...(armies.length > 0 ? { others: armies } : {}),
         ...(isContested(state, region) ? { battle: ICONS.battle.path } : {}),
       };
       if (Object.keys(marker).length > 0) markers.set(region, marker);
     }
     return markers;
   });
-  /** The player's detachments on the march, each an arrow labelled with its size. */
+  /** The player's detachments on the march, each an arrow of its `arrowKind` labelled with its size. */
   private readonly arrows = computed((): MapArrow[] => {
     const state = this.game.state();
     return (state?.orders ?? []).map(({ from, to, size }) => ({
       from,
       to,
       label: this.compact().format(size),
-      kind: state?.ownership[to] === state?.country ? 'march' : 'attack',
+      kind: state ? arrowKind(state, to) : 'march',
     }));
   });
   /**
@@ -350,6 +360,14 @@ export class MapHost {
       if (isDevMode()) delete window.strategistMap;
     });
   }
+}
+
+/** What an order into `region` does: one into the land of an ally helps it, unless it begins a war. */
+function arrowKind(state: GameState, region: RegionId): ArrowKind {
+  const holder = state.ownership[region];
+  if (holder === undefined || holder === state.country) return 'march';
+  const helps = areAllied(state, holder, state.country) && warsBegunIn(state, region).length === 0;
+  return helps ? 'help' : 'attack';
 }
 
 function sameRelations(a: readonly Relation[], b: readonly Relation[]): boolean {

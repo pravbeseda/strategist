@@ -66,6 +66,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     taken: {},
     rebelling: {},
     joined: {},
+    spoils: {},
     givenBack: [],
     warned: {},
     attitudes: Object.fromEntries(

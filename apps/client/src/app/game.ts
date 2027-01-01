@@ -102,7 +102,9 @@ export interface ShareCut {
 /**
  * What a turn tells the player: what it changed, the shares of the budget that gave way, the wars
  * declared, those the player's spies warn of, the player's battles, the risings against the
- * player's garrisons and those of the player's partisans that won a region, the regions of the
+ * player's garrisons and those of the player's partisans that won a region, the wars the orders of
+ * others began, the player's orders an army that came first had dropped, the regions an ally won
+ * whose people like the player best, the regions of the
  * player's or next to one, as the turn left them, whose favourite changed, the rebellions for the
  * player or in a region of the player's as they begin and their battles, the countries destroyed,
  * the wars ended in peace, the enemies that offer it to the player, the answers to the player's
@@ -132,6 +134,9 @@ export type Report = {
   | 'shifts'
   | 'rebellions'
   | 'declarations'
+  | 'warsBegun'
+  | 'forestalled'
+  | 'freed'
   | 'warnings'
   | 'destroyed'
   | 'peace'
@@ -364,7 +369,7 @@ export class GameStore {
     if (state) this.play(leaveAlliance(state, country));
   }
 
-  /** Gives the player's `region` back to the country it has just left, its `formerHolder`. */
+  /** Gives the player's `region` to the country it has just left or was won for, its `heirOf`. */
   giveBack(region: RegionId): void {
     const state = this.game();
     const loaded = this.world.loaded();
@@ -473,7 +478,8 @@ export class GameStore {
 /** What `turn`, played from `played`, tells the player. */
 function reportOf(played: GameState, turn: Turn, world: World): Report {
   const { state, declarations, warnings, destroyed, peace, answers, deserters } = turn;
-  const ofPlayer = ({ attacker, defender }: Battle) => [attacker, defender].includes(state.country);
+  const ofPlayer = ({ attacker, defender, guards = [] }: Battle) =>
+    [attacker, defender, ...guards.map(({ country }) => country)].includes(state.country);
   const battles = turn.battles.filter(ofPlayer);
   const rebelBattles = turn.rebelBattles.filter(ofPlayer);
   const risings = turn.risings.filter(
@@ -503,6 +509,9 @@ function reportOf(played: GameState, turn: Turn, world: World): Report {
     shifts,
     rebellions,
     declarations,
+    warsBegun: turn.warsBegun.filter(({ country }) => country !== state.country),
+    forestalled: turn.forestalled,
+    freed: turn.freed.filter(({ ally }) => ally === state.country),
     warnings,
     destroyed,
     peace,

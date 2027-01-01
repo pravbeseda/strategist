@@ -1,7 +1,7 @@
 import { ALLIANCE } from './alliance-rules.ts';
 import { alliesOf, areAllied, enemies, sidesOf, warBetween } from './game.ts';
 import type { Alliance, GameState, Relation } from './game.ts';
-import type { CountryId, World } from './model.ts';
+import type { CountryId, RegionId, World } from './model.ts';
 import { between } from './random.ts';
 import type { Dice } from './random.ts';
 import { allianceOf, relationsBetween, relationsOnLeaving, withRelations } from './relations.ts';
@@ -73,14 +73,23 @@ export function withdrawAllianceOffer(state: GameState, country: CountryId): Gam
 
 /**
  * Ends the player's alliance with `country` at once, which sours their relations as
- * `relationsOnLeaving` gives. Throws `RangeError` where there is none.
+ * `relationsOnLeaving` gives, and drops the player's orders into its regions, which would attack them
+ * now, and out of them, but for those that lead home. Throws `RangeError` where there is none.
  */
 export function leaveAlliance(state: GameState, country: CountryId): GameState {
   if (!areAllied(state, state.country, country)) {
     throw new RangeError(`${state.country} has no alliance with ${country}`);
   }
   const sides = sidesOf(state.country, country);
-  return { ...state, relations: relationsOnLeaving(state.relations, sides, state.turn) };
+  const holderOf = (region: RegionId) => state.ownership[region];
+  return {
+    ...state,
+    relations: relationsOnLeaving(state.relations, sides, state.turn),
+    orders: state.orders.filter(
+      ({ from, to }) =>
+        holderOf(to) !== country && (holderOf(from) !== country || holderOf(to) === state.country),
+    ),
+  };
 }
 
 /** The countries whose alliance the player has left this turn. */

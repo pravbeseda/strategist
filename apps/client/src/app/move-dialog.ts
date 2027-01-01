@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  areAllied,
+  armiesAbroad,
   availableSoldiers,
   battleOdds,
   captureCulture,
@@ -17,9 +19,12 @@ import {
   captureWelfare,
   conquestCost,
   isBetrayal,
+  isGuarding,
   knownGarrison,
   REPUTATION_BETRAYAL_COST,
+  warsBegunIn,
 } from '@strategist/core';
+import type { CountryId } from '@strategist/core';
 
 import { oddsText } from './battle-odds';
 import { openModal } from './dialog';
@@ -31,10 +36,10 @@ import { WorldStore } from './world';
 
 /**
  * Sizes the detachment of a move order with a slider, up to the soldiers not yet ordered out and
- * half of them at first, or all of an army that withdraws, and sends it; into a battle with the odds
- * of the player's side as far as they know them; into a foreign region, as an attack, with the
- * defenders last sighted there, if any, what it costs the player's reputation to betray an open border, and what
- * its capture costs the player's reputation and does to the welfare, the culture and the spies of
+ * half of them at first, or all of an army abroad, and sends it; into a battle with the odds of the
+ * player's side as far as they know them; anywhere with the countries it begins a war with and what
+ * it costs the player's reputation to betray one of them; into the region of no ally, as an attack,
+ * with the defenders last sighted there, if any, the allies that guard it, and what its capture costs the player's reputation and does to the welfare, the culture and the spies of
  * their country.
  */
 @Component({
@@ -47,8 +52,14 @@ import { WorldStore } from './world';
         @if (details.defenders; as defenders) {
           <p class="defenders">{{ defenders.key | transloco: defenders.params }}</p>
         }
+        @if (details.guards; as countries) {
+          <p class="guards">{{ 'move.guards' | transloco: { countries } }}</p>
+        }
         @if (odds(); as odds) {
           <p class="forces">{{ 'move.forces' | transloco: { odds } }}</p>
+        }
+        @if (details.wars; as countries) {
+          <p class="wars">{{ 'move.wars' | transloco: { countries } }}</p>
         }
         @if (details.betrayal; as reputation) {
           <p class="betrayal">{{ 'move.betrayal' | transloco: { reputation } }}</p>
@@ -92,7 +103,9 @@ import { WorldStore } from './world';
   styleUrl: './dialog.css',
   styles: `
     .defenders,
+    .guards,
     .forces,
+    .wars,
     .betrayal,
     .capture,
     .capture-welfare,
@@ -101,6 +114,7 @@ import { WorldStore } from './world';
       margin-bottom: 10px;
       font-variant-numeric: tabular-nums;
     }
+    .wars,
     .betrayal {
       color: var(--war);
       font-weight: 600;
@@ -124,26 +138,41 @@ export class MoveDialog {
     const target = to === undefined ? undefined : this.world.loaded()?.world.regions.get(to);
     if (!state || from === undefined || !target) return undefined;
     const holder = state.ownership[target.id] ?? state.country;
-    const foreign = holder !== state.country;
     const language = this.preferences.language();
+    const own = holder === state.country;
+    const helps = !own && areAllied(state, state.country, holder);
+    const foreign = !own && !helps;
+    const wars = warsBegunIn(state, target.id);
+    const betrayed = wars.filter((country) => isBetrayal(state, state.country, country));
+    const names = (countries: readonly CountryId[]) =>
+      countries
+        .map((id) => this.world.loaded()?.world.countries.get(id)?.names[language] ?? id)
+        .join(', ');
+    const guards = Object.keys(armiesAbroad(state, target.id)).filter((country) =>
+      isGuarding(state, target.id, country),
+    );
     // Nothing for a region of the player's own.
     const moved = (change: number) =>
-      tenths(change) === 0 ? undefined : signed(tenths(change), language);
+      !foreign || tenths(change) === 0 ? undefined : signed(tenths(change), language);
     return {
       title: foreign
         ? state.abroad[target.id]?.[state.country] === undefined
           ? 'move.attack'
           : 'move.reinforce'
-        : 'move.title',
+        : helps
+          ? 'move.help'
+          : 'move.title',
       target: target.names[language],
       available: availableSoldiers(state, from),
       withdraws: state.ownership[from] !== state.country,
       defenders: foreign
         ? defendersLine(knownGarrison(state, target.id), (count) => this.grouped(count))
         : undefined,
+      guards: foreign && guards.length > 0 ? names(guards) : undefined,
+      wars: wars.length > 0 ? names(wars) : undefined,
       betrayal:
-        foreign && isBetrayal(state, state.country, holder)
-          ? signed(-REPUTATION_BETRAYAL_COST, language)
+        betrayed.length > 0
+          ? signed(-REPUTATION_BETRAYAL_COST * betrayed.length, language)
           : undefined,
       capture: foreign
         ? captureLine(conquestCost(state, target.id, state.country), language)

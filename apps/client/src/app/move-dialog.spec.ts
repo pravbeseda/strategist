@@ -60,6 +60,8 @@ async function render(
     title: () => element.querySelector('#move-title')?.textContent,
     defenders: () => element.querySelector('.defenders')?.textContent.trim(),
     forces: () => element.querySelector('.forces')?.textContent.trim(),
+    guards: () => element.querySelector('.guards')?.textContent.trim(),
+    wars: () => element.querySelector('.wars')?.textContent.trim(),
     betrayal: () => element.querySelector('.betrayal')?.textContent.trim(),
     capture: () => element.querySelector('.capture')?.textContent.trim(),
     welfare: () => element.querySelector('.capture-welfare')?.textContent.trim(),
@@ -126,6 +128,57 @@ describe('MoveDialog', () => {
     // 7,500 there and 5,000 more against 4,000, each worth 1.875.
     expect(attack.title()).toBe('Reinforce the battle for Bavaria');
     expect(attack.forces()).toBe('Forces: 1.7 : 1');
+  });
+
+  /** France and Germany, or Germany and Austria, allied on turn 41. */
+  const allied = (
+    sides: readonly [string, string],
+    changes: Partial<GameState> = {},
+  ): GameState => ({
+    ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+    turn: 41,
+    relations: [
+      {
+        ...{ sides, peaceSince: 1, grievance: 0, sharedEnemy: 0, gratitude: 0 },
+        missions: [0, 0],
+        alliance: { kind: 'standing', since: 2 },
+      },
+    ],
+    ...changes,
+  });
+  const route = { from: 'normandy', to: 'bavaria' };
+
+  it('sends soldiers to the land of an ally without a war, and into its battle with one told', async () => {
+    const guard = await render(undefined, route, allied(['DEU', 'FRA']));
+    expect(guard.title()).toBe('Send soldiers to our ally: Bavaria');
+    expect([guard.wars(), guard.defenders(), guard.capture(), guard.welfare()]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+
+    TestBed.resetTestingModule();
+    const battle = await render(
+      undefined,
+      route,
+      allied(['DEU', 'FRA'], {
+        wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+        abroad: { bavaria: { AUT: 9_000 } },
+      }),
+    );
+    expect(battle.wars()).toBe('Begins a war with: Austria');
+  });
+
+  it('tells everyone an attack begins a war with, and who guards the region', async () => {
+    const { wars, guards } = await render(
+      undefined,
+      route,
+      allied(['AUT', 'DEU'], { abroad: { bavaria: { AUT: 9_000 } } }),
+    );
+
+    expect(wars()).toBe('Begins a war with: Germany, Austria');
+    expect(guards()).toBe('Guarded by: Austria');
   });
 
   it('offers all of an army abroad to withdraw', async () => {

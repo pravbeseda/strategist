@@ -9,45 +9,48 @@ const army = (soldiers: number, strength = 1) => ({ soldiers, strength });
 
 describe('battleTurn', () => {
   it('takes a quarter of the mean worth of the two from both sides', () => {
-    expect(battleTurn([army(200)], army(100))).toEqual({
+    expect(battleTurn([army(200)], [army(100)])).toEqual({
       attackersLeft: [162],
-      defendersLeft: 62,
+      defendersLeft: [62],
       outweighed: undefined,
     });
   });
 
   it('counts the soldiers by their strength, those lost rounded up', () => {
     // 100 defenders are worth 200, so each side loses a worth of 50.
-    expect(battleTurn([army(200)], army(100, 2))).toMatchObject({
+    expect(battleTurn([army(200)], [army(100, 2)])).toMatchObject({
       attackersLeft: [150],
-      defendersLeft: 75,
+      defendersLeft: [75],
     });
-    expect(battleTurn([army(10)], army(9))).toMatchObject({ attackersLeft: [7], defendersLeft: 6 });
+    expect(battleTurn([army(10)], [army(9)])).toMatchObject({
+      attackersLeft: [7],
+      defendersLeft: [6],
+    });
   });
 
   it('takes no more than the weaker side has', () => {
-    expect(battleTurn([army(1_000)], army(100))).toEqual({
+    expect(battleTurn([army(1_000)], [army(100)])).toEqual({
       attackersLeft: [900],
-      defendersLeft: 0,
+      defendersLeft: [0],
       outweighed: 'defenders',
     });
   });
 
   it('tells the side the other is worth three times', () => {
-    expect(battleTurn([army(300)], army(100)).outweighed).toBe('defenders');
-    expect(battleTurn([army(100)], army(300)).outweighed).toBe('attackers');
-    expect(battleTurn([army(200)], army(100)).outweighed).toBeUndefined();
+    expect(battleTurn([army(300)], [army(100)]).outweighed).toBe('defenders');
+    expect(battleTurn([army(100)], [army(300)]).outweighed).toBe('attackers');
+    expect(battleTurn([army(200)], [army(100)]).outweighed).toBeUndefined();
   });
 
   it('shares the losses of the attackers by their worth', () => {
     // Together worth 400 against 400: 100 lost, 75 of them by the stronger.
-    expect(battleTurn([army(150, 2), army(100)], army(400)).attackersLeft).toEqual([112, 75]);
+    expect(battleTurn([army(150, 2), army(100)], [army(400)]).attackersLeft).toEqual([112, 75]);
   });
 
   it('may leave nobody', () => {
-    expect(battleTurn([army(1)], army(1))).toEqual({
+    expect(battleTurn([army(1)], [army(1)])).toEqual({
       attackersLeft: [0],
-      defendersLeft: 0,
+      defendersLeft: [0],
       outweighed: undefined,
     });
   });

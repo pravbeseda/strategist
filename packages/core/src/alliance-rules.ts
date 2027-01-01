@@ -8,6 +8,10 @@ export const ALLIANCE = {
   bond: 20,
   /** What leaving one takes from them. */
   leaving: 10,
+  /** What a turn of a battle two countries fight side by side adds, and the most such turns give. */
+  sideBySide: { turn: 5, most: 60 },
+  /** What a region its people like an ally best in takes, for the country that wins it and keeps it. */
+  keeping: 5,
   /**
    * The relations from which a country may agree to one, out of reach by peace and open borders
    * alone, and those from which it surely does, its esteem for the other aside.

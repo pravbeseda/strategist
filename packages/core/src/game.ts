@@ -94,6 +94,8 @@ export interface Relation {
   readonly alliance?: Alliance | undefined;
   /** What the years of their alliance gave, up to `ALLIANCE.bond`; nothing for most. */
   readonly bond?: number | undefined;
+  /** What the battles they fought side by side gave, up to `ALLIANCE.sideBySide`; nothing for most. */
+  readonly sideBySide?: number | undefined;
 }
 
 /**
@@ -162,7 +164,8 @@ export interface GameState {
   readonly army: Readonly<Record<RegionId, number>>;
   /**
    * The armies in the regions of others, by region and country; only regions with one. They fight
-   * for the region, or leave it as the turn ends where the player has made peace.
+   * for the region, guard that of an ally, or leave it as the turn ends where the player has made
+   * peace or left the alliance.
    */
   readonly abroad: Readonly<Record<RegionId, Readonly<Record<CountryId, number>>>>;
   /** The player's queue, run in this order; at most one order from a region to each target. */
@@ -187,7 +190,12 @@ export interface GameState {
    * country, to which the player may still give it back.
    */
   readonly joined: Readonly<Record<RegionId, CountryId>>;
-  /** The regions of these the player has given back this turn, in the order given. */
+  /**
+   * The regions the player won as the last turn ended whose people like an ally of theirs best, each
+   * with that ally, to which the player may give it.
+   */
+  readonly spoils: Readonly<Record<RegionId, CountryId>>;
+  /** The regions of these two the player has given away this turn, in the order given. */
   readonly givenBack: readonly RegionId[];
   /** The turn each country the player was lately warned of was told on, as `warWarnings` tells. */
   readonly warned: Readonly<Record<CountryId, number>>;
@@ -209,23 +217,54 @@ export function ownSoldiers(
     : (state.abroad[region]?.[state.country] ?? 0);
 }
 
+/** What tells whom an army meets where it goes. */
+type Met = Fought & Pick<GameState, 'relations'>;
+
 /**
- * Whether a detachment of the player's may march from `from` to `to`: from a region of theirs into
- * a neighbouring one, theirs to move, foreign to attack, but for an ally's; from a foreign one only
- * back into a neighbouring region of theirs, as an army abroad withdraws.
+ * The countries whose armies one of `country` meets as an enemy in `region`: in a region of its own
+ * or of an ally those that fight for it, in any other its holder and the allies that guard it.
+ */
+export function opponentsIn(state: Met, region: RegionId, country: CountryId): CountryId[] {
+  const holder = state.ownership[region];
+  if (holder === undefined) return [];
+  const others = Object.keys(armiesAbroad(state, region)).filter((other) => other !== country);
+  return holder === country || areAllied(state, holder, country)
+    ? others.filter((other) => isFighting(state, region, other))
+    : [holder, ...others.filter((other) => isGuarding(state, region, other))];
+}
+
+/** The countries at peace with the player that an order into `region` begins a war with. */
+export function warsBegunIn(
+  state: Met & Pick<GameState, 'country'>,
+  region: RegionId,
+): CountryId[] {
+  return opponentsIn(state, region, state.country).filter(
+    (other) => !warBetween(state, state.country, other),
+  );
+}
+
+/**
+ * Whether a detachment of the player's may march from `from` to `to`, next to each other, where no
+ * ally of theirs is among the `opponentsIn` it. From a region of theirs it may go anywhere; an army
+ * abroad into a region of theirs or of an ally, and one that guards a region into one of an enemy at
+ * war with them too.
  */
 export function isOrderRoute(
   world: World,
-  state: Pick<GameState, 'country' | 'ownership' | 'abroad' | 'relations'>,
+  state: Met & Pick<GameState, 'country'>,
   from: RegionId,
   to: RegionId,
 ): boolean {
-  if (world.neighbours.get(from)?.has(to) !== true) return false;
-  if (areAllied(state, state.country, state.ownership[to] ?? state.country)) return false;
-  return (
-    state.ownership[from] === state.country ||
-    (state.abroad[from]?.[state.country] !== undefined && state.ownership[to] === state.country)
-  );
+  const { country } = state;
+  const holder = state.ownership[to];
+  if (world.neighbours.get(from)?.has(to) !== true || holder === undefined) return false;
+  if (opponentsIn(state, to, country).some((other) => areAllied(state, country, other))) {
+    return false;
+  }
+  if (state.ownership[from] === country) return true;
+  if (state.abroad[from]?.[country] === undefined) return false;
+  if (holder === country || areAllied(state, holder, country)) return true;
+  return isGuarding(state, from, country) && warBetween(state, country, holder) !== undefined;
 }
 
 /** The soldiers of `region` that its orders take out of it this turn. */
@@ -491,17 +530,17 @@ export interface FortStep {
 
 /**
  * The level the fort of the player's `region` may rise to this turn, one above its own; `undefined`
- * for a region not theirs, one with an army of another country in it, at `MAX_FORT_LEVEL`, or
+ * for a region not theirs, one with an army in it that is no ally's guard, at `MAX_FORT_LEVEL`, or
  * already ordered to rise.
  */
 export function nextFort(
-  state: Pick<GameState, 'country' | 'ownership' | 'forts' | 'fortifying' | 'abroad'>,
+  state: Pick<GameState, 'country' | 'forts' | 'fortifying'> & Guarded,
   region: RegionId,
 ): FortStep | undefined {
   if (
     state.ownership[region] !== state.country ||
     state.fortifying.includes(region) ||
-    state.abroad[region] !== undefined
+    isBeset(state, region)
   ) {
     return undefined;
   }
@@ -629,6 +668,26 @@ export function isContested(state: Fought, region: RegionId): boolean {
   );
 }
 
+/** What tells whether an army abroad guards the region it stands in. */
+type Guarded = Pick<GameState, 'ownership' | 'abroad' | 'relations'>;
+
+/** Whether `country` guards `region`: an army of it stands there, and it is allied with the holder. */
+export function isGuarding(state: Guarded, region: RegionId, country: CountryId): boolean {
+  const holder = state.ownership[region];
+  return (
+    armiesAbroad(state, region)[country] !== undefined &&
+    holder !== undefined &&
+    areAllied(state, holder, country)
+  );
+}
+
+/** Whether an army stands in `region` that is neither its holder's nor guards it. */
+export function isBeset(state: Guarded, region: RegionId): boolean {
+  return Object.keys(armiesAbroad(state, region)).some(
+    (country) => !isGuarding(state, region, country),
+  );
+}
+
 /** Every country at war, in the order of their ids. */
 export function countriesAtWar(state: Pick<GameState, 'wars'>): CountryId[] {
   return [...new Set(state.wars.flatMap(({ sides }) => sides))].sort();
@@ -668,16 +727,16 @@ export function peaceOffers(state: Pick<GameState, 'turn' | 'country' | 'wars'>)
   return enemies({ wars }, state.country);
 }
 
-/** The player's orders into the regions of `country`. */
+/** The player's orders into the regions where `country` is among the `opponentsIn` them. */
 export function ordersAgainst(
-  state: Pick<GameState, 'orders' | 'ownership'>,
+  state: Met & Pick<GameState, 'country' | 'orders'>,
   country: CountryId,
 ): Order[] {
-  return state.orders.filter(({ to }) => state.ownership[to] === country);
+  return state.orders.filter(({ to }) => opponentsIn(state, to, state.country).includes(country));
 }
 
 /**
- * Ends the war with `country` and drops the player's orders into its regions, which would start it
+ * Ends the war with `country` and drops the player's `ordersAgainst` it, which would start it
  * again; every region stays with whoever holds it, and the armies of the two in each other's
  * regions leave as the turn ends. Throws `RangeError` for a country at peace or one with calm turns
  * to go.

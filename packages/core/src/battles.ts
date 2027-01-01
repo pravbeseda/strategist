@@ -1,17 +1,21 @@
-import { setArmyAbroad, wayOut } from './abroad.ts';
+import { nearestHome, setArmyAbroad, wayOut } from './abroad.ts';
 import type { Armies } from './abroad.ts';
+import { isOwnLand } from './culture.ts';
 import {
+  areAllied,
   armiesAbroad,
   fortLevel,
   isFighting,
+  isGuarding,
   knownGarrison,
   mustered,
   orderedOut,
   ownSoldiers,
+  sidesOf,
 } from './game.ts';
 import type { GameState } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
-import { attackerStrength, defenderStrength, soldiersWorth } from './strength.ts';
+import { attackerStrength, defenderStrength, guardStrength, soldiersWorth } from './strength.ts';
 import { knownTraining, trainingOf } from './training.ts';
 
 /** The part of the mean worth of its two sides that each of them loses in a turn of a battle. */
@@ -19,6 +23,15 @@ export const BATTLE_LOSSES = 0.25;
 
 /** How many times its own worth the other side has to be for a side to leave a battle. */
 export const BATTLE_ODDS = 3;
+
+/** The army of an ally of the defender in a battle. */
+export interface Guard {
+  readonly country: CountryId;
+  /** Its soldiers as the turn of the battle began, and after it, those who left the region counted. */
+  readonly soldiers: number;
+  readonly left: number;
+  readonly strength: number;
+}
 
 /** A fight for `region` between the army of `attacker` and the garrison of `defender`. */
 export interface Battle {
@@ -43,6 +56,8 @@ export interface Battle {
   /** The level each side's army was trained to; none for partisans and rebels. */
   readonly attackerTraining: number;
   readonly defenderTraining: number;
+  /** The allies of the defender that fought beside its garrison; left out without any. */
+  readonly guards?: readonly Guard[];
 }
 
 /** The soldiers in the region of `battle` once it is over for the turn, but for armies abroad. */
@@ -62,32 +77,31 @@ interface Force {
 
 /**
  * What a turn of a battle leaves of its two sides: each loses the same worth, `BATTLE_LOSSES` of the
- * mean of the two and no more than the weaker has, the attackers in proportion to theirs, the
- * soldiers lost rounded up; and the side the other is worth `BATTLE_ODDS` times by then, if any.
+ * mean of the two and no more than the weaker has, its armies in proportion to theirs, the soldiers
+ * lost rounded up; and the side the other is worth `BATTLE_ODDS` times by then, if any.
  */
 export function battleTurn(
   attackers: readonly Force[],
-  defenders: Force,
+  defenders: readonly Force[],
 ): {
   readonly attackersLeft: readonly number[];
-  readonly defendersLeft: number;
+  readonly defendersLeft: readonly number[];
   readonly outweighed: 'attackers' | 'defenders' | undefined;
 } {
-  const worth = ({ soldiers, strength }: Force) => soldiers * strength;
-  const total = (forces: readonly Force[]) => forces.reduce((sum, force) => sum + worth(force), 0);
-  const attacking = total(attackers);
-  const defending = worth(defenders);
+  const attacking = worthOf(attackers);
+  const defending = worthOf(defenders);
   const lost = Math.min(attacking, defending, (BATTLE_LOSSES * (attacking + defending)) / 2);
-  const left = (force: Force, share: number) =>
-    Math.max(0, force.soldiers - Math.ceil(soldiersWorth(lost * share, 1, force.strength)));
-  const attackersLeft = attackers.map((force) =>
-    attacking > 0 ? left(force, worth(force) / attacking) : 0,
-  );
-  const defendersLeft = left(defenders, 1);
-  const attackersWorth = total(
-    attackers.map(({ strength }, index) => ({ soldiers: attackersLeft[index] ?? 0, strength })),
-  );
-  const defendersWorth = defendersLeft * defenders.strength;
+  const leftOf = (forces: readonly Force[], side: number) =>
+    forces.map(({ soldiers, strength }) => {
+      const share = side > 0 ? (soldiers * strength) / side : 0;
+      return Math.max(0, soldiers - Math.ceil(soldiersWorth(lost * share, 1, strength)));
+    });
+  const worthLeft = (forces: readonly Force[], left: readonly number[]) =>
+    worthOf(forces.map(({ strength }, index) => ({ soldiers: left[index] ?? 0, strength })));
+  const attackersLeft = leftOf(attackers, attacking);
+  const defendersLeft = leftOf(defenders, defending);
+  const attackersWorth = worthLeft(attackers, attackersLeft);
+  const defendersWorth = worthLeft(defenders, defendersLeft);
   return {
     attackersLeft,
     defendersLeft,
@@ -100,17 +114,27 @@ export function battleTurn(
   };
 }
 
+/** What `forces` are worth together. */
+function worthOf(forces: readonly Force[]): number {
+  return forces.reduce((sum, { soldiers, strength }) => sum + soldiers * strength, 0);
+}
+
+/** An army in a battle. */
+interface Army extends Force {
+  readonly country: CountryId;
+}
+
 /** What the battle of a region needs to know. */
 type Field = Pick<
   GameState,
-  'ownership' | 'army' | 'abroad' | 'wars' | 'forts' | 'countries' | 'attitudes'
+  'ownership' | 'army' | 'abroad' | 'wars' | 'relations' | 'forts' | 'countries' | 'attitudes'
 >;
 
 /** What a turn of the battle for a region did. */
 export interface BattleReport {
   /**
    * A battle for each country that fights the garrison, the one of the captor last; each tells the
-   * whole garrison and all of its losses.
+   * whole garrison and its guards and all of their losses.
    */
   readonly battles: readonly Battle[];
   /** The armies everywhere after it, those who left the region among them. */
@@ -122,10 +146,12 @@ export interface BattleReport {
 }
 
 /**
- * A turn of the battle for `region` between its garrison and every army abroad there that
- * `isFighting`, all on one side, by `battleTurn`. An outweighed side leaves by its `wayOut`, and
- * fights on where there is none. The region goes to the attacker worth the most, the first among
- * equals, once no garrison is left in it; the others stay there. An army none is left of is gone.
+ * A turn of the battle for `region` between its garrison with the allies that guard it and every army
+ * abroad there that `isFighting`, by `battleTurn`. An outweighed side leaves: each attacker by its
+ * `wayOut`, and fights on where there is none; the defenders once the garrison has a `wayOut`, or is
+ * gone, and the guards with it by theirs or to their `nearestHome`. The region goes to the `winner`
+ * among the attackers once none of its defenders is left in it; the others stay there. An army none
+ * is left of is gone.
  */
 export function fightOn(state: Field, world: World, region: RegionId): BattleReport {
   const holder = state.ownership[region];
@@ -134,48 +160,67 @@ export function fightOn(state: Field, world: World, region: RegionId): BattleRep
   const abroad: Armies['abroad'] = { ...state.abroad };
   const defenders = army[region] ?? 0;
   const defending = defenderStrength(state, region).total;
-  const attackers = Object.entries(armiesAbroad(state, region))
+  const others = Object.entries(armiesAbroad(state, region));
+  const attackers = others
     .filter(([country]) => isFighting(state, region, country))
-    .map(([country, soldiers]) => ({
+    .map(([country, soldiers]): Army => ({
       country,
       soldiers,
       strength: attackerStrength(state, country),
     }));
-  const turn = battleTurn(attackers, { soldiers: defenders, strength: defending });
+  const guards = others
+    .filter(([country]) => isGuarding(state, region, country))
+    .map(([country, soldiers]): Army => ({
+      country,
+      soldiers,
+      strength: guardStrength(state, region, country),
+    }));
+  const turn = battleTurn(attackers, [{ soldiers: defenders, strength: defending }, ...guards]);
+  const [garrisonLeft = 0, ...guardsLeft] = turn.defendersLeft;
   const left = attackers.map((force, index) => ({
     ...force,
     soldiers: turn.attackersLeft[index] ?? 0,
   }));
-  const homeOf = (country: CountryId) => wayOut({ ...state, army, abroad }, world, region, country);
-  const goHome = (country: CountryId, soldiers: number): boolean => {
-    const home = homeOf(country);
+  const standingBy = guards.map((force, index) => ({ ...force, soldiers: guardsLeft[index] ?? 0 }));
+  const goTo = (home: RegionId | undefined, soldiers: number): boolean => {
     if (home === undefined) return false;
     army[home] = (army[home] ?? 0) + soldiers;
     return true;
   };
+  const wayOutOf = (country: CountryId) =>
+    wayOut({ ...state, army, abroad }, world, region, country);
 
-  const standing = left.filter(({ soldiers }) => soldiers > 0);
+  const defendersLeft = garrisonLeft + standingBy.reduce((sum, { soldiers }) => sum + soldiers, 0);
   const fled =
-    turn.outweighed === 'defenders' && turn.defendersLeft > 0 && goHome(holder, turn.defendersLeft);
+    turn.outweighed === 'defenders' &&
+    defendersLeft > 0 &&
+    (garrisonLeft === 0 || goTo(wayOutOf(holder), garrisonLeft));
+  for (const { country, soldiers } of standingBy) {
+    setArmyAbroad(abroad, region, country, fled ? 0 : soldiers);
+    if (!fled || soldiers === 0) continue;
+    goTo(
+      wayOutOf(country) ?? nearestHome({ ...state, army, abroad }, world, region, country),
+      soldiers,
+    );
+  }
+  const standing = left.filter(({ soldiers }) => soldiers > 0);
   const captor =
-    standing.length > 0 && (turn.defendersLeft === 0 || fled)
-      ? standing.reduce((best, force) =>
-          force.soldiers * force.strength > best.soldiers * best.strength ? force : best,
-        ).country
+    standing.length > 0 && (defendersLeft === 0 || fled)
+      ? winner(state, region, standing)
       : undefined;
   const staying = new Set<CountryId>();
   for (const { country, soldiers } of left) {
-    const leaves = soldiers > 0 && turn.outweighed === 'attackers' && goHome(country, soldiers);
+    const leaves =
+      soldiers > 0 && turn.outweighed === 'attackers' && goTo(wayOutOf(country), soldiers);
     const stays = soldiers > 0 && !leaves && country !== captor;
     if (stays) staying.add(country);
     setArmyAbroad(abroad, region, country, stays ? soldiers : 0);
   }
   army[region] =
     captor === undefined
-      ? turn.defendersLeft
+      ? garrisonLeft
       : (left.find(({ country }) => country === captor)?.soldiers ?? 0);
 
-  const worth = left.reduce((sum, { soldiers, strength }) => sum + soldiers * strength, 0);
   const battles = left.map(({ country, soldiers, strength }, index): Battle => ({
     region,
     attacker: country,
@@ -183,7 +228,7 @@ export function fightOn(state: Field, world: World, region: RegionId): BattleRep
     attackers: attackers[index]?.soldiers ?? 0,
     defenders,
     attackersLeft: soldiers,
-    defendersLeft: turn.defendersLeft,
+    defendersLeft: garrisonLeft,
     captured: country === captor,
     goesOn: captor === undefined && staying.has(country),
     fort: fortLevel(state, region),
@@ -191,22 +236,73 @@ export function fightOn(state: Field, world: World, region: RegionId): BattleRep
     defenderStrength: defending,
     attackerTraining: trainingOf(state, country),
     defenderTraining: trainingOf(state, holder),
+    ...(guards.length > 0 && {
+      guards: guards.map((guard, at) => ({ ...guard, left: guardsLeft[at] ?? 0 })),
+    }),
   }));
   return {
     // The captor's last, so that it tells what stands there in the end.
     battles: battles.sort((one, other) => Number(one.captured) - Number(other.captured)),
     armies: { army, abroad },
     captor,
-    assault: captor === undefined && staying.size > 0 && worth > turn.defendersLeft * defending,
+    assault:
+      captor === undefined &&
+      staying.size > 0 &&
+      worthOf(left) > garrisonLeft * defending + worthOf(standingBy),
   };
 }
 
 /**
+ * Which of the `armies` that have won `region` takes it: the one worth the most, the first among
+ * equals, or the ally of it among them whose own land it is.
+ */
+function winner(
+  state: Pick<GameState, 'relations' | 'attitudes'>,
+  region: RegionId,
+  armies: readonly Army[],
+): CountryId | undefined {
+  const strongest = armies.reduce<Army | undefined>(
+    (best, army) => (best && worthOf([army]) <= worthOf([best]) ? best : army),
+    undefined,
+  )?.country;
+  const freed = armies.find(
+    ({ country }) =>
+      isOwnLand(state, region, country) &&
+      strongest !== undefined &&
+      areAllied(state, strongest, country),
+  );
+  return freed?.country ?? strongest;
+}
+
+/** The pairs of countries that fought on one side in the `battles` of a turn, each once. */
+export function sideBySide(battles: readonly Battle[]): (readonly [CountryId, CountryId])[] {
+  const sides = new Map<string, Set<CountryId>>();
+  for (const { region, attacker, defender, attackers, defenders, guards = [] } of battles) {
+    const defending = [
+      ...(defenders > 0 ? [defender] : []),
+      ...guards.map(({ country }) => country),
+    ];
+    if (attackers === 0 || defending.length === 0) continue;
+    const add = (side: string, countries: readonly CountryId[]) => {
+      const key = `${region} ${side}`;
+      sides.set(key, new Set([...(sides.get(key) ?? []), ...countries]));
+    };
+    add('attacks', [attacker]);
+    add('defends', defending);
+  }
+  const pairs = [...sides.values()].flatMap((side) =>
+    [...side].flatMap((one, index) =>
+      [...side].slice(index + 1).map((other) => sidesOf(one, other)),
+    ),
+  );
+  return [...new Map(pairs.map((pair) => [pair.join(), pair])).values()];
+}
+
+/**
  * How many times what the other side is worth the player's is, in the battle for `region` as the
- * turn ends by the orders given and with `joining` more of their soldiers: the garrison of a region
- * of theirs against the armies that fight for it, or their army and those that fight beside it
- * against the garrison of another's. `undefined` where they do not see it all, and where one side
- * has nobody.
+ * turn ends by the orders given and with `joining` more of their soldiers: the garrison with its
+ * guards against the armies that fight for the region, the player's among either. `undefined` where
+ * they do not see it all, and where one side has nobody.
  */
 export function battleOdds(state: GameState, region: RegionId, joining = 0): number | undefined {
   const { country: player } = state;
@@ -217,17 +313,31 @@ export function battleOdds(state: GameState, region: RegionId, joining = 0): num
   const trained = (country: CountryId) => knownTraining(recruited, country)?.level ?? 0;
   const coming = state.orders.reduce((sum, { to, size }) => sum + (to === region ? size : 0), 0);
   const ours = ownSoldiers(recruited, region) - orderedOut(state, region) + coming + joining;
-  const others = Object.entries(armiesAbroad(state, region))
-    .filter(([country]) => country !== player && isFighting(state, region, country))
+  const armies = Object.entries(armiesAbroad(state, region)).filter(
+    ([country]) => country !== player,
+  );
+  const fighting = armies
+    .filter(([country]) => isFighting(state, region, country))
     .reduce(
       (sum, [country, soldiers]) =>
         sum + soldiers * attackerStrength(recruited, country, trained(country)),
       0,
     );
+  const guarding = armies
+    .filter(([country]) => isGuarding(state, region, country))
+    .reduce(
+      (sum, [country, soldiers]) =>
+        sum + soldiers * guardStrength(recruited, region, country, trained(country)),
+      0,
+    );
   const each = defenderStrength(recruited, region, undefined, trained(holder)).total;
+  const garrison = known.soldiers * each;
+  const defends = holder === player || areAllied(state, holder, player);
   const [us, them] =
     holder === player
-      ? [ours * each, others]
-      : [ours * attackerStrength(recruited, player) + others, known.soldiers * each];
+      ? [ours * each + guarding, fighting]
+      : defends
+        ? [ours * guardStrength(recruited, region, player) + garrison + guarding, fighting]
+        : [ours * attackerStrength(recruited, player) + fighting, garrison + guarding];
   return us > 0 && them > 0 ? us / them : undefined;
 }

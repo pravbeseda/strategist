@@ -126,6 +126,12 @@ function armyChange(
   );
   const defended = [...besieged.values(), ...people.filter(({ defender }) => defender === country)];
   const attacked = battles.filter(({ attacker }) => attacker === country);
+  // So does each of several attackers of a region the player guards.
+  const guarded = new Map(
+    battles.flatMap(({ region, guards = [] }) =>
+      guards.filter((guard) => guard.country === country).map((guard) => [region, guard]),
+    ),
+  );
   /** Those who won a region for the player, or one the player was given back. */
   const joined: readonly Battle[] = [
     ...people.filter(({ attacker, captured }) => attacker === country && captured),
@@ -138,7 +144,8 @@ function armyChange(
     joined: total(joined.map(({ attackersLeft }) => attackersLeft)),
     killed:
       total(attacked.map(({ attackers, attackersLeft }) => attackersLeft - attackers)) +
-      total(defended.map(({ defenders, defendersLeft }) => defendersLeft - defenders)),
+      total(defended.map(({ defenders, defendersLeft }) => defendersLeft - defenders)) +
+      total([...guarded.values()].map(({ soldiers, left }) => left - soldiers)),
     wentOver:
       0 -
       total(
