@@ -25,6 +25,7 @@ This takes steps 6, 7 and 11 to 13 of plan 0040 before its step 4, investments.
 - **No order starts a war nobody meant.** Where an ally's army has come into a region this turn, the attack on it by a country at peace with that ally is dropped. So is an order to march into an ally's region where a battle has begun with a country the marching one is at peace with.
 - **An alliance obliges to answer a call, not to go to war** (the owner, 2027-01-01). An ally that is attacked calls. Refusing the call ends the alliance and costs reputation; a war the ally started obliges to nothing. A neighbour that is no ally may be called too: it agrees and becomes one, or refuses at no cost. Rejected: joining the war at once, unasked; sharing every war, those an ally starts too.
 - **A neighbour answers a call by chance, from its relations and its own interest** (the owner, 2027-01-01): whom it likes better, the caller or the enemy, the reputation of the caller, and whether the two outweigh the enemies. Where the caller's position is desperate, its interest alone may be enough, by a chance of its own, whatever the relations. Any neighbour at peace with the caller may be called. Rejected as the rule: the relations alone, since over a third of those who came would be worth half the enemies at most; the interest alone, which makes the relations worth nothing.
+- **An alliance has no term, and the relations hold it** (the owner, 2027-01-01). The end of a war is no reason to end it. The alliance itself warms the relations of the two turn by turn; what sours them, such as taking in a region that left the other, works against it. Once no common enemy makes it needed, an ally the AI plays may leave, by a chance that grows as the relations fall. The player ends an alliance by a button at any time. Breaking one sours the relations of the two a little. Rejected: an end with the common war unless the two are friends; a term of 20 turns, though it keeps the chains of allies shortest.
 - **Help has steps, and only the last of them is a war** (the owner, 2027-01-01). Troops may stand in a region of an ally with no enemy in it, at peace with the ally's enemies. An order into a region of an ally where an enemy of it already stands declares war on that enemy. Later, past this step, coins and armies may be handed to an ally, which declares no war either.
 - **Several armies in a region stand in a column,** each plate with the round flag of its country, and the fort with its level beside the side that defends. The rest is in plan 0059.
 - **A battle goes on by equal losses** (the owner, 2026-12-31). Each turn both sides lose the same worth: a quarter of the mean of the two, and no more than the weaker has. A side leaves once the other is worth three times as much, for a region of its country next to it; with none, it fights to the end. Rejected: a quarter of what the other is worth, which lets a large army win almost for free; a bar of control, one more number on the map; morale, a second number for every army.
@@ -78,7 +79,7 @@ The owner took the alliances before the commanders on 2027-01-01. Rejected as an
 
 7. What an alliance obliges to: decided.
 8. Whom a country that is being beaten asks, and what decides the answer: decided.
-9. How long an alliance lasts: while there is a common enemy, and after it by a chance that grows with the friendship (recommended); until one of the two leaves it; or 20 turns. And whether an ally may make peace alone. Whether troops that only guard a region of the ally answer its call (proposed: they do).
+9. How long an alliance lasts: decided. Whether an ally may make peace alone: freely; at a price in the relations with the ally left at war (recommended); or only together.
 10. How two countries fight on one side in a region: whose losses, and who takes a region two allies have won.
 11. What an attack does when an ally of the holder already stands in the region: a war with both, told before the order is given (proposed), or no attack at all, which would let one soldier shield a region for good. An attack of the same turn is dropped, see "Decided".
 12. What a turn of fighting side by side adds to the relations.
@@ -178,6 +179,18 @@ Late turns:
 | It does; an alliance fades slowly in peace          | 24.1 ± 2.2 %    | 20.0 ± 0.9     | 3.9 ± 0.4    | 27 %                        | 54 ± 4 %                                |
 | It ends with the common war unless they are friends | 19.8 ± 1.9 %    | 20.1 ± 0.9     | 4.4 ± 0.5    | 20 %                        | 49 ± 4 %                                |
 | It ends after 20 turns without a common enemy       | 22.4 ± 2.2 %    | 19.9 ± 0.7     | 5.0 ± 0.6    | 17 %                        | 28 ± 2 %                                |
+
+**The alliance without a term, held by the relations,** in the same games. Firm numbers: the alliance adds 1 to the relations a turn up to 20, a turn side by side 10, and an ally leaves only at relations below 20. Soft ones: 1 a year up to 20, 5 a turn side by side, an ally leaves by up to 5 % a turn below 50 and by 0.2 % above, and breaking costs 10.
+
+| Numbers and peace                         | Largest country, new / late | Wars at once | Beaten and gone in 30 turns | Largest chain of allies | Alliances broken a game |
+| ----------------------------------------- | --------------------------- | ------------ | --------------------------- | ----------------------- | ----------------------- |
+| Firm, each makes peace alone              | 13.2 / 23.1 %               | 5.9 / 4.6    | 30 / 16 %                   | 59 / 62 %               | 1.1 / 0.3               |
+| Firm, alone at 15 points of the relations | 12.2 / 25.7 %               | 6.3 / 4.3    | 24 / 21 %                   | 66 / 67 %               | 2.3 / 0.2               |
+| Firm, allies make peace together only     | 11.2 / 25.8 %               | 6.0 / 5.3    | 25 / 23 %                   | 56 / 52 %               | 0.8 / 0                 |
+| Soft, alone at 10 points of the relations | 10.9 / 21.5 %               | 6.2 / 4.8    | 24 / 19 %                   | 47 / 53 %               | 19.3 / 3.0              |
+
+- **How peace is made moves nothing** beyond the noise, so it is a question of how it plays. A country leaves an ally at war with the enemy by a peace of its own in about every other turn of the whole world.
+- **Firm numbers make every alliance for ever;** the soft ones break one in five.
 
 - **The world does not freeze:** 3 to 8 % of the turns tell nothing in the last three rows, 4 to 5 % without alliances.
 - **Helpers seldom fall for it:** 2 to 6 % of them are gone in 30 turns (new games).
