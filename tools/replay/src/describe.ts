@@ -61,7 +61,7 @@ export function describePart(part: RecordPart, index: number, parts: number): st
  * the chance, the declarations, the peace rolls of every war between two other countries, the wars
  * they ended, the answers to the player's offers of open borders, the borders opened and closed, the
  * offers to the player, the same of the alliances, the calls for help of either side, what came of
- * them and the help pledged, the countries destroyed, the shares of the budget
+ * them and the help pledged, the petitions to join the player and the countries that joined another, the countries destroyed, the shares of the budget
  * the treasury could not pay for, the deserters, the player's relations that more than the years of
  * peace moved, each country with its new value, and the reputations that fell, then where the player
  * and every country at war stand after it, with what trade, welfare and culture with the shares for
@@ -100,6 +100,10 @@ export function describeTurn(
     played.answered.map(({ country, agreed }) => `${country} ${agreed ? 'agreed' : 'refused'}`),
   );
   add('Called for help', played.asked.map(against));
+  add(
+    'Agreed to take in',
+    played.petitions.filter(({ agreed }) => agreed).map(({ country }) => country),
+  );
   add(
     'Orders',
     played.orders.map(({ from, to, size }) => `${region(from)} → ${region(to)} ${count(size)}`),
@@ -250,7 +254,23 @@ export function describeTurn(
     'Left at war by an ally',
     turn.deserted.map(({ country, ally, enemy }) => `${ally} by ${country} against ${enemy}`),
   );
-  add('Calls passed over by the player', turn.unanswered);
+  add('Calls and petitions passed over by the player', turn.unanswered);
+  add(
+    'Joined another country',
+    turn.joinings.map(
+      ({ country, to, regions, enemies }) =>
+        `${country} to ${to}, ${String(regions.length)} regions` +
+        (enemies.length > 0 ? `, at war with ${enemies.join(', ')} by it` : ''),
+    ),
+  );
+  add(
+    'Asks the player anew, with a war more',
+    turn.postponed.map(({ country, enemies }) => `${country} against ${enemies.join(', ')}`),
+  );
+  add(
+    'Petitions to join the player',
+    turn.state.petitions.map(({ country, since }) => `${country} since ${String(since)}`),
+  );
   add(
     'Calls to the player',
     turn.state.calls.map(

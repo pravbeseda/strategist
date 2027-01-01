@@ -38,6 +38,7 @@ describe('newGame', () => {
       allianceOffered: [],
       calls: [],
       pledges: [],
+      petitions: [],
       asked: [],
       answered: [],
       seed: 7,

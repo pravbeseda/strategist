@@ -193,7 +193,9 @@ export function alliancesAfter(
   };
 
   const departures: { country: CountryId; partner: CountryId }[] = [];
-  const waiting = new Set([...after.calls, ...after.pledges].map(({ country }) => country));
+  const waiting = new Set(
+    [...after.calls, ...after.pledges, ...after.petitions].map(({ country }) => country),
+  );
   for (const { sides, alliance } of after.relations) {
     if (!alliance) continue;
     const [one, other] = sides;

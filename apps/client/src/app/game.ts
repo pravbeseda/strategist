@@ -15,6 +15,8 @@ import {
   cancelFortify,
   cancelOrder,
   closeBorders,
+  consent,
+  declinePetition,
   endTurn,
   fortify,
   fromHistory,
@@ -113,7 +115,8 @@ export interface ShareCut {
  * player or in a region of the player's as they begin and their battles, the countries destroyed,
  * the wars ended in peace, the enemies that offer it to the player, the answers to the player's
  * offers of open borders, the countries that closed theirs or offer to open them, the same of
- * alliances, what came of the calls for help between the player and others, the soldiers deserted.
+ * alliances, what came of the calls for help between the player and others, the countries that joined
+ * another, the soldiers deserted.
  */
 export type Report = {
   readonly changes: TurnChanges;
@@ -151,6 +154,8 @@ export type Report = {
   | 'failures'
   | 'unanswered'
   | 'deserted'
+  | 'joinings'
+  | 'postponed'
   | 'deserters'
 >;
 
@@ -397,6 +402,18 @@ export class GameStore {
     if (state) this.play(answerCall(state, country, agreed));
   }
 
+  /** Agrees to take `country` in as the turn ends, or takes that back. */
+  consent(country: CountryId, agreed: boolean): void {
+    const state = this.game();
+    if (state) this.play(consent(state, country, agreed));
+  }
+
+  /** Refuses to take `country` in. */
+  declinePetition(country: CountryId): void {
+    const state = this.game();
+    if (state) this.play(declinePetition(state, country));
+  }
+
   /** Gives the player's `region` to the country it has just left or was won for, its `heirOf`. */
   giveBack(region: RegionId): void {
     const state = this.game();
@@ -553,6 +570,8 @@ function reportOf(played: GameState, turn: Turn, world: World): Report {
     joined: turn.joined,
     failures: turn.failures.filter(({ country, ally }) => [country, ally].includes(state.country)),
     unanswered: turn.unanswered,
+    joinings: turn.joinings,
+    postponed: turn.postponed,
     deserted: turn.deserted.filter(({ ally }) => ally === state.country),
     allianceLeft: turn.departures
       .filter(({ partner }) => partner === state.country)

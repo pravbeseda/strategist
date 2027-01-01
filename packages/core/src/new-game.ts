@@ -45,6 +45,7 @@ export function newGame(world: World, country: CountryId, seed: Seed): GameState
     allianceOffered: [],
     calls: [],
     pledges: [],
+    petitions: [],
     asked: [],
     answered: [],
     country,

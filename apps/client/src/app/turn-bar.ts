@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { GameStore } from './game';
@@ -6,7 +6,7 @@ import { ICONS } from './icons';
 import { InfluenceStore } from './influence';
 
 /**
- * The button that opens the report of the last turn again, with the number of calls for help that
+ * The button that opens the report of the last turn again, with the number of requests that
  * wait there for an answer, the one that turns the map to the influence of the player and back, the
  * turn number and, until the game has ended, the button that ends the turn.
  */
@@ -20,9 +20,7 @@ import { InfluenceStore } from './influence';
         class="report"
         [attr.aria-label]="
           ('report.title' | transloco) +
-          (state.calls.length > 0
-            ? ', ' + ('turn.calls' | transloco: { calls: state.calls.length })
-            : '')
+          (waiting() > 0 ? ', ' + ('turn.requests' | transloco: { requests: waiting() }) : '')
         "
         [attr.aria-expanded]="game.report() !== undefined"
         [disabled]="!game.hasReport()"
@@ -31,8 +29,8 @@ import { InfluenceStore } from './influence';
         <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
           <path [attr.d]="reportIcon" />
         </svg>
-        @if (state.calls.length > 0) {
-          <span class="calls" aria-hidden="true">{{ state.calls.length }}</span>
+        @if (waiting() > 0) {
+          <span class="requests" aria-hidden="true">{{ waiting() }}</span>
         }
       </button>
       <button
@@ -106,7 +104,7 @@ import { InfluenceStore } from './influence';
     .report {
       position: relative;
     }
-    .calls {
+    .requests {
       position: absolute;
       top: 3px;
       right: 3px;
@@ -140,6 +138,12 @@ import { InfluenceStore } from './influence';
 export class TurnBar {
   protected readonly game = inject(GameStore);
   protected readonly influence = inject(InfluenceStore);
+  /** The requests that wait for the player's answer in the report. */
+  protected readonly waiting = computed(() => {
+    const state = this.game.state();
+    if (!state) return 0;
+    return state.calls.length + state.petitions.filter(({ agreed }) => !agreed).length;
+  });
   protected readonly reportIcon = ICONS.report.path;
   protected readonly influenceIcon = ICONS.influence.path;
 }

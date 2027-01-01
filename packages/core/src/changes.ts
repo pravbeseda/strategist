@@ -2,7 +2,8 @@ import { ARMY } from './army.ts';
 import type { Battle } from './battles.ts';
 import { countryTotals, fortifyingCost, isDefeated } from './game.ts';
 import type { GameState } from './game.ts';
-import type { RegionId } from './model.ts';
+import type { Joining } from './joining.ts';
+import type { CountryId, RegionId } from './model.ts';
 import { growthPerTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 
@@ -15,8 +16,11 @@ export interface Change<Cause extends string> {
 
 /** What a turn did to the player's country, each cause above 0 for a gain and below for a loss. */
 export interface TurnChanges {
-  /** What the budget left the treasury or took from it, and what the orders of the turn cost. */
-  readonly treasury: Change<'budget' | 'recruits' | 'forts'>;
+  /**
+   * What the budget left the treasury or took from it, what the orders of the turn cost, and what the
+   * countries that joined brought.
+   */
+  readonly treasury: Change<'budget' | 'recruits' | 'forts' | 'joined'>;
   /**
    * The people: their growth, those of the regions won and lost, those who left for the army, or
    * rose for the player, less those who came back from it, and those who rose against the player,
@@ -24,8 +28,8 @@ export interface TurnChanges {
    */
   readonly population: Change<'growth' | 'gained' | 'lost' | 'army' | 'rebels'>;
   /**
-   * The soldiers: recruited, those of the partisans and rebels who came over with a region, killed,
-   * gone over to rebels, deserted and disbanded.
+   * The soldiers: recruited, those of the partisans and rebels who came over with a region and of the
+   * countries that joined, killed, gone over to rebels, deserted and disbanded.
    */
   readonly army: Change<'recruited' | 'joined' | 'killed' | 'wentOver' | 'deserted' | 'disbanded'>;
   readonly levels: Readonly<
@@ -54,6 +58,7 @@ export function turnChanges(played: GameState, turn: Turn): TurnChanges {
         budget: turn.paid?.income ?? 0,
         recruits: 0 - total(Object.values(played.recruits)) * ARMY.recruitPrice,
         forts: 0 - fortifyingCost(played),
+        joined: total(joinedTo(country, turn).map(({ coins }) => coins)),
       },
     },
     population: peopleChange(played, turn, was, now),
@@ -114,10 +119,12 @@ function peopleChange(
   };
 }
 
-function armyChange(
-  played: GameState,
-  { state, battles, risings, rebelBattles, deserters }: Turn,
-): TurnChanges['army'] {
+/** The countries that joined `country` as `turn` ended. */
+const joinedTo = (country: CountryId, { joinings }: Turn): readonly Joining[] =>
+  joinings.filter(({ to }) => to === country);
+
+function armyChange(played: GameState, turn: Turn): TurnChanges['army'] {
+  const { state, battles, risings, rebelBattles, deserters } = turn;
   const { country, recruits, disbanding } = played;
   const people = [...risings, ...rebelBattles];
   // Each of several attackers of a garrison tells all of its losses, which count once.
@@ -141,7 +148,9 @@ function armyChange(
   const after = countryTotals(state, country).army;
   const causes = {
     recruited: total(Object.values(recruits)),
-    joined: total(joined.map(({ attackersLeft }) => attackersLeft)),
+    joined:
+      total(joined.map(({ attackersLeft }) => attackersLeft)) +
+      total(joinedTo(country, turn).map(({ soldiers }) => soldiers)),
     killed:
       total(attacked.map(({ attackers, attackersLeft }) => attackersLeft - attackers)) +
       total(defended.map(({ defenders, defendersLeft }) => defendersLeft - defenders)) +

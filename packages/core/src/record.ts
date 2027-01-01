@@ -5,6 +5,7 @@ import type { Answer, GameState, Order, Shares } from './game.ts';
 import { setMission } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { makePeace } from './peace.ts';
+import { consent, declinePetition } from './petitions.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 import { giveBack } from './rebellions.ts';
@@ -39,6 +40,8 @@ export interface RecordedTurn {
   readonly allianceOffers?: readonly CountryId[];
   /** The calls for help the player answered, in the order answered; left out without any. */
   readonly answered?: readonly Pick<Answer, 'country' | 'agreed'>[];
+  /** The countries the player agreed to take in; left out without any. */
+  readonly takenIn?: readonly CountryId[];
   /** The countries the player called to their help, in the order called; left out without any. */
   readonly asked?: GameState['asked'];
   readonly orders: readonly Order[];
@@ -93,6 +96,7 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
   const { givenBack, offers, allianceOffers, orders, recruits, disbanding, fortifying } = played;
   const { asked, answered } = played;
   const alliancesLeft = leftThisTurn(played);
+  const takenIn = played.petitions.filter(({ agreed }) => agreed).map(({ country }) => country);
   const mission = played.missions[played.country];
   const shares = played.countries[played.country]?.shares ?? NO_SHARES;
   const sharesLeft = ended.countries[played.country]?.shares ?? shares;
@@ -107,6 +111,7 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     ...(answered.length > 0 && {
       answered: answered.map(({ country, agreed }) => ({ country, agreed })),
     }),
+    ...(takenIn.length > 0 && { takenIn }),
     ...(asked.length > 0 && { asked }),
     orders,
     recruits,
@@ -186,7 +191,7 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
   const { seed, wars, givenBack, closed, offers, orders, recruits, fortifying } = value;
   const { disbanding, shares, sharesLeft, mission, alliancesLeft, allianceOffers } = value;
-  const { asked, answered } = value;
+  const { asked, answered, takenIn } = value;
   return (
     isSeed(seed) &&
     areShares(shares) &&
@@ -199,6 +204,7 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     (allianceOffers === undefined || areAmong(world.countries, allianceOffers)) &&
     (asked === undefined || areCalls(world, asked)) &&
     (answered === undefined || areAnswers(world, answered)) &&
+    (takenIn === undefined || areAmong(world.countries, takenIn)) &&
     areAmong(world.regions, givenBack) &&
     Array.isArray(orders) &&
     orders.every(
@@ -270,11 +276,13 @@ export class ReplayError extends Error {
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
  * peace with every country no longer at war, gives back the regions given back in theirs, closes
- * the borders closed, refuses the calls for help refused, leaves the alliances left, agrees to the
- * other calls, offers open borders and alliances and calls for help in their order, gives the orders
- * in theirs, orders the forts in theirs and sets the mission, the recruits, the soldiers disbanded
- * and the shares of the budget, through the rules the client plays by, then ends the turn. Throws `ReplayError` at the first turn whose seed differs from the recorded one,
- * which means the rules differ from those it was played by, or whose input the rules forbid.
+ * the borders closed, refuses the calls for help and the petitions refused, leaves the alliances left,
+ * agrees to the other calls and to the petitions agreed to, offers open borders and alliances and
+ * calls for help in their order, gives the orders in theirs, orders the forts in theirs and sets the
+ * mission, the recruits, the soldiers disbanded and the shares of the budget, through the rules the
+ * client plays by, then ends the turn. Throws `ReplayError` at the first turn whose seed differs from
+ * the recorded one, which means the rules differ from those it was played by, or whose input the
+ * rules forbid.
  */
 export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn, void, void> {
   let state = fromSave(world, part.start);
@@ -285,6 +293,7 @@ export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn,
         ...state,
         offers: [],
         allianceOffers: [],
+        petitions: state.petitions.map((petition) => ({ ...petition, agreed: false })),
         asked: [],
         orders: [],
         recruits: {},
@@ -328,7 +337,13 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
     const answer = (now: GameState, reply: boolean) =>
       answers
         .filter(({ agreed }) => agreed === reply)
-        .reduce((then, { country }) => answerCall(then, country, reply), now);
+        .reduce(
+          (then, { country }) =>
+            then.petitions.some((petition) => petition.country === country)
+              ? declinePetition(then, country)
+              : answerCall(then, country, reply),
+          now,
+        );
     // A refusal may end an alliance by itself, and an end may make the room to agree to another call.
     played = answer(played, false);
     const left = leftThisTurn(played);
@@ -336,6 +351,7 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
       .filter((country) => !left.includes(country))
       .reduce((now, country) => leaveAlliance(now, country), played);
     played = answer(played, true);
+    played = (entry.takenIn ?? []).reduce((now, country) => consent(now, country), played);
     played = entry.offers.reduce((now, country) => offerBorders(now, world, country), played);
     played = (entry.allianceOffers ?? []).reduce(
       (now, country) => offerAlliance(now, world, country),

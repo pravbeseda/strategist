@@ -28,7 +28,7 @@ test('looks at the map before it answers a call for help, and may march at once 
   const bar = page.locator('app-turn-bar');
   const panel = page.locator('app-region-panel');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(bar.locator('.calls')).toHaveText('1');
+  await expect(bar.locator('.requests')).toHaveText('1');
 
   await pick(page, 'lower-austria', isMobile);
   await expect(panel.locator('.call')).toContainText('Calls us for help against Hungary');
@@ -38,7 +38,7 @@ test('looks at the map before it answers a call for help, and may march at once 
   await question.getByRole('button', { name: 'Help' }).click();
   await expect(panel.locator('.alliance')).toContainText('in force');
   await expect(panel.locator('.call')).toContainText('Turns left: 3');
-  await expect(bar.locator('.calls')).toHaveCount(0);
+  await expect(bar.locator('.requests')).toHaveCount(0);
 
   await panel.getByRole('button', { name: 'Close the region panel' }).click();
   await pick(page, 'moravia', isMobile);

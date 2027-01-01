@@ -83,6 +83,7 @@ describe('turnChanges', () => {
         budget: turn.paid?.income,
         recruits: -2_000 * ARMY.recruitPrice,
         forts: -FORT_PRICE,
+        joined: 0,
       },
     });
     expect(changes.army.causes).toMatchObject({ recruited: 2_000, disbanded: -500, killed: 0 });

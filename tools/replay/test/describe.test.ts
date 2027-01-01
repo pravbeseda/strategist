@@ -163,6 +163,8 @@ describe('describeTurn', () => {
     failures: [],
     unanswered: [],
     deserted: [],
+    joinings: [],
+    postponed: [],
     warsBegun: [],
     forestalled: [],
     freed: [],
@@ -245,6 +247,8 @@ describe('describeTurn', () => {
       failures: [],
       unanswered: [],
       deserted: [],
+      joinings: [],
+      postponed: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -309,6 +313,8 @@ describe('describeTurn', () => {
       failures: [],
       unanswered: [],
       deserted: [],
+      joinings: [],
+      postponed: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -380,6 +386,8 @@ describe('describeTurn', () => {
       failures: [],
       unanswered: [],
       deserted: [],
+      joinings: [],
+      postponed: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -519,6 +527,8 @@ describe('describeTurn', () => {
       failures: [],
       unanswered: [],
       deserted: [],
+      joinings: [],
+      postponed: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -843,9 +853,32 @@ describe('describeTurn', () => {
           'Allied for it: CHE–FRA',
           'Alliances ended without help: FRA by CHE, broken',
           'Left at war by an ally: FRA by CHE against DEU',
-          'Calls passed over by the player: CHE',
+          'Calls and petitions passed over by the player: CHE',
           'Calls to the player: CHE against DEU since 10, as an ally',
           'Help pledged by the player: CHE against DEU until 13',
+        ]),
+      );
+    });
+
+    it('tells the petitions to join the player, and who joined whom', () => {
+      const petition = { country: 'CHE', since: 9, agreed: true };
+      const played: GameState = { ...idle, petitions: [petition] };
+      const dowry = { people: 1, soldiers: 2, coins: 3 };
+      const told = quiet({
+        joinings: [
+          { country: 'CHE', to: 'FRA', regions: ['basel'], enemies: ['DEU'], ...dowry },
+          { country: 'DEU', to: 'FRA', regions: ['baden', 'saarland'], enemies: [], ...dowry },
+        ],
+        postponed: [{ country: 'CHE', enemies: ['DEU'] }],
+      });
+      const after: GameState = { ...told.state, petitions: [{ ...petition, agreed: false }] };
+
+      expect(describeTurn(world, idle, { played, turn: { ...told, state: after } })).toEqual(
+        expect.arrayContaining([
+          'Agreed to take in: CHE',
+          'Joined another country: CHE to FRA, 1 regions, at war with DEU by it; DEU to FRA, 2 regions',
+          'Asks the player anew, with a war more: CHE against DEU',
+          'Petitions to join the player: CHE since 9',
         ]),
       );
     });

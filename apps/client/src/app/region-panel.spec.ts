@@ -1454,6 +1454,47 @@ describe('RegionPanel', () => {
     expect(rows(ended.element, '.alliance, .alliance-pause')).toEqual(['Ходов до нового союза: 5']);
   });
 
+  it('tells a petition to join the player with what it brings, then that it is agreed to', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const germany = start.countries['DEU'];
+    if (!germany) throw new Error('Germany is in the world');
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      turn: 41,
+      countries: { ...start.countries, DEU: { ...germany, treasury: 1_500_000 } },
+      army: { ...start.army, bavaria: 12_000 },
+      population: { ...start.population, bavaria: 11_000_000 },
+      attitudes: { ...start.attitudes, bavaria: { DEU: 20, FRA: 34.6 } },
+      wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+      petitions: [{ country: 'DEU', since: 40, agreed: false }],
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+    const told = () => [...element.querySelectorAll('.call > p:not(.sides)')].map(textOf);
+    const facts = [
+      'It brings 1 reg., 11M people, 12K soldiers and 1.5M coins.',
+      'Its wars become ours: Austria.',
+      'Its people like us: +35.',
+    ];
+
+    expect(told()).toEqual([
+      'Asks to join us. A refusal is free, silence costs relations −5.',
+      ...facts,
+    ]);
+    expect(element.querySelectorAll('.sides > span')).toHaveLength(3);
+    TestBed.inject(GameStore).consent('DEU', true);
+    await fixture.whenStable();
+    expect(told()).toEqual(['Joins us as the turn ends.', ...facts]);
+    expect(textOf(element.querySelector('app-petition-answer'))).toBe('Take the consent back');
+  });
+
   it('tells a call for help with the armies at stake, then the help pledged', async () => {
     TestBed.configureTestingModule({
       imports: [RegionPanel, TEST_TRANSLOCO],

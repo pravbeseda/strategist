@@ -45,6 +45,20 @@ export const ALLIANCE = {
   },
   /** The chance that an ally obliged to come does, by the odds of both against the enemies. */
   obliged: { least: 0.4, from: 0.3, full: 1.2 },
+  /**
+   * What has a country ask a neighbour to take it in: the regions it holds at most, how many times its
+   * enemies outweigh its side and the neighbour itself at least; and what the chance goes by: the
+   * reputation of the neighbour, how the people like it, and the odds of both against the enemies, of
+   * the last two of which `least` always remains.
+   */
+  joining: {
+    regions: 3,
+    outweighed: 3,
+    stronger: 3,
+    reputation: { from: -50, full: 0 },
+    liking: { from: 0, full: 50, least: 0.05 },
+    odds: { from: 0.5, full: 1.5, least: 0.1 },
+  },
   /** What a neighbour the player leaves without an answer takes from the relations. */
   unanswered: 5,
   /** What a peace alone takes from those with each ally it leaves at war with the same enemy. */
