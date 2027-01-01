@@ -466,6 +466,7 @@ export function relationsAfter(
     pair.alliance !== undefined ||
     pair.bond !== undefined ||
     pair.sideBySide !== undefined ||
+    pair.refusedHelp !== undefined ||
     missions.some((points) => points > 0);
   return inOrder(
     [...pairs.values()].filter(

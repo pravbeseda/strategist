@@ -191,6 +191,38 @@ describe("the player's call for help", () => {
     expect(forgotten.every(({ refusedHelp }) => refusedHelp === undefined)).toBe(true);
   });
 
+  it('keeps strangers from it as long, with nothing else between the two', () => {
+    const strangers = game([], [war('CHE', 'DEU', 'DEU', 2)], {
+      army: { ...even, basel: 90_000 },
+      calls: [{ ...call, since: TURN, obliged: false }],
+    });
+    let state = answerCall(strangers, 'CHE', false);
+    for (let turn = 1; turn < ALLIANCE.pause; turn++) {
+      state = endTurn(state, rhine).state;
+      expect(callPause(state, 'CHE', 'FRA', 'DEU')).toBe(ALLIANCE.pause - turn);
+    }
+  });
+
+  it('brings no call of one that refuses in the same turn', () => {
+    // Germany would come to no help against its ally, so Switzerland has France alone to call.
+    const relations = [pair('CHE', 'FRA'), allied('DEU', 'ITA')];
+    const both = game(relations, [war('DEU', 'FRA', 'FRA'), war('CHE', 'ITA')], {
+      army: { ...even, basel: 10, piedmont: 90_000 },
+      ownership: { ...start.ownership, piedmont: 'ITA' },
+    });
+    const events = callsAfter(
+      callForHelp(both, alps, call),
+      { ...both, turn: TURN + 1 },
+      alps,
+      loaded(1 - 2 ** -32, 0),
+      [],
+      [],
+    );
+
+    expect(events.helpAnswers).toEqual([{ ...call, agreed: false }]);
+    expect(events.calls).toEqual([]);
+  });
+
   it('ends the alliance with one that refuses though it obliges', () => {
     const allies = game([allied('CHE', 'FRA', 20)], [war('DEU', 'FRA', 'DEU')], {
       army: { ...even, saarland: 4_000_000 },
@@ -199,6 +231,26 @@ describe("the player's call for help", () => {
 
     expect(events.helpAnswers).toEqual([{ ...call, agreed: false }]);
     expect(events.failures).toEqual([{ country: 'CHE', ally: 'FRA', reason: 'refused' }]);
+  });
+
+  it('refused so, ends what the player owes that ally too, at no cost', () => {
+    const wars = [war('DEU', 'FRA', 'DEU'), war('CHE', 'ITA', 'ITA')];
+    const allies = game([allied('CHE', 'FRA', 20)], wars, {
+      army: { ...even, saarland: 4_000_000 },
+    });
+    const owed = { country: 'CHE', enemy: 'ITA' };
+    for (const changes of [
+      { pledges: [{ ...owed, until: TURN + 2 }] },
+      { pledges: [{ ...owed, until: TURN + 1 }] },
+      { calls: [{ ...owed, since: TURN, obliged: true }] },
+      { calls: [{ ...owed, since: TURN + 1 - callTurns, obliged: true }] },
+    ]) {
+      const events = settle(callForHelp({ ...allies, ...changes }, rhine, call));
+
+      expect(events.pledges).toEqual([]);
+      expect(events.calls).toEqual([]);
+      expect(events.failures).toEqual([{ country: 'CHE', ally: 'FRA', reason: 'refused' }]);
+    }
   });
 });
 

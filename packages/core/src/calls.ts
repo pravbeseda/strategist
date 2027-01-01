@@ -330,8 +330,8 @@ export interface CallEvents {
  * The calls for help as a turn ends: `played` is the state the player ended it in, `after` the one
  * after the `attacks` and the `peace` of the turn, its turn the one that begins. First those the
  * player called answer, by the `helpChance` of `played`. Then the pledges of the player and the calls
- * that oblige them are settled: one whose war is over, or whom the player helps, is done with, any
- * other waits for `ALLIANCE.callTurns`. Then each country attacked calls its allies, in the order of
+ * that oblige them are settled: one whose war is over, whom the player helps, or that has just ended
+ * the alliance by a refusal, is done with, any other waits for `ALLIANCE.callTurns`. Then each country attacked calls its allies, in the order of
  * their ids. The other calls to the player wait while the caller is in danger. Last, each other country
  * at war calls one of those it may and that no `callPause` keeps from it, the likeliest to come, with a
  * chance that rises with the danger as `ALLIANCE.calls` tells. A country the AI plays that comes goes
@@ -392,7 +392,12 @@ export function callsAfter(
       return [];
     }
     const chance = helpChance(played, world, country, player, enemy);
-    return [{ country, enemy, agreed: answer(played, country, player, enemy, chance) }];
+    const agreed = answer(played, country, player, enemy, chance);
+    if (!agreed) {
+      const refusal = [sidesOf(player, country), { refusedHelp: played.turn }] as const;
+      now = { ...now, relations: withRelations(now.relations, [refusal]) };
+    }
+    return [{ country, enemy, agreed }];
   });
 
   const over = ({ country, enemy }: Help) =>
@@ -403,12 +408,12 @@ export function callsAfter(
   const bound = (country: CountryId) =>
     [...calls, ...pledges].some((other) => other.country === country);
   for (const pledge of played.pledges) {
-    if (over(pledge)) continue;
+    if (over(pledge) || !areAllied(now, player, pledge.country)) continue;
     if (after.turn < pledge.until) pledges.push(pledge);
     else fail(player, pledge.country, 'broken');
   }
   for (const call of played.calls) {
-    if (!call.obliged || over(call)) continue;
+    if (!call.obliged || over(call) || !areAllied(now, player, call.country)) continue;
     if (after.turn - call.since < ALLIANCE.callTurns) calls.push(call);
     else fail(player, call.country, 'refused');
   }
