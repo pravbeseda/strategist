@@ -141,7 +141,7 @@ import { SettingsDialog } from './settings-dialog';
   `,
   host: {
     '(document:keydown.escape)': 'open.set(false)',
-    '(document:click)': 'closeOnOutsideClick($event)',
+    '(document:pointerdown)': 'closeOnOutsidePress($event)',
   },
 })
 export class GameMenu {
@@ -188,7 +188,7 @@ export class GameMenu {
     this.settings().open();
   }
 
-  protected closeOnOutsideClick(event: MouseEvent): void {
+  protected closeOnOutsidePress(event: PointerEvent): void {
     if (!(event.target instanceof Node) || !this.host.contains(event.target)) this.open.set(false);
   }
 }

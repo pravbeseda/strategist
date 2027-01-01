@@ -19,6 +19,8 @@ import { fightOn, garrisonAfter, sideBySide } from './battles.ts';
 import type { Battle } from './battles.ts';
 import { budget, welfarePart } from './budget.ts';
 import type { Budget } from './budget.ts';
+import { callsAfter, relationsOnCalls } from './calls.ts';
+import type { CallEvents } from './calls.ts';
 import { coolTowards, favourite, favouriteShifts, spreadCulture, withCulture } from './culture.ts';
 import type { FavouriteShift } from './culture.ts';
 import { spiedRegions, withEspionage } from './espionage.ts';
@@ -76,7 +78,7 @@ export interface RebelBattle extends Battle {
 }
 
 /** A turn played: the state it ended in and the battles fought, in the order they were fought. */
-export interface Turn extends TreatyEvents, AllianceEvents {
+export interface Turn extends TreatyEvents, AllianceEvents, CallEvents {
   readonly state: GameState;
   /**
    * The budget the player's country was paid by, its shares as the turn left them, and its upkeep
@@ -193,8 +195,9 @@ interface CountryOrder extends Order {
  * rebellion that of the garrison alone, and the spies that of every country a garrison of which
  * they see. Last, from the state the turn ended in, the countries `aiDeclarations` picks declare
  * war, by the relations the turn began with and the peace up to its end, calm from the next turn,
- * and then the wars `aiPeace` picks end; `relationsAfter` gives the relations all of this leaves,
- * and `withReputations` every country's reputation. From the state this gives, `rebellions` picks
+ * and then the wars `aiPeace` picks end; `callsAfter` has those in danger call for help, and who
+ * comes joins their wars. `relationsAfter` and `relationsOnCalls` give the relations all of this
+ * leaves, and `withReputations` every country's reputation. From the state this gives, `rebellions` picks
  * the regions that rebel, to be fought for as the next turn ends. A mission is paid for from the
  * income and adds to the relations unless a war or the loss of a border has ended it, and the very
  * last rolls are those by which `aiMissions` sends and recalls missions for the turn that begins,
@@ -266,7 +269,12 @@ export function endTurn(state: GameState, world: World): Turn {
     if (country !== player && (atPeace.includes(holder) || (friendly && atPeace.length > 0)))
       return;
     for (const enemy of atPeace) {
-      stir(country, enemy);
+      wars.set(sidesOf(country, enemy).join(), {
+        sides: sidesOf(country, enemy),
+        calmSince: state.turn + 1,
+        // Who marches into the battle of an ally comes to its help.
+        ...(!friendly && { attack: { by: country, turn: state.turn + 1 } }),
+      });
       begun.push({ country, enemy });
     }
 
@@ -315,7 +323,7 @@ export function endTurn(state: GameState, world: World): Turn {
   /** Has the calm of the war between two countries begin anew. */
   const stir = (one: CountryId, other: CountryId) => {
     const sides = sidesOf(one, other);
-    wars.set(sides.join(), { sides, calmSince: state.turn + 1 });
+    wars.set(sides.join(), { ...wars.get(sides.join()), sides, calmSince: state.turn + 1 });
   };
 
   const slices = Math.max(0, ...queues.map((queue) => queue.length));
@@ -632,6 +640,8 @@ export function endTurn(state: GameState, world: World): Turn {
     offered: [],
     allianceOffers: [],
     allianceOffered: [],
+    asked: [],
+    answered: [],
     countries: developed,
     ownership,
     population: Object.fromEntries(
@@ -664,21 +674,27 @@ export function endTurn(state: GameState, world: World): Turn {
       ...declared.declarations.map(({ country, enemy }) => ({
         sides: sidesOf(country, enemy),
         calmSince: ended.turn,
+        attack: { by: country, turn: ended.turn },
       })),
     ],
   };
   const peace = aiPeace(afterDeclarations, dice);
   const ending = new Set(peace.peace.map((sides) => sides.join()));
-  const afterPeace = withArmiesHome(
-    {
-      ...afterDeclarations,
-      wars: afterDeclarations.wars.filter(({ sides }) => !ending.has(sides.join())),
-    },
-    world,
-  );
+  const attacks = [...begun, ...declared.declarations];
+  const calmed = {
+    ...afterDeclarations,
+    wars: afterDeclarations.wars.filter(({ sides }) => !ending.has(sides.join())),
+  };
+  const {
+    wars: warsNow,
+    calls,
+    pledges,
+    ...called
+  } = callsAfter(state, calmed, world, dice, attacks, peace.peace);
+  const afterPeace = withArmiesHome({ ...calmed, wars: warsNow, calls, pledges }, world);
   const events = {
     battles,
-    declarations: [...begun, ...declared.declarations],
+    declarations: attacks,
     rebelBattles,
     comrades: sideBySide(battles),
     freed: freedForGood,
@@ -686,7 +702,12 @@ export function endTurn(state: GameState, world: World): Turn {
   const settled: GameState = { ...afterPeace, missions: standingMissions(afterPeace, world) };
   const left: GameState = {
     ...settled,
-    relations: relationsAfter(state, events, settled),
+    // Who comes to the help of another breaks no peace in the eyes of the rest.
+    relations: relationsOnCalls(
+      relationsAfter(state, { ...events, declarations: [...attacks, ...called.joined] }, settled),
+      called,
+      settled,
+    ),
     countries: withReputations(afterPeace.countries, state, events),
   };
   const rebelled = rebellions(left, world, dice);
@@ -714,7 +735,9 @@ export function endTurn(state: GameState, world: World): Turn {
     dice,
   );
   const next: GameState = {
-    ...(alliances.departures.length > 0 ? withArmiesHome({ ...left, relations }, world) : left),
+    ...(alliances.departures.length > 0 || called.failures.length > 0
+      ? withArmiesHome({ ...left, relations }, world)
+      : left),
     relations,
     offered,
     allianceOffered,
@@ -742,6 +765,7 @@ export function endTurn(state: GameState, world: World): Turn {
     peaceRolls: peace.rolls,
     ...treaties,
     ...alliances,
+    ...called,
     destroyed,
     deserters: unpaid.find(([country]) => country === player)?.[1] ?? 0,
   };

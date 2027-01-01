@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ordersAgainst, turnsToPeace } from '@strategist/core';
+import { ALLIANCE, desertedBy, ordersAgainst, turnsToPeace } from '@strategist/core';
 import type { CountryId } from '@strategist/core';
 
 import { ConfirmDialog } from './confirm-dialog';
@@ -23,7 +23,10 @@ import { WorldStore } from './world';
       <app-confirm-dialog
         #question
         [title]="'peace.title' | transloco: agreed"
-        [message]="(agreed.cancelsOrders ? 'peace.textCancellingOrders' : 'peace.text') | transloco"
+        [message]="
+          ((agreed.cancelsOrders ? 'peace.textCancellingOrders' : 'peace.text') | transloco) +
+          (agreed.allies ? ' ' + ('peace.deserting' | transloco: agreed) : '')
+        "
         [confirmLabel]="'peace.confirm' | transloco"
         [cancelLabel]="'peace.cancel' | transloco"
         (confirmed)="game.makePeace(country())"
@@ -56,9 +59,13 @@ export class MakePeace {
     const state = this.game.state();
     const country = this.country();
     if (!state || turnsToPeace(state, country) !== 0) return undefined;
-    const names = this.world.loaded()?.world.countries.get(country)?.names;
+    const name = (id: CountryId) =>
+      this.world.loaded()?.world.countries.get(id)?.names[this.preferences.language()] ?? id;
     return {
-      country: names?.[this.preferences.language()] ?? country,
+      country: name(country),
+      /** Those it would leave at war with the country. */
+      allies: desertedBy(state, country).map(name).join(', '),
+      cost: ALLIANCE.deserting,
       cancelsOrders: ordersAgainst(state, country).length > 0,
     };
   });

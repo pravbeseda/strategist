@@ -401,7 +401,7 @@ const PARTNERS_LISTED = 5;
   `,
   host: {
     '(document:keydown.escape)': 'shown.set(undefined)',
-    '(document:click)': 'closeOnOutsideClick($event)',
+    '(document:pointerdown)': 'closeOnOutsidePress($event)',
   },
 })
 export class CountryBar {
@@ -754,10 +754,10 @@ export class CountryBar {
   }
 
   /**
-   * Closes the card on a click anywhere but on the numbers, the statistics and the card, the menu
+   * Closes the card on a press anywhere but on the numbers, the statistics and the card, the menu
    * included.
    */
-  protected closeOnOutsideClick(event: MouseEvent): void {
+  protected closeOnOutsidePress(event: PointerEvent): void {
     const target = event.target;
     const onBar =
       target instanceof Element &&

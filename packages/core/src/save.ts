@@ -1,9 +1,11 @@
 import { ALLIANCE } from './alliance-rules.ts';
 import { mayAlly } from './alliances.ts';
+import { mayBeCalled } from './calls.ts';
 import { TRAINING_LIMIT } from './army.ts';
 import { ATTITUDE_LIMIT } from './culture.ts';
 import { spiedRegions } from './espionage.ts';
 import {
+  areAllied,
   disbandable,
   freeTreasury,
   isOrderRoute,
@@ -17,11 +19,15 @@ import {
 } from './game.ts';
 import type {
   Alliance,
+  Answer,
   Attitudes,
   Borders,
+  Call,
   CountryState,
   GameState,
+  Help,
   Order,
+  Pledge,
   Relation,
   Sighting,
   TrainingSighting,
@@ -58,6 +64,11 @@ export interface SavedGame {
   /** Both left out while they are empty, as by the builds before the alliances. */
   readonly allianceOffers?: GameState['allianceOffers'];
   readonly allianceOffered?: GameState['allianceOffered'];
+  /** Each left out while it is empty, as by the builds before the calls for help. */
+  readonly calls?: GameState['calls'];
+  readonly pledges?: GameState['pledges'];
+  readonly asked?: GameState['asked'];
+  readonly answered?: GameState['answered'];
   readonly seed: Seed;
   readonly countries: Readonly<Record<CountryId, CountryState>>;
   readonly ownership: Readonly<Record<RegionId, CountryId>>;
@@ -96,6 +107,10 @@ export function toSave(state: GameState): SavedGame {
     offered: state.offered,
     ...(state.allianceOffers.length > 0 ? { allianceOffers: state.allianceOffers } : {}),
     ...(state.allianceOffered.length > 0 ? { allianceOffered: state.allianceOffered } : {}),
+    ...(state.calls.length > 0 ? { calls: state.calls } : {}),
+    ...(state.pledges.length > 0 ? { pledges: state.pledges } : {}),
+    ...(state.asked.length > 0 ? { asked: state.asked } : {}),
+    ...(state.answered.length > 0 ? { answered: state.answered } : {}),
     seed: state.seed,
     countries: state.countries,
     ownership: state.ownership,
@@ -125,7 +140,8 @@ export function toSave(state: GameState): SavedGame {
  * world or calm since a turn no war could, relations not of two such countries, out of their bounds
  * or moved before a turn has ended, a mission to a country its sender may not visit, an offer of
  * open borders or of an alliance to or from a country the player may sign none with, forts of no
- * level there is,
+ * level there is, a call, a pledge or an answer about the help in a war that is not on, or that may not
+ * stand,
  * an army abroad of nobody or of a country that holds no region,
  * orders or forts ordered its ownership, forts or treasury forbid, recruitment outside it, a
  * disbanding outside it, where it recruits or of more than its orders leave there, a turn
@@ -173,6 +189,25 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   const allianceOffers = readOffers(world, standing, mayAlly, saved['allianceOffers'] ?? []);
   const allianceOffered = readOffers(world, standing, mayAlly, saved['allianceOffered'] ?? []);
   if (!missions || !offers || !offered || !allianceOffers || !allianceOffered) return undefined;
+  const calls = readList(saved['calls'] ?? [], (call) => isCall(standing, turn, call));
+  const pledges = readList(saved['pledges'] ?? [], (pledge) => isPledge(standing, turn, pledge));
+  const asked = readList(
+    saved['asked'] ?? [],
+    (help): help is Help =>
+      isHelp(help) &&
+      warBetween(standing, country, help.enemy) !== undefined &&
+      mayBeCalled(standing, world, help.country, country, help.enemy),
+  );
+  const answered = readList(
+    saved['answered'] ?? [],
+    (answer): answer is Answer =>
+      isRecord(answer) &&
+      typeof answer['country'] === 'string' &&
+      world.countries.has(answer['country']) &&
+      typeof answer['agreed'] === 'boolean' &&
+      typeof answer['allied'] === 'boolean',
+  );
+  if (!calls || !pledges || !asked || !answered) return undefined;
   const orders = readOrders(
     world,
     { country, ownership, army, abroad, relations, wars },
@@ -224,6 +259,10 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     offered,
     allianceOffers,
     allianceOffered,
+    calls,
+    pledges,
+    asked,
+    answered,
     seed,
     countries,
     ownership,
@@ -249,7 +288,8 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
 
 /**
  * Wars of two different countries of the world, in the order of their ids, each pair once, calm
- * since a turn from 2, since a war starts at the end of turn 1 at the earliest, up to the game's.
+ * since a turn from 2, since a war starts at the end of turn 1 at the earliest, up to the game's,
+ * and begun by one of the two, if told.
  */
 function readWars(world: World, turn: number, value: unknown): War[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -257,7 +297,7 @@ function readWars(world: World, turn: number, value: unknown): War[] | undefined
   for (const entry of value as readonly unknown[]) {
     if (!isRecord(entry)) return undefined;
     const sides = readSides(world, entry['sides']);
-    const { calmSince } = entry;
+    const { calmSince, attack } = entry;
     const fits =
       sides !== undefined &&
       !warBetween({ wars }, ...sides) &&
@@ -266,10 +306,23 @@ function readWars(world: World, turn: number, value: unknown): War[] | undefined
       calmSince >= 2 &&
       calmSince <= turn;
     if (!fits) return undefined;
-    wars.push({ sides, calmSince });
+    if (attack !== undefined && !isAttack(sides, turn, attack)) return undefined;
+    wars.push({ sides, calmSince, ...(attack !== undefined && { attack }) });
   }
   return wars;
 }
+
+/** The attack by one of `sides` that began their war for a turn there was. */
+const isAttack = (
+  sides: War['sides'],
+  turn: number,
+  value: unknown,
+): value is NonNullable<War['attack']> =>
+  isRecord(value) &&
+  sides.some((side) => side === value['by']) &&
+  isCount(value['turn']) &&
+  value['turn'] >= 2 &&
+  value['turn'] <= turn;
 
 /**
  * Relations of two different countries of the world, in the order of their ids, each pair once, at
@@ -291,7 +344,7 @@ function readRelations(
     if (!isRecord(entry)) return undefined;
     const sides = readSides(world, entry['sides']);
     const { peaceSince, grievance, sharedEnemy, gratitude, missions, borders } = entry;
-    const { alliance, bond, sideBySide } = entry;
+    const { alliance, bond, sideBySide, refusedHelp } = entry;
     const fits =
       sides !== undefined &&
       !pairs.has(sides.join()) &&
@@ -318,7 +371,12 @@ function readRelations(
       (alliance === undefined || isAlliance(turn, alliance)) &&
       (bond === undefined || (isCount(bond) && bond >= 1 && bond <= ALLIANCE.bond)) &&
       (sideBySide === undefined ||
-        (isCount(sideBySide) && sideBySide >= 1 && sideBySide <= ALLIANCE.sideBySide.most));
+        (isCount(sideBySide) && sideBySide >= 1 && sideBySide <= ALLIANCE.sideBySide.most)) &&
+      (refusedHelp === undefined ||
+        (isCount(refusedHelp) &&
+          refusedHelp >= 1 &&
+          refusedHelp <= turn &&
+          turn - refusedHelp < ALLIANCE.pause));
     if (!fits) return undefined;
     pairs.add(sides.join());
     relations.push(
@@ -333,6 +391,7 @@ function readRelations(
         alliance,
         bond,
         sideBySide,
+        refusedHelp,
       }),
     );
   }
@@ -344,7 +403,7 @@ function readRelations(
  * them in, so that equal games are saved as equal texts.
  */
 function inOneShape(relation: Relation): Relation {
-  const { borders, alliance, bond, sideBySide } = relation;
+  const { borders, alliance, bond, sideBySide, refusedHelp } = relation;
   return {
     sides: relation.sides,
     peaceSince: relation.peaceSince,
@@ -356,6 +415,7 @@ function inOneShape(relation: Relation): Relation {
     ...(alliance !== undefined && { alliance }),
     ...(bond !== undefined && { bond }),
     ...(sideBySide !== undefined && { sideBySide }),
+    ...(refusedHelp !== undefined && { refusedHelp }),
   };
 }
 
@@ -398,6 +458,55 @@ function readOffers(
     offers.indexOf(country) === index;
   return offers.every(fits) ? [...offers] : undefined;
 }
+
+/** Entries that each `fit`, of a country at most once. */
+function readList<T extends { readonly country: CountryId }>(
+  value: unknown,
+  fits: (entry: unknown) => entry is T,
+): T[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const entries = value as readonly unknown[];
+  if (!entries.every((entry): entry is T => fits(entry))) return undefined;
+  return new Set(entries.map(({ country }) => country)).size === entries.length
+    ? [...entries]
+    : undefined;
+}
+
+const isHelp = (value: unknown): value is Help =>
+  isRecord(value) && typeof value['country'] === 'string' && typeof value['enemy'] === 'string';
+
+/** What tells whether what the player and others ask of each other may stand. */
+type Standing = Pick<GameState, 'country' | 'wars' | 'relations' | 'ownership'>;
+
+/** Whether `value` asks the player for help in a war that is on, by a country at peace with them. */
+const isCallIn = (state: Standing, value: unknown): value is Help =>
+  isHelp(value) &&
+  value.country !== state.country &&
+  value.enemy !== state.country &&
+  warBetween(state, value.country, value.enemy) !== undefined &&
+  !warBetween(state, state.country, value.country);
+
+/** A call of a turn there was, which obliges an ally alone, and for some turns at most. */
+const isCall = (state: Standing, turn: number, value: unknown): value is Call => {
+  if (!isCallIn(state, value)) return false;
+  const { country, since, obliged } = value as Help & Record<string, unknown>;
+  if (!isCount(since) || since < 2 || since > turn || typeof obliged !== 'boolean') return false;
+  return (
+    !obliged || (areAllied(state, state.country, country) && turn - since < ALLIANCE.callTurns)
+  );
+};
+
+/** A pledge to an ally that may be kept still. */
+const isPledge = (state: Standing, turn: number, value: unknown): value is Pledge => {
+  if (!isCallIn(state, value)) return false;
+  const { country, until } = value as Help & Record<string, unknown>;
+  return (
+    isCount(until) &&
+    until > turn &&
+    until <= turn + ALLIANCE.callTurns &&
+    areAllied(state, state.country, country)
+  );
+};
 
 /** Missions of countries of the world, each with a neighbour it is at peace with. */
 function readMissions(

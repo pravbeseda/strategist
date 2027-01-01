@@ -1454,6 +1454,41 @@ describe('RegionPanel', () => {
     expect(rows(ended.element, '.alliance, .alliance-pause')).toEqual(['Ходов до нового союза: 5']);
   });
 
+  it('tells a call for help with the armies at stake, then the help pledged', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+      turn: 41,
+      wars: [{ sides: ['AUT', 'DEU'], calmSince: 2 }],
+      calls: [{ country: 'DEU', enemy: 'AUT', since: 40, obliged: false }],
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    TestBed.inject(SelectionStore).pick('bavaria');
+    await fixture.whenStable();
+
+    expect(textOf(element.querySelector('.call p'))).toBe(
+      'Calls us for help against Austria. A refusal is free, silence costs relations −5.',
+    );
+    expect([...element.querySelectorAll('.sides > span')].map(textOf)).toEqual([
+      'Germany 1',
+      'Austria 2',
+      'France 3',
+    ]);
+    expect(element.querySelectorAll('.call app-call-answer > button')).toHaveLength(2);
+
+    TestBed.inject(GameStore).answerCall('DEU', true);
+    await fixture.whenStable();
+    expect(textOf(element.querySelector('.call p'))).toContain('Turns left: 3,');
+    expect(element.querySelector('.call app-call-answer > button')).toBeNull();
+    // What was only just agreed to is not taken back.
+    expect(element.querySelector('app-treaty-button[treaty="alliance"] > button')).toBeNull();
+  });
+
   it('keeps the way out of an alliance with a country that is no neighbour any more', async () => {
     const { element, fixture } = await renderWars(
       [],

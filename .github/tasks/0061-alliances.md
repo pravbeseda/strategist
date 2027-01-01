@@ -28,7 +28,11 @@ The owner's, 2027-01-01; plan 0058 has what was rejected and why.
 What follows from them, decided here:
 
 - **Saying no to a country that is no ally costs nothing,** so an honest no is better than silence.
-- **Three turns to help** after agreeing to a call; then the alliance ends at the highest price.
+- **Three turns to help** after agreeing to a call; then the alliance ends at the highest price. Leaving the alliance meanwhile costs as much, and leaving one whose call waits as much as refusing it. An alliance just agreed to on a call is not left in the same turn. A country has one call or one pledge with the player at a time, and an ally does not leave while it waits for either.
+- **Only an attack obliges the allies of the one attacked,** for three turns from its beginning. A war remembers who began it by an attack, and one a country joined to help another obliges nobody, or every helper would bring the allies of the other side with it: built so at first, it gave 10 wars at once in place of 7. Nor does one begun by marching into the battle of an ally, though who marches pays for it in reputation.
+- **Who calls tells how things stand,** so the chance to come goes by the armies as they are and not as the spies of the one called see them. By what those see it took the enemies for weaker than they are, and two thirds more came.
+- **The player calls** any neighbour or ally at peace from its tab, against the strongest enemy it may fight, by the button that names it and the chance. One that agrees allies with the player and goes to war at once. An ally that is obliged and refuses ends the alliance; any other refusal, of an ally too, keeps the two from calling each other for 8 turns, as the silence of the player does, but for an attack that obliges. The player's allies are not called by themselves when the player is attacked: that is the player's to do.
+- **An AI that comes goes to war at once,** and pays no reputation for it.
 - **Four allies of a country at most,** as in the simulation, which keeps the chains of allies in bounds. An ally counts against the four of both.
 - **Allies never declare war on each other.** One that wants to has to leave first, and the war is then a betrayal for `BETRAYAL_TURNS`, as after closed borders.
 - **An army in the land of an ally** may march on into any region next to it that is its own, of an ally, or of an enemy it is at war with already, since a war with the holder of a region is begun from its own land alone. As from anywhere else, an order begins a war with those who guard the region of that enemy, or who fight the ally it goes to, by the owner's two rules above. Out of a battle it goes into its own region or an ally's. Nobody marches where an ally of theirs would be met as an enemy. It can neither recruit nor disband there. It goes home as the turn ends once the alliance is over or the region has changed hands to a country it neither fights nor is allied with, and from a battle its country has made peace in; an AI's guard also once it shares no enemy with the holder.
@@ -86,14 +90,14 @@ All of the decisions together, by a script on a copy of the core of eea3acd that
 ## State
 
 - `Relation` gets the alliance as it has the open borders: standing since a turn, or ended or refused in one, kept for the 8 turns in which the two sign no other, and what its years gave. So no list of allies stands beside it.
-- `GameState` gets the alliances the player offers this turn and those offered to them, and with step 3 `requests`: what other countries ask of the player, of its kind and since its turn.
+- `GameState` gets the alliances the player offers this turn and those offered to them, and with step 3 the `calls` that wait for the player's answer, their `pledges` of help, whom they have `asked` and what they have `answered` this turn. A `War` gets the attack that began it, and a `Relation` the turn of the last refusal of help.
 - With step 2 `Relation` gets what the battles side by side gave, and `GameState` the `spoils`: the regions the player has just won whose people like an ally best; `abroad` holds the guards as it holds the attackers.
 - All of it is left out of the save and the record while there is none, so their versions stay and a game under way goes on.
 
 ## The client
 
-- **The country's tab:** the alliance beside the open borders and the peace, one button for what can be done: offer with the chance, withdraw, accept, call for help with the chance, leave with a question that tells the price. A request stands above them with what is at stake: the enemies and their strength as far as the spies know, the regions, people, soldiers and coins that would come, the attitude of its people, the turns left, and `Accept` and `Refuse`.
-- **The turn report:** a line for each request that waits, each answer, an ally that left, and a country that joined another; its button opens the country's tab or answers at once. Alliances of other countries are not told.
+- **The country's tab:** the alliance beside the open borders and the peace, one button for what can be done: offer with the chance, withdraw, accept, leave with a question that tells the price; and a wide one to call for help, with the enemy and the chance. A request stands above all else in the panel of any region of the country, with what it costs to refuse it or to keep silent, the turns left, the place of each army in the world, which everyone may know, and `Help` and `Refuse`. With step 4 one to join tells the regions, people, soldiers and coins that would come too.
+- **The turn report:** a line for each request that waits, each answer, an ally that left, and a country that joined another; it shows the region in need on the map, or answers at once. The button that opens the report again wears the number of requests that wait. Alliances of other countries are not told.
 - **The map:** the plate of an ally is light green, as plan 0059 left room for; the order into its land is a green arrow, one that begins a war red. The border of two allies is the green of open borders, drawn double.
 - **The dialog of a march** tells every country the order begins a war with.
 
@@ -103,7 +107,7 @@ Four pull requests, each of which leaves the game whole. The world is simulated 
 
 1. **The alliance.** Signing in peace, leaving, the relations, no war between allies, the AI that reckons with the allies of its target; the tab, the report, the border and the plates. Nobody is called yet, so until step 3 an alliance only deters and the world is calmer: 3.6 wars at once in new games against 4.4, and 12 % of the turns without an event against 5.5 %; 16 alliances are signed in 300 turns, as in the simulation.
 2. **Armies in the land of an ally.** The march in and on, the guard, the battle of several defenders, side by side, the orders that are dropped, the war with both, the spoils and giving a region to an ally; the AI marches to its allies at war with the same enemy. Until step 3 two AI allies seldom share an enemy, so the world is that of step 1. With the calls of the trial added to the built core it gives the figures above: the largest country 11.3 ± 0.7 % in new games and 20.7 ± 2.1 % in late ones, 52 and 35 turns of battle beside an ally a game, and 10 of 17 regions whose people like an ally best given to it.
-3. **The calls for help.** The AI calls and answers, the player calls and is called, requests that wait, the price of silence and of a broken word, the separate peace.
+3. **The calls for help.** The AI calls and answers, the player calls and is called, requests that wait, the price of silence and of a broken word, the separate peace. The built core, 12 new games and 12 late ones: the largest country 9.9 ± 0.5 and 22.0 ± 1.7 %, 7.4 ± 0.5 and 4.8 ± 0.4 wars at once, 25 and 27 % of the beaten countries gone in 30 turns, 4.5 and 5.7 % of the turns without an event, 54 and 19 turns of battle beside an ally a game.
 4. **The joining** of a small country, with its wars.
 
 ## Testing plan
@@ -117,5 +121,5 @@ Four pull requests, each of which leaves the game whole. The world is simulated 
 
 - **Chains of allies hold half of the map.** Only direct allies are called, so no world war followed in the simulation. The first knobs are the four allies and how fast an alliance warms.
 - **A player with allies was not simulated:** a strong one may use them as a shield, or gather four large ones. The next played game tells.
-- **Requests may come too often** for a player with many weak neighbours. The world has an alliance about every fourth turn.
+- **Requests may come too often** for a player with many weak neighbours. By a script that only mans its borders and makes peace, a middling country is called 1 to 9 times in 200 turns and Germany 15 to 27, and a call waits for 7 turns on average.
 - **A third and a fourth plate** in a region on a phone: where the column does not fit, the mark stands alone, as today.

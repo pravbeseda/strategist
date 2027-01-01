@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
+  ALLIANCE,
   areAllied,
   armiesAbroad,
   budget,
@@ -27,6 +28,7 @@ import type {
   World,
 } from '@strategist/core';
 
+import { CallAnswer } from './call-answer';
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
 import type { Report } from './game';
@@ -52,9 +54,11 @@ interface NewsLine {
   readonly tone: Tone;
   readonly sentence: Sentence;
   /** What the country offers, which the player may accept. */
-  readonly offer: Treaty | 'peace' | undefined;
+  readonly offer: Treaty | 'peace' | 'call' | undefined;
   /** What accepting it would give. */
   readonly gain: Sentence | undefined;
+  /** The region to look at before the player decides. */
+  readonly region?: RegionId | undefined;
 }
 
 /**
@@ -107,7 +111,9 @@ interface Pair {
  * of, the peace an enemy offers with what it does to the welfare, the orders dropped because an army
  * came first, the regions an ally won for the player, the alliances an ally left, and the treaties of
  * open borders a partner ended, each with the answers to the player's offers and the offers of
- * others; an offer has the button to accept it.
+ * others; an offer has the button to accept it. Among them are the calls for the player's help that
+ * wait for an answer and the help they have pledged, each with a way to look at a region of the
+ * caller first, and what came of both and of the player's own calls.
  * Then the regions, under a heading for each of the `OUTCOMES`: those fought for, and the
  * rebellions broken off or begun for the player or in a region of the player's. Then the regions
  * near the player whose favourite changed, each with a heart, and last the other countries' wars,
@@ -116,7 +122,15 @@ interface Pair {
  */
 @Component({
   selector: 'app-turn-report',
-  imports: [CountryFlag, MakePeace, ReportNumbers, ReportRow, TranslocoPipe, TreatyButton],
+  imports: [
+    CallAnswer,
+    CountryFlag,
+    MakePeace,
+    ReportNumbers,
+    ReportRow,
+    TranslocoPipe,
+    TreatyButton,
+  ],
   template: `
     <div class="card">
       <div class="head">
@@ -152,9 +166,16 @@ interface Pair {
                   @if (line.gain; as gain) {
                     <p class="gain">{{ gain.key | transloco: gain.params }}</p>
                   }
+                  @if (line.region; as region) {
+                    <button type="button" class="look" (click)="showRegion(region)">
+                      {{ 'report.showOnMap' | transloco }}
+                    </button>
+                  }
                   @if (line.country; as country) {
                     @if (line.offer === 'peace') {
                       <app-make-peace [country]="country.id" />
+                    } @else if (line.offer === 'call') {
+                      <app-call-answer [country]="country.id" />
                     } @else if (line.offer) {
                       <app-treaty-button [treaty]="line.offer" [country]="country.id" />
                     }
@@ -303,9 +324,24 @@ interface Pair {
       color: var(--muted);
       font-size: 13px;
     }
+    app-call-answer,
     app-treaty-button,
     app-make-peace {
       margin: 4px 0;
+    }
+    .look {
+      padding: 4px 0;
+      border: 0;
+      background: none;
+      color: var(--accent);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .look:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     h3 {
       display: flex;
@@ -652,6 +688,7 @@ export class TurnReport {
       country?: CountryId,
       offer?: NewsLine['offer'],
       gain?: Sentence,
+      region?: RegionId,
     ): NewsLine => ({
       country: country === undefined ? undefined : named(country),
       icon,
@@ -659,6 +696,7 @@ export class TurnReport {
       sentence: { key: `report.news.${key}`, params },
       offer,
       gain,
+      region,
     });
 
     const pair = (peace: boolean, one: Country, other: Country): Pair => ({
@@ -684,7 +722,7 @@ export class TurnReport {
               }),
             ]
           : []),
-        ...[...report.declarations, ...report.warsBegun]
+        ...[...report.declarations, ...report.warsBegun, ...report.joined]
           .filter(({ enemy }) => enemy === player)
           .map(({ country }) => line('declared', ICONS.war, 'war', {}, country)),
         ...report.warnings.map(({ country, chance }) =>
@@ -700,6 +738,69 @@ export class TurnReport {
             'peace',
             world && gainOfPeace(state, world, country, language),
           ),
+        ),
+        ...state.calls.map(({ country, enemy, since, obliged }) =>
+          line(
+            obliged ? 'calledByAlly' : 'called',
+            ICONS.call,
+            'war',
+            {
+              enemy: named(enemy).name,
+              turns: grouped.format(since + ALLIANCE.callTurns - state.turn),
+            },
+            country,
+            'call',
+            undefined,
+            world && regionInNeed(state, world, country),
+          ),
+        ),
+        ...state.pledges.map(({ country, enemy, until }) =>
+          line(
+            'pledged',
+            ICONS.call,
+            'war',
+            { enemy: named(enemy).name, turns: grouped.format(until - state.turn) },
+            country,
+            undefined,
+            undefined,
+            world && regionInNeed(state, world, country),
+          ),
+        ),
+        ...report.helpAnswers.map(({ country, enemy, agreed }) =>
+          line(
+            agreed
+              ? 'helps'
+              : report.failures.some((failure) => failure.country === country)
+                ? 'failsUs'
+                : 'refusesHelp',
+            ICONS.call,
+            agreed ? 'good' : 'war',
+            { enemy: named(enemy).name },
+            country,
+          ),
+        ),
+        ...report.failures
+          .filter(({ country }) => country === player)
+          .map(({ ally, reason }) =>
+            line(
+              reason === 'broken' ? 'pledgeBroken' : 'callMissed',
+              ICONS.call,
+              'war',
+              { cost: grouped.format(reason === 'broken' ? ALLIANCE.breaking : ALLIANCE.refusing) },
+              ally,
+            ),
+          ),
+        ...report.unanswered.map((country) =>
+          line(
+            'unanswered',
+            ICONS.call,
+            'muted',
+            { cost: grouped.format(ALLIANCE.unanswered) },
+            country,
+          ),
+        ),
+        ...report.deserted.map(({ country, enemy }) =>
+          line('desertedUs', ICONS.peace, 'war', { enemy: named(enemy).name }, country),
         ),
         ...report.forestalled.map(({ to, country }) =>
           line('forestalled', ICONS.army, 'muted', { region: nameOf(to) }, country),
@@ -752,7 +853,7 @@ export class TurnReport {
         )
         .map(heartOf),
       pairs: [
-        ...[...report.declarations, ...report.warsBegun]
+        ...[...report.declarations, ...report.warsBegun, ...report.joined]
           .filter(({ enemy }) => enemy !== player)
           .map(({ country, enemy }) => pair(false, named(country), named(enemy))),
         ...report.peace.map(([one, other]) => pair(true, named(one), named(other))),
@@ -777,6 +878,19 @@ export class TurnReport {
     this.selection.showRegion(region);
     this.closed.emit();
   }
+}
+
+/** The region of `country` to look at first: one fought for, or else the one with the most people. */
+function regionInNeed(state: GameState, world: World, country: CountryId): RegionId | undefined {
+  const regions = [...world.regions.keys()].filter((id) => state.ownership[id] === country);
+  const people = (region: RegionId) => state.population[region] ?? 0;
+  return (
+    regions.find((region) => isContested(state, region)) ??
+    regions.reduce<RegionId | undefined>(
+      (most, region) => (most !== undefined && people(region) <= people(most) ? most : region),
+      undefined,
+    )
+  );
 }
 
 /**

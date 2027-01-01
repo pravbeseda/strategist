@@ -1,16 +1,10 @@
 import { leaveAlliance, leftThisTurn, offerAlliance } from './alliances.ts';
-import {
-  enemies,
-  fortify,
-  giveOrder,
-  makePeace,
-  setDisbanding,
-  setRecruitment,
-  warBetween,
-} from './game.ts';
-import type { GameState, Order, Shares } from './game.ts';
+import { answerCall, callForHelp } from './calls.ts';
+import { enemies, fortify, giveOrder, setDisbanding, setRecruitment, warBetween } from './game.ts';
+import type { Answer, GameState, Order, Shares } from './game.ts';
 import { setMission } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
+import { makePeace } from './peace.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 import { giveBack } from './rebellions.ts';
@@ -43,6 +37,10 @@ export interface RecordedTurn {
   readonly alliancesLeft?: readonly CountryId[];
   /** The neighbours the player offered an alliance, in the order offered; left out without any. */
   readonly allianceOffers?: readonly CountryId[];
+  /** The calls for help the player answered, in the order answered; left out without any. */
+  readonly answered?: readonly Pick<Answer, 'country' | 'agreed'>[];
+  /** The countries the player called to their help, in the order called; left out without any. */
+  readonly asked?: GameState['asked'];
   readonly orders: readonly Order[];
   readonly recruits: Readonly<Record<RegionId, number>>;
   /** The soldiers the player disbanded in each region; left out without any. */
@@ -93,6 +91,7 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
   const last = record.parts.at(-1);
   if (!last) throw new RangeError('A game record has no part');
   const { givenBack, offers, allianceOffers, orders, recruits, disbanding, fortifying } = played;
+  const { asked, answered } = played;
   const alliancesLeft = leftThisTurn(played);
   const mission = played.missions[played.country];
   const shares = played.countries[played.country]?.shares ?? NO_SHARES;
@@ -105,6 +104,10 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     offers,
     ...(alliancesLeft.length > 0 && { alliancesLeft }),
     ...(allianceOffers.length > 0 && { allianceOffers }),
+    ...(answered.length > 0 && {
+      answered: answered.map(({ country, agreed }) => ({ country, agreed })),
+    }),
+    ...(asked.length > 0 && { asked }),
     orders,
     recruits,
     ...(Object.keys(disbanding).length > 0 && { disbanding }),
@@ -183,6 +186,7 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
   const { seed, wars, givenBack, closed, offers, orders, recruits, fortifying } = value;
   const { disbanding, shares, sharesLeft, mission, alliancesLeft, allianceOffers } = value;
+  const { asked, answered } = value;
   return (
     isSeed(seed) &&
     areShares(shares) &&
@@ -193,6 +197,8 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     areAmong(world.countries, offers) &&
     (alliancesLeft === undefined || areAmong(world.countries, alliancesLeft)) &&
     (allianceOffers === undefined || areAmong(world.countries, allianceOffers)) &&
+    (asked === undefined || areCalls(world, asked)) &&
+    (answered === undefined || areAnswers(world, answered)) &&
     areAmong(world.regions, givenBack) &&
     Array.isArray(orders) &&
     orders.every(
@@ -209,6 +215,28 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     areAmong(world.regions, fortifying)
   );
 }
+
+/** Whether `value` is a list of calls for the help of countries of `world` against others. */
+const areCalls = (world: World, value: unknown): boolean =>
+  Array.isArray(value) &&
+  value.every(
+    (call) =>
+      isObject(call) &&
+      [call['country'], call['enemy']].every(
+        (id) => typeof id === 'string' && world.countries.has(id),
+      ),
+  );
+
+/** Whether `value` is a list of answers to countries of `world`. */
+const areAnswers = (world: World, value: unknown): boolean =>
+  Array.isArray(value) &&
+  value.every(
+    (answer) =>
+      isObject(answer) &&
+      typeof answer['country'] === 'string' &&
+      world.countries.has(answer['country']) &&
+      typeof answer['agreed'] === 'boolean',
+  );
 
 /** Whether `value` is a list of the keys of `known`. */
 const areAmong = (known: ReadonlyMap<string, unknown>, value: unknown): boolean =>
@@ -242,10 +270,10 @@ export class ReplayError extends Error {
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
  * peace with every country no longer at war, gives back the regions given back in theirs, closes
- * the borders closed, leaves the alliances left and offers open borders and alliances in their
- * order, gives the orders in theirs, orders the forts in theirs and sets the mission, the recruits,
- * the soldiers disbanded and the shares of the budget, through the rules the client plays by, then
- * ends the turn. Throws `ReplayError` at the first turn whose seed differs from the recorded one,
+ * the borders closed, refuses the calls for help refused, leaves the alliances left, agrees to the
+ * other calls, offers open borders and alliances and calls for help in their order, gives the orders
+ * in theirs, orders the forts in theirs and sets the mission, the recruits, the soldiers disbanded
+ * and the shares of the budget, through the rules the client plays by, then ends the turn. Throws `ReplayError` at the first turn whose seed differs from the recorded one,
  * which means the rules differ from those it was played by, or whose input the rules forbid.
  */
 export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn, void, void> {
@@ -257,6 +285,7 @@ export function* replay(world: World, part: RecordPart): Generator<ReplayedTurn,
         ...state,
         offers: [],
         allianceOffers: [],
+        asked: [],
         orders: [],
         recruits: {},
         disbanding: {},
@@ -295,15 +324,24 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
     played = entry.closed
       .filter((country) => !closed.includes(country))
       .reduce((now, country) => closeBorders(now, country), played);
+    const answers = (entry.answered ?? []).slice(state.answered.length);
+    const answer = (now: GameState, reply: boolean) =>
+      answers
+        .filter(({ agreed }) => agreed === reply)
+        .reduce((then, { country }) => answerCall(then, country, reply), now);
+    // A refusal may end an alliance by itself, and an end may make the room to agree to another call.
+    played = answer(played, false);
     const left = leftThisTurn(played);
     played = (entry.alliancesLeft ?? [])
       .filter((country) => !left.includes(country))
       .reduce((now, country) => leaveAlliance(now, country), played);
+    played = answer(played, true);
     played = entry.offers.reduce((now, country) => offerBorders(now, world, country), played);
     played = (entry.allianceOffers ?? []).reduce(
       (now, country) => offerAlliance(now, world, country),
       played,
     );
+    played = (entry.asked ?? []).reduce((now, help) => callForHelp(now, world, help), played);
     played = setMission(played, world, entry.mission);
     played = entry.orders.reduce((now, order) => giveOrder(now, world, order), played);
     played = entry.fortifying.reduce((now, region) => fortify(now, region), played);

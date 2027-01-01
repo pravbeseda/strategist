@@ -157,6 +157,12 @@ describe('describeTurn', () => {
     closings: [],
     opened: [],
     allianceAnswers: [],
+    helpAnswers: [],
+    joined: [],
+    pacts: [],
+    failures: [],
+    unanswered: [],
+    deserted: [],
     warsBegun: [],
     forestalled: [],
     freed: [],
@@ -233,6 +239,12 @@ describe('describeTurn', () => {
       closings: [],
       opened: [],
       allianceAnswers: [],
+      helpAnswers: [],
+      joined: [],
+      pacts: [],
+      failures: [],
+      unanswered: [],
+      deserted: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -291,6 +303,12 @@ describe('describeTurn', () => {
       closings: [],
       opened: [],
       allianceAnswers: [],
+      helpAnswers: [],
+      joined: [],
+      pacts: [],
+      failures: [],
+      unanswered: [],
+      deserted: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -356,6 +374,12 @@ describe('describeTurn', () => {
       closings: [],
       opened: [],
       allianceAnswers: [],
+      helpAnswers: [],
+      joined: [],
+      pacts: [],
+      failures: [],
+      unanswered: [],
+      deserted: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -489,6 +513,12 @@ describe('describeTurn', () => {
       closings: [],
       opened: [],
       allianceAnswers: [],
+      helpAnswers: [],
+      joined: [],
+      pacts: [],
+      failures: [],
+      unanswered: [],
+      deserted: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -779,6 +809,43 @@ describe('describeTurn', () => {
           'Alliances offered to the player: DEU',
           expect.stringMatching(/^War rolls.* DEU on FRA 0\.500 of 0\.020 at \S+, allies ×0\.40$/),
           expect.stringMatching(/^- FRA: .*, allied with CHE/),
+        ]),
+      );
+    });
+
+    it('tells the calls for help of either side, and what came of them', () => {
+      const help = { country: 'CHE', enemy: 'DEU' };
+      const played: GameState = {
+        ...idle,
+        asked: [help],
+        answered: [{ country: 'DEU', agreed: false, allied: false }],
+      };
+      const told = quiet({
+        helpAnswers: [{ ...help, agreed: true }],
+        joined: [help],
+        pacts: [['CHE', 'FRA']],
+        failures: [{ country: 'CHE', ally: 'FRA', reason: 'broken' }],
+        deserted: [{ country: 'CHE', ally: 'FRA', enemy: 'DEU' }],
+        unanswered: ['CHE'],
+      });
+      const after: GameState = {
+        ...told.state,
+        calls: [{ ...help, since: 10, obliged: true }],
+        pledges: [{ ...help, until: 13 }],
+      };
+
+      expect(describeTurn(world, idle, { played, turn: { ...told, state: after } })).toEqual(
+        expect.arrayContaining([
+          'Calls answered: DEU refused',
+          'Called for help: CHE against DEU',
+          'Answers to the calls of the player: CHE against DEU comes',
+          'Came to the help of another: CHE against DEU',
+          'Allied for it: CHE–FRA',
+          'Alliances ended without help: FRA by CHE, broken',
+          'Left at war by an ally: FRA by CHE against DEU',
+          'Calls passed over by the player: CHE',
+          'Calls to the player: CHE against DEU since 10, as an ally',
+          'Help pledged by the player: CHE against DEU until 13',
         ]),
       );
     });

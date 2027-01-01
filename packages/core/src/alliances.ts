@@ -45,12 +45,21 @@ export function mayAlly(
 }
 
 /** Whether nothing between `one` and `other` but the want of a common border keeps them from it. */
-function areFree(state: Free, one: CountryId, other: CountryId): boolean {
+export function areFree(state: Free, one: CountryId, other: CountryId): boolean {
   return (
     !warBetween(state, one, other) &&
     allianceOf(state, one, other) === undefined &&
-    [one, other].every((side) => alliesOf(state, side).length < ALLIANCE.most)
+    haveRoom(state, one, other)
   );
+}
+
+/** Whether `one` and `other` have room for one more ally each. */
+export function haveRoom(
+  state: Pick<GameState, 'relations'>,
+  one: CountryId,
+  other: CountryId,
+): boolean {
+  return [one, other].every((side) => alliesOf(state, side).length < ALLIANCE.most);
 }
 
 /**
@@ -72,20 +81,52 @@ export function withdrawAllianceOffer(state: GameState, country: CountryId): Gam
 }
 
 /**
- * Ends the player's alliance with `country` at once, which sours their relations as
- * `relationsOnLeaving` gives, and drops the player's orders into its regions, which would attack them
- * now, and out of them, but for those that lead home, and the forts ordered beside its guards. Throws
- * `RangeError` where there is none.
+ * Ends the player's alliance with `country` at once, as `partedWith` gives: for `ALLIANCE.leaving`,
+ * or what it costs not to help where the player owes an answer or help. Throws `RangeError` where
+ * there is none, or where the player has only just agreed to help.
  */
 export function leaveAlliance(state: GameState, country: CountryId): GameState {
-  if (!areAllied(state, state.country, country)) {
-    throw new RangeError(`${state.country} has no alliance with ${country}`);
+  if (!mayLeave(state, country)) {
+    throw new RangeError(`${state.country} may leave no alliance with ${country}`);
   }
+  const owes = (list: readonly { readonly country: CountryId }[]) =>
+    list.some((other) => other.country === country);
+  return partedWith(
+    state,
+    country,
+    owes(state.pledges)
+      ? ALLIANCE.breaking
+      : owes(state.calls.filter(({ obliged }) => obliged))
+        ? ALLIANCE.refusing
+        : ALLIANCE.leaving,
+  );
+}
+
+/** Whether the player may leave an alliance with `country`: not one they agreed to help this turn. */
+export function mayLeave(
+  state: Pick<GameState, 'country' | 'relations' | 'answered'>,
+  country: CountryId,
+): boolean {
+  return (
+    areAllied(state, state.country, country) &&
+    !state.answered.some((answer) => answer.country === country && answer.agreed)
+  );
+}
+
+/**
+ * The state once the player's alliance with `country` is over, which takes `cost` from their
+ * relations. It drops the player's orders into its regions, which would attack them now, and out of
+ * them, but for those that lead home, the forts ordered beside its guards, and what the two asked of
+ * each other.
+ */
+export function partedWith(state: GameState, country: CountryId, cost: number): GameState {
   const sides = sidesOf(state.country, country);
   const holderOf = (region: RegionId) => state.ownership[region];
+  const ofOthers = <T extends { readonly country: CountryId }>(list: readonly T[]) =>
+    list.filter((other) => other.country !== country);
   return {
     ...state,
-    relations: relationsOnLeaving(state.relations, sides, state.turn),
+    relations: relationsOnLeaving(state.relations, sides, state.turn, cost),
     orders: state.orders.filter(
       ({ from, to }) =>
         holderOf(to) !== country && (holderOf(from) !== country || holderOf(to) === state.country),
@@ -93,6 +134,9 @@ export function leaveAlliance(state: GameState, country: CountryId): GameState {
     fortifying: state.fortifying.filter(
       (region) => armiesAbroad(state, region)[country] === undefined,
     ),
+    calls: ofOthers(state.calls),
+    pledges: ofOthers(state.pledges),
+    asked: ofOthers(state.asked),
   };
 }
 
@@ -130,10 +174,11 @@ function leavingChance(relations: number): number {
  * The alliances as a turn ends: `played` is the state the player ended it in, `after` the one it
  * leaves, its turn the one that begins. The ends and the refusals of `ALLIANCE.pause` turns ago are
  * forgotten. Then each alliance without a common enemy ends by its `leavingChance`, left by the side
- * the AI plays, the first of two. Last, the pairs that `mayAlly`, in the order of their ids: a
- * country the player made an offer answers it by the `allianceOfferChance` of `played`, any other
- * offers the player an alliance for the turn that begins with `ALLIANCE.signs` of its
- * `allianceChance`, and two the AI plays sign one with as much of theirs, by the reputations of both.
+ * the AI plays, the first of two, unless that waits for an answer of the player or for help pledged.
+ * Last, the pairs that `mayAlly`, in the order of their ids: a country the player made an offer answers
+ * it by the `allianceOfferChance` of `played`, any other offers the player an alliance for the turn
+ * that begins with `ALLIANCE.signs` of its `allianceChance`, and two the AI plays sign one with as much
+ * of theirs, by the reputations of both.
  */
 export function alliancesAfter(
   played: GameState,
@@ -148,6 +193,7 @@ export function alliancesAfter(
   };
 
   const departures: { country: CountryId; partner: CountryId }[] = [];
+  const waiting = new Set([...after.calls, ...after.pledges].map(({ country }) => country));
   for (const { sides, alliance } of after.relations) {
     if (!alliance) continue;
     const [one, other] = sides;
@@ -157,6 +203,7 @@ export function alliancesAfter(
     }
     const foes = new Set(enemies(after, one));
     if (enemies(after, other).some((enemy) => foes.has(enemy))) continue;
+    if (sides.includes(player) && waiting.has(one === player ? other : one)) continue;
     if (dice.roll() >= leavingChance(relationsBetween(after, one, other))) continue;
     departures.push(
       one === player ? { country: other, partner: one } : { country: one, partner: other },

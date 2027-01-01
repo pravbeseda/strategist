@@ -24,6 +24,34 @@ export const ALLIANCE = {
    * relations of 0 or below, `least` from `trust`.
    */
   leaves: { most: 0.05, least: 0.002, trust: 50 },
+  /**
+   * How many times as strong as its side the enemies next to a country are once it may call for
+   * help, and once it surely does.
+   */
+  calls: { from: 1, sure: 3 },
+  /** The turns a call that obliges waits for an answer, and a pledge for the help. */
+  callTurns: 3,
+  /**
+   * What decides whether a country comes that nothing obliges: the relations with the caller, how
+   * much better they are than those with the enemy, and the odds of both against its enemies, of
+   * which `least` always remains; and how many times as strong those are once interest alone may be
+   * enough, by `most` at the most.
+   */
+  help: {
+    trust: { from: -20, full: 40 },
+    liking: { from: -20, full: 20 },
+    interest: { from: 0.5, full: 1.5, least: 0.05 },
+    desperate: { from: 2, full: 6, most: 0.3 },
+  },
+  /** The chance that an ally obliged to come does, by the odds of both against the enemies. */
+  obliged: { least: 0.4, from: 0.3, full: 1.2 },
+  /** What a neighbour the player leaves without an answer takes from the relations. */
+  unanswered: 5,
+  /** What a peace alone takes from those with each ally it leaves at war with the same enemy. */
+  deserting: 10,
+  /** What an ally's call refused or left without an answer takes, and a pledge not kept. */
+  refusing: 15,
+  breaking: 25,
   /** The least the allies of a country leave of the chance of a war on it. */
   undeterred: 0.05,
 } as const;

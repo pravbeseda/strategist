@@ -139,7 +139,8 @@
   },
   "turn": {
     "number": "Turn {{turn}}",
-    "next": "Next turn"
+    "next": "Next turn",
+    "calls": "calls for help: {{calls}}"
   },
   "influence": {
     "title": "Influence map",
@@ -251,10 +252,31 @@
     "endText": "A new one may be signed in {{pause}} turns. A war on them in the next {{betrayal}} turns is still a betrayal.",
     "endConfirm": "Leave"
   },
+  "call": {
+    "agree": "Help",
+    "refuse": "Refuse",
+    "cancel": "Cancel",
+    "full": "{{most}} allies already",
+    "agreeTitle": "Help {{country}}?",
+    "agreeAlly": "We stand by our ally.",
+    "agreeNeighbour": "We ally with this country at once.",
+    "agreeText": "Within {{turns}} turns we have to declare war on {{enemy}}, or send an army into the land of our ally. Otherwise the alliance is over and relations lose {{breaking}}.",
+    "refuseTitle": "Refuse {{country}}?",
+    "refuseText": "The alliance is over, and relations lose {{refusing}}.",
+    "ask": "Call for help",
+    "against": "against {{name}}, chance: {{chance}}",
+    "paused": "against {{name}}, turns to wait: {{turns}}",
+    "withdraw": "Withdraw the call",
+    "neighbour": "Calls us for help against {{enemy}}. A refusal is free, silence costs relations −{{unanswered}}.",
+    "ally": "Our ally, attacked, calls us against {{enemy}}. Turns to answer: {{turns}}, or the alliance ends, relations −{{refusing}}.",
+    "pledged": "Waits for our help against {{enemy}}: a war on it or our army here. Turns left: {{turns}}, or the alliance ends, relations −{{breaking}}.",
+    "armies": "Place by army:"
+  },
   "peace": {
     "title": "Make peace with {{country}}?",
     "text": "Each side keeps the regions it holds.",
     "textCancellingOrders": "Each side keeps the regions it holds. Your orders against this country will be cancelled.",
+    "deserting": "Our allies still at war with it will resent that, relations −{{cost}}: {{allies}}.",
     "confirm": "Make peace",
     "cancel": "Cancel"
   },
@@ -352,6 +374,16 @@
       "declared": "declares war on us",
       "warning": "may declare war on us, {{chance}} a turn",
       "peaceOffered": "offers peace",
+      "called": "calls us for help against {{enemy}}",
+      "calledByAlly": "our ally, calls us for help against {{enemy}}, turns to answer: {{turns}}",
+      "pledged": "waits for the help we promised against {{enemy}}, turns left: {{turns}}",
+      "helps": "comes to our help against {{enemy}}",
+      "refusesHelp": "refuses to help us against {{enemy}}",
+      "failsUs": "refuses to help us against {{enemy}}, the alliance is over",
+      "callMissed": "had no answer from us: the alliance is over, relations −{{cost}}",
+      "pledgeBroken": "never got the help we promised: the alliance is over, relations −{{cost}}",
+      "unanswered": "came through without our answer, relations −{{cost}}",
+      "desertedUs": "makes peace with {{enemy}} and leaves us at war with it",
       "forestalled": "came into {{region}} first, our order is dropped",
       "gift": "gives us {{region}}, whose people like us best",
       "keeps": "keeps {{region}}, whose people like us best",

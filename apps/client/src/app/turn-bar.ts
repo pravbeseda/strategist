@@ -6,9 +6,9 @@ import { ICONS } from './icons';
 import { InfluenceStore } from './influence';
 
 /**
- * The button that opens the report of the last turn again, the one that turns the map to the
- * influence of the player and back, the turn number and, until the game has ended, the button that
- * ends the turn.
+ * The button that opens the report of the last turn again, with the number of calls for help that
+ * wait there for an answer, the one that turns the map to the influence of the player and back, the
+ * turn number and, until the game has ended, the button that ends the turn.
  */
 @Component({
   selector: 'app-turn-bar',
@@ -18,7 +18,12 @@ import { InfluenceStore } from './influence';
       <button
         type="button"
         class="report"
-        [attr.aria-label]="'report.title' | transloco"
+        [attr.aria-label]="
+          ('report.title' | transloco) +
+          (state.calls.length > 0
+            ? ', ' + ('turn.calls' | transloco: { calls: state.calls.length })
+            : '')
+        "
         [attr.aria-expanded]="game.report() !== undefined"
         [disabled]="!game.hasReport()"
         (click)="game.toggleReport()"
@@ -26,6 +31,9 @@ import { InfluenceStore } from './influence';
         <svg class="icon" viewBox="0 0 512 512" aria-hidden="true">
           <path [attr.d]="reportIcon" />
         </svg>
+        @if (state.calls.length > 0) {
+          <span class="calls" aria-hidden="true">{{ state.calls.length }}</span>
+        }
       </button>
       <button
         type="button"
@@ -94,6 +102,23 @@ import { InfluenceStore } from './influence';
     .influence[aria-pressed='true'] {
       background: var(--accent);
       color: var(--on-accent);
+    }
+    .report {
+      position: relative;
+    }
+    .calls {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      min-width: 15px;
+      box-sizing: border-box;
+      padding: 0 4px;
+      border-radius: 8px;
+      background: var(--war);
+      color: var(--on-war);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 15px;
     }
     .report:disabled {
       cursor: default;

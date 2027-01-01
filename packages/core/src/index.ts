@@ -7,6 +7,7 @@ export {
   leaveAlliance,
   leftThisTurn,
   mayAlly,
+  mayLeave,
   offerAlliance,
   withdrawAllianceOffer,
 } from './alliances.ts';
@@ -47,6 +48,17 @@ export {
   welfarePart,
 } from './budget.ts';
 export type { Budget, BudgetState } from './budget.ts';
+export {
+  answerCall,
+  callForHelp,
+  callPause,
+  enemyToCallAgainst,
+  helpChance,
+  mayAgree,
+  obliges,
+  withdrawCall,
+} from './calls.ts';
+export type { CallEvents } from './calls.ts';
 export { turnChanges } from './changes.ts';
 export type { Change, TurnChanges } from './changes.ts';
 export {
@@ -99,7 +111,6 @@ export {
   isDefeated,
   isVictorious,
   knownGarrison,
-  makePeace,
   MAX_FORT_LEVEL,
   ATTITUDE_START,
   armiesAbroad,
@@ -129,10 +140,14 @@ export type {
   Alliance,
   Attitudes,
   Borders,
+  Answer,
+  Call,
   CountryState,
   FortStep,
   GameState,
+  Help,
   Order,
+  Pledge,
   Relation,
   Shares,
   Sighting,
@@ -161,6 +176,7 @@ export type { Uprising } from './partisans.ts';
 export { lacksPast, pastOf, withPast } from './past.ts';
 export { Dice } from './random.ts';
 export type { Seed } from './random.ts';
+export { desertedBy, makePeace } from './peace.ts';
 export { isPublicStat, RANKED_STATS, rankedValue, ranking } from './ranking.ts';
 export type { RankedStat, RankingEntry } from './ranking.ts';
 export {

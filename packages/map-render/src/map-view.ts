@@ -246,6 +246,11 @@ export async function createMapView(container: HTMLElement, input: MapViewInput)
     viewport.dirty = false;
   };
   Ticker.shared.add(renderIfChanged, undefined, UPDATE_PRIORITY.LOW);
+  // The browser follows a tap with a click at the same point, which would land on a dialog the tap
+  // has opened there.
+  app.canvas.addEventListener('touchend', (event) => {
+    if (event.cancelable) event.preventDefault();
+  });
   // A restored WebGL context starts blank.
   app.canvas.addEventListener('webglcontextrestored', () => {
     changed = true;

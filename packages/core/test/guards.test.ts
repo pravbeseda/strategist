@@ -302,7 +302,9 @@ describe('an order from the land of an ally', () => {
     const sent = giveOrder(guarded, rhine, { from: 'basel', to: 'baden', size: 4_000 });
 
     expect(warsBegunIn(guarded, 'baden')).toEqual(['AUT']);
-    expect(endTurn(sent, rhine).warsBegun).toEqual([{ country: 'FRA', enemy: 'AUT' }]);
+    const attack = endTurn(sent, rhine);
+    expect(attack.warsBegun).toEqual([{ country: 'FRA', enemy: 'AUT' }]);
+    expect(warBetween(attack.state, 'AUT', 'FRA')?.attack?.by).toBe('FRA');
 
     // Out of the siege of Baden into Basel, which Austria besieges.
     const besieged: GameState = {
@@ -311,7 +313,10 @@ describe('an order from the land of an ally', () => {
       abroad: { baden: { FRA: 4_000 }, basel: { AUT: 60_000 } },
     };
     const relief = giveOrder(besieged, rhine, { from: 'baden', to: 'basel', size: 4_000 });
-    expect(endTurn(relief, rhine).warsBegun).toEqual([{ country: 'FRA', enemy: 'AUT' }]);
+    const help = endTurn(relief, rhine);
+    expect(help.warsBegun).toEqual([{ country: 'FRA', enemy: 'AUT' }]);
+    // Which is no attack that would oblige the allies of Austria.
+    expect(warBetween(help.state, 'AUT', 'FRA')?.attack).toBeUndefined();
   });
 });
 

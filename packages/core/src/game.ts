@@ -72,6 +72,11 @@ export interface War {
   readonly sides: readonly [CountryId, CountryId];
   /** The turn from which no side the AI plays has taken a region of the other. */
   readonly calmSince: number;
+  /**
+   * The side that began it by an attack on the other, and the turn it began for; none for a war one
+   * joined to help another.
+   */
+  readonly attack?: { readonly by: CountryId; readonly turn: number };
 }
 
 /** What the past left between two countries, in whole points; `relationsReasons` reads it. */
@@ -96,6 +101,11 @@ export interface Relation {
   readonly bond?: number | undefined;
   /** What the battles they fought side by side gave, up to `ALLIANCE.sideBySide`; nothing for most. */
   readonly sideBySide?: number | undefined;
+  /**
+   * The turn in which the player last refused it help or was refused it, or left its call without an
+   * answer, kept for the `ALLIANCE.pause` in which neither calls the other; nothing for most.
+   */
+  readonly refusedHelp?: number | undefined;
 }
 
 /**
@@ -114,6 +124,33 @@ export interface Borders {
 export interface Alliance {
   readonly kind: 'standing' | 'ended' | 'refused';
   readonly since: number;
+}
+
+/** The help against `enemy` that one country asks of another. */
+export interface Help {
+  readonly country: CountryId;
+  readonly enemy: CountryId;
+}
+
+/** A call of another country for the player's help, which waits for an answer. */
+export interface Call extends Help {
+  /** The turn it came in. */
+  readonly since: number;
+  /** Whether the alliance of the two obliges the player to come, so that it waits for some turns. */
+  readonly obliged: boolean;
+}
+
+/** The player's word to help `country` against `enemy` before the turn `until` begins. */
+export interface Pledge extends Help {
+  readonly until: number;
+}
+
+/** What the player answered to the call of `country`. */
+export interface Answer {
+  readonly country: CountryId;
+  readonly agreed: boolean;
+  /** Whether it allied the two. */
+  readonly allied: boolean;
 }
 
 /**
@@ -152,6 +189,14 @@ export interface GameState {
   readonly allianceOffers: readonly CountryId[];
   /** The neighbours who offer the player an alliance for this turn. */
   readonly allianceOffered: readonly CountryId[];
+  /** The calls of others for the player's help, at most one of each. */
+  readonly calls: readonly Call[];
+  /** What the player has agreed to on such calls and not done yet. */
+  readonly pledges: readonly Pledge[];
+  /** The countries the player calls to their help, each once, who answer as the turn ends. */
+  readonly asked: readonly Help[];
+  /** The calls the player has answered this turn, in the order answered. */
+  readonly answered: readonly Answer[];
   /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */
@@ -611,14 +656,21 @@ export function warBetween(
   return state.wars.find(({ sides }) => sides[0] === first && sides[1] === second);
 }
 
+/** The relations of a state by their pairs, found once for each list of them. */
+const pairsOf = new WeakMap<readonly Relation[], ReadonlyMap<string, Relation>>();
+
 /** What stands between `one` and `other`; nothing for a pair as one that never met. */
 export function relationOf(
-  state: Pick<GameState, 'relations'>,
+  { relations }: Pick<GameState, 'relations'>,
   one: CountryId,
   other: CountryId,
 ): Relation | undefined {
-  const [first, second] = sidesOf(one, other);
-  return state.relations.find(({ sides }) => sides[0] === first && sides[1] === second);
+  let pairs = pairsOf.get(relations);
+  if (!pairs) {
+    pairs = new Map(relations.map((relation) => [relation.sides.join(), relation]));
+    pairsOf.set(relations, pairs);
+  }
+  return pairs.get(sidesOf(one, other).join());
 }
 
 /** Whether an alliance stands between `one` and `other`. */
@@ -671,13 +723,17 @@ export function isContested(state: Fought, region: RegionId): boolean {
 /** What tells whether an army abroad guards the region it stands in. */
 type Guarded = Pick<GameState, 'ownership' | 'abroad' | 'relations'>;
 
-/** Whether `country` guards `region`: an army of it stands there, and it is allied with the holder. */
+/**
+ * Whether `country` guards `region`: an army of it stands there, it is allied with the holder, and it
+ * holds a region itself.
+ */
 export function isGuarding(state: Guarded, region: RegionId, country: CountryId): boolean {
   const holder = state.ownership[region];
   return (
     armiesAbroad(state, region)[country] !== undefined &&
     holder !== undefined &&
-    areAllied(state, holder, country)
+    areAllied(state, holder, country) &&
+    Object.values(state.ownership).includes(country)
   );
 }
 
@@ -740,25 +796,6 @@ export function ordersAgainst(
       state.ownership[to] !== state.country &&
       opponentsIn(state, to, state.country).includes(country),
   );
-}
-
-/**
- * Ends the war with `country` and drops the player's `ordersAgainst` it, which would start it
- * again; every region stays with whoever holds it, and the armies of the two in each other's
- * regions leave as the turn ends. Throws `RangeError` for a country at peace or one with calm turns
- * to go.
- */
-export function makePeace(state: GameState, country: CountryId): GameState {
-  if (turnsToPeace(state, country) !== 0) {
-    throw new RangeError(`${country} does not agree to peace with ${state.country}`);
-  }
-  const war = warBetween(state, state.country, country);
-  const against = ordersAgainst(state, country);
-  return {
-    ...state,
-    wars: state.wars.filter((other) => other !== war),
-    orders: state.orders.filter((order) => !against.includes(order)),
-  };
 }
 
 /** Whether the player has lost every region. */

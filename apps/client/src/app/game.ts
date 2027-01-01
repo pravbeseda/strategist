@@ -9,7 +9,9 @@ import {
   signal,
 } from '@angular/core';
 import {
+  answerCall,
   borderRegions,
+  callForHelp,
   cancelFortify,
   cancelOrder,
   closeBorders,
@@ -44,6 +46,7 @@ import {
   toSave,
   turnChanges,
   withdrawAllianceOffer,
+  withdrawCall,
   withdrawOffer,
   withPast,
 } from '@strategist/core';
@@ -53,6 +56,7 @@ import type {
   GameHistory,
   GameRecord,
   GameState,
+  Help,
   Order,
   RecordPart,
   RegionId,
@@ -109,7 +113,7 @@ export interface ShareCut {
  * player or in a region of the player's as they begin and their battles, the countries destroyed,
  * the wars ended in peace, the enemies that offer it to the player, the answers to the player's
  * offers of open borders, the countries that closed theirs or offer to open them, the same of
- * alliances, the soldiers deserted.
+ * alliances, what came of the calls for help between the player and others, the soldiers deserted.
  */
 export type Report = {
   readonly changes: TurnChanges;
@@ -142,6 +146,11 @@ export type Report = {
   | 'peace'
   | 'answers'
   | 'allianceAnswers'
+  | 'helpAnswers'
+  | 'joined'
+  | 'failures'
+  | 'unanswered'
+  | 'deserted'
   | 'deserters'
 >;
 
@@ -369,6 +378,25 @@ export class GameStore {
     if (state) this.play(leaveAlliance(state, country));
   }
 
+  /** Calls a country to the player's help, which `enemyToCallAgainst` must allow; it answers as the turn ends. */
+  callForHelp(help: Help): void {
+    const state = this.game();
+    const loaded = this.world.loaded();
+    if (state && loaded) this.play(callForHelp(state, loaded.world, help));
+  }
+
+  /** Takes the call to `country` back. */
+  withdrawCall(country: CountryId): void {
+    const state = this.game();
+    if (state) this.play(withdrawCall(state, country));
+  }
+
+  /** Answers the call of `country`, which the player must `mayAgree` to if they do. */
+  answerCall(country: CountryId, agreed: boolean): void {
+    const state = this.game();
+    if (state) this.play(answerCall(state, country, agreed));
+  }
+
   /** Gives the player's `region` to the country it has just left or was won for, its `heirOf`. */
   giveBack(region: RegionId): void {
     const state = this.game();
@@ -521,6 +549,11 @@ function reportOf(played: GameState, turn: Turn, world: World): Report {
       .map(({ country }) => country),
     offered: state.offered,
     allianceAnswers: turn.allianceAnswers,
+    helpAnswers: turn.helpAnswers,
+    joined: turn.joined,
+    failures: turn.failures.filter(({ country, ally }) => [country, ally].includes(state.country)),
+    unanswered: turn.unanswered,
+    deserted: turn.deserted.filter(({ ally }) => ally === state.country),
     allianceLeft: turn.departures
       .filter(({ partner }) => partner === state.country)
       .map(({ country }) => country),
