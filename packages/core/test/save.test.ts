@@ -581,6 +581,23 @@ describe('toSave and fromSave', () => {
     ['a war of a country with itself', { ...save, wars: [war(['FRA', 'FRA'], 2)] }],
     ['a war with its sides out of order', { ...save, wars: [war(['FRA', 'DEU'], 2)] }],
     ['a war listed twice', { ...save, wars: [war(['DEU', 'FRA'], 2), war(['DEU', 'FRA'], 3)] }],
+    ...(
+      [
+        ['of no side', { ITA: { over: 2 } }],
+        ['that is no record', { DEU: 'normandy' }],
+        ['of nothing', { DEU: {} }],
+        ['for a region not on the map', { DEU: { region: 'atlantis', since: 2 } }],
+        ['for a region of no turn', { DEU: { region: 'normandy' } }],
+        ['from after the turn', { DEU: { region: 'normandy', since: 4 } }],
+        ['to help a country not in the scenario', { DEU: { ally: 'ATL' } }],
+        ['to help the enemy', { DEU: { ally: 'FRA' } }],
+        ['over after the turn', { DEU: { over: 4 } }],
+        ['both set and over', { DEU: { region: 'normandy', since: 2, over: 2 } }],
+      ] as const
+    ).map(([what, goals]): [string, unknown] => [
+      `a goal of war ${what}`,
+      { ...save, wars: [{ ...war(['DEU', 'FRA'], 2), goals }] },
+    ]),
     ['a calm with no start', { ...save, wars: [{ sides: ['DEU', 'FRA'] }] }],
     ['a calm begun before any war could start', { ...save, wars: [war(['DEU', 'FRA'], 1)] }],
     ['a calm begun after the turn', { ...save, wars: [war(['DEU', 'FRA'], 4)] }],

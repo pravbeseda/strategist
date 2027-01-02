@@ -5,9 +5,9 @@ import { openGame, openTab, pick, world } from './map-page.ts';
 
 /**
  * Czechoslovakia at the start, where half of Polish Silesia outnumbers Czech Silesia at its
- * strength, under a seed under which Poland alone declares war in the first turn.
+ * strength, under a seed under which Poland alone declares war in the first turn, and for that region.
  */
-const threatened = newGame(world, 'CSK', 98);
+const threatened = newGame(world, 'CSK', 559);
 
 /** Czechoslovakia at the start, under a seed under which Austria alone declares war, on Yugoslavia. */
 const watching = newGame(world, 'CSK', 154);
@@ -41,14 +41,14 @@ test('reports a declaration of war, a turn before the region it threatens is att
   await dialog.getByRole('button', { name: 'Recruit' }).click();
   await nextTurn.click();
 
-  // Half of Polish Silesia's 46,624, at the 0.95 Poland's declaration left it, is worth less than the
+  // Half of Polish Silesia's 46,624, at the 0.98 Poland's declaration left it, is worth less than the
   // 5,730 and 6,000 recruits at 2 × 1.25 behind the fort, and both fight on.
   const battle = report.locator('[data-outcome="goesOn"]');
   await battle.getByRole('button', { name: /^Czech Silesia .*Poland$/ }).click();
   await expect(report).toContainText(
-    'Ours: 11,730 ×2.5 · enemy: 23,312 ×0.95 · fort 1 · survived: 9,156',
+    'Ours: 11,730 ×2.5 · enemy: 23,312 ×0.98 · fort 1 · survived: 9,121',
   );
-  await expect(battle).toContainText('Left fighting: ours 9,156, theirs 16,539');
+  await expect(battle).toContainText('Left fighting: ours 9,121, theirs 16,657');
   await report.getByRole('button', { name: 'Close the report' }).click();
   await expect(panel.locator('.fort dd')).toHaveText('1 of 3');
   await expect(panel.locator('.factor dd')).toHaveText(['×2', '×1.25']);

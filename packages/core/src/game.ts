@@ -66,6 +66,16 @@ export type Attitudes = Readonly<Record<CountryId, number>>;
 /** The attitude of a region's people towards its first owner as the game begins, their only one. */
 export const ATTITUDE_START = 50;
 
+/**
+ * What a country the AI plays fights a war for: a `region` of the enemy, since the turn it set out
+ * for it, or the help of an `ally` while that is at war with the enemy; or the turn all that was
+ * `over`, from which it attacks the enemy no more and agrees to peace.
+ */
+export type Goal =
+  | { readonly region: RegionId; readonly since: number }
+  | { readonly ally: CountryId }
+  | { readonly over: number };
+
 /** A war between two countries, which the AI agrees to end once it has been calm long enough. */
 export interface War {
   /** The two countries, in the order of their ids. */
@@ -77,6 +87,11 @@ export interface War {
    * joined to help another.
    */
   readonly attack?: { readonly by: CountryId; readonly turn: number };
+  /**
+   * The goal of each side the AI plays; none in a war from a build before the goals, which attacks
+   * whatever is weak to its end.
+   */
+  readonly goals?: Readonly<Record<CountryId, Goal>>;
 }
 
 /** A declaration of war by `country` on `enemy`. */
@@ -655,8 +670,11 @@ export const PEACE_CALM_TURNS = 2;
 /** The turns between two offers of peace by an enemy that agrees to it. */
 const PEACE_OFFER_PAUSE = 20;
 
-/** The chance a turn gives a war between two countries the AI plays, calm long enough, to end. */
-export const AI_PEACE_CHANCE = 0.2;
+/**
+ * The chance a turn gives a war between two countries the AI plays to end, calm long enough and with
+ * no side that `refusesPeace`.
+ */
+export const AI_PEACE_CHANCE = 0.5;
 
 /** `one` and `other` in the order of their ids, as a war holds them. */
 export function sidesOf(one: CountryId, other: CountryId): readonly [CountryId, CountryId] {
@@ -779,13 +797,22 @@ export function calmTurnsLeft(war: War, turn: number): number {
   return Math.max(0, war.calmSince + PEACE_CALM_TURNS - turn);
 }
 
-/** The calm turns `country` still needs before it agrees to peace; `undefined` at peace. */
+/** Whether `country` fights `war` for a goal it has neither reached nor given up. */
+export function refusesPeace(war: War, country: CountryId): boolean {
+  const goal = war.goals?.[country];
+  return goal !== undefined && !('over' in goal);
+}
+
+/**
+ * The calm turns `country` still needs before it agrees to peace, and no end of them while it
+ * `refusesPeace`; `undefined` at peace.
+ */
 export function turnsToPeace(
   state: Pick<GameState, 'turn' | 'country' | 'wars'>,
   country: CountryId,
 ): number | undefined {
   const war = warBetween(state, state.country, country);
-  return war && calmTurnsLeft(war, state.turn);
+  return war && (refusesPeace(war, country) ? Infinity : calmTurnsLeft(war, state.turn));
 }
 
 /**
@@ -793,11 +820,14 @@ export function turnsToPeace(
  * agree to it, and once in `PEACE_OFFER_PAUSE` turns after that.
  */
 export function peaceOffers(state: Pick<GameState, 'turn' | 'country' | 'wars'>): CountryId[] {
-  const wars = state.wars.filter(({ calmSince }) => {
-    const agreed = state.turn - calmSince - PEACE_CALM_TURNS;
+  return enemies(state, state.country).filter((enemy) => {
+    const war = warBetween(state, state.country, enemy);
+    if (!war || refusesPeace(war, enemy)) return false;
+    const goal = war.goals?.[enemy];
+    const over = goal && 'over' in goal ? goal.over : 0;
+    const agreed = state.turn - Math.max(over, war.calmSince + PEACE_CALM_TURNS);
     return agreed >= 0 && agreed % PEACE_OFFER_PAUSE === 0;
   });
-  return enemies({ wars }, state.country);
 }
 
 /**

@@ -149,6 +149,7 @@ export type {
   Declaration,
   FortStep,
   GameState,
+  Goal,
   Help,
   Order,
   Petition,

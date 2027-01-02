@@ -384,7 +384,14 @@ export function callsAfter(
 
   const come = (country: CountryId, caller: CountryId, enemy: CountryId) => {
     joined.push({ country, enemy });
-    const war: War = { sides: sidesOf(country, enemy), calmSince: after.turn };
+    const war: War = {
+      sides: sidesOf(country, enemy),
+      calmSince: after.turn,
+      goals: {
+        ...(country !== player && { [country]: { ally: caller } }),
+        ...(enemy !== player && { [enemy]: { over: after.turn } }),
+      },
+    };
     now = { ...now, wars: [...now.wars, war] };
     if (areAllied(now, country, caller)) return;
     const sides = sidesOf(country, caller);

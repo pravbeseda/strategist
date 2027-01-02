@@ -30,6 +30,7 @@ import {
   MAX_FORT_LEVEL,
   opponentsIn,
   recruitLimit,
+  refusesPeace,
   REPUTATION_LIMIT,
   warBetween,
 } from './game.ts';
@@ -165,13 +166,15 @@ export const AI_MISSION_RECALL = 1 / 40;
  * they stand and the enemy's as `assumedGarrison` gives them: what it has seen, or an estimate.
  * First come the `withdrawals` of its armies abroad, then the `reinforcements` of its regions next
  * to a battle for one of its own and the `helpings` of its allies, which march nowhere else; the
- * garrison of a region that is fought for stays. Each other of its regions next to an enemy rolls
- * for each neighbouring region of any enemy, with the `attackChance`, and sends what is `sendable`,
- * half its garrison but never its `guard`, at the weakest of those whose roll came up, the first of
- * its neighbours among equals; with none it stays. Its army that fights there already counts in the
- * odds. Then each of its regions away from the enemy sends what is sendable one step towards the
- * nearest region next to one, or to an ally's that `needsHelp`, counted over the country's own
- * regions, the first on the map among equally near ones; a region with no way there stays.
+ * garrison of a region that is fought for stays. The others next to a region that is the goal of a
+ * war attack it together, each with what is `sendable`, half its garrison but never its `guard`,
+ * with the `attackChance` of all they send. Then each other region next to an enemy rolls for each
+ * neighbouring region it `mayAttack`, with the `attackChance`, and sends what is sendable at the
+ * weakest of those whose roll came up, the first of its neighbours among equals; with none it stays.
+ * Its army that fights there already counts in the odds. Last, each of its regions away from the
+ * enemy sends what is sendable one step towards the nearest region next to a goal, or without one
+ * next to an enemy or to an ally's that `needsHelp`, counted over the country's own regions, the
+ * first on the map among equally near ones; a region with no way there stays.
  */
 export function aiOrders(state: GameState, world: World, country: CountryId, dice: Dice): Order[] {
   const isFoe = enemyRegion(state, country);
@@ -181,7 +184,25 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
   relief.push(...helpings(state, world, country, dice, new Set(relief.map(({ from }) => from))));
   const relieving = new Set(relief.map(({ from }) => from));
   const attacks: Order[] = [];
+  const goals = goalsOf(state, country).filter((goal) =>
+    regions.some((region) => neighboursOf(world, region).has(goal)),
+  );
+  const sent = new Set(relieving);
+  for (const goal of goals) {
+    const from = regions.filter(
+      (region) => !sent.has(region) && neighboursOf(world, region).has(goal),
+    );
+    const odds = jointOdds(state, country, from, goal);
+    if (dice.roll() >= attackChance(state, country, goal, odds)) continue;
+    for (const region of from) {
+      const size = sendable(state, region);
+      if (size < 1) continue;
+      attacks.push({ from: region, to: goal, size });
+      sent.add(region);
+    }
+  }
   const steps = new Map<RegionId, number>();
+  const fronts = new Set<RegionId>();
   for (const region of regions) {
     const front =
       isContested(state, region) ||
@@ -189,11 +210,13 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
         (other) => isFoe(other) || needsHelp(state, world, other, country) !== undefined,
       );
     if (!front) continue;
-    steps.set(region, 0);
-    if (relieving.has(region)) continue;
+    fronts.add(region);
+    const near = goals.some((goal) => neighboursOf(world, region).has(goal));
+    if (goals.length === 0 || near || isContested(state, region)) steps.set(region, 0);
+    if (sent.has(region)) continue;
     let target: RegionId | undefined;
     for (const neighbour of neighboursOf(world, region)) {
-      if (!isFoe(neighbour)) continue;
+      if (!isFoe(neighbour) || !mayAttack(state, country, neighbour)) continue;
       const odds = attackOdds(state, country, region, neighbour);
       if (dice.roll() >= attackChance(state, country, neighbour, odds)) continue;
       if (
@@ -208,7 +231,7 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
     }
   }
 
-  // Steps to the front over the country's own regions, outwards from it.
+  // Steps to the goals or the front over the country's own regions, outwards from there.
   for (const [region, step] of steps) {
     for (const neighbour of neighboursOf(world, region)) {
       if (state.ownership[neighbour] === country && !steps.has(neighbour)) {
@@ -221,7 +244,7 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
   for (const region of regions) {
     const step = steps.get(region);
     const size = sendable(state, region);
-    if (!step || size < 1 || relieving.has(region)) continue;
+    if (!step || size < 1 || sent.has(region) || fronts.has(region)) continue;
     const nearer = regions.find(
       (other) => steps.get(other) === step - 1 && neighboursOf(world, region).has(other),
     );
@@ -229,6 +252,25 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
   }
   const marches = [...relief, ...attacks];
   return [...withdrawals(state, world, country, marches, dice), ...marches, ...moves];
+}
+
+/** The regions `country` has set out for that are still the enemy's, in the order of its wars. */
+function goalsOf(state: GameState, country: CountryId): RegionId[] {
+  const isFoe = enemyRegion(state, country);
+  return state.wars.flatMap(({ goals }) => {
+    const goal = goals?.[country];
+    return goal && 'region' in goal && isFoe(goal.region) ? [goal.region] : [];
+  });
+}
+
+/**
+ * Whether `country` attacks `region` of an enemy at all: not once its goal in their war is over, but
+ * for a battle its army already fights there.
+ */
+function mayAttack(state: GameState, country: CountryId, region: RegionId): boolean {
+  const holder = state.ownership[region];
+  const goal = holder && warBetween(state, country, holder)?.goals?.[country];
+  return !goal || !('over' in goal) || armiesAbroad(state, region)[country] !== undefined;
 }
 
 /**
@@ -332,7 +374,7 @@ function helpings(
       if (size === undefined || !isGuarding(state, region, country)) return [];
       if (isContested(state, region)) return [];
       const to = [...neighboursOf(world, region)].find((other) => {
-        if (!isFoe(other)) return false;
+        if (!isFoe(other) || !mayAttack(state, country, other)) return false;
         const sent = size + (armiesAbroad(state, other)[country] ?? 0);
         const odds = oddsAgainst(state, country, other, sent);
         return dice.roll() < attackChance(state, country, other, odds);
@@ -858,10 +900,25 @@ function unbound(share: number): number {
 function unaided(state: GameState, world: World, country: CountryId, enemy: CountryId): number {
   const allies = alliesOf(state, enemy).filter((ally) => !areAllied(state, ally, country));
   if (allies.length === 0) return 1;
+  const worth = assumedWorth(state, world, country);
+  const own = worth(enemy);
+  const all = allies.reduce((sum, ally) => sum + worth(ally), own);
+  return all > 0 ? Math.max(ALLIANCE.undeterred, own / all) : 1;
+}
+
+/**
+ * What the army of a country is worth at its `attackerStrength`, as far as `country` knows it: the
+ * garrisons it takes its regions to hold, and the armies abroad it sees.
+ */
+function assumedWorth(
+  state: GameState,
+  world: World,
+  country: CountryId,
+): (side: CountryId) => number {
   const seenAbroad = Object.keys(state.abroad).map(
     (region) => knownArmiesAbroad(state, region, country) ?? {},
   );
-  const worth = (side: CountryId) => {
+  return (side) => {
     const garrisons = regionsOf(state, world, side).reduce(
       (sum, region) => sum + assumedGarrison(state, country, region),
       0,
@@ -871,9 +928,17 @@ function unaided(state: GameState, world: World, country: CountryId, enemy: Coun
       (garrisons + abroad) * attackerStrength(state, side, assumedTraining(state, country, side))
     );
   };
-  const own = worth(enemy);
-  const all = allies.reduce((sum, ally) => sum + worth(ally), own);
-  return all > 0 ? Math.max(ALLIANCE.undeterred, own / all) : 1;
+}
+
+/** How many times what `enemy` is worth `country` is, as far as it knows; no end to it against nobody. */
+export function assumedRatio(
+  state: GameState,
+  world: World,
+  country: CountryId,
+  enemy: CountryId,
+): number {
+  const worth = assumedWorth(state, world, country);
+  return worth(country) / worth(enemy);
 }
 
 /**
@@ -948,8 +1013,8 @@ export interface PeaceRoll {
 
 /**
  * The wars between two countries other than the player's that end in peace as `state` stands, and
- * the rolls that decided: each war calm for `PEACE_CALM_TURNS` rolls, in the order of its pair, and
- * ends when the roll falls below `AI_PEACE_CHANCE`.
+ * the rolls that decided: each war calm for `PEACE_CALM_TURNS` in which neither `refusesPeace` rolls,
+ * in the order of its pair, and ends when the roll falls below `AI_PEACE_CHANCE`.
  */
 export function aiPeace(
   state: GameState,
@@ -957,6 +1022,7 @@ export function aiPeace(
 ): { peace: War['sides'][]; rolls: PeaceRoll[] } {
   const calm = state.wars
     .filter((war) => !war.sides.includes(state.country) && calmTurnsLeft(war, state.turn) === 0)
+    .filter((war) => !war.sides.some((side) => refusesPeace(war, side)))
     .map(({ sides }) => sides)
     .sort((one, other) => (one.join() < other.join() ? -1 : 1));
   const rolls = calm.map((sides) => ({ sides, roll: dice.roll() }));
@@ -1115,7 +1181,17 @@ function guard(
  * against nobody.
  */
 function attackOdds(state: GameState, country: CountryId, from: RegionId, to: RegionId): number {
-  const size = sendable(state, from);
+  return jointOdds(state, country, [from], to);
+}
+
+/** The `attackOdds` of all that is `sendable` from the regions `from` together. */
+function jointOdds(
+  state: GameState,
+  country: CountryId,
+  from: readonly RegionId[],
+  to: RegionId,
+): number {
+  const size = from.reduce((sum, region) => sum + sendable(state, region), 0);
   const shielded = Object.keys(armiesAbroad(state, to)).some(
     (guard) => isGuarding(state, to, guard) && areAllied(state, guard, country),
   );
@@ -1132,6 +1208,37 @@ function oddsAgainst(
 ): number {
   const defence = garrisonWorth(state, country, region) + guardsWorth(state, country, region);
   return soldiers / soldiersWorth(defence, 1, attackerStrength(state, country));
+}
+
+/** The regions of `enemy` that what one region of `country` may send outnumbers, with the best odds. */
+export function openRegions(
+  state: GameState,
+  world: World,
+  country: CountryId,
+  enemy: CountryId,
+): ReadonlyMap<RegionId, number> {
+  const open = new Map<RegionId, number>();
+  for (const from of regionsOf(state, world, country)) {
+    for (const to of neighboursOf(world, from)) {
+      if (state.ownership[to] !== enemy) continue;
+      const odds = attackOdds(state, country, from, to);
+      if (odds > Math.max(1, open.get(to) ?? 0)) open.set(to, odds);
+    }
+  }
+  return open;
+}
+
+/** Whether all `country` may send to `region` together outnumbers those it takes to defend it. */
+export function mayRetake(
+  state: GameState,
+  world: World,
+  country: CountryId,
+  region: RegionId,
+): boolean {
+  const from = regionsOf(state, world, country).filter((other) =>
+    neighboursOf(world, other).has(region),
+  );
+  return jointOdds(state, country, from, region) > 1;
 }
 
 /** Whether an attack from `from`, a region of `country`, on `to` has the `attackOdds` on its side. */

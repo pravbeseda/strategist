@@ -932,6 +932,29 @@ describe('describeTurn', () => {
       ]);
     });
 
+    it('tells the goals of war set or over as the turn ended', () => {
+      const turn = quiet({
+        state: {
+          ...idle,
+          turn: 11,
+          wars: [
+            {
+              ...{ sides: ['CHE', 'DEU'], calmSince: 11 },
+              goals: { CHE: { over: 11 }, DEU: { region: 'basel', since: 11 } },
+            },
+            {
+              ...{ sides: ['DEU', 'FRA'], calmSince: 2 },
+              goals: { DEU: { region: 'alsace', since: 9 } },
+            },
+          ],
+        },
+      });
+
+      expect(describeTurn(world, idle, { played: idle, turn })).toContain(
+        'Goals of war: CHE on DEU over; DEU on CHE for Basel',
+      );
+    });
+
     it('tells the rolls for peace, and the wars ended', () => {
       const turn = quiet({
         peace: [['CHE', 'DEU']],
@@ -939,7 +962,7 @@ describe('describeTurn', () => {
       });
 
       expect(describeTurn(world, idle, { played: idle, turn }).slice(1, 3)).toEqual([
-        'Peace rolls, ending below 0.2: CHE–DEU 0.150 ends',
+        'Peace rolls, ending below 0.5: CHE–DEU 0.150 ends',
         'Wars ended: CHE–DEU',
       ]);
     });

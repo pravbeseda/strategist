@@ -142,6 +142,12 @@ function withJoined(state: GameState, world: World, country: CountryId, to: Coun
       ...dowryOf(state, country, to).enemies.map((enemy) => ({
         sides: sidesOf(to, enemy),
         calmSince: state.turn,
+        // It takes the war over with the land, and wants nothing of the enemy.
+        goals: Object.fromEntries(
+          [to, enemy]
+            .filter((side) => side !== state.country)
+            .map((side) => [side, { over: state.turn }]),
+        ),
       })),
     ],
     relations: state.relations.filter(({ sides }) => !sides.includes(country)),
