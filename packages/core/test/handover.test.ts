@@ -9,6 +9,7 @@ import {
   heirOf,
   heirsOf,
   JOINING_GRIEVANCE,
+  leaveAlliance,
   newGame,
   relationsReasons,
   RETURN_GRATITUDE,
@@ -17,7 +18,7 @@ import {
   turnChanges,
 } from '../src/index.ts';
 import type { CountryId, GameState, Nations, Relation, Turn, War } from '../src/index.ts';
-import { funds, loaded, rhine, seeing, standing } from './worlds.ts';
+import { alps, funds, loaded, rhine, seeing, standing } from './worlds.ts';
 
 const start = newGame(rhine, 'FRA', 7);
 
@@ -70,6 +71,19 @@ describe('heirsOf', () => {
     expect(heirsOf(conquered({ CHE: 1 }, { ownership: last }), rhine, 'baden')).toEqual([]);
     const fought = { wars: [war('CHE', 'FRA')], abroad: { baden: { CHE: 500 } } };
     expect(heirsOf(conquered({ DEU: 1 }, fought), rhine, 'baden')).toEqual([]);
+    // Who waits for it resents that it is kept, fought for or not, and so may get it all the same.
+    const waiting = conquered({ DEU: 1 }, { ...fought, joined: { baden: 'DEU' } });
+    expect(heirsOf(waiting, rhine, 'baden')).toEqual(['DEU']);
+  });
+
+  it('leaves out an ally the player has left this turn, as a record could not tell which came first', () => {
+    const allies = conquered({ DEU: 1 }, { relations: [allied('DEU', 'FRA')] });
+    const left = leaveAlliance(allies, 'DEU');
+
+    expect(heirsOf(allies, rhine, 'baden')).toEqual(['DEU']);
+    expect(heirsOf(left, rhine, 'baden')).toEqual([]);
+    expect(heirsOf({ ...left, turn: left.turn + 1 }, rhine, 'baden')).toEqual(['DEU']);
+    expect(heirsOf({ ...left, joined: { baden: 'DEU' } }, rhine, 'baden')).toEqual(['DEU']);
   });
 });
 
@@ -141,6 +155,18 @@ describe('handOver', () => {
     });
   });
 
+  it('ends the rising of its people, whoever they like best', () => {
+    const state = conquered(
+      { DEU: 1 },
+      { taken: { baden: 8 }, attitudes: { ...start.attitudes, baden: { CHE: 50 } } },
+    );
+
+    expect(endTurn(state, rhine).risings).toMatchObject([{ region: 'baden', attacker: 'CHE' }]);
+    const given = handOver(state, rhine, 'baden', 'DEU');
+    expect(given.taken).toEqual({});
+    expect(endTurn(given, rhine).risings).toEqual([]);
+  });
+
   it('refuses whoever has no claim', () => {
     expect(() => handOver(conquered(), rhine, 'baden', 'CHE')).toThrow(RangeError);
     expect(() => handOver(conquered(), rhine, 'baden', 'FRA')).toThrow(RangeError);
@@ -191,6 +217,46 @@ describe('the AI that takes a region of a third country', () => {
     expect(handedIn(cold).length).toBeLessThan(handedIn(friendly).length);
   });
 
+  it('leaves its army on guard for an ally, whose region no partisans take in the same turn', () => {
+    const allies = open({ lorraine: 'CHE' }, [allied('DEU', 'FRA')]);
+    const swiss = { ...allies, attitudes: { ...start.attitudes, lorraine: { CHE: 50 } } };
+    const given = handedIn(turns(swiss));
+
+    expect(given.length).toBeGreaterThan(0);
+    for (const { state, risings } of given) {
+      expect(state.ownership['lorraine']).toBe('FRA');
+      expect(risings).toEqual([]);
+    }
+  });
+
+  it('sours an ally its people like best whom it passed over', () => {
+    const begun = newGame(alps, 'FRA', 7);
+    const state = seeing(
+      {
+        ...begun,
+        turn: 9,
+        countries: { FRA: funds(0), DEU: funds(0), CHE: funds(0), ITA: funds(0) },
+        ownership: { ...begun.ownership, lorraine: 'ITA' },
+        army: { ...begun.army, lorraine: 0, saarland: 60_000 },
+        wars: [war('DEU', 'ITA')],
+        relations: [allied('CHE', 'DEU'), standing('DEU', 'FRA', 40)],
+        attitudes: { ...begun.attitudes, lorraine: { CHE: 50 } },
+      },
+      'DEU',
+    );
+    const passedOver = Array.from({ length: 200 }, (_, seed) =>
+      endTurn({ ...state, seed }, alps),
+    ).filter(({ handed }) => handed.some(({ to }) => to === 'FRA'));
+
+    expect(passedOver.length).toBeGreaterThan(0);
+    for (const turn of passedOver) {
+      expect(relationsReasons(turn.state, 'CHE', 'DEU')).toContainEqual({
+        kind: 'grievance',
+        value: -ALLIANCE.keeping,
+      });
+    }
+  });
+
   it('brings a destroyed first owner back', () => {
     const [turn] = handedIn(turns(open({ lorraine: 'CHE', alsace: 'CHE' })));
     if (!turn) throw new Error('no seed brings France back');
@@ -209,6 +275,10 @@ describe('the AI that takes a region of a third country', () => {
     expect(AI_REVIVE_CHANCE).toBe(0.25);
     expect([0.04, 0.06].map((roll) => gives(state, roll))).toEqual([true, false]);
     expect([0.24, 0.26].map((roll) => gives(gone, roll))).toEqual([true, false]);
+    // One that has lost its last region this very turn is still at war.
+    for (const from of [state, gone]) {
+      expect(gives({ ...from, wars: [war('DEU', 'FRA')] }, 0)).toBe(false);
+    }
   });
 
   it("tells the player's garrison of a region they are handed among those who joined", () => {
@@ -246,6 +316,42 @@ describe('a destroyed country', () => {
     expect(turn.state.ownership['alsace']).toBe('FRA');
     expect(turn.state.countries['FRA']?.treasury).toBeGreaterThan(77);
     expect(through(turn.state)).toEqual(turn.state);
+  });
+
+  it('has the levels it fell with, whoever brings it back', () => {
+    const levels = (welfare: number, culture: number, espionage: number) => ({
+      ...funds(0),
+      welfare,
+      culture,
+      espionage,
+    });
+    const state: GameState = {
+      ...fallen,
+      countries: {
+        FRA: levels(30, 40, 20),
+        DEU: levels(80, 5, 60),
+        CHE: levels(50, 50, 50),
+      },
+    };
+    const given = handOver(
+      { ...state, country: 'DEU', taken: {}, army: { ...state.army, alsace: 9_000 } },
+      rhine,
+      'alsace',
+      'FRA',
+    );
+    const ways = [
+      endTurn({ ...state, taken: { alsace: 8 } }, rhine),
+      endTurn({ ...state, rebelling: { alsace: 'FRA' } }, rhine),
+      endTurn(given, rhine),
+    ];
+
+    for (const { state: ended } of ways) {
+      const { welfare = 0, culture = 0, espionage = 0 } = ended.countries['FRA'] ?? {};
+      // A turn wears each a little, and the AI spends next to nothing on them.
+      expect(Math.abs(welfare - 30)).toBeLessThan(1);
+      expect(Math.abs(culture - 38)).toBeLessThan(0.1);
+      expect(Math.abs(espionage - 19)).toBeLessThan(0.1);
+    }
   });
 
   it('is brought back by its rebels, who never give the region back', () => {

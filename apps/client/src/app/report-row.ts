@@ -335,7 +335,7 @@ export interface RegionNews {
       font-weight: 600;
       cursor: pointer;
     }
-    app-give-back {
+    app-hand-over {
       margin-top: -4px;
     }
   `,

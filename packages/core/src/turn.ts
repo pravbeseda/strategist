@@ -384,12 +384,14 @@ export function endTurn(state: GameState, world: World): Turn {
   const handed: Turn['handed'][number][] = [];
   /** The regions whose new holder has no garrison there yet, the army that won it left on guard. */
   const guarded = new Set<RegionId>();
+  /** Hands `region` over, for which its people rise against no one any more. */
   const pass = (region: RegionId, country: CountryId, to: CountryId) => {
     if (areAllied(state, country, to)) {
       armies = leftOnGuard(armies, region, country);
       guarded.add(region);
     }
     ownership[region] = to;
+    taken.delete(region);
   };
   for (const region of world.regions.keys()) {
     const country = ownership[region];
@@ -415,7 +417,6 @@ export function endTurn(state: GameState, world: World): Turn {
       freed.push({ region, country, ally, given });
       if (given) {
         pass(region, country, ally);
-        taken.delete(region);
         continue;
       }
     }
@@ -762,7 +763,8 @@ export function endTurn(state: GameState, world: World): Turn {
     rebelBattles,
     comrades: sideBySide(battles),
     freed: [
-      ...freedForGood,
+      // An ally that did not get it resents that, whoever holds the region now.
+      ...freed.filter(({ region, ally, given }) => given || ownership[region] !== ally),
       ...handed.map(({ country, to }) => ({ country, ally: to, given: true })),
     ],
   };

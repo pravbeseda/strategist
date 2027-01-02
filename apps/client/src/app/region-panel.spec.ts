@@ -953,15 +953,15 @@ describe('RegionPanel', () => {
       return unrest();
     };
 
-    expect(await line()).toBe('Rebellion to join Germany, militia: 18,333, chance to win: 96%');
+    expect(await line()).toBe('Rebellion for Germany, militia: 18,333, chance to win: 96%');
     expect(element.querySelector('.threat')).not.toBeNull();
     // The recruits leave the people the militia rises from.
     game.recruit('normandy', 10_000);
-    expect(await line()).toBe('Rebellion to join Germany, militia: 18,277, chance to win: 72%');
+    expect(await line()).toBe('Rebellion for Germany, militia: 18,277, chance to win: 72%');
     game.order({ from: 'brittany', to: 'normandy', size: 5_000 });
-    expect(await line()).toBe('Rebellion to join Germany, militia: 18,277, chance to win: 66%');
+    expect(await line()).toBe('Rebellion for Germany, militia: 18,277, chance to win: 66%');
     game.fortify('normandy');
-    expect(await line()).toBe('Rebellion to join Germany, militia: 18,277, chance to win: 55%');
+    expect(await line()).toBe('Rebellion for Germany, militia: 18,277, chance to win: 55%');
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');

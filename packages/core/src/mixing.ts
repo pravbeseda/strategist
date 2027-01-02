@@ -5,7 +5,8 @@ import type { CountryId } from './model.ts';
  * What the regions that changed hands from `before` to `after` do to a level of each country that
  * holds a region with people: the level is the mean of its regions by their people, those it held
  * in `before` at its own `levelOf`, and each other at what it `brings` from the country that held
- * it, that country's level unless given. Exactly 0 for a country that took none.
+ * it, that country's level unless given. Exactly 0 for a country that took none, and for one that
+ * held none in `before`, which lives again at the level it fell with.
  */
 export function mixed(
   before: Pick<GameState, 'ownership'>,
@@ -13,12 +14,13 @@ export function mixed(
   levelOf: (country: CountryId) => number,
   brings: (country: CountryId) => number = levelOf,
 ): ReadonlyMap<CountryId, number> {
+  const held = new Set(Object.values(before.ownership));
   const people = new Map<CountryId, number>();
   const brought = new Map<CountryId, number>();
   for (const [region, holder] of Object.entries(after.ownership)) {
     const count = after.population[region] ?? 0;
     const from = before.ownership[region] ?? holder;
-    const apart = from === holder ? 0 : brings(from) - levelOf(holder);
+    const apart = from === holder || !held.has(holder) ? 0 : brings(from) - levelOf(holder);
     people.set(holder, (people.get(holder) ?? 0) + count);
     brought.set(holder, (brought.get(holder) ?? 0) + count * apart);
   }

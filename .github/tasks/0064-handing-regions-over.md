@@ -23,10 +23,11 @@ The owner's, 2027-01-02:
 
 What follows from it, decided here:
 
-- **The player hands over at any time,** but not their last region, not one that is fought for, and not to an enemy. The button for a region that has just joined them, or that they have just won for an ally, stays where it was; the others stand under the nations in the people's tab, and in the report under a region just won.
+- **The player hands over at any time,** but not their last region, not one that is fought for, and neither to an enemy nor to a country whose alliance they have left in the same turn, as a record tells no order of the two. The button for a region that has just joined them, or that they have just won for an ally, stays where it was; the others stand under the nations in the people's tab, and in the report under a region just won.
 - **A handover adds 20 to the gratitude of the two,** as giving back did, and the people like the giver half as well, so that they do not rebel back at once. A region that has just joined the player or was won for an ally and goes to a third country costs what keeping it costs, at once.
 - **Of a rebellion for a country that lives and one for a destroyed country the likelier is rolled.** One that has begun goes on while its country is the favourite and lives, or has its 30 %.
 - **Partisans rise for a destroyed country** in the four turns after a capture, so a country that loses its last region may have it back in the same turn.
+- **A handover ends the rising of the people** after a capture, whoever gets the region.
 - **A country that rises again** has the coins and the levels it fell with, no wars and no relations but with who brought it back, or whom its rebels beat.
 - **A rebellion that brings a country back is never given back.**
 
@@ -45,7 +46,7 @@ A copy of the core of 4f56edb, 12 new games of 200 turns without an active playe
 | **By the nation, 3 %, and the AI's 25 %** | 12.0                      | 44.2           | 26.6                     |
 | The same, the AI's 60 %                   | 11.6                      | 43.5           | 27.0                     |
 
-The built core over 18 games: 13.5 countries rose again, 44.8 are left, and the largest holds 29.0 regions; the AI handed 7.1 regions a game to a first owner that lives and 1.9 to one destroyed.
+The built core over 18 games: 14.3 countries rose again, 44.8 are left, and the largest holds 26.1 regions; the AI handed 5.4 regions a game to a first owner that lives and 2.6 to one destroyed.
 
 On the copy, with the AI handing over, 9.5 regions a game go to a first owner that lives, and 2.8 to one destroyed.
 

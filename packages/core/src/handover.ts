@@ -1,6 +1,6 @@
 import { leftOnGuard } from './abroad.ts';
 import { ALLIANCE } from './alliance-rules.ts';
-import { mayAlly } from './alliances.ts';
+import { leftThisTurn, mayAlly } from './alliances.ts';
 import { mayAsk } from './calls.ts';
 import { coolTowards } from './culture.ts';
 import { claimantsIn } from './demography.ts';
@@ -12,13 +12,10 @@ import { JOINING_GRIEVANCE, relationsOnReturn, withGrievance } from './relations
 import { standingSightings } from './sightings.ts';
 import { maySign } from './treaties.ts';
 
-/** Whether the player may part with `region`: it is theirs beside another, and not fought for. */
-function mayPartWith(
-  state: Pick<GameState, 'country' | 'ownership' | 'abroad' | 'wars'>,
-  region: RegionId,
-): boolean {
+/** Whether the player may part with `region`: it is theirs beside another. */
+function mayPartWith(state: Pick<GameState, 'country' | 'ownership'>, region: RegionId): boolean {
   const own = Object.values(state.ownership).filter((holder) => holder === state.country);
-  return state.ownership[region] === state.country && own.length > 1 && !isContested(state, region);
+  return state.ownership[region] === state.country && own.length > 1;
 }
 
 /**
@@ -28,10 +25,7 @@ function mayPartWith(
  * that country still holds a region.
  */
 export function heirOf(
-  state: Pick<
-    GameState,
-    'country' | 'joined' | 'spoils' | 'ownership' | 'abroad' | 'wars' | 'relations'
-  >,
+  state: Pick<GameState, 'country' | 'joined' | 'spoils' | 'ownership' | 'wars' | 'relations'>,
   region: RegionId,
 ): CountryId | undefined {
   const ally = state.spoils[region];
@@ -44,17 +38,26 @@ export function heirOf(
 }
 
 /**
- * The countries the player may hand `region` over to, each once: its `heirOf` it, its first owner
- * and those its `claimantsIn` it give a claim, destroyed ones too, but for an enemy of the player;
- * none for a region the player may not part with.
+ * The countries the player may hand `region` over to, each once: its `heirOf` it, and while it is
+ * not fought for its first owner and those its `claimantsIn` it give a claim, destroyed ones too.
+ * Neither an enemy of the player has a claim, nor one whose alliance they have left this turn: the
+ * record of a turn does not tell whether they did so before or after it got a region. None for a
+ * region the player may not part with.
  */
 export function heirsOf(state: GameState, world: World, region: RegionId): CountryId[] {
   if (!mayPartWith(state, region)) return [];
-  const heirs = [heirOf(state, region), world.ownership.get(region), ...claimantsIn(state, region)];
-  return [...new Set(heirs)].filter(
-    (heir): heir is CountryId =>
-      heir !== undefined && heir !== state.country && !warBetween(state, state.country, heir),
-  );
+  const waiting = heirOf(state, region);
+  const left = leftThisTurn(state);
+  const claims = isContested(state, region)
+    ? []
+    : [world.ownership.get(region), ...claimantsIn(state, region)].filter(
+        (heir) =>
+          heir !== undefined &&
+          heir !== state.country &&
+          !warBetween(state, state.country, heir) &&
+          !left.includes(heir),
+      );
+  return [...new Set([waiting, ...claims])].filter((heir) => heir !== undefined);
 }
 
 /** Whether the player's army stays on guard in `region` once they hand it over to `to`. */
@@ -71,7 +74,8 @@ export function staysOnGuard(
  * their relations move as `relationsOnReturn` gives. The region goes with the garrison that stands
  * there, and its people `coolTowards` the player; where the player's army `staysOnGuard`, it guards
  * the region, and they do not. Another country that waited for the region as its `heirOf` resents it
- * as if the player had kept it. A rebellion to join `to` is over. The player's orders, recruitment
+ * as if the player had kept it. Its people rise against no one any more, and a rebellion to join
+ * `to` is over. The player's orders, recruitment
  * and fort there are dropped, and so are the missions, the offers of open borders and of alliances
  * that lose their border and the calls for help that lose their way to the war. The player remembers
  * the garrison as the last turn left it, and the spies of every country see by the borders that are
@@ -116,6 +120,7 @@ export function handOver(
     joined: without(state.joined),
     spoils: without(state.spoils),
     givenBack: [...state.givenBack, region],
+    taken: without(state.taken),
     rebelling: state.rebelling[region] === to ? without(state.rebelling) : state.rebelling,
     recruits: without(state.recruits),
     disbanding: without(state.disbanding),
