@@ -35,22 +35,22 @@ The built core, seeds 13 to 36 for the new games of 100 turns; 12 late ones of 5
 
 |                                             | Today      | Goals      |
 | ------------------------------------------- | ---------- | ---------- |
-| Declared wars without an attack             | 11 %       | 5 %        |
-| Declared wars that took a region            | 38 %       | 53 %       |
-| Joined wars without an attack               | 70 %       | 36 %       |
-| Wars at once                                | 7.6        | 8.1        |
-| Regions taken in 100 turns                  | 123        | 127        |
-| Largest country, share of the regions       | 11.9 ± 0.4 | 11.1 ± 0.3 |
-| Countries left                              | 38.1 ± 0.4 | 39.5 ± 0.6 |
+| Declared wars without an attack             | 11 %       | 4 %        |
+| Declared wars that took a region            | 38 %       | 49 %       |
+| Joined wars without an attack               | 70 %       | 38 %       |
+| Wars at once                                | 7.6        | 8.0        |
+| Regions taken in 100 turns                  | 123        | 114        |
+| Largest country, share of the regions       | 11.9 ± 0.4 | 11.6 ± 0.4 |
+| Countries left                              | 38.1 ± 0.4 | 39.4 ± 0.5 |
 | Late: declared wars without an attack       | 11 %       | 0 %        |
-| Late: turns without an event                | 41 %       | 45 %       |
-| Late: largest country, share of the regions | 20.1 ± 1.1 | 19.1 ± 0.9 |
+| Late: turns without an event                | 41 %       | 47 %       |
+| Late: largest country, share of the regions | 20.1 ± 1.1 | 19.5 ± 0.9 |
 
-A scripted Austria of the player, 120 games of 100 turns: at war in 68 % of them against 63 %, destroyed in 8 % against 4 %. Four variants of the goals gave 7 to 9 %, so a small country probably is in more danger than before.
+A scripted Austria of the player, 120 games of 100 turns: at war in 62 % of them against 63 %, destroyed in 8 % against 4 %. Five variants of the goals gave 7 to 9 %, so a small country probably is in more danger than before.
 
 Tried and left:
 
-- **Borders away from the goal that keep all their soldiers:** those marching to the goal by way of them stayed there, 48 % of the declared wars took a region, and 108 regions changed hands in 100 turns.
+- **Borders away from the goal that keep all their soldiers:** those marching to the goal by way of them stayed there. The difference in the figures is within the noise: 48 % of the declared wars took a region, and 108 regions changed hands in 100 turns.
 - **Choosing by all that can be sent to a region,** in place of what one of its neighbours can send: a country then sees a hope nearly always, and the scripted Austria is destroyed in 13 to 17 % of 60 games.
 - **Retaking a lost region without a hope of it:** two wars of three ended with a goal given up, and the beaten refused peace meanwhile.
 - **Goals alone,** with no other attack and 12 turns of patience: 12 wars at once, and the largest country at 8.7 %.

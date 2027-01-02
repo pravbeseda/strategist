@@ -231,6 +231,7 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
     }
     if (target !== undefined) {
       attacks.push({ from: region, to: target, size: sendable(state, region) });
+      sent.add(region);
     }
   }
 

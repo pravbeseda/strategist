@@ -231,6 +231,8 @@ describe('aiOrders with a goal', () => {
     // Half of 60,000 is worth 16,000 of its defenders.
     expect(sent(60_000)).toEqual([{ from: 'franconia', to: 'palatinate', size: 4_000 }]);
     expect(sent(90_000)).toEqual([]);
+    // One that attacks over its own border spares no more.
+    expect(sent(1_000)).toEqual([{ from: 'franconia', to: 'swabia', size: 10_000 }]);
   });
 
   it('leaves it to the next turn once the regions next to it have turned it down together', () => {
