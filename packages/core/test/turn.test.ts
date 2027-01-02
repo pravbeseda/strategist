@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { AI_PEACE_CHANCE, sidesOf, WAR_CHANCE } from '../src/game.ts';
 import {
-  ANNUAL_GROWTH,
   budget,
   CAPTURE_GRIEVANCE,
   enemies,
@@ -11,7 +10,6 @@ import {
   fortify,
   giveOrder,
   GRIEVANCE_HEALING,
-  growthPerTurn,
   isDefeated,
   makePeace,
   NO_SHARES,
@@ -23,7 +21,6 @@ import {
   setRecruitment,
   setShares,
   SHARED_ENEMY_GAIN,
-  TURNS_PER_YEAR,
   WAR_GRIEVANCE,
   mustered,
 } from '../src/index.ts';
@@ -73,27 +70,21 @@ const guarded = (): GameState => {
 };
 
 describe('endTurn', () => {
-  it('moves the game one turn on and grows every region by the same rate', () => {
+  it('moves the game one turn on and grows every region', () => {
     const next = play(frugalGame(world, 'FRA', 7));
     const { brittany = 0, bavaria = 0 } = next.population;
 
     expect(next.turn).toBe(2);
     expect(next.country).toBe('FRA');
     expect(brittany).toBeGreaterThan(3_400_000);
-    expect(bavaria / 13_100_000).toBeCloseTo(brittany / 3_400_000, 12);
+    expect(bavaria).toBeGreaterThan(13_100_000);
   });
 
-  it('grows a region by the annual rate over a year of turns', () => {
-    const year = turns(guarded(), TURNS_PER_YEAR);
+  it('tells the growth of every region', () => {
+    const { state, growth } = endTurn(frugalGame(world, 'FRA', 7), world);
 
-    expect(year.turn).toBe(1 + TURNS_PER_YEAR);
-    expect(year.population.bavaria).toBeCloseTo(13_100_000 * (1 + ANNUAL_GROWTH), 6);
-  });
-
-  it('grows a region by what growthPerTurn gives for its people', () => {
-    const next = play(frugalGame(world, 'FRA', 7));
-
-    expect(next.population.bavaria).toBeCloseTo(13_100_000 + growthPerTurn(13_100_000), 6);
+    expect(Object.keys(growth)).toEqual([...world.regions.keys()]);
+    expect(state.population.bavaria).toBeCloseTo(13_100_000 + (growth['bavaria'] ?? 0), 6);
   });
 
   it('leaves the state it was given unchanged', () => {
@@ -189,13 +180,16 @@ describe('battles in endTurn', () => {
   });
 
   it('captures a region once none of its garrison is left, the attackers its garrison', () => {
-    const next = play(attack(armed(15_000, { bavaria: 1_000 }), 'normandy', 15_000));
+    const { state: next, growth } = endTurn(
+      attack(armed(15_000, { bavaria: 1_000 }), 'normandy', 15_000),
+      world,
+    );
 
     expect(next.ownership.bavaria).toBe('FRA');
     expect(next.army.bavaria).toBe(15_000 - 1_875);
     expect(next.army.normandy).toBe(0);
     expect(next.abroad).toEqual({});
-    expect(next.population.bavaria).toBe(play(armed(0)).population.bavaria);
+    expect(next.population.bavaria).toBe(13_100_000 + (growth['bavaria'] ?? 0));
   });
 
   it('sends attackers the garrison outweighs home to the largest garrison next to it', () => {
@@ -506,9 +500,12 @@ describe('desertion in endTurn', () => {
   });
 
   it('brings the deserters back to the people of their regions before the people grow', () => {
-    const people = 3_300_000 + 144_498;
+    const { state, growth } = endTurn(armed, world);
 
-    expect(play(armed).population.normandy).toBeCloseTo(people + growthPerTurn(people), 6);
+    expect(state.population.normandy).toBeCloseTo(
+      3_300_000 + 144_498 + (growth['normandy'] ?? 0),
+      6,
+    );
   });
 
   it('rounds the soldiers it cannot pay up', () => {
@@ -561,11 +558,11 @@ describe('recruitment in endTurn', () => {
   const rich = { ...start, countries: { ...start.countries, FRA: funds(40_000_000) } };
 
   it('moves the recruits from the people into the garrison, pays for them and clears the order', () => {
-    const next = play(setRecruitment(rich, 'brittany', 30_000));
+    const { state: next, growth } = endTurn(setRecruitment(rich, 'brittany', 30_000), world);
     const recruited = mustered(rich, { brittany: 30_000 });
 
     expect(next.army.brittany).toBe(43_600);
-    expect(next.population.brittany).toBeCloseTo(3_370_000 + growthPerTurn(3_370_000), 6);
+    expect(next.population.brittany).toBeCloseTo(3_370_000 + (growth['brittany'] ?? 0), 6);
     expect(next.countries.FRA?.treasury).toBe(10_000_000 + budget(recruited, world, 'FRA').income);
     expect(next.recruits).toEqual({});
   });

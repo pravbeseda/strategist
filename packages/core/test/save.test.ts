@@ -117,12 +117,22 @@ const save = {
     normandy: { FRA: 52.5, DEU: 1.9 },
     bavaria: { DEU: 51.9, FRA: 5 },
   },
+  nations: {
+    brittany: { FRA: 1 },
+    normandy: { FRA: 0.875, DEU: 0.125 },
+    bavaria: { DEU: 0.95, FRA: 0.05 },
+  },
 };
 const order = save.orders[0];
 /** The save with the attitudes of Normandy alone changed to `attitudes`. */
 const mixed = (attitudes: unknown) => ({
   ...save,
   attitudes: { ...save.attitudes, normandy: attitudes },
+});
+/** The save with the nations of Normandy alone changed to `nations`. */
+const peopled = (nations: unknown) => ({
+  ...save,
+  nations: { ...save.nations, normandy: nations },
 });
 const war = (sides: unknown, calmSince: unknown) => ({ sides, calmSince });
 /** The save with the relations of each of `sides` alone. */
@@ -328,6 +338,13 @@ describe('toSave and fromSave', () => {
     expect(fromSave(world, occupied(2))?.taken).toEqual({ normandy: 2 });
     expect(fromSave(world, occupied(3))?.taken).toEqual({ normandy: 3 });
     expect(fromSave(world, { ...save, taken: { brittany: 2 } })?.taken).toEqual({ brittany: 2 });
+  });
+
+  it('load the nations of every region, and give a game of a build that had none those of its seed', () => {
+    const older: unknown = JSON.parse(JSON.stringify({ ...save, nations: undefined }));
+
+    expect(fromSave(world, save)?.nations).toEqual(save.nations);
+    expect(fromSave(world, older)?.nations).toEqual(newGame(world, 'DEU', save.seed).nations);
   });
 
   it('load the attitudes of every region, none too', () => {
@@ -837,6 +854,15 @@ describe('toSave and fromSave', () => {
     ['a region given back that the player holds', { ...save, givenBack: ['normandy'] }],
     ['a region given back twice', { ...save, givenBack: ['bavaria', 'bavaria'] }],
     ['a region that joined from nowhere', { ...save, joined: { normandy: 7 } }],
+    ['nations that are not an object', { ...save, nations: [] }],
+    ['a region left out of the nations', { ...save, nations: { brittany: { FRA: 1 } } }],
+    ['nations of a region that are not an object', peopled([1])],
+    ['a region without a nation', peopled({})],
+    ['a nation of no country', peopled({ FRA: 0.5, ATL: 0.5 })],
+    ['a nation of nobody', peopled({ FRA: 1, DEU: 0 })],
+    ['a nation that is not a number', peopled({ FRA: '1' })],
+    ['nations of less than the whole people', peopled({ FRA: 0.5, DEU: 0.4 })],
+    ['nations of more than the whole people', peopled({ FRA: 1, DEU: 0.1 })],
     ['no attitudes', { ...save, attitudes: undefined }],
     ['attitudes that are not an object', { ...save, attitudes: [] }],
     [

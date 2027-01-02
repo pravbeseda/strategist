@@ -89,6 +89,8 @@ describe('newGame', () => {
         bavaria: { DEU: 50 },
         alsace: { FRA: 50 },
       },
+      // Told by the tests of the demography.
+      nations: expect.any(Object) as unknown,
     });
   });
 });

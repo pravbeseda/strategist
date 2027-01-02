@@ -10,7 +10,7 @@ import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
-import { RegionPanel, shownAttitudes } from './region-panel';
+import { RegionPanel, shownAttitudes, shownNations } from './region-panel';
 import { SelectionStore } from './selection';
 import {
   loadTestWorld,
@@ -1078,7 +1078,9 @@ describe('RegionPanel', () => {
       'Germany: 38',
     ]);
     expect(
-      [...element.querySelectorAll<HTMLElement>('.bar span')].map(({ style }) => style.width),
+      [...element.querySelectorAll<HTMLElement>('.attitude .bar span')].map(
+        ({ style }) => style.width,
+      ),
     ).toEqual(['61.6%', '38.2%']);
 
     TestBed.inject(Preferences).setLanguage('ru');
@@ -1093,6 +1095,69 @@ describe('RegionPanel', () => {
     TestBed.inject(SelectionStore).pick('tyrol');
     await fixture.whenStable();
     expect(rows(element, '.attitude')).toEqual(['Австрия: 50', 'Франция: 0']);
+  });
+
+  it('shows the nations of a region, in either language', async () => {
+    TestBed.configureTestingModule({
+      imports: [RegionPanel, TEST_TRANSLOCO],
+      providers: TEST_DEVICE,
+    });
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    TestBed.inject(MemoryGameStorage).saved = toSave({
+      ...start,
+      nations: { ...start.nations, normandy: { FRA: 0.9375, DEU: 0.0625 }, tyrol: { AUT: 1 } },
+    });
+    await loadTestWorld();
+    const fixture = TestBed.createComponent(RegionPanel);
+    const element = fixture.nativeElement as HTMLElement;
+    TestBed.inject(SelectionStore).pick('normandy');
+    await fixture.whenStable();
+    await open(fixture, 'people');
+
+    expect(textOf(element.querySelector('.nations'))).toBe('Nations');
+    expect(rows(element, '.nation')).toEqual(['French: 93.8%', 'Germans: 6.3%']);
+    expect(
+      [...element.querySelectorAll<HTMLElement>('.nation .bar span')].map(
+        ({ style }) => style.width,
+      ),
+    ).toEqual(['93.75%', '6.25%']);
+
+    TestBed.inject(Preferences).setLanguage('ru');
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(textOf(element.querySelector('.nations'))).toBe('Национальный состав');
+    expect(rows(element, '.nation')).toEqual(['французы: 93,8 %', 'немцы: 6,3 %']);
+
+    TestBed.inject(SelectionStore).pick('tyrol');
+    await fixture.whenStable();
+    expect(rows(element, '.nation')).toEqual(['австрийцы: 100 %']);
+  });
+
+  it("lists the three largest nations, then the player's where it lives, then the others as one", () => {
+    const nations = [
+      { nation: 'FRA', part: 0.5 },
+      { nation: 'DEU', part: 0.25 },
+      { nation: 'AUT', part: 0.125 },
+      { nation: 'CHE', part: 0.0625 },
+      { nation: 'ITA', part: 0.0625 },
+    ];
+
+    expect(shownNations(nations, 'ITA')).toEqual([
+      ...nations.slice(0, 3),
+      { nation: 'ITA', part: 0.0625 },
+      { part: 0.0625 },
+    ]);
+    expect(shownNations(nations, 'DEU')).toEqual([...nations.slice(0, 3), { part: 0.125 }]);
+    expect(shownNations(nations.slice(0, 2), 'ESP')).toEqual(nations.slice(0, 2));
+  });
+
+  it('lists no nation that would read 0 %', () => {
+    const nations = [
+      { nation: 'FRA', part: 0.9996 },
+      { nation: 'DEU', part: 0.0004 },
+    ];
+
+    expect(shownNations(nations, 'DEU')).toEqual(nations.slice(0, 1));
   });
 
   it('shows the part of the border of a foreign region that is with the player, in either language', async () => {

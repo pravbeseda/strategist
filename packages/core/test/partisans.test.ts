@@ -5,7 +5,6 @@ import {
   aiRecruits,
   endTurn,
   giveOrder,
-  growthPerTurn,
   isDefeated,
   newGame,
   PARTISAN_RATE,
@@ -32,8 +31,6 @@ const occupied = (player: CountryId, turn: number, taken: number, garrison: numb
     taken: { normandy: taken },
   };
 };
-
-const grown = (people: number) => people + growthPerTurn(people);
 
 describe('uprising', () => {
   it('raises a share of the people for the turns from the capture', () => {
@@ -137,7 +134,9 @@ describe('risings', () => {
       },
     ]);
     expect(turn.state.army['normandy']).toBe(7_800);
-    expect(turn.state.population['normandy']).toBeCloseTo(grown(3_300_000 - 3_300));
+    expect(turn.state.population['normandy']).toBeCloseTo(
+      3_300_000 - 3_300 + (turn.growth['normandy'] ?? 0),
+    );
     expect(turn.state.taken).toEqual({ normandy: 1 });
   });
 

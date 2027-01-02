@@ -3,6 +3,7 @@ import { mayAlly } from './alliances.ts';
 import { mayAsk, mayBeCalled } from './calls.ts';
 import { TRAINING_LIMIT } from './army.ts';
 import { ATTITUDE_LIMIT } from './culture.ts';
+import { startingNations } from './demography.ts';
 import { spiedRegions } from './espionage.ts';
 import {
   areAllied,
@@ -27,6 +28,7 @@ import type {
   CountryState,
   GameState,
   Help,
+  Nations,
   Order,
   Petition,
   Pledge,
@@ -97,6 +99,8 @@ export interface SavedGame {
   /** Left out while it is empty, as by the builds before the warnings. */
   readonly warned?: GameState['warned'];
   readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
+  /** Left out by the builds before the nations. */
+  readonly nations?: GameState['nations'];
 }
 
 export function toSave(state: GameState): SavedGame {
@@ -136,6 +140,7 @@ export function toSave(state: GameState): SavedGame {
     givenBack: state.givenBack,
     ...(Object.keys(state.warned).length > 0 ? { warned: state.warned } : {}),
     attitudes: state.attitudes,
+    nations: state.nations,
   };
 }
 
@@ -155,8 +160,9 @@ export function toSave(state: GameState): SavedGame {
  * a welfare or a training out of its bounds or, before a turn has ended, other than the start's,
  * shares of the budget `areShares` refuses, a country's sightings of its own regions or its own
  * training, of a turn not yet played, or of this turn where its spies see nothing or a training is
- * another, a warning of no country or on no turn there was, an attitude out of its bounds, or
- * values no game can have or keep. Saves come from outside the code.
+ * another, a warning of no country or on no turn there was, an attitude out of its bounds, nations
+ * of a region that are not 1 in all, or values no game can have or keep. One of a build before the
+ * nations gets those of a new game by its seed. Saves come from outside the code.
  */
 export function fromSave(world: World, saved: unknown): GameState | undefined {
   if (!isRecord(saved) || saved['version'] !== SAVE_VERSION) return undefined;
@@ -240,6 +246,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   const seenTraining = readSeenTraining(world, { turn, countries }, saved['seenTraining']);
   const taken = readTaken(world, turn, saved['taken']);
   const attitudes = readAttitudes(world, saved['attitudes']);
+  const nations = readNations(world, saved['nations'] ?? startingNations(world, seed));
   const rebelling = readClaims(world, saved['rebelling'], (region, to) => ownership[region] !== to);
   const theirs = (region: RegionId, other: CountryId) =>
     ownership[region] === country && other !== country;
@@ -248,7 +255,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
   const givenBack = readGivenBack(world, { country, ownership }, saved['givenBack']);
   const warned = readWarned(world, turn, saved['warned'] ?? {});
   if (!recruits || !disbanding || !intel || !seenTraining || !taken || !attitudes) return undefined;
-  if (!rebelling || !joined || !spoils || !givenBack || !warned) return undefined;
+  if (!rebelling || !joined || !spoils || !givenBack || !warned || !nations) return undefined;
   // Once the recruits have joined, soldiers only move between regions or fall during the turn, so a
   // safe total keeps each of its garrisons safe.
   const soldiers = [
@@ -293,6 +300,7 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     givenBack,
     warned,
     attitudes,
+    nations,
   };
 }
 
@@ -801,6 +809,21 @@ function readAttitudes(world: World, value: unknown): Record<RegionId, Attitudes
         attitude <= ATTITUDE_LIMIT,
     );
   return readRegions<Attitudes>(world, value, fits);
+}
+
+/** How far off 1 the nations of a region may add up, by the rounding of all the turns. */
+const NATIONS_ROUNDING = 1e-6;
+
+/** The nations of exactly every region of the world: of its countries, each above 0, 1 in all. */
+function readNations(world: World, value: unknown): GameState['nations'] | undefined {
+  const fits = (nations: unknown) =>
+    isRecord(nations) &&
+    Object.entries(nations).every(
+      ([country, part]) => world.countries.has(country) && typeof part === 'number' && part > 0,
+    ) &&
+    Math.abs(Object.values(nations as Nations).reduce((sum, part) => sum + part, 0) - 1) <
+      NATIONS_ROUNDING;
+  return readRegions<Nations>(world, value, fits);
 }
 
 /** Forts ordered in regions of the player's, each once, that `nextFort` and the treasury allow. */

@@ -9,7 +9,6 @@ import {
   fortify,
   freeTreasury,
   giveOrder,
-  growthPerTurn,
   nextFort,
   orderTargets,
   ownSoldiers,
@@ -104,13 +103,15 @@ describe('turnChanges', () => {
       corsica = 0,
       alsace = 0,
     } = turn.state.population;
-    const grown = bavaria + normandy + brittany + corsica + alsace;
+    const after = bavaria + normandy + brittany + corsica + alsace;
+    const grown = Object.values(turn.growth).reduce((sum, people) => sum + people, 0);
 
     expect(changes.army.causes.killed).toBe(battle.attackersLeft - 50_000);
     const { gained, lost, growth } = changes.population.causes;
-    expect(gained + growthPerTurn(gained)).toBeCloseTo(bavaria, 3);
+    expect(gained).toBeCloseTo(13_100_000, 3);
+    expect(changes.population.after).toBeCloseTo(after, 3);
     expect(lost).toBe(0);
-    expect(growth).toBeCloseTo(growthPerTurn(grown / (1 + growthPerTurn(1))), 3);
+    expect(growth).toBeCloseTo(grown, 3);
     expect(untold(changes)).toEqual([0, 0, 0]);
   });
 

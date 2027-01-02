@@ -63,6 +63,9 @@ export interface CountryState {
 /** The attitude of a region's people towards each country they hold one towards, above 0. */
 export type Attitudes = Readonly<Record<CountryId, number>>;
 
+/** The part of a region's people of each nation that lives there, above 0 and 1 in all. */
+export type Nations = Readonly<Record<CountryId, number>>;
+
 /** The attitude of a region's people towards its first owner as the game begins, their only one. */
 export const ATTITUDE_START = 50;
 
@@ -229,7 +232,7 @@ export interface GameState {
   readonly asked: readonly Help[];
   /** The calls answered and the petitions refused by the player this turn, in that order. */
   readonly answered: readonly Answer[];
-  /** Decides the order within each slice of the queues and the AI's choices of war and peace. */
+  /** Decides the order within each slice of the queues, the AI's choices and the births. */
   readonly seed: Seed;
   /** Every country of the world, the player's too. */
   readonly countries: Readonly<Record<CountryId, CountryState>>;
@@ -282,6 +285,8 @@ export interface GameState {
   readonly seenTraining: Readonly<Record<CountryId, Readonly<Record<CountryId, TrainingSighting>>>>;
   /** The attitudes of the people of each region, which culture and a better life raise. */
   readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
+  /** The nations of the people of each region, which the births move to that of its holder. */
+  readonly nations: Readonly<Record<RegionId, Nations>>;
 }
 
 /** The soldiers the player has in `region`: the garrison of their own, or their army abroad there. */

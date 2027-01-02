@@ -23,6 +23,7 @@ import { callsAfter, relationsOnCalls } from './calls.ts';
 import type { CallEvents } from './calls.ts';
 import { coolTowards, favourite, favouriteShifts, spreadCulture, withCulture } from './culture.ts';
 import type { FavouriteShift } from './culture.ts';
+import { peopleAfter } from './demography.ts';
 import { spiedRegions, withEspionage } from './espionage.ts';
 import {
   areAllied,
@@ -33,7 +34,6 @@ import {
   mustered,
   opponentsIn,
   sidesOf,
-  TURNS_PER_YEAR,
   withForts,
 } from './game.ts';
 import type { CountryState, Declaration, GameState, Order, Shares, Sighting, War } from './game.ts';
@@ -58,17 +58,6 @@ import type { TreatyEvents } from './treaties.ts';
 import { warWarnings, withWarnings } from './warnings.ts';
 import type { Warning } from './warnings.ts';
 import { withWelfare } from './welfare.ts';
-
-// shortcut: one rate for all; once the growth formula exists, rates are computed per country from
-// the first turn.
-export const ANNUAL_GROWTH = 0.005;
-
-const TURN_GROWTH = (1 + ANNUAL_GROWTH) ** (1 / TURNS_PER_YEAR);
-
-/** The people a turn adds to a population. */
-export function growthPerTurn(population: number): number {
-  return population * (TURN_GROWTH - 1);
-}
 
 /**
  * The battle that ends the rebellion of `region`: the militia of its people and the part of the
@@ -132,6 +121,8 @@ export interface Turn extends TreatyEvents, AllianceEvents, CallEvents, JoiningE
   readonly destroyed: readonly CountryId[];
   /** The player's soldiers who deserted unpaid at the end of the turn. */
   readonly deserters: number;
+  /** The births less the deaths of the turn in each region. */
+  readonly growth: Readonly<Record<RegionId, number>>;
 }
 
 interface CountryOrder extends Order {
@@ -186,7 +177,8 @@ interface CountryOrder extends Order {
  * began with, and by its shares: those the player set, or those `aiShares` plans from the state as
  * the turn began. Where a treasury cannot pay for shares of more than the budget, the country goes
  * on with what `withinBudget` leaves of them. A treasury this leaves below 0 is cleared by the
- * soldiers it cannot pay, who desert to the people of their regions before the people grow. Then
+ * soldiers it cannot pay, who desert to the people of their regions before `peopleAfter` gives the
+ * births and the deaths there, every child of the nation of who holds the region by then. Then
  * the culture and the welfare the turn began with move the attitudes as `spreadCulture` gives, and
  * `Turn.shifts` lists the regions whose favourite they changed; own land this turn goes by the
  * attitudes it began with. `withWelfare` gives the welfare the regions taken, what was spent on it
@@ -632,6 +624,11 @@ export function endTurn(state: GameState, world: World): Turn {
     ...levelsSpied({ countries: developed, ownership }, spied, state.turn + 1),
   ].filter(({ viewer, country }) => viewer !== country);
 
+  const { growth, ...people } = peopleAfter(
+    { ownership, population, nations: state.nations },
+    world,
+    dice,
+  );
   const ended: GameState = {
     ...state,
     turn: state.turn + 1,
@@ -649,9 +646,7 @@ export function endTurn(state: GameState, world: World): Turn {
     answered: [],
     countries: developed,
     ownership,
-    population: Object.fromEntries(
-      Object.entries(population).map(([region, people]) => [region, people * TURN_GROWTH]),
-    ),
+    ...people,
     ...armies,
     orders: [],
     recruits: {},
@@ -800,6 +795,7 @@ export function endTurn(state: GameState, world: World): Turn {
     postponed,
     destroyed,
     deserters: unpaid.find(([country]) => country === player)?.[1] ?? 0,
+    growth,
   };
 }
 

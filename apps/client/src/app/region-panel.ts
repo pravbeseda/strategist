@@ -29,6 +29,7 @@ import {
   mayVisit,
   missionCost,
   mustered,
+  nationsIn,
   nextFort,
   orderedOut,
   orderTargets,
@@ -102,7 +103,8 @@ interface Tab {
  * relations with the player and each reason for them, the chance that it attacks the player where
  * their spies see it, their alliance and their open borders or the turns to a new one of either,
  * their trade, the turns to peace, its other wars and its other allies; the people's the part of a foreign region's border that is
- * with the player, and the attitudes towards the countries they like best and towards the player;
+ * with the player, its largest nations and the player's, and the attitudes towards the countries
+ * they like best and towards the player;
  * the army's the garrison, the armies of others there, that fight for it, guard it or leave, the
  * training of
  * its country's army as far as the player knows it, the orders and the recruitment or the
@@ -283,6 +285,28 @@ interface Tab {
                   <div class="border">
                     <dt>{{ 'panel.borderWithUs' | transloco }}</dt>
                     <dd>{{ border }}</dd>
+                  </div>
+                }
+                <div class="nations">
+                  <dt>{{ 'panel.nations' | transloco }}</dt>
+                </div>
+                @for (nation of details.nations; track nation.id) {
+                  <div class="nation">
+                    <dt>
+                      @if (nation.id) {
+                        <app-country-flag [country]="nation.id" />
+                      }
+                      {{ nation.name ?? ('panel.otherNations' | transloco) }}
+                    </dt>
+                    <dd>
+                      <span class="bar">
+                        <span
+                          [style.width.%]="nation.percent"
+                          [style.background]="nation.colour"
+                        ></span>
+                      </span>
+                      {{ nation.value }}
+                    </dd>
                   </div>
                 }
                 <div class="attitudes">
@@ -633,6 +657,8 @@ interface Tab {
     .ally,
     .enemy,
     .abroad dt,
+    .nation dt,
+    .nation dd,
     .attitude dt,
     .attitude dd,
     .sides > span {
@@ -641,11 +667,13 @@ interface Tab {
       gap: 6px;
     }
     /* The same width for every name, so that the bars start in one line. */
+    .nation dt,
     .attitude dt {
       flex: none;
       width: 46%;
       color: var(--text);
     }
+    .nation dd,
     .attitude dd {
       flex: 1;
       justify-content: space-between;
@@ -897,6 +925,10 @@ export class RegionPanel {
     const compact = new Intl.NumberFormat(language, { notation: 'compact' });
     const decimal = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
     const percent = new Intl.NumberFormat(language, { style: 'percent' });
+    const tenthPercent = new Intl.NumberFormat(language, {
+      style: 'percent',
+      maximumFractionDigits: 1,
+    });
     const name = (of: CountryId) => world.countries.get(of)?.names[language] ?? of;
     const own = country.id === state.country;
     const relations = own ? undefined : relationsBetween(state, state.country, country.id);
@@ -1005,6 +1037,13 @@ export class RegionPanel {
         .map((ally) => ({ id: ally, name: name(ally) })),
       population: grouped(people),
       border: own ? undefined : borderLine(state, world, id, language),
+      nations: shownNations(nationsIn(state, id), state.country).map(({ nation: of, part }) => ({
+        id: of,
+        name: of && (world.countries.get(of)?.nation[language] ?? of),
+        colour: (of && world.countries.get(of)?.color) ?? 'var(--muted)',
+        percent: part * 100,
+        value: tenthPercent.format(part),
+      })),
       attitudes: shownAttitudes(attitudesIn(state, id), state.country).map(
         ({ country: of, attitude }) => ({
           id: of,
@@ -1108,6 +1147,29 @@ function borderLine(
 ): string | undefined {
   const share = borderShare(state, world, region, state.country);
   return share > 0 ? finePercent(share, language) : undefined;
+}
+
+/** The most nations the panel names, the player's aside. */
+const NAMED_NATIONS = 3;
+
+/** The least part of a region's people the panel tells: a smaller one would read 0 %. */
+const LEAST_TOLD = 0.0005;
+
+/**
+ * The nations of a region as the panel lists them, largest first: the first `NAMED_NATIONS`, that
+ * of `player` after them where it lives there and is not among them, and the rest as one of no name.
+ */
+export function shownNations(
+  nations: ReturnType<typeof nationsIn>,
+  player: CountryId,
+): readonly { readonly nation?: CountryId; readonly part: number }[] {
+  const named = nations.filter(
+    ({ nation, part }, place) => part >= LEAST_TOLD && (place < NAMED_NATIONS || nation === player),
+  );
+  const others = nations
+    .filter((nation) => !named.includes(nation))
+    .reduce((sum, { part }) => sum + part, 0);
+  return others >= LEAST_TOLD ? [...named, { part: others }] : named;
 }
 
 /** The most countries the panel lists the attitudes towards, the player's aside. */
