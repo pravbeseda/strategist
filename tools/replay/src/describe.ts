@@ -209,6 +209,18 @@ export function describeTurn(
     'The spies warn of',
     turn.warnings.map(({ country, chance }) => `${country} at ${chance.toFixed(3)}`),
   );
+  add(
+    'Goals of war',
+    turn.state.wars.flatMap(({ sides, goals = {} }) =>
+      Object.entries(goals).flatMap(([country, goal]) => {
+        const on = declaration({ country, enemy: sides[0] === country ? sides[1] : sides[0] });
+        // The help of an ally is told as it comes.
+        if ('ally' in goal || ('over' in goal ? goal.over : goal.since) !== turn.state.turn)
+          return [];
+        return ['over' in goal ? `${on} over` : `${on} for ${region(goal.region)}`];
+      }),
+    ),
+  );
   const ended = new Set(turn.peace.map(pair));
   add(
     `Peace rolls, ending below ${String(AI_PEACE_CHANCE)}`,

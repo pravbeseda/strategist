@@ -232,7 +232,11 @@ interface Tab {
                     <dd>{{ trade }}</dd>
                   </div>
                 }
-                @if (details.turnsToPeace; as turns) {
+                @if (details.refusesPeace) {
+                  <div class="peace">
+                    <dt>{{ 'panel.refusesPeace' | transloco }}</dt>
+                  </div>
+                } @else if (details.turnsToPeace; as turns) {
                   <div class="peace">
                     <dt>{{ 'panel.turnsToPeace' | transloco }}</dt>
                     <dd>{{ turns }}</dd>
@@ -969,6 +973,7 @@ export class RegionPanel {
       own,
       tabs,
       turnsToPeace: turnsToPeace(state, country.id),
+      refusesPeace: turnsToPeace(state, country.id) === Infinity,
       relations:
         relations === undefined
           ? undefined
@@ -1071,11 +1076,12 @@ function othersIn(
 }
 
 /**
- * Whether `country` refuses peace while it is winning a battle for a region of the player's, by the
- * soldiers there as the turn began, whatever the player has ordered since.
+ * Whether all that keeps `country` from peace is a battle for a region of the player's that it is
+ * winning, by the soldiers there as the turn began, whatever the player has ordered since.
  */
 function isAssaulting(state: GameState, country: CountryId): boolean {
-  if ((turnsToPeace(state, country) ?? 0) === 0) return false;
+  const turns = turnsToPeace(state, country) ?? 0;
+  if (turns === 0 || turns === Infinity) return false;
   const begun = { ...state, orders: [], recruits: {}, disbanding: {} };
   return Object.keys(state.abroad).some(
     (region) =>

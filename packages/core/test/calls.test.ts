@@ -161,6 +161,11 @@ describe("the player's call for help", () => {
     expect(pacts).toEqual([['CHE', 'FRA']]);
     expect(atWar(state, 'CHE', 'DEU')).toBe(true);
     expect(warBetween(state, 'CHE', 'DEU')?.attack).toBeUndefined();
+    // It fights for its ally alone, and Germany for nothing of its.
+    expect(warBetween(state, 'CHE', 'DEU')?.goals).toEqual({
+      CHE: { ally: 'FRA' },
+      DEU: { over: TURN + 1 },
+    });
     expect(allianceOf(state, 'CHE', 'FRA')).toEqual({ kind: 'standing', since: TURN + 1 });
     expect(state.countries['CHE']?.reputation).toBe(0);
     expect(state.asked).toEqual([]);
@@ -512,7 +517,12 @@ describe('a pledge', () => {
     const later = { ...pledged, pledges: [{ ...pledge, until: TURN + 2 }] };
     expect(settle(later).pledges).toHaveLength(1);
 
-    const { state, failures } = endTurn(pledged, rhine);
+    // Germany fights on for Basel.
+    const wars = pledged.wars.map((other) => ({
+      ...other,
+      goals: { DEU: { region: 'basel', since: TURN } },
+    }));
+    const { state, failures } = endTurn({ ...pledged, wars }, rhine);
     expect(failures).toContainEqual({ country: 'FRA', ally: 'CHE', reason: 'broken' });
     expect(areAllied(state, 'CHE', 'FRA')).toBe(false);
     expect(grievanceOf(state, 'CHE')).toBe(-ALLIANCE.breaking);

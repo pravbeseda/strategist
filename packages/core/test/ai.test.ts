@@ -33,6 +33,7 @@ import type {
   CountryId,
   CountryState,
   GameState,
+  Goal,
   RegionId,
   Relation,
   Shares,
@@ -176,6 +177,122 @@ describe('aiOrders', () => {
     });
 
     expect(plan(ordered, rhine, 'DEU')).toEqual([]);
+  });
+});
+
+describe('aiOrders with a goal', () => {
+  /** France at war with Germany, which fights for `goal`. */
+  const aimed = (goal: Goal, army: Readonly<Record<RegionId, number>>): GameState => {
+    const state = atWar(army);
+    return { ...state, wars: state.wars.map((war) => ({ ...war, goals: { DEU: goal } })) };
+  };
+  const alsace = { region: 'alsace', since: 1 };
+
+  it('attacks it from every region next to it, by the odds of all they send', () => {
+    // 10,000 in Alsace are worth 18,750: neither 12,500 outnumber them, and both do.
+    const army = { saarland: 25_000, baden: 25_000 };
+    const together = [
+      { from: 'saarland', to: 'alsace', size: 12_500 },
+      { from: 'baden', to: 'alsace', size: 12_500 },
+    ];
+    expect(plan(aimed(alsace, { ...army, lorraine: 30_000 }), rhine, 'DEU')).toEqual(together);
+    // Saarland has Lorraine, empty, to take, and goes for the goal all the same.
+    expect(plan(aimed(alsace, { ...army, lorraine: 0 }), rhine, 'DEU')).toEqual(together);
+  });
+
+  it('takes what is weak besides where the goal is out of reach for now', () => {
+    const army = { saarland: 14_000, baden: 1_000, alsace: 90_000 };
+    expect(plan(aimed(alsace, army), rhine, 'DEU')).toEqual([
+      { from: 'saarland', to: 'lorraine', size: 7_000 },
+    ]);
+  });
+
+  it('gets there what another border on the way can spare', () => {
+    // Franconia, next to Swabia, which France holds, is two steps from Baden, next to the goal.
+    const start = frugalGame(depth, 'FRA', 7);
+    const sent = (swabia: number) => {
+      const state: GameState = {
+        ...start,
+        ownership: { ...start.ownership, swabia: 'FRA' },
+        army: {
+          ...start.army,
+          alsace: 900_000,
+          baden: 10,
+          palatinate: 0,
+          franconia: 20_000,
+          swabia,
+        },
+        wars: [{ sides: ['DEU', 'FRA'], calmSince: 1, goals: { DEU: alsace } }],
+      };
+      return plan(seeing(state, 'DEU'), depth, 'DEU').filter(({ from }) => from === 'franconia');
+    };
+
+    expect(sent(12_000)).toEqual([{ from: 'franconia', to: 'palatinate', size: 10_000 }]);
+    // Half of 60,000 is worth 16,000 of its defenders.
+    expect(sent(60_000)).toEqual([{ from: 'franconia', to: 'palatinate', size: 4_000 }]);
+    expect(sent(90_000)).toEqual([]);
+    // One that attacks over its own border spares no more.
+    expect(sent(1_000)).toEqual([{ from: 'franconia', to: 'swabia', size: 10_000 }]);
+  });
+
+  it('leaves it to the next turn once the regions next to it have turned it down together', () => {
+    const state = aimed(alsace, {
+      saarland: 25_000,
+      baden: 25_000,
+      alsace: 100,
+      lorraine: 900_000,
+    });
+    const cultured = { ...funds(0), shares: { ...NO_SHARES, culture: 50 } };
+    const torn = { ...state, countries: { ...state.countries, DEU: cultured } };
+
+    expect(plan(torn, rhine, 'DEU', loaded(0))).toHaveLength(2);
+    expect(plan(torn, rhine, 'DEU', loaded(0.99, 0))).toEqual([]);
+  });
+
+  it('attacks nothing for an ally whose war is over by now', () => {
+    const army = { baden: 90_000, basel: 100 };
+    const both = warring(
+      [
+        ['CHE', 'DEU'],
+        ['CHE', 'FRA'],
+      ],
+      army,
+    );
+    const helping = (state: GameState): GameState => ({
+      ...state,
+      wars: state.wars.map((war) =>
+        war.sides.includes('DEU') ? { ...war, goals: { DEU: { ally: 'FRA' } } } : war,
+      ),
+    });
+
+    const attacks = (state: GameState) =>
+      plan(helping(state), rhine, 'DEU').filter(({ to }) => to === 'basel');
+    expect(attacks(both)).toEqual([{ from: 'baden', to: 'basel', size: 45_000 }]);
+    expect(attacks(warring([['CHE', 'DEU']], army))).toEqual([]);
+  });
+
+  it('attacks nothing once it is over, but where its army fights already', () => {
+    const over = aimed({ over: 1 }, { saarland: 50_000, baden: 50_000 });
+    expect(plan(over, rhine, 'DEU')).toEqual([]);
+
+    const fighting = { ...over, abroad: { lorraine: { DEU: 1_000 } } };
+    expect(plan(fighting, rhine, 'DEU')).toEqual([
+      { from: 'saarland', to: 'lorraine', size: 25_000 },
+    ]);
+  });
+
+  it('marches towards it, not to another front', () => {
+    // Franconia may go by Swabia or the Palatinate; Swabia alone is next to the goal.
+    const start = frugalGame(depth, 'FRA', 7);
+    const state: GameState = {
+      ...start,
+      ownership: { ...start.ownership, baden: 'FRA' },
+      army: { ...start.army, baden: 900_000, palatinate: 10, swabia: 10, franconia: 1_000 },
+      wars: [
+        { sides: ['DEU', 'FRA'], calmSince: 1, goals: { DEU: { region: 'baden', since: 1 } } },
+      ],
+    };
+    expect(plan(state, depth, 'DEU')).toEqual([{ from: 'franconia', to: 'palatinate', size: 500 }]);
   });
 });
 
@@ -1226,6 +1343,15 @@ describe('aiPeace', () => {
     );
 
     expect(settle(state)).toEqual({ peace: [], rolls: [], seed: 7 });
+  });
+
+  it('draws nothing for a war a side of which fights for a goal', () => {
+    const ending = (goals: Record<CountryId, Goal>) =>
+      settle(at({ sides: ['CHE', 'DEU'], calmSince: 1, goals })).rolls.length > 0;
+
+    expect(ending({ CHE: { over: 2 }, DEU: { region: 'basel', since: 2 } })).toBe(false);
+    expect(ending({ CHE: { ally: 'FRA' }, DEU: { over: 2 } })).toBe(false);
+    expect(ending({ CHE: { over: 2 }, DEU: { over: 5 } })).toBe(true);
   });
 
   it('draws for each calm war in the order of its pair', () => {

@@ -25,6 +25,7 @@
     "levelStill": "{{level}}",
     "levelMoving": "{{level}} ({{change}} за ход)",
     "turnsToPeace": "Ходов до мира",
+    "refusesPeace": "Пока не согласны на мир",
     "wars": "Войны",
     "alliance": "Союз",
     "allianceStands": "заключён",

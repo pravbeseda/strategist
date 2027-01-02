@@ -25,6 +25,7 @@
     "levelStill": "{{level}}",
     "levelMoving": "{{level}} ({{change}} a turn)",
     "turnsToPeace": "Turns to peace",
+    "refusesPeace": "They refuse peace for now",
     "wars": "Wars",
     "alliance": "Alliance",
     "allianceStands": "in force",

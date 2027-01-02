@@ -142,7 +142,8 @@ export function toSave(state: GameState): SavedGame {
 /**
  * The game a stored save holds, or `undefined` when it does not fit: another version, a country or
  * a set of countries or regions other than the world's, wars not of two different countries of the
- * world or calm since a turn no war could, relations not of two such countries, out of their bounds
+ * world, calm since a turn no war could or for a goal there is not,
+ * relations not of two such countries, out of their bounds
  * or moved before a turn has ended, a mission to a country its sender may not visit, an offer of
  * open borders or of an alliance to or from a country the player may sign none with, forts of no
  * level there is, a call, a pledge or an answer about the help in a war that is not on, or that may
@@ -306,7 +307,7 @@ function readWars(world: World, turn: number, value: unknown): War[] | undefined
   for (const entry of value as readonly unknown[]) {
     if (!isRecord(entry)) return undefined;
     const sides = readSides(world, entry['sides']);
-    const { calmSince, attack } = entry;
+    const { calmSince, attack, goals } = entry;
     const fits =
       sides !== undefined &&
       !warBetween({ wars }, ...sides) &&
@@ -316,7 +317,13 @@ function readWars(world: World, turn: number, value: unknown): War[] | undefined
       calmSince <= turn;
     if (!fits) return undefined;
     if (attack !== undefined && !isAttack(sides, turn, attack)) return undefined;
-    wars.push({ sides, calmSince, ...(attack !== undefined && { attack }) });
+    if (goals !== undefined && !areGoals(world, sides, turn, goals)) return undefined;
+    wars.push({
+      sides,
+      calmSince,
+      ...(attack !== undefined && { attack }),
+      ...(goals !== undefined && { goals }),
+    });
   }
   return wars;
 }
@@ -332,6 +339,34 @@ const isAttack = (
   isCount(value['turn']) &&
   value['turn'] >= 2 &&
   value['turn'] <= turn;
+
+/**
+ * What each of `sides` alone fights their war for: a region of the world or an ally that is neither
+ * of them, or nothing any more, since a turn there was.
+ */
+const areGoals = (
+  world: World,
+  sides: War['sides'],
+  turn: number,
+  value: unknown,
+): value is NonNullable<War['goals']> => {
+  const isPast = (since: unknown) => isCount(since) && since >= 1 && since <= turn;
+  return (
+    isRecord(value) &&
+    Object.entries(value).every(([country, goal]) => {
+      if (!sides.includes(country) || !isRecord(goal)) return false;
+      const { region, since, ally, over } = goal;
+      switch (Object.keys(goal).sort().join()) {
+        case 'region,since':
+          return typeof region === 'string' && world.regions.has(region) && isPast(since);
+        case 'ally':
+          return typeof ally === 'string' && world.countries.has(ally) && !sides.includes(ally);
+        default:
+          return Object.keys(goal).length === 1 && isPast(over);
+      }
+    })
+  );
+};
 
 /**
  * Relations of two different countries of the world, in the order of their ids, each pair once, at

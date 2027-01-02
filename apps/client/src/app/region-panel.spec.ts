@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { newGame, NO_SHARES, toSave, TURNS_PER_YEAR } from '@strategist/core';
-import type { CountryState, GameState, Order, Relation, War } from '@strategist/core';
+import type { CountryState, GameState, Goal, Order, Relation, War } from '@strategist/core';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../public/i18n/en.json';
@@ -1262,7 +1262,7 @@ describe('RegionPanel', () => {
     expect(element.querySelector('.fortify')).toBeNull();
   });
 
-  it('marks a country at war with the player, with the turns to peace', async () => {
+  it('marks a country at war with the player', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
     const war = () => textOf(element.querySelector('.war'));
@@ -1278,13 +1278,42 @@ describe('RegionPanel', () => {
     await fixture.whenStable();
 
     expect(war()).toBe(en.panel.atWar);
-    expect(rows(element, '.peace')).toEqual(['Turns to peace: 2']);
-
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
     expect(war()).toBe('Война');
-    expect(rows(element, '.peace')).toEqual(['Ходов до мира: 2']);
+  });
+
+  it('tells the turns to peace, or that the enemy refuses it while it has a goal, and not what for', async () => {
+    /** What the panel tells of the peace, and of an assault, with Germany at war for `goal`. */
+    const told = async (goal: Goal, language: 'en' | 'ru') => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [RegionPanel, TEST_TRANSLOCO],
+        providers: TEST_DEVICE,
+      });
+      TestBed.inject(MemoryGameStorage).saved = toSave({
+        ...newGame(TEST_WORLD, 'FRA', TEST_SEED),
+        turn: 6,
+        wars: [{ sides: ['DEU', 'FRA'], calmSince: 5, goals: { DEU: goal } }],
+        abroad: { brittany: { DEU: 900_000 } },
+      });
+      await loadTestWorld();
+      const fixture = TestBed.createComponent(RegionPanel);
+      TestBed.inject(SelectionStore).pick('bavaria');
+      TestBed.inject(Preferences).setLanguage(language);
+      TestBed.inject(TranslocoService).setActiveLang(language);
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      const words = [...element.querySelectorAll('.peace > *')].map(textOf);
+      return [words.join(' '), element.querySelector('.assault') !== null];
+    };
+    const goal = { region: 'normandy', since: 5 };
+
+    expect(await told({ over: 5 }, 'en')).toEqual(['Turns to peace 1', true]);
+    expect(await told({ over: 5 }, 'ru')).toEqual(['Ходов до мира 1', true]);
+    expect(await told(goal, 'en')).toEqual([en.panel.refusesPeace, false]);
+    expect(await told(goal, 'ru')).toEqual(['Пока не согласны на мир', false]);
   });
 
   it('lists the wars of a foreign country with other countries, in the chosen language', async () => {

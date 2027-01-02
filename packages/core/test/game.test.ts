@@ -21,7 +21,7 @@ import {
   setRecruitment,
   turnsToPeace,
 } from '../src/index.ts';
-import type { GameState, Order, RegionId } from '../src/index.ts';
+import type { GameState, Goal, Order, RegionId } from '../src/index.ts';
 import { france as world, funds, rhine } from './worlds.ts';
 
 describe('newGame', () => {
@@ -263,6 +263,18 @@ describe('turnsToPeace', () => {
     expect(counts).toEqual([2, 1, 0, 0]);
   });
 
+  it('has no end while the country fights for a goal, and goes by the calm once that is over', () => {
+    const left = (goal: Goal) =>
+      turnsToPeace(
+        { ...calm, turn: 3, wars: [{ sides: ['DEU', 'FRA'], calmSince: 2, goals: { DEU: goal } }] },
+        'DEU',
+      );
+
+    expect(left({ region: 'normandy', since: 2 })).toBe(Infinity);
+    expect(left({ ally: 'CHE' })).toBe(Infinity);
+    expect(left({ over: 3 })).toBe(1);
+  });
+
   it('gives nothing for a country at peace', () => {
     expect(turnsToPeace(calm, 'FRA')).toBeUndefined();
   });
@@ -279,6 +291,22 @@ describe('peaceOffers', () => {
 
     expect(offered).toEqual([7, 27, 47]);
     expect(peaceOffers({ ...calm, turn: 7 })).toEqual(['DEU']);
+  });
+
+  it('waits for the goal of the enemy to be over', () => {
+    const offered = (goal: Goal) =>
+      Array.from({ length: 40 }, (_, index) => index + 1).filter(
+        (turn) =>
+          peaceOffers({
+            ...start,
+            turn,
+            wars: [{ sides: ['DEU', 'FRA'], calmSince: 5, goals: { DEU: goal } }],
+          }).length > 0,
+      );
+
+    expect(offered({ region: 'normandy', since: 5 })).toEqual([]);
+    expect(offered({ over: 12 })).toEqual([12, 32]);
+    expect(offered({ over: 6 })).toEqual([7, 27]);
   });
 
   it('leaves out the wars of others', () => {

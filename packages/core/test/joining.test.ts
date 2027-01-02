@@ -228,7 +228,10 @@ describe('a country that joins another', () => {
     expect(one.countries['FRA']?.treasury).toBe(1_500);
     expect(one.countries['CHE']?.treasury).toBe(0);
     // The war the player has already goes on as it was, and the other begins calm.
-    expect(one.wars).toEqual([war('DEU', 'FRA'), { sides: ['FRA', 'ITA'], calmSince: TURN }]);
+    expect(one.wars).toEqual([
+      war('DEU', 'FRA'),
+      { sides: ['FRA', 'ITA'], calmSince: TURN, goals: { ITA: { over: TURN } } },
+    ]);
     expect(one.relations).toEqual([]);
     expect(one.petitions).toEqual([]);
   });

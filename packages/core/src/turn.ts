@@ -37,6 +37,7 @@ import {
   withForts,
 } from './game.ts';
 import type { CountryState, Declaration, GameState, Order, Shares, Sighting, War } from './game.ts';
+import { goalsAfter } from './goals.ts';
 import { joiningsAfter } from './joining.ts';
 import type { JoiningEvents } from './joining.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -198,7 +199,8 @@ interface CountryOrder extends Order {
  * rebellion that of the garrison alone, and the spies that of every country a garrison of which
  * they see. Last, from the state the turn ended in, the countries `aiDeclarations` picks declare
  * war, by the relations the turn began with and the peace up to its end, calm from the next turn,
- * and then the wars `aiPeace` picks end; `callsAfter` has those in danger call for help, and who
+ * `goalsAfter` gives each side the AI plays its goal, and then the wars `aiPeace` picks end;
+ * `callsAfter` has those in danger call for help, and who
  * comes joins their wars, and `joiningsAfter` has those about to be lost join a neighbour.
  * `relationsAfter` and `relationsOnCalls` give the relations all of this leaves, and `withReputations` every country's reputation. From the state this gives, `rebellions` picks
  * the regions that rebel, to be fought for as the next turn ends. A mission is paid for from the
@@ -681,12 +683,16 @@ export function endTurn(state: GameState, world: World): Turn {
       })),
     ],
   };
-  const peace = aiPeace(afterDeclarations, dice);
-  const ending = new Set(peace.peace.map((sides) => sides.join()));
   const attacks = [...begun, ...declared.declarations];
-  const calmed = {
+  const aimed = {
     ...afterDeclarations,
-    wars: afterDeclarations.wars.filter(({ sides }) => !ending.has(sides.join())),
+    wars: goalsAfter(state, afterDeclarations, world, dice, attacks),
+  };
+  const peace = aiPeace(aimed, dice);
+  const ending = new Set(peace.peace.map((sides) => sides.join()));
+  const calmed = {
+    ...aimed,
+    wars: aimed.wars.filter(({ sides }) => !ending.has(sides.join())),
   };
   const {
     wars: warsNow,
