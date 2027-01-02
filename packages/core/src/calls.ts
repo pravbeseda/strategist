@@ -355,6 +355,9 @@ export function callsAfter(
     const sides = sidesOf(country, ally);
     now = { ...now, relations: relationsOnLeaving(now.relations, sides, played.turn, 0) };
   };
+  /** Whether the turn that ends is still one of a truce of the two. */
+  const inTruce = (one: CountryId, other: CountryId) =>
+    truceTurnsLeft({ ...now, turn: played.turn }, one, other) > 0;
   /** Has `country`, which the AI plays, answer the call of `caller` as things stand in `state`. */
   const answer = (
     state: GameState,
@@ -404,8 +407,7 @@ export function callsAfter(
     // Who came to the help of an ally has attacked nobody.
     if (attacked === player || warBetween(now, foe, attacked)?.attack?.by !== foe) continue;
     for (const ally of alliesOf(now, attacked)) {
-      if (!holds(ally) || !mayCome(now, ally, attacked, foe)) continue;
-      if (truceTurnsLeft(now, ally, foe) > 0) continue;
+      if (!holds(ally) || !mayCome(now, ally, attacked, foe) || inTruce(ally, foe)) continue;
       if (ally !== player) {
         answer(now, ally, attacked, foe, chanceToCome(now, found, ally, attacked, foe));
       } else if (!bound(attacked) && !helps(now, player, attacked, foe)) {
@@ -436,7 +438,7 @@ export function callsAfter(
     for (const country of [...new Set([...near(caller), ...alliesOf(now, caller)])].sort()) {
       if (!holds(country) || !mayCome(now, country, caller, enemy)) continue;
       if (country === player && (bound(caller) || helps(now, player, caller, enemy))) continue;
-      if (callPause(now, country, caller, enemy) > 0) continue;
+      if (inTruce(country, enemy) || callPause(now, country, caller, enemy) > 0) continue;
       const chance = chanceToCome(now, found, country, caller, enemy);
       if (!best || chance > best.chance) best = { country, chance };
     }

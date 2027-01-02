@@ -964,8 +964,9 @@ describe('aiDeclarations', () => {
       return aiDeclarations({ ...open, turn, relations }, rhine, loaded(0)).rolls;
     };
 
-    expect(since(2, 1 + TRUCE_TURNS)).toEqual([]);
-    expect(since(2, 2 + TRUCE_TURNS)).toHaveLength(1);
+    // The state is that of the turn that begins, the roll still of the one that ends.
+    expect(since(2, 2 + TRUCE_TURNS)).toEqual([]);
+    expect(since(2, 3 + TRUCE_TURNS)).toHaveLength(1);
   });
 
   it('draws against the chance the relations of the pair give, twice WAR_CHANCE at the worst', () => {

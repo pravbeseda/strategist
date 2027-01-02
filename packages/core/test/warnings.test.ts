@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   endTurn,
   knownWarChance,
+  TRUCE_TURNS,
   warWarnings,
   WARNING_CHANCE,
   WARNING_PAUSE,
@@ -67,6 +68,21 @@ describe('knownWarChance', () => {
     expect(knownWarChance(on(6), world, 'DEU')).toBeLessThan(
       knownWarChance(on(7), world, 'DEU') ?? 0,
     );
+  });
+
+  it('stays 0 until the end of the last turn of a truce brings no roll', () => {
+    const truce = { ...standing('DEU', 'FRA', 0), peaceSince: 20 };
+    const on = (turn: number) => watched(1_000, { turn, relations: [truce] });
+    const rolled = (turn: number) =>
+      endTurn(on(turn), world).warRolls.some(
+        ({ country, enemy }) => country === 'DEU' && enemy === 'FRA',
+      );
+    const last = 19 + TRUCE_TURNS;
+
+    expect(knownWarChance(on(last), world, 'DEU')).toBe(0);
+    expect(rolled(last)).toBe(false);
+    expect(knownWarChance(on(last + 1), world, 'DEU')).toBeGreaterThan(0);
+    expect(rolled(last + 1)).toBe(true);
   });
 
   it('is told of no country the spies do not see, none away from the borders, and none at war with the player', () => {

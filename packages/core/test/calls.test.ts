@@ -554,16 +554,16 @@ describe('the truce after a peace', () => {
   const left = game([allied('CHE', 'DEU', 40), pair('CHE', 'FRA')], [war('DEU', 'FRA', 'FRA')], {
     army: { ...even, alsace: 90_000 },
   });
-  const over = {
+  const since = (peaceSince: number): GameState => ({
     ...left,
-    relations: [
-      allied('CHE', 'DEU', 40),
-      pair('CHE', 'FRA', 0, { peaceSince: TURN + 1 - TRUCE_TURNS }),
-    ],
-  };
+    relations: [allied('CHE', 'DEU', 40), pair('CHE', 'FRA', 0, { peaceSince })],
+  });
+  /** The turn that ends is the last of the truce, and the first after it. */
+  const last = since(TURN + 1 - TRUCE_TURNS);
+  const over = since(TURN - TRUCE_TURNS);
 
   it('keeps a country from coming back to the war of its ally', () => {
-    expect(settle(left, loaded(0)).joined).toEqual([]);
+    for (const state of [left, last]) expect(settle(state, loaded(0)).joined).toEqual([]);
     expect(settle(over, loaded(0)).joined).toEqual([{ country: 'CHE', enemy: 'FRA' }]);
   });
 
@@ -579,7 +579,9 @@ describe('the truce after a peace', () => {
         [],
       );
 
-    expect(struck(left)).toMatchObject({ joined: [], failures: [] });
+    for (const state of [left, last]) {
+      expect(struck(state)).toMatchObject({ joined: [], failures: [] });
+    }
     expect(struck(over).joined).toEqual([{ country: 'CHE', enemy: 'FRA' }]);
   });
 

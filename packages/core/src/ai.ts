@@ -775,7 +775,7 @@ export function warRisks(
       (enemy) =>
         !warBetween(state, country, enemy) &&
         !areAllied(state, country, enemy) &&
-        truceTurnsLeft(state, country, enemy) === 0,
+        truceTurnsLeft({ ...state, turn }, country, enemy) === 0,
     )
     .map((enemy) => {
       // No war is weighed by its own cost, a betrayal by what it costs above that.
