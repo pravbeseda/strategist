@@ -311,15 +311,16 @@ export interface CallEvents {
 /**
  * The calls for help as a turn ends: `played` is the state the player ended it in, `after` the one
  * after the `attacks` and the `peace` of the turn, its turn the one that begins. First those the
- * player called answer, by the `helpChance` of `played`. Then the pledges of the player and the calls
- * that oblige them are settled: one whose war is over, whom the player helps, or that has just ended
- * the alliance by a refusal, is done with, any other waits for `ALLIANCE.callTurns`. Then each country attacked calls its allies, in the order of
- * their ids, but for those in a truce with who attacked it. The other calls to the player wait while the caller is in danger. Last, each other country
- * at war calls one of those it may and that no `callPause` keeps from it, the likeliest to come, with a
- * chance that rises with the danger as `ALLIANCE.calls` tells. A country the AI plays that comes goes
- * to war with the enemy at once and allies with the caller; the player's call waits in `calls`, one at
- * most of each country, and none beside a pledge to it or its petition. An ally that refuses where it
- * is obliged to come ends the alliance.
+ * player called answer, by the `helpChance` of `played`. Then the pledges of the player and the
+ * calls that oblige them are settled: one whose war is over, whom the player helps, or that has
+ * just ended the alliance by a refusal, is done with, any other waits for `ALLIANCE.callTurns`.
+ * Then each country attacked calls its allies, in the order of their ids, but for those in a truce
+ * with who attacked it. The other calls to the player wait while the caller is in danger. Last,
+ * each other country at war calls one of those it may and that no `callPause` keeps from it, the
+ * likeliest to come, with a chance that rises with the danger as `ALLIANCE.calls` tells. A country
+ * the AI plays that comes goes to war with the enemy at once and allies with the caller; the
+ * player's call waits in `calls`, one at most of each country, and none beside a pledge to it or
+ * its petition. An ally that refuses where it is obliged to come ends the alliance.
  */
 export function callsAfter(
   played: GameState,
