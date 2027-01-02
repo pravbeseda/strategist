@@ -10,7 +10,6 @@ import {
   fromSave,
   giveBack,
   giveOrder,
-  growthPerTurn,
   GRIEVANCE_HEALING,
   JOINING_GRIEVANCE,
   joiningCost,
@@ -302,7 +301,7 @@ describe('the battle of a rebellion', () => {
       expect(captured).toBe(attackers > defenders * 1.425);
       expect(turn.state.army['normandy']).toBe(battle.attackersLeft + battle.defendersLeft);
       expect(turn.state.population['normandy']).toBeCloseTo(
-        3_300_000 - 33_000 + growthPerTurn(3_300_000 - 33_000),
+        3_300_000 - 33_000 + (turn.growth['normandy'] ?? 0),
       );
       // The rebellion is over, but its people may roll for another at once.
       const again = turn.rebellions.find(({ region }) => region === 'normandy')?.country;

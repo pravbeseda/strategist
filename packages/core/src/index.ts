@@ -82,6 +82,14 @@ export {
 } from './culture.ts';
 export type { FavouriteShift } from './culture.ts';
 export {
+  ANNUAL_DEATHS,
+  ANNUAL_GROWTH,
+  BIRTHS_SPREAD,
+  growthPerTurn,
+  NEIGHBOUR_PART,
+  nationsIn,
+} from './demography.ts';
+export {
   assumedGarrison,
   borderRegions,
   captureEspionage,
@@ -151,6 +159,7 @@ export type {
   GameState,
   Goal,
   Help,
+  Nations,
   Order,
   Petition,
   Pledge,
@@ -307,7 +316,7 @@ export {
   WELFARE_LIMIT,
   welfareAfter,
 } from './welfare.ts';
-export { ANNUAL_GROWTH, endTurn, growthPerTurn } from './turn.ts';
+export { endTurn } from './turn.ts';
 export type { RebelBattle, Turn } from './turn.ts';
 export { SUPPORTED_LOCALES } from './model.ts';
 export type {

@@ -364,7 +364,7 @@ describe('CountryBar', () => {
     expect(card()?.querySelector('.total')?.textContent.trim()).toBe('6,700,000');
     expect(lines()).toEqual([
       [
-        'Growth per turn 0.5% a year',
+        'Growth per turn 0.5% a year on average',
         `+${Math.round(growthPerTurn(6_700_000)).toLocaleString('en')}`,
       ],
     ]);
@@ -746,7 +746,7 @@ describe('CountryBar', () => {
     expect(stat('population')?.textContent).toMatch(/6,7\s*млн/);
     expect(stat('population')?.getAttribute('aria-label')).toMatch(/^Население: 6\s700\s000$/);
     expect(stat('treasury')?.getAttribute('aria-label')).toMatch(/^Казна: 6\s194\s085$/);
-    expect(lines()[0]?.[0]).toMatch(/^Прирост за ход 0,5\s*% в год$/);
+    expect(lines()[0]?.[0]).toMatch(/^Прирост за ход в среднем 0,5\s*% в год$/);
 
     await click(stat('treasury'));
     expect(lines().map(([label]) => label)).toEqual([

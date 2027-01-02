@@ -190,7 +190,7 @@ describe('the armies abroad in endTurn', () => {
   });
 
   it('desert with the garrisons of a country that cannot pay, for the people of its nearest region', () => {
-    const { state, deserters } = endTurn(
+    const { state, deserters, growth } = endTurn(
       {
         ...still,
         country: 'DEU',
@@ -208,7 +208,7 @@ describe('the armies abroad in endTurn', () => {
     expect(abroad / 343_750).toBeCloseTo(deserters / 1_793_750, 4);
     expect(abroad + saarland + baden).toBe(deserters);
     expect(state.population['saarland']).toBeCloseTo(
-      (1_000_000 + saarland + abroad) * 1.005 ** 0.25,
+      1_000_000 + saarland + abroad + (growth['saarland'] ?? 0),
       3,
     );
   });

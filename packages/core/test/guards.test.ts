@@ -224,8 +224,10 @@ describe('who comes first into the region of an ally', () => {
     const guarded = turns.filter(({ state }) => armiesAbroad(state, 'basel')['FRA'] === 4_000);
     const forestalled = turns.filter((turn) => turn.forestalled.length > 0);
 
-    for (const { state, warsBegun } of turns) {
-      expect(atWar(state, 'DEU', 'FRA')).toBe(false);
+    for (const { state, warsBegun, declarations } of turns) {
+      // Germany may still declare one as the turn ends.
+      const declared = declarations.some(({ enemy }) => enemy === 'FRA');
+      expect(atWar(state, 'DEU', 'FRA')).toBe(declared);
       expect(warsBegun).toEqual([]);
     }
     expect(guarded.length).toBeGreaterThan(0);

@@ -4,7 +4,6 @@ import { countryTotals, fortifyingCost, isDefeated } from './game.ts';
 import type { GameState } from './game.ts';
 import type { Joining } from './joining.ts';
 import type { CountryId, RegionId } from './model.ts';
-import { growthPerTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 
 /** A number before a turn and after it, and what moved it: the causes add up to the change. */
@@ -82,17 +81,15 @@ function levelChange(
   };
 }
 
-/** The part of the people after a turn that grew in it. */
-const GROWN = growthPerTurn(1) / (1 + growthPerTurn(1));
-
 function peopleChange(
   { country, population, recruits, disbanding }: GameState,
-  { state, risings, rebelBattles }: Turn,
+  { state, risings, rebelBattles, growth }: Turn,
   was: ReadonlySet<RegionId>,
   now: ReadonlySet<RegionId>,
 ): TurnChanges['population'] {
   const before = (region: RegionId) => population[region] ?? 0;
   const after = (region: RegionId) => state.population[region] ?? 0;
+  const grown = (region: RegionId) => growth[region] ?? 0;
   const drafted = (region: RegionId) => (recruits[region] ?? 0) - (disbanding[region] ?? 0);
   const kept = [...was].filter((region) => now.has(region));
   const lost = [...was].filter((region) => !now.has(region));
@@ -101,17 +98,20 @@ function peopleChange(
       .filter(({ attacker, region }) => attacker !== country && was.has(region) && now.has(region))
       .map(({ attackers, wentOver }) => attackers - wentOver),
   );
-  const people = total([...now].map(after));
   return {
     before: total([...was].map(before)),
-    after: people,
+    after: total([...now].map(after)),
     causes: {
-      growth: people * GROWN,
-      gained: total([...now].filter((region) => !was.has(region)).map(after)) * (1 - GROWN),
+      growth: total([...now].map(grown)),
+      gained: total(
+        [...now]
+          .filter((region) => !was.has(region))
+          .map((region) => after(region) - grown(region)),
+      ),
       lost: 0 - total(lost.map((region) => before(region) - drafted(region))),
       // What the kept regions tell, since the turn does not say where its deserters went home.
       army:
-        total(kept.map((region) => after(region) * (1 - GROWN) - before(region))) +
+        total(kept.map((region) => after(region) - grown(region) - before(region))) +
         rebels -
         total(lost.map(drafted)),
       rebels: 0 - rebels,

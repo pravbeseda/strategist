@@ -323,7 +323,8 @@ describe('a country that joins another', () => {
 
   it('is told in what the turn changed, and costs the reputation nothing', () => {
     // Strong enough to last the turn: who has agreed asks no more whether the danger has passed.
-    const strong = { ...agreed, army: { ...lost.army, basel: 60_000 } };
+    // By this seed its war goes on too.
+    const strong = { ...agreed, seed: 3, army: { ...lost.army, basel: 60_000 } };
     const ended = endTurn(strong, alps);
     const { treasury, army, population } = turnChanges(strong, ended);
 

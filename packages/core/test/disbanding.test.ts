@@ -7,7 +7,6 @@ import {
   endTurn,
   freeTreasury,
   giveOrder,
-  growthPerTurn,
   mustered,
   setDisbanding,
   setRecruitment,
@@ -88,10 +87,10 @@ describe('disbanding in endTurn', () => {
 
   it('sends the soldiers home to the people of their region, free of charge, and clears the order', () => {
     const ordered = setDisbanding(trained, 'brittany', 5_000);
-    const { state } = endTurn(ordered, world);
+    const { state, growth } = endTurn(ordered, world);
 
     expect(state.army['brittany']).toBe(8_600);
-    expect(state.population['brittany']).toBeCloseTo(3_405_000 + growthPerTurn(3_405_000), 6);
+    expect(state.population['brittany']).toBeCloseTo(3_405_000 + (growth['brittany'] ?? 0), 6);
     expect(state.disbanding).toEqual({});
     // The turn's budget keeps the smaller army already.
     const kept = budget(mustered(ordered), world, 'FRA');

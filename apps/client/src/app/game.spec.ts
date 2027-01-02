@@ -146,6 +146,12 @@ describe('GameStore', () => {
       spoils: {},
       givenBack: [],
       warned: { DEU: 2 },
+      nations: {
+        brittany: { FRA: 1 },
+        normandy: { FRA: 0.875, DEU: 0.125 },
+        bavaria: { DEU: 0.9, FRA: 0.05, AUT: 0.05 },
+        tyrol: { AUT: 0.95, DEU: 0.05 },
+      },
       attitudes: {
         brittany: { FRA: 53 },
         normandy: { FRA: 53, DEU: 2 },
@@ -479,9 +485,9 @@ describe('GameStore', () => {
 
   it('reports a declaration of war on a turn without battles', async () => {
     const fresh = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    // Half of Bavaria's 52,400 outnumbers Normandy's 1,000 at their strength, and seed 13 draws a war.
+    // Half of Bavaria's 52,400 outnumbers Normandy's 1,000 at their strength, and seed 10 draws a war.
     const { game } = await start(
-      toSave({ ...fresh, seed: 13, army: { ...fresh.army, normandy: 1_000 } }),
+      toSave({ ...fresh, seed: 10, army: { ...fresh.army, normandy: 1_000 } }),
     );
 
     game.endTurn();
@@ -517,11 +523,11 @@ describe('GameStore', () => {
       training: 0,
     };
     // Half of Bavaria's 52,400 outnumbers Tyrol's 1,000, which Austria has no coins to raise, and
-    // seed 12 rolls a war.
+    // seed 22 rolls a war.
     const { game } = await start(
       toSave({
         ...fresh,
-        seed: 12,
+        seed: 22,
         countries: { ...fresh.countries, AUT: poor },
         army: { ...fresh.army, tyrol: 1_000 },
       }),

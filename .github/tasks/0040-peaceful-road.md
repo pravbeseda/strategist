@@ -56,6 +56,8 @@ Steps 6, 7 and 11 to 13 are taken before the investments of step 4 by the owner'
 
 **The budget over the turns** (plan 0054), the owner's request of 2026-12-28: a chart of where the income comes from and where it goes.
 
+**Nations of the regions** (plan 0063), brought back before the migration of step 5 by the owner's decision of 2027-01-02: a region begins with a mix by its neighbours, and its children are of the nation of its holder.
+
 ## Why this order
 
 - **Influence comes before any repair of the rebellions,** since they go by the largest nation of a region, which step 1 takes away from culture abroad.
