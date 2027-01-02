@@ -588,7 +588,8 @@ export class TurnReport {
       // began.
       const partisansWon = last.won && last.people?.side === 'ours';
       // Its people may have risen against the player before, in vain.
-      const gaveAway = last.won && !rebels && state.givenBack.includes(region);
+      const gaveAway =
+        last.won && !rebels && state.givenBack.some((given) => given.region === region);
       const first = world?.ownership.get(region) === player;
       const ours = wasOurs || first;
       const kept = ally

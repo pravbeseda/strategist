@@ -511,7 +511,7 @@ describe('a region won whose people like an ally best', () => {
     expect(reasonOf(given, 'gratitude')).toBe(RETURN_GRATITUDE);
     expect(given.attitudes['baden']).toEqual(taken.state.attitudes['baden']);
     expect(given.spoils).toEqual({});
-    expect(given.givenBack).toEqual(['baden']);
+    expect(given.givenBack).toMatchObject([{ region: 'baden', to: 'CHE' }]);
     expect(fromSave(rhine, JSON.parse(JSON.stringify(toSave(given))))).toEqual(given);
   });
 

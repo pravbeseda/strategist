@@ -553,7 +553,7 @@ describe('a region that joins the player', () => {
       { kind: 'peace', value: 1 },
       { kind: 'gratitude', value: RETURN_GRATITUDE - 1 },
     ]);
-    expect(back.givenBack).toEqual(['normandy']);
+    expect(back.givenBack).toMatchObject([{ region: 'normandy', to: 'DEU' }]);
     expect(back.ownership['normandy']).toBe('DEU');
     expect(back.army).toEqual(state.army);
     expect(back.joined).toEqual({});

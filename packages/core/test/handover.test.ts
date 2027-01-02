@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { AI_REVIVE_CHANCE, aiHandsOver } from '../src/ai.ts';
+import { mixed } from '../src/mixing.ts';
 import {
   ALLIANCE,
   endTurn,
@@ -9,7 +10,6 @@ import {
   heirOf,
   heirsOf,
   JOINING_GRIEVANCE,
-  leaveAlliance,
   newGame,
   relationsReasons,
   RETURN_GRATITUDE,
@@ -75,16 +75,6 @@ describe('heirsOf', () => {
     const waiting = conquered({ DEU: 1 }, { ...fought, joined: { baden: 'DEU' } });
     expect(heirsOf(waiting, rhine, 'baden')).toEqual(['DEU']);
   });
-
-  it('leaves out an ally the player has left this turn, as a record could not tell which came first', () => {
-    const allies = conquered({ DEU: 1 }, { relations: [allied('DEU', 'FRA')] });
-    const left = leaveAlliance(allies, 'DEU');
-
-    expect(heirsOf(allies, rhine, 'baden')).toEqual(['DEU']);
-    expect(heirsOf(left, rhine, 'baden')).toEqual([]);
-    expect(heirsOf({ ...left, turn: left.turn + 1 }, rhine, 'baden')).toEqual(['DEU']);
-    expect(heirsOf({ ...left, joined: { baden: 'DEU' } }, rhine, 'baden')).toEqual(['DEU']);
-  });
 });
 
 describe('handOver', () => {
@@ -94,7 +84,9 @@ describe('handOver', () => {
 
     expect(given.ownership['baden']).toBe('DEU');
     expect(given.army).toEqual(state.army);
-    expect(given.givenBack).toEqual(['baden']);
+    expect(given.givenBack).toEqual([
+      { region: 'baden', to: 'DEU', wars: [], answered: 0, left: [] },
+    ]);
     expect(given.attitudes['baden']).toEqual({ FRA: 15 });
     expect(relationsReasons(given, 'DEU', 'FRA')).toContainEqual({
       kind: 'gratitude',
@@ -352,6 +344,22 @@ describe('a destroyed country', () => {
       expect(Math.abs(culture - 38)).toBeLessThan(0.1);
       expect(Math.abs(espionage - 19)).toBeLessThan(0.1);
     }
+  });
+
+  it('keeps its levels when it is given another region in the turn it loses its last one', () => {
+    const before = { ownership: { alsace: 'FRA', lorraine: 'CHE', basel: 'CHE' } };
+    const after = {
+      ownership: { alsace: 'CHE', lorraine: 'FRA', basel: 'CHE' },
+      population: { alsace: 100, lorraine: 100, basel: 100 },
+    };
+
+    expect(mixed(before, after, (country) => (country === 'FRA' ? 30 : 60))).toEqual(
+      // Half of the people the Swiss hold came at 30.
+      new Map([
+        ['CHE', -15],
+        ['FRA', 0],
+      ]),
+    );
   });
 
   it('is brought back by its rebels, who never give the region back', () => {

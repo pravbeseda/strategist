@@ -60,6 +60,18 @@ export interface CountryState {
   readonly training: number;
 }
 
+/** A region the player handed over, and what they had done by then in the turn, which it hangs on. */
+export interface Handover {
+  readonly region: RegionId;
+  readonly to: CountryId;
+  /** The countries still at war with the player. */
+  readonly wars: readonly CountryId[];
+  /** How many calls for help and petitions the player had answered. */
+  readonly answered: number;
+  /** The countries whose alliance the player had left. */
+  readonly left: readonly CountryId[];
+}
+
 /** The attitude of a region's people towards each country they hold one towards, above 0. */
 export type Attitudes = Readonly<Record<CountryId, number>>;
 
@@ -275,8 +287,8 @@ export interface GameState {
    * with that ally, to which the player may give it.
    */
   readonly spoils: Readonly<Record<RegionId, CountryId>>;
-  /** The regions the player has handed over this turn, in the order given, each to its holder now. */
-  readonly givenBack: readonly RegionId[];
+  /** The regions the player has handed over this turn, in the order given. */
+  readonly givenBack: readonly Handover[];
   /** The turn each country the player was lately warned of was told on, as `warWarnings` tells. */
   readonly warned: Readonly<Record<CountryId, number>>;
   /** The sightings each country has of foreign garrisons; none of a region it holds itself. */

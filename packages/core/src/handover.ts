@@ -4,7 +4,7 @@ import { leftThisTurn, mayAlly } from './alliances.ts';
 import { mayAsk } from './calls.ts';
 import { coolTowards } from './culture.ts';
 import { claimantsIn } from './demography.ts';
-import { areAllied, isContested, sidesOf, warBetween } from './game.ts';
+import { areAllied, enemies, isContested, sidesOf, warBetween } from './game.ts';
 import type { GameState } from './game.ts';
 import { standingMissions } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
@@ -39,23 +39,17 @@ export function heirOf(
 
 /**
  * The countries the player may hand `region` over to, each once: its `heirOf` it, and while it is
- * not fought for its first owner and those its `claimantsIn` it give a claim, destroyed ones too.
- * Neither an enemy of the player has a claim, nor one whose alliance they have left this turn: the
- * record of a turn does not tell whether they did so before or after it got a region. None for a
- * region the player may not part with.
+ * not fought for its first owner and those its `claimantsIn` it give a claim, destroyed ones too,
+ * but for an enemy of the player; none for a region the player may not part with.
  */
 export function heirsOf(state: GameState, world: World, region: RegionId): CountryId[] {
   if (!mayPartWith(state, region)) return [];
   const waiting = heirOf(state, region);
-  const left = leftThisTurn(state);
   const claims = isContested(state, region)
     ? []
     : [world.ownership.get(region), ...claimantsIn(state, region)].filter(
         (heir) =>
-          heir !== undefined &&
-          heir !== state.country &&
-          !warBetween(state, state.country, heir) &&
-          !left.includes(heir),
+          heir !== undefined && heir !== state.country && !warBetween(state, state.country, heir),
       );
   return [...new Set([waiting, ...claims])].filter((heir) => heir !== undefined);
 }
@@ -119,7 +113,16 @@ export function handOver(
     abroad,
     joined: without(state.joined),
     spoils: without(state.spoils),
-    givenBack: [...state.givenBack, region],
+    givenBack: [
+      ...state.givenBack,
+      {
+        region,
+        to,
+        wars: enemies(state, state.country),
+        answered: state.answered.length,
+        left: leftThisTurn(state),
+      },
+    ],
     taken: without(state.taken),
     rebelling: state.rebelling[region] === to ? without(state.rebelling) : state.rebelling,
     recruits: without(state.recruits),

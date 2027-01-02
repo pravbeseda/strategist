@@ -86,7 +86,7 @@ export function describeTurn(
   );
   add(
     'Handed over',
-    played.givenBack.map((id) => `${region(id)} to ${played.ownership[id] ?? '?'}`),
+    played.givenBack.map(({ region: id, to }) => `${region(id)} to ${to}`),
   );
   add('Borders closed', closedThisTurn(played));
   add('Offers', played.offers);

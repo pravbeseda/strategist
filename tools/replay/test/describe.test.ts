@@ -760,8 +760,7 @@ describe('describeTurn', () => {
       const played = {
         ...joined,
         joined: { lorraine: 'DEU' },
-        givenBack: ['alsace'],
-        ownership: { ...joined.ownership, alsace: 'DEU' },
+        givenBack: [{ region: 'alsace', to: 'DEU', wars: [], answered: 0, left: [] }],
       };
 
       expect(describeTurn(world, joined, { played, turn: quiet({}) })[1]).toBe(

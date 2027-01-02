@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  answerCall,
   cancelOrder,
   closeBorders,
   endTurn,
@@ -266,8 +267,10 @@ describe('replay', () => {
 
     expect(played.missions).toEqual(left.missions);
     expect(given('alsace', 'saarland').missions).toEqual({});
-    expect(turn.givenBack).toEqual(['saarland', 'alsace']);
-    expect(turn.givenTo).toEqual({ saarland: 'CHE', alsace: 'DEU' });
+    expect(turn.givenBack).toMatchObject([
+      { region: 'saarland', to: 'CHE' },
+      { region: 'alsace', to: 'DEU' },
+    ]);
     expect([...replay(rhine, part)].map((replayed) => replayed.turn.state)).toEqual([ended]);
     // A part that starts within the turn, after the first of the two went back, gives back the rest.
     const resumed = recordTurn(startRecord(given('saarland'), 'def456'), played, ended).parts[0];
@@ -275,13 +278,69 @@ describe('replay', () => {
     expect([...replay(rhine, resumed)].map((replayed) => replayed.turn.state)).toEqual([ended]);
 
     // Builds before the handovers told no recipient, and gave each back to who waited for it.
-    const { givenTo, ...older } = turn;
-    const before = { ...part, turns: [older] };
-    expect(givenTo).toBeDefined();
+    const before = { ...part, turns: [{ ...turn, givenBack: ['saarland', 'alsace'] }] };
     expect([...replay(rhine, before)].map((replayed) => replayed.turn.state)).toEqual([ended]);
 
     const strange = { ...part, turns: [{ ...turn, givenBack: ['lorraine'] }] };
     expect(() => [...replay(rhine, strange)]).toThrow(ReplayError);
+  });
+
+  it('hands a region over after what the player had done by then, and before what they did next', () => {
+    // France holds Baden, which was Germany's and is two fifths Swiss by now.
+    const holding = (changes: Partial<GameState>): GameState => ({
+      ...start,
+      turn: 9,
+      ownership: { ...start.ownership, baden: 'FRA' },
+      nations: { ...start.nations, baden: { CHE: 0.4, DEU: 0.6 } },
+      wars: [],
+      orders: [],
+      relations: [],
+      ...changes,
+    });
+    const allied = (one: string, other: string): Relation => ({
+      ...standing(one, other, 9),
+      alliance: { kind: 'standing', since: 2 },
+    });
+    const give = (to: string) => (state: GameState) => handOver(state, rhine, 'baden', to);
+    const leave = (country: string) => (state: GameState) => leaveAlliance(state, country);
+    const agree = (state: GameState) => answerCall(state, 'DEU', true);
+    const called = holding({
+      wars: [{ sides: ['CHE', 'DEU'], calmSince: 9 }],
+      calls: [{ country: 'DEU', enemy: 'CHE', since: 9, obliged: false }],
+    });
+    const waiting = holding({
+      wars: [{ sides: ['CHE', 'FRA'], calmSince: 2 }],
+      joined: { baden: 'CHE' },
+    });
+    const allies = holding({ relations: [allied('DEU', 'FRA')] });
+    const spoils = holding({ relations: [allied('CHE', 'FRA')], spoils: { baden: 'CHE' } });
+
+    for (const [from, ...acts] of [
+      [allies, leave('DEU'), give('DEU')],
+      [allies, give('DEU'), leave('DEU')],
+      [spoils, leave('CHE'), give('DEU')],
+      [spoils, give('DEU'), leave('CHE')],
+      [called, agree, give('DEU')],
+      [called, give('DEU'), agree],
+      [waiting, give('DEU'), (state: GameState) => makePeace(state, 'CHE')],
+      [waiting, (state: GameState) => makePeace(state, 'CHE'), give('DEU')],
+    ] as const) {
+      const played = acts.reduce((state, act) => act(state), from);
+      const { state: ended } = endTurn(played, rhine);
+      const [part] = recordTurn(startRecord(from, 'abc123'), played, ended).parts;
+      if (!part) throw new Error('a turn was played');
+      const read = fromRecord(
+        rhine,
+        JSON.parse(JSON.stringify({ version: RECORD_VERSION, parts: [part] })),
+      );
+
+      expect([...replay(rhine, part)].map(({ turn }) => turn.state)).toEqual([ended]);
+      expect(read?.parts).toEqual([part]);
+      // A part may start within the turn, after the first of the two.
+      const [resumed] = recordTurn(startRecord(acts[0](from), 'def456'), played, ended).parts;
+      if (!resumed) throw new Error('a turn was played');
+      expect([...replay(rhine, resumed)].map(({ turn }) => turn.state)).toEqual([ended]);
+    }
   });
 
   it('closes the borders the player closed and offers the treaties they offered', () => {
@@ -426,6 +485,19 @@ describe('fromRecord', () => {
     expect(fromRecord(rhine, withEntry({ disbanding: { alsace: 0 } }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ givenBack: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ givenBack: ['rome'] }))).toBeUndefined();
+    const given = { region: 'baden', to: 'DEU', wars: [], answered: 0, left: [] };
+    expect(fromRecord(rhine, withEntry({ givenBack: [given] }))).toBeDefined();
+    for (const broken of [
+      { region: 'rome' },
+      { to: 'ROM' },
+      { wars: ['ROM'] },
+      { answered: 0.5 },
+      { left: 1 },
+    ]) {
+      expect(
+        fromRecord(rhine, withEntry({ givenBack: [{ ...given, ...broken }] })),
+      ).toBeUndefined();
+    }
     expect(fromRecord(rhine, withEntry({ closed: undefined }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ offers: ['ATL'] }))).toBeUndefined();
     expect(fromRecord(rhine, withEntry({ fortifying: undefined }))).toBeUndefined();

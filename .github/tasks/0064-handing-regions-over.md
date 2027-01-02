@@ -23,12 +23,13 @@ The owner's, 2027-01-02:
 
 What follows from it, decided here:
 
-- **The player hands over at any time,** but not their last region, not one that is fought for, and neither to an enemy nor to a country whose alliance they have left in the same turn, as a record tells no order of the two. The button for a region that has just joined them, or that they have just won for an ally, stays where it was; the others stand under the nations in the people's tab, and in the report under a region just won.
+- **The player hands over at any time,** but not their last region, not one that is fought for, and not to an enemy. Who waits for a region that has just joined the player, or was just won for an ally, may get it while it is fought for too, as before, since it resents that it is kept. The button for a region that has just joined them, or that they have just won for an ally, stays where it was; the others stand under the nations in the people's tab, and in the report under a region just won.
 - **A handover adds 20 to the gratitude of the two,** as giving back did, and the people like the giver half as well, so that they do not rebel back at once. A region that has just joined the player or was won for an ally and goes to a third country costs what keeping it costs, at once.
 - **Of a rebellion for a country that lives and one for a destroyed country the likelier is rolled.** One that has begun goes on while its country is the favourite and lives, or has its 30 %.
 - **Partisans rise for a destroyed country** in the four turns after a capture, so a country that loses its last region may have it back in the same turn.
 - **A handover ends the rising of the people** after a capture, whoever gets the region.
-- **A country that rises again** has the coins and the levels it fell with, no wars and no relations but with who brought it back, or whom its rebels beat.
+- **The record tells what the player had done by each handover** in the turn: the peace made, the calls answered, the alliances left. The guard and the grievances hang on it, and the replay plays them in that order.
+- **A country that rises again** has the coins and the levels it fell with, in the very turn it loses its last region too, no wars and no relations but with who brought it back, or whom its rebels beat.
 - **A rebellion that brings a country back is never given back.**
 
 ## Simulated

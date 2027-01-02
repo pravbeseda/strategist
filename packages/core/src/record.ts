@@ -1,7 +1,7 @@
 import { leaveAlliance, leftThisTurn, offerAlliance } from './alliances.ts';
 import { answerCall, callForHelp } from './calls.ts';
 import { enemies, fortify, giveOrder, setDisbanding, setRecruitment, warBetween } from './game.ts';
-import type { Answer, GameState, Order, Shares } from './game.ts';
+import type { Answer, GameState, Handover, Order, Shares } from './game.ts';
 import { setMission } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { makePeace } from './peace.ts';
@@ -9,7 +9,7 @@ import { consent, declinePetition } from './petitions.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
 import { handOver, heirOf } from './handover.ts';
-import { fromSave, isRecord as isObject, toSave } from './save.ts';
+import { fromSave, isHandover, isRecord as isObject, toSave } from './save.ts';
 import type { SavedGame } from './save.ts';
 import { areShares, NO_SHARES, setShares, SHARED_LINES } from './shares.ts';
 import { closeBorders, closedThisTurn, offerBorders } from './treaties.ts';
@@ -28,13 +28,12 @@ export interface RecordedTurn {
   readonly seed: Seed;
   /** The countries still at war with the player. */
   readonly wars: readonly CountryId[];
-  /** The regions the player handed over, in the order given, on which their missions may hang. */
-  readonly givenBack: readonly RegionId[];
   /**
-   * Who got each of them; left out without any, and by the builds before the handovers, which gave
-   * each to its `heirOf` it.
+   * The regions the player handed over, in the order given, on which their missions may hang; the
+   * region alone by the builds before the handovers, which gave it to its `heirOf` it after every
+   * peace of the turn and before all else.
    */
-  readonly givenTo?: Readonly<Record<RegionId, CountryId>>;
+  readonly givenBack: readonly (Handover | RegionId)[];
   /** The neighbours the player closed their borders with. */
   readonly closed: readonly CountryId[];
   /** The neighbours the player offered open borders, in the order offered. */
@@ -109,11 +108,6 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     seed: ended.seed,
     wars: enemies(played, played.country),
     givenBack,
-    ...(givenBack.length > 0 && {
-      givenTo: Object.fromEntries(
-        Object.entries(played.ownership).filter(([region]) => givenBack.includes(region)),
-      ),
-    }),
     closed: closedThisTurn(played),
     offers,
     ...(alliancesLeft.length > 0 && { alliancesLeft }),
@@ -201,7 +195,7 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
   const { seed, wars, givenBack, closed, offers, orders, recruits, fortifying } = value;
   const { disbanding, shares, sharesLeft, mission, alliancesLeft, allianceOffers } = value;
-  const { asked, answered, takenIn, givenTo } = value;
+  const { asked, answered, takenIn } = value;
   return (
     isSeed(seed) &&
     areShares(shares) &&
@@ -215,8 +209,8 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     (asked === undefined || areCalls(world, asked)) &&
     (answered === undefined || areAnswers(world, answered)) &&
     (takenIn === undefined || areAmong(world.countries, takenIn)) &&
-    areAmong(world.regions, givenBack) &&
-    (givenTo === undefined || areRecipients(world, givenTo)) &&
+    Array.isArray(givenBack) &&
+    givenBack.every((given) => areAmong(world.regions, [given]) || isHandover(world, given)) &&
     Array.isArray(orders) &&
     orders.every(
       (order) =>
@@ -253,14 +247,6 @@ const areAnswers = (world: World, value: unknown): boolean =>
       typeof answer['country'] === 'string' &&
       world.countries.has(answer['country']) &&
       typeof answer['agreed'] === 'boolean',
-  );
-
-/** Whether `value` gives countries of `world` by its regions. */
-const areRecipients = (world: World, value: unknown): boolean =>
-  isObject(value) &&
-  Object.entries(value).every(
-    ([region, to]) =>
-      world.regions.has(region) && typeof to === 'string' && world.countries.has(to),
   );
 
 /** Whether `value` is a list of the keys of `known`. */
@@ -341,39 +327,26 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
     throw new ReplayError(state.turn, `"${both}" recruits and disbands at once`);
   }
   try {
-    let played = enemies(state, state.country)
-      .filter((country) => !entry.wars.includes(country))
-      .reduce((now, country) => makePeace(now, country), state);
-    // A part may start within a turn, some of its regions given back and borders closed already.
-    played = entry.givenBack
-      .slice(state.givenBack.length)
-      .reduce(
-        (now, region) =>
-          handOver(now, world, region, entry.givenTo?.[region] ?? heirOf(now, region) ?? ''),
-        played,
-      );
+    // A part may start within a turn, some of its regions handed over and borders closed already.
+    let played = state;
+    for (const given of entry.givenBack.slice(state.givenBack.length)) {
+      const older = typeof given === 'string';
+      const by = older ? { wars: entry.wars, answered: 0, left: [] } : given;
+      played = negotiated(withPeace(played, by.wars), entry, by);
+      const region = older ? given : given.region;
+      const to = older ? heirOf(played, region) : given.to;
+      if (to === undefined) throw new RangeError(`No one waits for "${region}"`);
+      played = handOver(played, world, region, to);
+    }
+    played = withPeace(played, entry.wars);
     const closed = closedThisTurn(played);
     played = entry.closed
       .filter((country) => !closed.includes(country))
       .reduce((now, country) => closeBorders(now, country), played);
-    const answers = (entry.answered ?? []).slice(state.answered.length);
-    const answer = (now: GameState, reply: boolean) =>
-      answers
-        .filter(({ agreed }) => agreed === reply)
-        .reduce(
-          (then, { country }) =>
-            then.petitions.some((petition) => petition.country === country)
-              ? declinePetition(then, country)
-              : answerCall(then, country, reply),
-          now,
-        );
-    // A refusal may end an alliance by itself, and an end may make the room to agree to another call.
-    played = answer(played, false);
-    const left = leftThisTurn(played);
-    played = (entry.alliancesLeft ?? [])
-      .filter((country) => !left.includes(country))
-      .reduce((now, country) => leaveAlliance(now, country), played);
-    played = answer(played, true);
+    played = negotiated(played, entry, {
+      answered: entry.answered?.length ?? 0,
+      left: entry.alliancesLeft ?? [],
+    });
     played = (entry.takenIn ?? []).reduce((now, country) => consent(now, country), played);
     played = entry.offers.reduce((now, country) => offerBorders(now, world, country), played);
     played = (entry.allianceOffers ?? []).reduce(
@@ -397,4 +370,39 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
     if (error instanceof RangeError) throw new ReplayError(state.turn, error.message);
     throw error;
   }
+}
+
+/** `state` at peace with every enemy of the player but those of `wars`. */
+const withPeace = (state: GameState, wars: readonly CountryId[]): GameState =>
+  enemies(state, state.country)
+    .filter((country) => !wars.includes(country))
+    .reduce((now, country) => makePeace(now, country), state);
+
+/**
+ * `state` with the first answers of `entry` given, as many as the player had `answered`, and the
+ * alliances left that they had `left`. A refusal may end an alliance by itself, and an end may make
+ * the room to agree to another call, so the refusals come first and what is agreed to last.
+ */
+function negotiated(
+  state: GameState,
+  entry: RecordedTurn,
+  { answered, left }: Pick<Handover, 'answered' | 'left'>,
+): GameState {
+  const answers = (entry.answered ?? []).slice(state.answered.length, answered);
+  const answer = (now: GameState, reply: boolean) =>
+    answers
+      .filter(({ agreed }) => agreed === reply)
+      .reduce(
+        (then, { country }) =>
+          then.petitions.some((petition) => petition.country === country)
+            ? declinePetition(then, country)
+            : answerCall(then, country, reply),
+        now,
+      );
+  const refused = answer(state, false);
+  const gone = leftThisTurn(refused);
+  const parted = left
+    .filter((country) => !gone.includes(country))
+    .reduce((now, country) => leaveAlliance(now, country), refused);
+  return answer(parted, true);
 }

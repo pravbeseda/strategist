@@ -159,6 +159,7 @@ export type {
   FortStep,
   GameState,
   Goal,
+  Handover,
   Help,
   Nations,
   Order,

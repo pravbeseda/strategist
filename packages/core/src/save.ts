@@ -27,6 +27,7 @@ import type {
   Call,
   CountryState,
   GameState,
+  Handover,
   Help,
   Nations,
   Order,
@@ -95,7 +96,8 @@ export interface SavedGame {
   readonly joined: Readonly<Record<RegionId, CountryId>>;
   /** Left out while it is empty, as by the builds before the armies in the land of allies. */
   readonly spoils?: GameState['spoils'];
-  readonly givenBack: readonly RegionId[];
+  /** The region alone by the builds before the handovers. */
+  readonly givenBack: readonly (Handover | RegionId)[];
   /** Left out while it is empty, as by the builds before the warnings. */
   readonly warned?: GameState['warned'];
   readonly attitudes: Readonly<Record<RegionId, Attitudes>>;
@@ -758,21 +760,43 @@ function readClaims(
   return claims;
 }
 
-/** Regions of the world the player no longer holds, each once. */
+/** Whether `value` is a region of `world` handed over, whenever that was in its turn. */
+export const isHandover = (world: World, value: unknown): value is Handover => {
+  if (!isRecord(value)) return false;
+  const { region, to, wars, answered, left } = value;
+  return (
+    typeof region === 'string' &&
+    world.regions.has(region) &&
+    [[to], wars, left].every(
+      (countries) =>
+        Array.isArray(countries) &&
+        countries.every((id) => typeof id === 'string' && world.countries.has(id)),
+    ) &&
+    isCount(answered)
+  );
+};
+
+/** Regions of the world handed over by the player, each once and to who holds it now. */
 function readGivenBack(
   world: World,
   state: Pick<GameState, 'country' | 'ownership'>,
   value: unknown,
-): RegionId[] | undefined {
+): Handover[] | undefined {
   if (!Array.isArray(value)) return undefined;
-  const regions = value as readonly unknown[];
-  const fits = regions.every(
-    (region): region is RegionId =>
-      typeof region === 'string' &&
-      world.regions.has(region) &&
-      state.ownership[region] !== state.country,
+  const given = value.map((entry: unknown) =>
+    typeof entry === 'string'
+      ? { region: entry, to: state.ownership[entry], wars: [], answered: 0, left: [] }
+      : entry,
   );
-  return fits && new Set(regions).size === regions.length ? [...regions] : undefined;
+  const fits = given.every(
+    (entry): entry is Handover =>
+      isHandover(world, entry) &&
+      entry.to === state.ownership[entry.region] &&
+      entry.to !== state.country,
+  );
+  return fits && new Set(given.map(({ region }) => region)).size === given.length
+    ? given
+    : undefined;
 }
 
 /**
