@@ -207,8 +207,8 @@ function strongest(state: GameState, countries: readonly CountryId[]): CountryId
 }
 
 /** Whether the player may call `country` against `enemy`: it `mayBeCalled` and `canReach` the war. */
-export function mayCall(
-  state: GameState,
+function mayCall(
+  state: Stands & Pick<GameState, 'country' | 'ownership' | 'abroad'>,
   world: World,
   country: CountryId,
   enemy: CountryId,
@@ -217,6 +217,19 @@ export function mayCall(
   return (
     mayBeCalled(state, world, country, player, enemy) &&
     canReach(state, world, country, player, enemy)
+  );
+}
+
+/** Whether the player may have `asked` for this help: they `mayCall`, in a war, after any `callPause`. */
+export function mayAsk(
+  state: Parameters<typeof mayCall>[0] & Pick<GameState, 'turn'>,
+  world: World,
+  { country, enemy }: Help,
+): boolean {
+  return (
+    warBetween(state, state.country, enemy) !== undefined &&
+    mayCall(state, world, country, enemy) &&
+    callPause(state, country, state.country, enemy) === 0
   );
 }
 
@@ -237,13 +250,10 @@ export function enemyToCallAgainst(
 
 /**
  * Calls `country` to the player's help against `enemy`, which it answers as the turn ends. Throws
- * `RangeError` for one the player `mayCall` no more, or not before a `callPause`.
+ * `RangeError` for what the player `mayAsk` no more, or not yet.
  */
 export function callForHelp(state: GameState, world: World, { country, enemy }: Help): GameState {
-  const fights = warBetween(state, state.country, enemy) !== undefined;
-  const may =
-    mayCall(state, world, country, enemy) && callPause(state, country, state.country, enemy) === 0;
-  if (!fights || !may) {
+  if (!mayAsk(state, world, { country, enemy })) {
     throw new RangeError(`${state.country} may not call ${country} for help against ${enemy}`);
   }
   if (state.asked.some((other) => other.country === country)) return state;

@@ -667,14 +667,21 @@ describe('help from who cannot get to the war', () => {
     expect(settle(far('CHE'), loaded(0), {}, alps).calls).toEqual([]);
   });
 
-  it('is not for the player to ask, though a call already sent stands', () => {
+  it('is not for the player to ask', () => {
     const player = far('DEU');
     expect(enemyToCallAgainst(player, alps, 'CHE')).toBeUndefined();
     expect(() => callForHelp(player, alps, help)).toThrow(RangeError);
     expect(enemyToCallAgainst(far('DEU', inBaden), alps, 'CHE')).toBe('FRA');
+  });
 
-    const sent = { ...player, asked: [help] };
-    expect(fromSave(alps, JSON.parse(JSON.stringify(toSave(sent))))).toEqual(sent);
+  it('asked on a build that allowed it is asked no more as the game loads', () => {
+    const load = (state: GameState) =>
+      fromSave(alps, JSON.parse(JSON.stringify(toSave({ ...state, asked: [help] }))));
+    expect(load(far('DEU'))).toEqual(far('DEU'));
+    expect(load(far('DEU', inBaden))?.asked).toEqual([help]);
+    // Nor is one against a country in a truce with who was called.
+    const relations = [allied('CHE', 'DEU', 40), pair('CHE', 'FRA', 0, { peaceSince: TURN })];
+    expect(load(far('DEU', { ...inBaden, relations }))?.asked).toEqual([]);
   });
 
   it('is asked no more once the player gives back the region on the way', () => {

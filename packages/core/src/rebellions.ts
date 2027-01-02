@@ -1,6 +1,6 @@
 import { leftOnGuard } from './abroad.ts';
 import { mayAlly } from './alliances.ts';
-import { mayCall } from './calls.ts';
+import { mayAsk } from './calls.ts';
 import {
   ATTITUDE_LIMIT,
   attitudeOf,
@@ -183,9 +183,7 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     offered: state.offered.filter(signing),
     allianceOffers: state.allianceOffers.filter(allying),
     allianceOffered: state.allianceOffered.filter(allying),
-    asked: state.asked.filter(({ country, enemy }) =>
-      mayCall({ ...state, ownership }, world, country, enemy),
-    ),
+    asked: state.asked.filter((help) => mayAsk({ ...state, ownership }, world, help)),
     orders: state.orders.filter(({ from, to }) => from !== region && to !== region),
     fortifying: state.fortifying.filter((other) => other !== region),
     attitudes: won ? state.attitudes : coolTowards(state.attitudes, region, state.country),

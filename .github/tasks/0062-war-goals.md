@@ -57,7 +57,7 @@ Tried and left:
 
 A pull request each, tests first:
 
-1. **Help within reach.** The rule in `calls.ts`, for the AI and for the player both ways. It stays out of what `fromSave` checks, or a save with a call already sent would be refused. An ally too far to be called still counts where the AI weighs a war on its friend: leaving it out changed nothing that could be measured. Built, over the same games: 43 % of the joined wars without an attack against 70 %, 41 against 74 % in late ones; 7.0 wars at once against 7.6.
+1. **Help within reach.** The rule in `calls.ts`, for the AI and for the player both ways. A save with a call an earlier build allowed still loads, without the call: kept, it would leave a turn that the record cannot play again. An ally too far to be called still counts where the AI weighs a war on its friend: leaving it out changed nothing that could be measured. Built, over the same games: 43 % of the joined wars without an attack against 70 %, 41 against 74 % in late ones; 7.0 wars at once against 7.6.
 2. **The goals.** `War.aims`, a goal of each side, optional in the save, so games under way go on and the versions stay; choosing, attacking, giving up; `turnsToPeace` by the goal of the enemy; what the region panel says of an enemy that refuses peace, without the reason.
 
 ## Risks
