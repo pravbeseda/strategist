@@ -7,7 +7,7 @@ import {
   countryTotals,
   endTurn,
   fromSave,
-  giveBack,
+  handOver,
   giveOrder,
   isContested,
   isFighting,
@@ -281,8 +281,8 @@ describe('the armies abroad and what the player does within a turn', () => {
       joined: { alsace: 'CHE' },
       abroad: { saarland: { FRA: 700 } },
     };
-    const first = makePeace(giveBack(joined, rhine, 'alsace'), 'DEU');
-    const last = giveBack(makePeace(joined, 'DEU'), rhine, 'alsace');
+    const first = makePeace(handOver(joined, rhine, 'alsace', 'CHE'), 'DEU');
+    const last = handOver(makePeace(joined, 'DEU'), rhine, 'alsace', 'CHE');
 
     expect(played(first)).toEqual(played(last));
     expect(countryTotals(played(first), 'FRA').army).toBe(3_700);

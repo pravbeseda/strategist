@@ -85,10 +85,8 @@ export function describeTurn(
     enemies(before, before.country).filter((country) => !atWar.includes(country)),
   );
   add(
-    'Given back',
-    played.givenBack.map(
-      (id) => `${region(id)} to ${before.joined[id] ?? before.spoils[id] ?? '?'}`,
-    ),
+    'Handed over',
+    played.givenBack.map(({ region: id, to }) => `${region(id)} to ${to}`),
   );
   add('Borders closed', closedThisTurn(played));
   add('Offers', played.offers);
@@ -164,6 +162,10 @@ export function describeTurn(
       ({ region: id, country, ally, given }) =>
         `${region(id)} by ${country}, ${given ? 'given to' : 'kept from'} ${ally}`,
     ),
+  );
+  add(
+    'Handed over to the first owner',
+    turn.handed.map(({ region: id, country, to }) => `${region(id)} by ${country} to ${to}`),
   );
   if (turn.risings.length > 0) lines.push('Risings, in the order of the map:');
   for (const rising of turn.risings) lines.push(fought(rising, `${rising.attacker} partisans`, ''));
@@ -294,6 +296,7 @@ export function describeTurn(
     turn.state.pledges.map((pledge) => `${against(pledge)} until ${String(pledge.until)}`),
   );
   add('Destroyed', turn.destroyed);
+  add('Rose again', turn.revived);
   const left = turn.state.countries[played.country]?.shares ?? NO_SHARES;
   add(
     'Shares the treasury could not pay for',

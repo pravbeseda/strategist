@@ -56,7 +56,7 @@ describe('uprising', () => {
     expect(uprising(few(999.9), 'normandy')).toBeUndefined();
   });
 
-  it('raises none on land its holder held as the game began, or for a country destroyed', () => {
+  it('raises none on land its holder held as the game began, and some for a country destroyed', () => {
     const state = occupied('DEU', 3, 3, 0);
     const conquered = {
       ...state,
@@ -71,7 +71,7 @@ describe('uprising', () => {
 
     expect(uprising(state, 'bavaria')).toBeUndefined();
     expect(uprising({ ...state, taken: {} }, 'normandy')).toBeUndefined();
-    expect(uprising(conquered, 'normandy')).toBeUndefined();
+    expect(uprising(conquered, 'normandy')).toMatchObject({ country: 'FRA', partisans: 3_300 });
   });
 
   it("raises the favourite's share of the attitudes of the people, for the favourite", () => {

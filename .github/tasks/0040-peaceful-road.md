@@ -58,6 +58,8 @@ Steps 6, 7 and 11 to 13 are taken before the investments of step 4 by the owner'
 
 **Nations of the regions** (plan 0063), brought back before the migration of step 5 by the owner's decision of 2027-01-02: a region begins with a mix by its neighbours, and its children are of the nation of its holder.
 
+**Handing regions over** (plan 0064), by the owner's decision of 2027-01-02: a region may go to its first owner or to a country whose nation is 30 % of its people, a destroyed country lives again by one, and the region panel tells no attitudes.
+
 ## Why this order
 
 - **Influence comes before any repair of the rebellions,** since they go by the largest nation of a region, which step 1 takes away from culture abroad.

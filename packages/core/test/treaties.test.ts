@@ -10,7 +10,7 @@ import {
   closeBorders,
   closedThisTurn,
   endTurn,
-  giveBack,
+  handOver,
   giveOrder,
   hasOpenBorders,
   isBetrayal,
@@ -125,7 +125,7 @@ describe('the offers of the player', () => {
       offers: ['CHE', 'DEU'],
       offered: ['CHE'],
     };
-    const { offers, offered } = giveBack(state, rhine, 'alsace');
+    const { offers, offered } = handOver(state, rhine, 'alsace', 'DEU');
 
     expect(offers).toEqual(['DEU']);
     expect(offered).toEqual([]);

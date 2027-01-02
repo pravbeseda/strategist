@@ -1,24 +1,10 @@
-import { leftOnGuard } from './abroad.ts';
-import { mayAlly } from './alliances.ts';
-import { mayAsk } from './calls.ts';
-import {
-  ATTITUDE_LIMIT,
-  attitudeOf,
-  attitudeShare,
-  borderShare,
-  coolTowards,
-  favourite,
-} from './culture.ts';
-import { areAllied, warBetween } from './game.ts';
+import { attitudeOf, attitudeShare, ATTITUDE_LIMIT, borderShare, favourite } from './culture.ts';
+import { claimantsIn } from './demography.ts';
 import type { GameState } from './game.ts';
-import { standingMissions } from './missions.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import type { Dice } from './random.ts';
-import { relationsOnReturn } from './relations.ts';
-import { standingSightings } from './sightings.ts';
 import { soldiersWorth } from './strength.ts';
-import { maySign } from './treaties.ts';
 import { welfareOf } from './welfare.ts';
 
 /**
@@ -27,32 +13,49 @@ import { welfareOf } from './welfare.ts';
  */
 export const REBELLION_RATE = 0.6;
 
+/**
+ * The chance a turn that a region whose people are all of the nation of a destroyed country rebels to
+ * bring it back.
+ */
+export const REVIVAL_RATE = 0.03;
+
 /** The share of a region's people that takes up arms in its rebellion, all of them for one country. */
 export const MILITIA_RATE = 0.01;
 
 /** A region whose people rebelled as a turn ended. */
 export interface Rebellion {
   readonly region: RegionId;
-  /** Its favourite, which its rebels fight to join. */
+  /** The country its rebels fight to join, or to bring back. */
   readonly country: CountryId;
   readonly holder: CountryId;
 }
 
+/** A country a region may rebel for, and the chance that it does as a turn ends. */
+interface Risk {
+  readonly country: CountryId;
+  readonly chance: number;
+}
+
 /**
- * The country `region` may rebel to join as `state` stands, and the chance that it does as a turn
- * ends: its favourite, while its people like it better than the holder, it holds a region next to
- * it and promises a better life, its welfare and reputation adding up to more than the holder's.
- * The chance is `REBELLION_RATE` times the `borderShare` of the favourite and the gap between the
- * two attitudes over `ATTITUDE_LIMIT`.
- * `undefined` for any other region, and for one whose people are up in arms already or would raise
- * no militia.
+ * The country `region` may rebel for as `state` stands, and the chance that it does as a turn ends:
+ * the likelier of `joiningRisk` and `revivalRisk`, the first among equals. `undefined` without
+ * either, and for a region whose people are up in arms already.
  */
-export function mayRebel(
-  state: GameState,
-  world: World,
-  region: RegionId,
-): { readonly country: CountryId; readonly chance: number } | undefined {
+export function mayRebel(state: GameState, world: World, region: RegionId): Risk | undefined {
   if (state.rebelling[region] !== undefined || uprising(state, region)) return undefined;
+  const joining = joiningRisk(state, world, region);
+  const revival = revivalRisk(state, region);
+  return joining && revival && revival.chance > joining.chance ? revival : (joining ?? revival);
+}
+
+/**
+ * The risk that `region` rebels to join its favourite, while its people like it better than the
+ * holder, it holds a region next to it and promises a better life, its welfare and reputation
+ * adding up to more than the holder's. The chance is `REBELLION_RATE` times the `borderShare` of the
+ * favourite and the gap between the two attitudes over `ATTITUDE_LIMIT`. `undefined` for any other
+ * region, and for one that would raise no militia.
+ */
+function joiningRisk(state: GameState, world: World, region: RegionId): Risk | undefined {
   const country = favourite(state, region);
   const holder = state.ownership[region];
   if (country === undefined || holder === undefined) return undefined;
@@ -67,6 +70,18 @@ export function mayRebel(
     : undefined;
 }
 
+/**
+ * The risk that `region` rebels to bring a destroyed country back: the one of the largest nation its
+ * `claimantsIn` it, by `REVIVAL_RATE` times the part of its people. `undefined` without one, and for
+ * a region that would raise no militia.
+ */
+function revivalRisk(state: GameState, region: RegionId): Risk | undefined {
+  const holders = new Set(Object.values(state.ownership));
+  const country = claimantsIn(state, region).find((nation) => !holders.has(nation));
+  if (country === undefined || militiaOf(state, region, country) === 0) return undefined;
+  return { country, chance: REVIVAL_RATE * (state.nations[region]?.[country] ?? 0) };
+}
+
 /** The regions that rebel as `state` stands: each that `mayRebel` rolls, in the order of the map. */
 export function rebellions(state: GameState, world: World, dice: Dice): Rebellion[] {
   const rebelled: Rebellion[] = [];
@@ -79,30 +94,36 @@ export function rebellions(state: GameState, world: World, dice: Dice): Rebellio
   return rebelled;
 }
 
-/** The people of `region` who take up arms for `country`, by its `attitudeShare`, rounded down. */
-function militiaOf(
-  state: Pick<GameState, 'population' | 'attitudes'>,
-  region: RegionId,
-  country: CountryId,
-): number {
-  const share = attitudeShare(state, region, country);
+/**
+ * The people of `region` who take up arms for `country`, rounded down: by its `attitudeShare` for a
+ * favourite that holds a region, and by the part of its nation for one among the `claimantsIn` it.
+ */
+function militiaOf(state: Rebels, region: RegionId, country: CountryId): number {
+  const share =
+    favourite(state, region) === country && Object.values(state.ownership).includes(country)
+      ? attitudeShare(state, region, country)
+      : claimantsIn(state, region).includes(country)
+        ? (state.nations[region]?.[country] ?? 0)
+        : 0;
   return Math.floor((state.population[region] ?? 0) * share * MILITIA_RATE);
 }
 
+/** What tells who rebels in a region. */
+type Rebels = Pick<GameState, 'ownership' | 'population' | 'attitudes' | 'nations'>;
+
 /**
  * The militia that fights for `region` as this turn ends, and for which country; `undefined` where
- * no rebellion is under way, and where one has come to nothing: its country is the region's
- * favourite no more, or holds no region.
+ * no rebellion is under way, and where one has come to nothing, as `militiaOf` gives no one for its
+ * country any more.
  */
 export function rebelsOf(
-  state: Pick<GameState, 'rebelling' | 'ownership' | 'population' | 'attitudes'>,
+  state: Rebels & Pick<GameState, 'rebelling'>,
   region: RegionId,
 ): { readonly country: CountryId; readonly militia: number } | undefined {
   const country = state.rebelling[region];
-  if (country === undefined || favourite(state, region) !== country) return undefined;
+  if (country === undefined) return undefined;
   const militia = militiaOf(state, region, country);
-  const alive = Object.values(state.ownership).includes(country);
-  return militia > 0 && alive ? { country, militia } : undefined;
+  return militia > 0 ? { country, militia } : undefined;
 }
 
 /**
@@ -115,82 +136,4 @@ export function rebelOdds(militia: number, garrison: number, defence: number): n
   const enough = (worth - militia) / (1 + defence / PARTISAN_STRENGTH);
   // The part that goes over is rounded to whole soldiers.
   return enough < 0 ? 1 : 1 - (Math.floor(enough) + 0.5) / garrison;
-}
-
-/**
- * The country the player may give `region` to this turn: the one it left by a rebellion as the last
- * turn ended, or the ally its people like best, where the player won it then, while the player holds
- * it beside another, is at peace with that country, allied with the ally still, and that country
- * still holds a region.
- */
-export function heirOf(
-  state: Pick<GameState, 'country' | 'joined' | 'spoils' | 'ownership' | 'wars' | 'relations'>,
-  region: RegionId,
-): CountryId | undefined {
-  const ally = state.spoils[region];
-  const heir = state.joined[region] ?? ally;
-  if (heir === undefined || state.ownership[region] !== state.country) return undefined;
-  if (heir === ally && !areAllied(state, state.country, heir)) return undefined;
-  const holders = Object.values(state.ownership);
-  return holders.includes(heir) &&
-    holders.filter((holder) => holder === state.country).length > 1 &&
-    !warBetween(state, state.country, heir)
-    ? heir
-    : undefined;
-}
-
-/**
- * Gives `region` to its `heirOf` it: their relations move as `relationsOnReturn` gives. One that had
- * joined the player goes back with the garrison that stands there, and its people `coolTowards` the
- * player; in one won for an ally the player's army stays and guards it. A rebellion to join that
- * country is over. The player's orders, recruitment and fort there are dropped, and so are the
- * missions, the offers of open borders and of alliances that lose their border and the calls for
- * help that lose their way to the war. The player remembers the garrison as the last turn left it,
- * and the spies of every country see by the borders that are left. Throws `RangeError` for a region
- * without one to give it to.
- */
-export function giveBack(state: GameState, world: World, region: RegionId): GameState {
-  const heir = heirOf(state, region);
-  if (heir === undefined) {
-    throw new RangeError(`${state.country} has no one to give "${region}" to`);
-  }
-  const without = <T>(values: Readonly<Record<RegionId, T>>): Record<RegionId, T> =>
-    Object.fromEntries(Object.entries(values).filter(([other]) => other !== region));
-  const ownership = { ...state.ownership, [region]: heir };
-  const signing = (country: CountryId) =>
-    maySign({ ...state, ownership }, world, state.country, country);
-  const allying = (country: CountryId) =>
-    mayAlly({ ...state, ownership }, world, state.country, country);
-  const won = state.spoils[region] !== undefined;
-  const { army, abroad } = won ? leftOnGuard(state, region, state.country) : state;
-  const seen = {
-    ...state.intel[state.country],
-    [region]: { turn: state.turn, soldiers: army[region] ?? 0 },
-  };
-  return {
-    ...state,
-    ownership,
-    army,
-    abroad,
-    joined: without(state.joined),
-    spoils: without(state.spoils),
-    givenBack: [...state.givenBack, region],
-    rebelling: state.rebelling[region] === heir ? without(state.rebelling) : state.rebelling,
-    recruits: without(state.recruits),
-    disbanding: without(state.disbanding),
-    missions: standingMissions({ ...state, ownership }, world),
-    offers: state.offers.filter(signing),
-    offered: state.offered.filter(signing),
-    allianceOffers: state.allianceOffers.filter(allying),
-    allianceOffered: state.allianceOffered.filter(allying),
-    asked: state.asked.filter((help) => mayAsk({ ...state, ownership }, world, help)),
-    orders: state.orders.filter(({ from, to }) => from !== region && to !== region),
-    fortifying: state.fortifying.filter((other) => other !== region),
-    attitudes: won ? state.attitudes : coolTowards(state.attitudes, region, state.country),
-    relations: relationsOnReturn(state.relations, state.country, heir),
-    ...standingSightings(
-      { ...state, ownership, army, intel: { ...state.intel, [state.country]: seen } },
-      world,
-    ),
-  };
 }

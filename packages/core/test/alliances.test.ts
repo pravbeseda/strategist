@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { aiDeclarations, endTurn, giveBack, giveOrder } from '../src/index.ts';
+import { aiDeclarations, endTurn, giveOrder, handOver } from '../src/index.ts';
 import {
   ALLIANCE,
   allianceChance,
@@ -133,7 +133,7 @@ describe('the offer of an alliance', () => {
       allianceOffers: ['CHE', 'DEU'],
       allianceOffered: ['CHE'],
     };
-    const given = giveBack(joined, rhine, 'alsace');
+    const given = handOver(joined, rhine, 'alsace', 'DEU');
 
     expect(given.allianceOffers).toEqual(['DEU']);
     expect(given.allianceOffered).toEqual([]);

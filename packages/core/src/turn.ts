@@ -4,6 +4,7 @@ import {
   aiDeclarations,
   aiFortify,
   aiGivesBack,
+  aiHandsOver,
   aiMissions,
   aiOrders,
   aiPeace,
@@ -97,6 +98,16 @@ export interface Turn extends TreatyEvents, AllianceEvents, CallEvents, JoiningE
     readonly given: boolean;
   }[];
   /**
+   * The regions a country the AI plays took from another and handed over to their first owner, `to`,
+   * each with the `soldiers` that went with it.
+   */
+  readonly handed: readonly {
+    readonly region: RegionId;
+    readonly country: CountryId;
+    readonly to: CountryId;
+    readonly soldiers: number;
+  }[];
+  /**
    * The risings that followed the battles, in the order of the map: each a battle of the region's
    * partisans, at `PARTISAN_STRENGTH`, for its favourite.
    */
@@ -119,6 +130,8 @@ export interface Turn extends TreatyEvents, AllianceEvents, CallEvents, JoiningE
   readonly peaceRolls: readonly PeaceRoll[];
   /** The countries other than the player's that lost their last region, in the order of ids. */
   readonly destroyed: readonly CountryId[];
+  /** The countries that held no region as the turn began and hold one again, in the order of ids. */
+  readonly revived: readonly CountryId[];
   /** The player's soldiers who deserted unpaid at the end of the turn. */
   readonly deserters: number;
   /** The births less the deaths of the turn in each region. */
@@ -146,9 +159,11 @@ interface CountryOrder extends Order {
  * at their `guardStrength` and the armies at their `attackerStrength`, by the reputations the turn
  * began with and the training the recruits of the turn leave their countries' armies. A region won
  * with no ally beside whose people like one of its captor best waits in `spoils` for the player's
- * `giveBack`; a
- * country the AI plays gives it to that ally where `aiGivesBack` decides so, its army left on guard. A region taken from its garrison loses its
- * fort, and one taken empty hands it to its taker whole. A region taken starts the turns
+ * `handOver`; a country the AI plays gives it to that ally where `aiGivesBack` decides so, its army
+ * left on guard, and hands any other that was a third country's first over to that one where
+ * `aiHandsOver` does, with its garrison, or its army on guard of an ally. A destroyed country lives
+ * again by a region it is handed or its partisans or rebels win. A region taken from its garrison
+ * loses its fort, and one taken empty hands it to its taker whole. A region taken starts the turns
  * `uprising` counts anew. A war's calm begins with the next turn, and begins anew whenever a side
  * the AI plays takes a region of the other or fights on in one worth more than its garrison; a
  * country that loses its last region is destroyed, and a war with a country holding none ends. The
@@ -164,7 +179,7 @@ interface CountryOrder extends Order {
  * all of it by a roll, against the rest of the garrison. A region they win joins their country,
  * or, when `aiGivesBack` decides so for a country the AI plays, stays with its holder, the rebels
  * left its garrison, and its people `coolTowards` that country; one that joins the player waits in
- * `joined` for `giveBack`. Each battle, each rising and each rebellion gives both its sides a
+ * `joined` for `handOver`. Each battle, each rising and each rebellion gives both its sides a
  * sighting of its region's garrison as the battle left it, the last battle for a region deciding;
  * a region taken in any loses the sightings of every other country, a country keeps none of a
  * region it holds, and a country destroyed keeps none, save the player. Before the queues run, the
@@ -366,27 +381,51 @@ export function endTurn(state: GameState, world: World): Turn {
 
   const spoils: Record<RegionId, CountryId> = {};
   const freed: Turn['freed'][number][] = [];
-  const alive = new Set(Object.values(ownership));
+  const handed: Turn['handed'][number][] = [];
+  /** The regions whose new holder has no garrison there yet, the army that won it left on guard. */
+  const guarded = new Set<RegionId>();
+  /** Hands `region` over, for which its people rise against no one any more. */
+  const pass = (region: RegionId, country: CountryId, to: CountryId) => {
+    if (areAllied(state, country, to)) {
+      armies = leftOnGuard(armies, region, country);
+      guarded.add(region);
+    }
+    ownership[region] = to;
+    taken.delete(region);
+  };
   for (const region of world.regions.keys()) {
     const country = ownership[region];
-    const ally = favourite(state, region);
-    if (!changedHands.has(region) || country === undefined || ally === undefined) continue;
-    if (!alive.has(ally) || !areAllied(state, country, ally)) continue;
+    if (!changedHands.has(region) || country === undefined) continue;
     // Who won it together with an ally that the people like less has settled it with that one.
     const together = battles.some(
       (battle) => battle.region === region && areAllied(state, country, battle.attacker),
     );
     if (together) continue;
+    const now = { ...state, ownership, wars: [...wars.values()] };
+    const holders = Object.values(ownership);
+    const liked = favourite(state, region);
+    const ally =
+      liked !== undefined && holders.includes(liked) && areAllied(state, country, liked)
+        ? liked
+        : undefined;
     if (country === player) {
-      spoils[region] = ally;
+      if (ally !== undefined) spoils[region] = ally;
       continue;
     }
-    const given = aiGivesBack({ ...state, wars: [...wars.values()] }, country, ally, dice);
-    freed.push({ region, country, ally, given });
-    if (!given) continue;
-    armies = leftOnGuard(armies, region, country);
-    ownership[region] = ally;
-    taken.delete(region);
+    if (ally !== undefined) {
+      const given = aiGivesBack(now, country, ally, dice);
+      freed.push({ region, country, ally, given });
+      if (given) {
+        pass(region, country, ally);
+        continue;
+      }
+    }
+    const first = world.ownership.get(region);
+    if (first === undefined || [country, ally, state.ownership[region]].includes(first)) continue;
+    if (holders.filter((holder) => holder === country).length < 2) continue;
+    if (!aiHandsOver(now, country, first, dice)) continue;
+    pass(region, country, first);
+    handed.push({ region, country, to: first, soldiers: armies.army[region] ?? 0 });
   }
 
   /**
@@ -434,7 +473,9 @@ export function endTurn(state: GameState, world: World): Turn {
     ),
     ownership: { ...ownership },
     attitudes: state.attitudes,
+    nations: state.nations,
   };
+  const inGame = new Set(Object.values(afterBattles.ownership));
   for (const region of world.regions.keys()) {
     const holder = ownership[region];
     if (holder === undefined) continue;
@@ -460,6 +501,8 @@ export function endTurn(state: GameState, world: World): Turn {
     const returned =
       battle.captured &&
       country !== player &&
+      // One its rebels have just brought back has nothing else to live by.
+      inGame.has(country) &&
       aiGivesBack({ ...state, wars: [...wars.values()] }, country, holder, dice);
     if (battle.captured && !returned) {
       ownership[region] = country;
@@ -492,8 +535,8 @@ export function endTurn(state: GameState, world: World): Turn {
     }
   }
   // Who gave a region away took its garrison out of it, to guard it.
-  for (const { region, given } of freed) {
-    for (const seen of given ? sightings.values() : []) {
+  for (const region of guarded) {
+    for (const seen of sightings.values()) {
       if (seen.has(region)) seen.set(region, { turn: state.turn, soldiers: 0 });
     }
   }
@@ -502,6 +545,8 @@ export function endTurn(state: GameState, world: World): Turn {
   const destroyed = [...new Set(Object.values(state.ownership))]
     .filter((country) => country !== player && !holders.has(country))
     .sort();
+  const held = new Set(Object.values(state.ownership));
+  const revived = [...holders].filter((country) => !held.has(country)).sort();
 
   // The budgets of the turn, by the reputations it began with.
   const afterFighting = {
@@ -717,7 +762,11 @@ export function endTurn(state: GameState, world: World): Turn {
     declarations: attacks,
     rebelBattles,
     comrades: sideBySide(battles),
-    freed: freedForGood,
+    freed: [
+      // An ally that did not get it resents that, whoever holds the region now.
+      ...freed.filter(({ region, ally, given }) => given || ownership[region] !== ally),
+      ...handed.map(({ country, to }) => ({ country, ally: to, given: true })),
+    ],
   };
   const settled: GameState = { ...afterPeace, missions: standingMissions(afterPeace, world) };
   const left: GameState = {
@@ -732,7 +781,7 @@ export function endTurn(state: GameState, world: World): Turn {
       called,
       settled,
     ),
-    countries: withReputations(afterPeace.countries, state, events),
+    countries: withReputations(afterPeace.countries, state, events, world),
   };
   const rebelled = rebellions(left, world, dice);
   const missions = aiMissions(left, world, dice);
@@ -779,6 +828,7 @@ export function endTurn(state: GameState, world: World): Turn {
     warsBegun: begun,
     forestalled,
     freed: freedForGood,
+    handed,
     risings,
     rebelBattles,
     shifts: favouriteShifts(state, ended, world),
@@ -794,6 +844,7 @@ export function endTurn(state: GameState, world: World): Turn {
     joinings,
     postponed,
     destroyed,
+    revived,
     deserters: unpaid.find(([country]) => country === player)?.[1] ?? 0,
     growth,
   };

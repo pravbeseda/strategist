@@ -9,7 +9,7 @@ import {
   endTurn,
   fortify,
   fromSave,
-  giveBack,
+  handOver,
   giveOrder,
   GRIEVANCE_HEALING,
   heirOf,
@@ -502,7 +502,7 @@ describe('a region won whose people like an ally best', () => {
     expect(taken.state.spoils).toEqual({ baden: 'CHE' });
     expect(heirOf(taken.state, 'baden')).toBe('CHE');
 
-    const given = giveBack(taken.state, rhine, 'baden');
+    const given = handOver(taken.state, rhine, 'baden', 'CHE');
     expect(given.ownership['baden']).toBe('CHE');
     expect(given.army['baden']).toBe(0);
     // Less those the partisans of its people killed.
@@ -511,7 +511,7 @@ describe('a region won whose people like an ally best', () => {
     expect(reasonOf(given, 'gratitude')).toBe(RETURN_GRATITUDE);
     expect(given.attitudes['baden']).toEqual(taken.state.attitudes['baden']);
     expect(given.spoils).toEqual({});
-    expect(given.givenBack).toEqual(['baden']);
+    expect(given.givenBack).toMatchObject([{ region: 'baden', to: 'CHE' }]);
     expect(fromSave(rhine, JSON.parse(JSON.stringify(toSave(given))))).toEqual(given);
   });
 

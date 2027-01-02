@@ -23,8 +23,8 @@ export interface Uprising {
 
 /**
  * The rising of `region` as `state` stands: for `PARTISAN_TURNS` turns from the one `state.taken`
- * holds, while its favourite is not its holder and still holds a region, `PARTISAN_RATE` of its
- * people, times the favourite's `attitudeShare`, rounded down, rise each turn;
+ * holds, while its favourite is not its holder, `PARTISAN_RATE` of its people, times the favourite's
+ * `attitudeShare`, rounded down, rise each turn, for a destroyed country too;
  * `undefined` for any other region and for one whose people raise no partisan.
  */
 export function uprising(
@@ -38,6 +38,5 @@ export function uprising(
   const turns = taken + PARTISAN_TURNS - state.turn;
   const share = attitudeShare(state, region, country);
   const partisans = Math.floor((state.population[region] ?? 0) * share * PARTISAN_RATE);
-  const alive = Object.values(state.ownership).includes(country);
-  return turns > 0 && partisans > 0 && alive ? { country, partisans, turns } : undefined;
+  return turns > 0 && partisans > 0 ? { country, partisans, turns } : undefined;
 }

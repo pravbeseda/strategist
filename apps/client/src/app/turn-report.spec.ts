@@ -112,6 +112,7 @@ async function render(
       warsBegun: [],
       forestalled: [],
       freed: [],
+      handed: [],
       allianceLeft: [],
       peaceOffers: [],
       answers: [],
@@ -128,6 +129,7 @@ async function render(
       declarations: [],
       warnings: [],
       destroyed: [],
+      revived: [],
       peace: [],
       deserters: 0,
       cuts: [],
@@ -454,6 +456,44 @@ describe('TurnReport', () => {
     ]);
   });
 
+  it("tells a region of the player's own by the scenario as liberated, and one another gave back", async () => {
+    const { groups, texts, speakRussian } = await render(
+      {
+        battles: [
+          battle({ region: 'normandy', attacker: 'FRA', defender: 'DEU', captured: true }),
+          battle({ region: 'bavaria', attacker: 'FRA', defender: 'DEU', captured: true }),
+        ],
+        handed: [{ region: 'brittany', country: 'AUT', to: 'FRA', soldiers: 900 }],
+      },
+      {},
+      {
+        ownership: { brittany: 'FRA', normandy: 'FRA', bavaria: 'FRA', tyrol: 'AUT' },
+        army: { brittany: 900, normandy: 1, bavaria: 1, tyrol: 1 },
+      },
+    );
+
+    expect(groups().map(([heading, row]) => [heading, row?.split(' ')[0]])).toEqual([
+      ['Captured', 'Bavaria'],
+      ['Liberated', 'Normandy'],
+    ]);
+    expect(texts('.news .line')).toEqual([
+      'Austria : takes Brittany from the enemy and gives it back to us',
+    ]);
+    await speakRussian();
+    expect(texts('h3')).toEqual(['Захватили', 'Освободили']);
+  });
+
+  it('tells the countries that rose again', async () => {
+    const { texts, speakRussian } = await render({ revived: ['AUT'], destroyed: ['DEU'] });
+
+    expect(texts('.world .unseen')).toEqual(['Austria has risen again', 'Germany is destroyed']);
+    await speakRussian();
+    expect(texts('.world .unseen')).toEqual([
+      'Страна возродилась: Австрия',
+      'Страна уничтожена: Германия',
+    ]);
+  });
+
   it('has the button that gives a region won to the ally its people like best', async () => {
     stubDialogs();
     const { element, fixture, groups, tapRows, texts } = await render(
@@ -476,17 +516,17 @@ describe('TurnReport', () => {
       }),
     );
     await tapRows();
-    const give = element.querySelector<HTMLButtonElement>('app-give-back > button');
+    const give = element.querySelector<HTMLButtonElement>('app-hand-over > button');
 
     expect(give?.textContent.trim()).toBe('Give to Germany');
-    expect(element.querySelector('app-give-back dialog p')?.textContent).toBe(
+    expect(element.querySelector('app-hand-over dialog p')?.textContent).toBe(
       'Its people like this country, our ally, best. Our army stays there on guard, and our orders there are dropped. Relations grow by 20. If we keep the region, relations fall by 5 as the turn ends.',
     );
     give?.click();
-    element.querySelector<HTMLButtonElement>('app-give-back .confirm')?.click();
+    element.querySelector<HTMLButtonElement>('app-hand-over .confirm')?.click();
     await fixture.whenStable();
     const state = TestBed.inject(GameStore).state();
-    expect(groups()).toEqual([['Won and given to an ally', 'Tyrol Germany']]);
+    expect(groups()).toEqual([['Won and handed over', 'Tyrol Germany']]);
     expect(texts('.more p')).toEqual([]);
     expect(state?.ownership['tyrol']).toBe('DEU');
     expect(state?.abroad).toEqual({ tyrol: { FRA: 700 } });
@@ -1217,7 +1257,7 @@ describe('TurnReport', () => {
 
       expect(texts('h3')).toEqual([heading]);
       expect(texts('.more p')).toEqual(['Went over to the rebels: 1,000']);
-      expect(element.querySelector('app-give-back button')).toBeNull();
+      expect(element.querySelector('app-hand-over button')).toBeNull();
     },
   );
 
@@ -1258,7 +1298,7 @@ describe('TurnReport', () => {
           joined: { bavaria: 'DEU' },
         },
       );
-    const button = () => element.querySelector<HTMLButtonElement>('app-give-back > button');
+    const button = () => element.querySelector<HTMLButtonElement>('app-hand-over > button');
 
     await tapRows();
     expect(groups()).toEqual([
@@ -1273,13 +1313,13 @@ describe('TurnReport', () => {
     ]);
 
     button()?.click();
-    element.querySelector<HTMLButtonElement>('app-give-back .confirm')?.click();
+    element.querySelector<HTMLButtonElement>('app-hand-over .confirm')?.click();
     await fixture.whenStable();
     expect(TestBed.inject(GameStore).state()?.ownership['bavaria']).toBe('DEU');
     expect(button()).toBeNull();
-    expect(groups()).toEqual([['Rose for us, given back', 'Bavaria Germany']]);
+    expect(groups()).toEqual([['Rose for us, handed over', 'Bavaria Germany']]);
     await speakRussian();
-    expect(texts('h3')).toEqual(['Восстали за нас, мы вернули']);
+    expect(texts('h3')).toEqual(['Восстали за нас, мы отдали']);
   });
 
   it('tells the treaties of open borders ended, answered and offered, and accepts one', async () => {

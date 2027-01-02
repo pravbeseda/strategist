@@ -134,6 +134,11 @@ const peopled = (nations: unknown) => ({
   ...save,
   nations: { ...save.nations, normandy: nations },
 });
+/** The save with Bavaria handed over this turn, but for `changes`. */
+const handed = (changes: Record<string, unknown>) => ({
+  ...save,
+  givenBack: [{ region: 'bavaria', to: 'DEU', wars: [], answered: 0, left: [], ...changes }],
+});
 const war = (sides: unknown, calmSince: unknown) => ({ sides, calmSince });
 /** The save with the relations of each of `sides` alone. */
 const related = (...sides: unknown[]) => ({
@@ -471,7 +476,12 @@ describe('toSave and fromSave', () => {
 
     expect(fromSave(world, told)?.rebelling).toEqual(told.rebelling);
     expect(fromSave(world, told)?.joined).toEqual(told.joined);
-    expect(fromSave(world, told)?.givenBack).toEqual(told.givenBack);
+    // As the builds before the handovers told it: by the region alone.
+    expect(fromSave(world, told)?.givenBack).toEqual([
+      { region: 'bavaria', to: 'DEU', wars: [], answered: 0, left: [] },
+    ]);
+    const given = { region: 'bavaria', to: 'DEU', wars: ['DEU'], answered: 2, left: ['DEU'] };
+    expect(fromSave(world, { ...save, givenBack: [given] })?.givenBack).toEqual([given]);
   });
 
   it('load the missions of neighbours at peace', () => {
@@ -853,6 +863,10 @@ describe('toSave and fromSave', () => {
     ['a region given back that is not on the map', { ...save, givenBack: ['atlantis'] }],
     ['a region given back that the player holds', { ...save, givenBack: ['normandy'] }],
     ['a region given back twice', { ...save, givenBack: ['bavaria', 'bavaria'] }],
+    ['a region handed over to another than its holder', handed({ to: 'FRA' })],
+    ['a region handed over in a war with no country', handed({ wars: ['ATL'] })],
+    ['a region handed over after less than no answer', handed({ answered: -1 })],
+    ['a region handed over after leaving no country', handed({ left: 'DEU' })],
     ['a region that joined from nowhere', { ...save, joined: { normandy: 7 } }],
     ['nations that are not an object', { ...save, nations: [] }],
     ['a region left out of the nations', { ...save, nations: { brittany: { FRA: 1 } } }],

@@ -189,8 +189,13 @@ describe('welfare as a turn ends', () => {
     );
 
     expect(battles.map(({ captured }) => captured)).toEqual([true]);
-    const mixed = (80 * 8_940_000 + 20 * 13_100_000) / 22_040_000;
-    const spent = part({ ...open, ownership: state.ownership, army: state.army }, 'FRA');
+    // Bavaria's people, less the 13,100 who rose for Germany in vain.
+    const population = { ...open.population, bavaria: 13_086_900 };
+    const mixed = (80 * 8_940_000 + 20 * 13_086_900) / 22_026_900;
+    const spent = part(
+      { ...open, population, ownership: state.ownership, army: state.army },
+      'FRA',
+    );
     expect(welfareOf(state, 'FRA')).toBeCloseTo(mixed + welfareChange(mixed, spent, 1), 6);
     // Germany lost its last region, and its welfare moves no more.
     expect(welfareOf(state, 'DEU')).toBe(20);

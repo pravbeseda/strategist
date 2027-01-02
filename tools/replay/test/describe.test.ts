@@ -166,6 +166,8 @@ describe('describeTurn', () => {
     joinings: [],
     postponed: [],
     growth: {},
+    handed: [],
+    revived: [],
     warsBegun: [],
     forestalled: [],
     freed: [],
@@ -251,6 +253,8 @@ describe('describeTurn', () => {
       joinings: [],
       postponed: [],
       growth: {},
+      handed: [],
+      revived: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -318,6 +322,8 @@ describe('describeTurn', () => {
       joinings: [],
       postponed: [],
       growth: {},
+      handed: [],
+      revived: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -392,6 +398,8 @@ describe('describeTurn', () => {
       joinings: [],
       postponed: [],
       growth: {},
+      handed: [],
+      revived: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -534,6 +542,8 @@ describe('describeTurn', () => {
       joinings: [],
       postponed: [],
       growth: {},
+      handed: [],
+      revived: [],
       warsBegun: [],
       forestalled: [],
       freed: [],
@@ -747,10 +757,14 @@ describe('describeTurn', () => {
 
     it('tells the regions the player gave back', () => {
       const joined = { ...idle, joined: { alsace: 'DEU', lorraine: 'DEU' } };
-      const played = { ...joined, joined: { lorraine: 'DEU' }, givenBack: ['alsace'] };
+      const played = {
+        ...joined,
+        joined: { lorraine: 'DEU' },
+        givenBack: [{ region: 'alsace', to: 'DEU', wars: [], answered: 0, left: [] }],
+      };
 
       expect(describeTurn(world, joined, { played, turn: quiet({}) })[1]).toBe(
-        'Given back: Alsace to DEU',
+        'Handed over: Alsace to DEU',
       );
     });
 

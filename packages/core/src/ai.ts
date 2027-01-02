@@ -1014,6 +1014,26 @@ export function aiGivesBack(
   return dice.roll() < Math.max(AI_GIVE_BACK_LEAST, AI_GIVE_BACK_MOST * trust);
 }
 
+/** The chance that the AI brings a destroyed country back with its region it took from another. */
+export const AI_REVIVE_CHANCE = 0.25;
+
+/**
+ * Whether `country` hands a region it took from another over to `first`, its first owner: by
+ * `aiGivesBack` to one that holds a region, and to one destroyed by `AI_REVIVE_CHANCE`; never,
+ * without a roll, at war, which one destroyed this very turn still is.
+ */
+export function aiHandsOver(
+  state: Pick<GameState, 'turn' | 'wars' | 'relations' | 'ownership'>,
+  country: CountryId,
+  first: CountryId,
+  dice: Dice,
+): boolean {
+  if (warBetween(state, country, first)) return false;
+  return Object.values(state.ownership).includes(first)
+    ? aiGivesBack(state, country, first, dice)
+    : dice.roll() < AI_REVIVE_CHANCE;
+}
+
 /** The number a war between two countries rolled to decide whether to end in peace. */
 export interface PeaceRoll {
   readonly sides: War['sides'];

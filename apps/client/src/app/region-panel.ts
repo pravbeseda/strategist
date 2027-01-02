@@ -5,7 +5,6 @@ import {
   allianceOf,
   alliesOf,
   armiesAbroad,
-  attitudesIn,
   BORDERS_PAUSE,
   borderShare,
   bordersOf,
@@ -63,7 +62,7 @@ import { CallAnswer } from './call-answer';
 import { CallButton } from './call-button';
 import { CountryFlag } from './country-flag';
 import { GameStore } from './game';
-import { GiveBack } from './give-back';
+import { HandOver } from './hand-over';
 import { ICONS } from './icons';
 import { MakePeace } from './make-peace';
 import { MoveStore } from './move';
@@ -103,8 +102,8 @@ interface Tab {
  * relations with the player and each reason for them, the chance that it attacks the player where
  * their spies see it, their alliance and their open borders or the turns to a new one of either,
  * their trade, the turns to peace, its other wars and its other allies; the people's the part of a foreign region's border that is
- * with the player, its largest nations and the player's, and the attitudes towards the countries
- * they like best and towards the player;
+ * with the player, its largest nations and the player's, and in a region of the player's
+ * a button for each country with a claim to it;
  * the army's the garrison, the armies of others there, that fight for it, guard it or leave, the
  * training of
  * its country's army as far as the player knows it, the orders and the recruitment or the
@@ -112,7 +111,7 @@ interface Tab {
  * the player's actions: `Move`, `Recruit`, `Disband` and `Fortify` with the next level's price and
  * strength, disabled while the free treasury does not pay for it, or `Make peace` once the country
  * agrees to it, or what the player's one mission may do there with its cost, what `TreatyButton`
- * gives for open borders and an alliance with the country, or `Give back` for a region that has just joined the
+ * gives for open borders and an alliance with the country, or a button that hands over a region that has just joined the
  * player. A country that calls for the player's help, waits for the help pledged or asks to join the
  * player has that above all, with who stands there and the buttons of `CallAnswer` or of
  * `PetitionAnswer`; one the player may call has the
@@ -124,7 +123,7 @@ interface Tab {
     CallAnswer,
     CallButton,
     CountryFlag,
-    GiveBack,
+    HandOver,
     MakePeace,
     PetitionAnswer,
     TranslocoPipe,
@@ -309,25 +308,10 @@ interface Tab {
                     </dd>
                   </div>
                 }
-                <div class="attitudes">
-                  <dt>{{ 'panel.attitudes' | transloco }}</dt>
-                  <dd>{{ 'panel.attitudeScale' | transloco }}</dd>
-                </div>
-                @for (attitude of details.attitudes; track attitude.id) {
-                  <div class="attitude">
-                    <dt><app-country-flag [country]="attitude.id" />{{ attitude.name }}</dt>
-                    <dd>
-                      <span class="bar">
-                        <span
-                          [style.width.%]="attitude.percent"
-                          [style.background]="attitude.colour"
-                        ></span>
-                      </span>
-                      {{ attitude.value }}
-                    </dd>
-                  </div>
-                }
               </dl>
+              @if (details.own) {
+                <app-hand-over class="hand-over" [region]="details.id" to="others" />
+              }
             }
             @case ('army') {
               <dl>
@@ -558,7 +542,7 @@ interface Tab {
           </div>
         }
         <app-call-button [country]="details.owner" />
-        <app-give-back class="give-back" [region]="details.id" />
+        <app-hand-over class="hand-over" [region]="details.id" to="waiting" />
         <app-make-peace [country]="details.owner" />
       </div>
     }
@@ -609,7 +593,7 @@ interface Tab {
     .unrest,
     .tabs,
     .actions,
-    .give-back {
+    .hand-over {
       margin-right: 6px;
     }
     .details {
@@ -659,22 +643,18 @@ interface Tab {
     .abroad dt,
     .nation dt,
     .nation dd,
-    .attitude dt,
-    .attitude dd,
     .sides > span {
       display: flex;
       align-items: center;
       gap: 6px;
     }
     /* The same width for every name, so that the bars start in one line. */
-    .nation dt,
-    .attitude dt {
+    .nation dt {
       flex: none;
       width: 46%;
       color: var(--text);
     }
-    .nation dd,
-    .attitude dd {
+    .nation dd {
       flex: 1;
       justify-content: space-between;
       white-space: nowrap;
@@ -834,7 +814,7 @@ interface Tab {
       color: var(--text);
       font-weight: 600;
     }
-    .give-back {
+    .hand-over {
       display: block;
     }
     app-call-button,
@@ -1044,15 +1024,6 @@ export class RegionPanel {
         percent: part * 100,
         value: tenthPercent.format(part),
       })),
-      attitudes: shownAttitudes(attitudesIn(state, id), state.country).map(
-        ({ country: of, attitude }) => ({
-          id: of,
-          name: name(of),
-          colour: world.countries.get(of)?.color ?? 'var(--muted)',
-          percent: attitude,
-          value: whole.format(Math.round(attitude)),
-        }),
-      ),
       garrison: garrison && { soldiers, turn: garrison.turn },
       others: othersIn(state, id, name, grouped),
       odds: odds === undefined || !isContested(state, id) ? undefined : oddsText(odds, language),
@@ -1170,30 +1141,6 @@ export function shownNations(
     .filter((nation) => !named.includes(nation))
     .reduce((sum, { part }) => sum + part, 0);
   return others >= LEAST_TOLD ? [...named, { part: others }] : named;
-}
-
-/** The most countries the panel lists the attitudes towards, the player's aside. */
-const LISTED_ATTITUDES = 3;
-
-/**
- * The attitudes of a region as the panel lists them, best liked first: the first
- * `LISTED_ATTITUDES`, and the one towards `player` after them when it is not among them, 0 where
- * its people hold none.
- */
-export function shownAttitudes(
-  attitudes: readonly Attitude[],
-  player: CountryId,
-): readonly Attitude[] {
-  const listed = attitudes.slice(0, LISTED_ATTITUDES);
-  if (listed.some(({ country }) => country === player)) return listed;
-  const own = attitudes.find(({ country }) => country === player);
-  return [...listed, own ?? { country: player, attitude: 0 }];
-}
-
-/** The attitude of a region's people towards a country. */
-interface Attitude {
-  readonly country: CountryId;
-  readonly attitude: number;
 }
 
 /**
@@ -1512,7 +1459,7 @@ function garrisonMet(recruited: GameState, region: RegionId): number | undefined
   return known.soldiers - orderedOut(recruited, region) + joining;
 }
 
-/** The panel's line for a region that may rebel: for the player or for which other country. */
+/** The panel's line for a region that may rebel: for the player or for which other country, destroyed or not. */
 function mayRebelLine(
   state: GameState,
   world: World,
@@ -1523,7 +1470,10 @@ function mayRebelLine(
   const risk = mayRebel(state, world, region);
   if (!risk) return undefined;
   const chance = finePercent(risk.chance, language);
-  return risk.country === state.country
-    ? { key: 'panel.mayRebelForUs', params: { chance } }
-    : { key: 'panel.mayRebel', params: { country: name(risk.country), chance } };
+  if (risk.country === state.country) return { key: 'panel.mayRebelForUs', params: { chance } };
+  const lives = Object.values(state.ownership).includes(risk.country);
+  return {
+    key: lives ? 'panel.mayRebel' : 'panel.mayRevive',
+    params: { country: name(risk.country), chance },
+  };
 }

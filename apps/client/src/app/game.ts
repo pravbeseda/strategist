@@ -22,7 +22,7 @@ import {
   fromHistory,
   fromRecord,
   fromSave,
-  giveBack,
+  handOver,
   giveOrder,
   isDefeated,
   isVictorious,
@@ -110,9 +110,10 @@ export interface ShareCut {
  * declared, those the player's spies warn of, the player's battles, the risings against the
  * player's garrisons and those of the player's partisans that won a region, the wars the orders of
  * others began, the player's orders an army that came first had dropped, the regions an ally won
- * whose people like the player best, the regions of the
+ * whose people like the player best, those another country handed over to the player, the regions of the
  * player's or next to one, as the turn left them, whose favourite changed, the rebellions for the
- * player or in a region of the player's as they begin and their battles, the countries destroyed,
+ * player or in a region of the player's as they begin and their battles, the countries destroyed and
+ * those that rose again,
  * the wars ended in peace, the enemies that offer it to the player, the answers to the player's
  * offers of open borders, the countries that closed theirs or offer to open them, the same of
  * alliances, what came of the calls for help between the player and others, the countries that joined
@@ -144,8 +145,10 @@ export type Report = {
   | 'warsBegun'
   | 'forestalled'
   | 'freed'
+  | 'handed'
   | 'warnings'
   | 'destroyed'
+  | 'revived'
   | 'peace'
   | 'answers'
   | 'allianceAnswers'
@@ -414,11 +417,11 @@ export class GameStore {
     if (state) this.play(declinePetition(state, country));
   }
 
-  /** Gives the player's `region` to the country it has just left or was won for, its `heirOf`. */
-  giveBack(region: RegionId): void {
+  /** Hands the player's `region` over to `to`, one of its `heirsOf`. */
+  handOver(region: RegionId, to: CountryId): void {
     const state = this.game();
     const loaded = this.world.loaded();
-    if (state && loaded) this.play(giveBack(state, loaded.world, region));
+    if (state && loaded) this.play(handOver(state, loaded.world, region, to));
   }
 
   /**
@@ -557,8 +560,10 @@ function reportOf(played: GameState, turn: Turn, world: World): Report {
     warsBegun: turn.warsBegun.filter(({ country }) => country !== state.country),
     forestalled: turn.forestalled,
     freed: turn.freed.filter(({ ally }) => ally === state.country),
+    handed: turn.handed.filter(({ to }) => to === state.country),
     warnings,
     destroyed,
+    revived: turn.revived,
     peace,
     answers,
     closed: turn.closings

@@ -60,6 +60,16 @@ export function nationsIn(
     .map(([nation, part]) => ({ nation, part }));
 }
 
+/** The least part of a region's people whose nation gives its country a claim to the region. */
+export const NATION_CLAIM = 0.3;
+
+/** The countries whose nation is at least `NATION_CLAIM` of the people of `region`, largest first. */
+export function claimantsIn(state: Pick<GameState, 'nations'>, region: RegionId): CountryId[] {
+  return nationsIn(state, region)
+    .filter(({ part }) => part >= NATION_CLAIM)
+    .map(({ nation }) => nation);
+}
+
 /**
  * The people and the nations a turn leaves each region, and its `growth`, the births less the
  * deaths. The deaths take every nation alike; the births, by chance up to `BIRTHS_SPREAD` off the
