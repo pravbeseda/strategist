@@ -17,7 +17,13 @@ import type { Call, GameState, Help, Pledge, Relation, War } from './game.ts';
 import type { CountryId, World } from './model.ts';
 import { between } from './random.ts';
 import type { Dice } from './random.ts';
-import { relationsBetween, relationsOnLeaving, withGrievance, withRelations } from './relations.ts';
+import {
+  relationsBetween,
+  relationsOnLeaving,
+  truceTurnsLeft,
+  withGrievance,
+  withRelations,
+} from './relations.ts';
 import { neighbourCountries } from './trade.ts';
 import { standingPetitions } from './petitions.ts';
 import { esteem } from './treaties.ts';
@@ -133,8 +139,9 @@ function mayCome(state: Stands, country: CountryId, caller: CountryId, enemy: Co
 }
 
 /**
- * The turns before `caller` may call `country` against `enemy` again, since a refusal of one of the
- * two; 0 without one of late, and for one its alliance `obliges`.
+ * The turns before `caller` may call `country` against `enemy`: those left of the truce of `country`
+ * with the enemy, and, but for one its alliance `obliges`, since a refusal of one of the two; 0
+ * without either.
  */
 export function callPause(
   state: Pick<GameState, 'turn' | 'relations' | 'wars'>,
@@ -142,7 +149,9 @@ export function callPause(
   caller: CountryId,
   enemy: CountryId,
 ): number {
-  return obliges(state, country, caller, enemy) ? 0 : refusalPause(state, country, caller);
+  const truce = truceTurnsLeft(state, country, enemy);
+  if (obliges(state, country, caller, enemy)) return truce;
+  return Math.max(truce, refusalPause(state, country, caller));
 }
 
 /** The turns before either of `one` and `other` may ask the other for help again after a refusal. */
@@ -305,7 +314,7 @@ export interface CallEvents {
  * player called answer, by the `helpChance` of `played`. Then the pledges of the player and the calls
  * that oblige them are settled: one whose war is over, whom the player helps, or that has just ended
  * the alliance by a refusal, is done with, any other waits for `ALLIANCE.callTurns`. Then each country attacked calls its allies, in the order of
- * their ids. The other calls to the player wait while the caller is in danger. Last, each other country
+ * their ids, but for those in a truce with who attacked it. The other calls to the player wait while the caller is in danger. Last, each other country
  * at war calls one of those it may and that no `callPause` keeps from it, the likeliest to come, with a
  * chance that rises with the danger as `ALLIANCE.calls` tells. A country the AI plays that comes goes
  * to war with the enemy at once and allies with the caller; the player's call waits in `calls`, one at
@@ -395,6 +404,7 @@ export function callsAfter(
     if (attacked === player || warBetween(now, foe, attacked)?.attack?.by !== foe) continue;
     for (const ally of alliesOf(now, attacked)) {
       if (!holds(ally) || !mayCome(now, ally, attacked, foe)) continue;
+      if (truceTurnsLeft(now, ally, foe) > 0) continue;
       if (ally !== player) {
         answer(now, ally, attacked, foe, chanceToCome(now, found, ally, attacked, foe));
       } else if (!bound(attacked) && !helps(now, player, attacked, foe)) {

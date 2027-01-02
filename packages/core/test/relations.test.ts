@@ -18,6 +18,8 @@ import {
   RETURN_GRATITUDE,
   SHARED_ENEMY_GAIN,
   SHARED_ENEMY_LIMIT,
+  TRUCE_TURNS,
+  truceTurnsLeft,
   TURNS_PER_YEAR,
   WAR_GRIEVANCE,
 } from '../src/index.ts';
@@ -166,6 +168,26 @@ describe('relationsLevel', () => {
 
   it('never calls a pair friendly for its peace alone', () => {
     expect(relationsLevel({ turn: 5_000, wars: [], relations: [] }, 'FRA', 'DEU')).toBe('neutral');
+  });
+});
+
+describe('truceTurnsLeft', () => {
+  const left = (turn: number, ...relations: Relation[]) =>
+    truceTurnsLeft({ turn, relations, wars: [] }, 'DEU', 'FRA');
+
+  it('counts down from the peace that ended a war', () => {
+    const peace = pair('DEU', 'FRA', { peaceSince: 20 });
+    expect(left(20, peace)).toBe(TRUCE_TURNS);
+    expect(left(19 + TRUCE_TURNS, peace)).toBe(1);
+    expect(left(20 + TRUCE_TURNS, peace)).toBe(0);
+    expect(left(40 + TRUCE_TURNS, peace)).toBe(0);
+  });
+
+  it('is none at war, and for two that never fought, as the game begins too', () => {
+    const fighting = { turn: 20, relations: [pair('DEU', 'FRA', { peaceSince: 20 })] };
+    expect(truceTurnsLeft({ ...fighting, wars: [war('DEU', 'FRA')] }, 'DEU', 'FRA')).toBe(0);
+    expect(left(1)).toBe(0);
+    expect(left(1, pair('DEU', 'FRA'))).toBe(0);
   });
 });
 

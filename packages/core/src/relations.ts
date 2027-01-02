@@ -39,6 +39,9 @@ export const GRATITUDE_LIMIT = 50;
 /** What a turn at peace takes off a grievance. */
 export const GRIEVANCE_HEALING = 1;
 
+/** The turns of truce that follow a war, by `truceTurnsLeft`. */
+export const TRUCE_TURNS = 8;
+
 /** What a turn adds to the relations of two countries at peace that fight one same country. */
 export const SHARED_ENEMY_GAIN = 3;
 
@@ -117,6 +120,22 @@ export function withRelations(
     pairs.set(sides.join(), { ...(pairs.get(sides.join()) ?? unmet(sides)), ...change });
   }
   return inOrder([...pairs.values()]);
+}
+
+/**
+ * The turns of truce left to `one` and `other`, at peace since their last war: as long as any are, the
+ * AI declares no war between them, and neither comes to the help of another against the other. 0 at
+ * war, and for two that never fought.
+ */
+export function truceTurnsLeft(
+  state: Pick<GameState, 'turn' | 'wars' | 'relations'>,
+  one: CountryId,
+  other: CountryId,
+): number {
+  const since = relationOf(state, one, other)?.peaceSince ?? 1;
+  return since === 1 || warBetween(state, one, other)
+    ? 0
+    : Math.max(0, since + TRUCE_TURNS - state.turn);
 }
 
 /** The turns `one` and `other` have been at peace, since the game began or their last war; 0 at war. */
