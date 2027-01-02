@@ -14,7 +14,7 @@ import {
   enemyToCallAgainst,
   fromRecord,
   fromSave,
-  giveBack,
+  handOver,
   giveOrder,
   GRIEVANCE_HEALING,
   helpChance,
@@ -703,7 +703,7 @@ describe('help from who cannot get to the war', () => {
     const called = callForHelp(through, alps, help);
 
     expect(called.asked).toEqual([help]);
-    expect(giveBack(called, alps, 'alsace').asked).toEqual([]);
+    expect(handOver(called, alps, 'alsace', 'ITA').asked).toEqual([]);
   });
 });
 

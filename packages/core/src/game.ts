@@ -275,7 +275,7 @@ export interface GameState {
    * with that ally, to which the player may give it.
    */
   readonly spoils: Readonly<Record<RegionId, CountryId>>;
-  /** The regions of these two the player has given away this turn, in the order given. */
+  /** The regions the player has handed over this turn, in the order given, each to its holder now. */
   readonly givenBack: readonly RegionId[];
   /** The turn each country the player was lately warned of was told on, as `warWarnings` tells. */
   readonly warned: Readonly<Record<CountryId, number>>;

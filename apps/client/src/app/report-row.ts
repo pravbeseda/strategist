@@ -3,7 +3,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import type { CountryId, RegionId } from '@strategist/core';
 
 import { CountryFlag } from './country-flag';
-import { GiveBack } from './give-back';
+import { HandOver } from './hand-over';
 import { ICONS } from './icons';
 import type { Icon } from './icons';
 
@@ -68,8 +68,8 @@ export interface RegionNews {
   readonly notes: readonly Sentence[];
   /** The fights for the region, in the order fought. */
   readonly fights: readonly Fight[];
-  /** Whether the player may give it away: it joined them this turn, or was won for an ally. */
-  readonly joined: boolean;
+  /** Whether the player has just won it, and may hand it over to who has a claim to it. */
+  readonly won: boolean;
 }
 
 /**
@@ -77,11 +77,11 @@ export interface RegionNews {
  * between them the region with its garrison or the other country's name. A tap opens it: what the
  * news means, each fight as a bar of its two sides with their strengths other than 1, the people in
  * arms and the fort marked on theirs and the training of the armies under its ends, the button that
- * shows the region on the map, and the one that gives it back.
+ * shows the region on the map, and those that hand it over.
  */
 @Component({
   selector: 'app-report-row',
-  imports: [CountryFlag, GiveBack, TranslocoPipe],
+  imports: [CountryFlag, HandOver, TranslocoPipe],
   template: `
     @let news = row();
     <button type="button" class="row" [attr.aria-expanded]="open()" (click)="open.set(!open())">
@@ -179,8 +179,8 @@ export interface RegionNews {
         <button type="button" class="on-map" (click)="shown.emit()">
           {{ 'report.showOnMap' | transloco }}
         </button>
-        @if (news.joined) {
-          <app-give-back [region]="news.region" />
+        @if (news.won) {
+          <app-hand-over [region]="news.region" />
         }
       </div>
     }

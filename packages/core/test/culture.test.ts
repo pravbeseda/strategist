@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { attitudeShare, isOwnLand, spreadCulture } from '../src/culture.ts';
+import { attitudeShare, attitudesIn, isOwnLand, spreadCulture } from '../src/culture.ts';
 import {
   ATTITUDE_START,
   ATTITUDE_WEAR,
   attitudeOf,
-  attitudesIn,
   BETTER_LIFE_GAIN,
   borderShare,
   budget,
@@ -352,7 +351,8 @@ describe('culture as a turn ends', () => {
     );
 
     expect(state.ownership.bavaria).toBe('FRA');
-    const mixed = (60 * 8_940_000 + 10 * 13_100_000) / 22_040_000;
+    // Bavaria's people, less the 13,100 who rose for Germany in vain.
+    const mixed = (60 * 8_940_000 + 10 * 13_086_900) / 22_026_900;
     expect(state.countries.FRA?.culture).toBeCloseTo(mixed * 0.95, 9);
     // Germany lost its last region, and its culture moves no more.
     expect(state.countries.DEU?.culture).toBe(10);

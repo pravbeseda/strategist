@@ -8,15 +8,16 @@ import {
   endTurn,
   heirOf,
   fromSave,
-  giveBack,
   giveOrder,
   GRIEVANCE_HEALING,
+  handOver,
   JOINING_GRIEVANCE,
   joiningCost,
   knownGarrison,
   knownTraining,
   mayRebel,
   MILITIA_RATE,
+  NATION_CLAIM,
   newGame,
   NO_SHARES,
   REBELLION_RATE,
@@ -24,6 +25,7 @@ import {
   rebelsOf,
   relationsReasons,
   RETURN_GRATITUDE,
+  REVIVAL_RATE,
   toSave,
 } from '../src/index.ts';
 import type { CountryId, CountryState, GameState, Turn, War } from '../src/index.ts';
@@ -67,6 +69,16 @@ const risen = (garrison = 50_000, player: CountryId = 'DEU'): GameState => ({
   ...held(garrison, player),
   rebelling: { normandy: 'FRA' },
 });
+
+/** The state of `held` with all of France in German hands, and `part` of Normandy's people French. */
+const destroyed = (part: number, garrison = 50_000): GameState => {
+  const state = held(garrison);
+  return {
+    ...state,
+    ownership: Object.fromEntries(Object.keys(state.ownership).map((region) => [region, 'DEU'])),
+    nations: { ...state.nations, normandy: { FRA: part, DEU: 1 - part } },
+  };
+};
 
 const war: War = { sides: ['DEU', 'FRA'], calmSince: 2 };
 const seeds = Array.from({ length: 400 }, (_, seed) => seed);
@@ -122,13 +134,56 @@ describe('mayRebel', () => {
   it('gives none where the favourite holds no region next to it', () => {
     const state = held();
     const far = { ...state, ownership: { ...state.ownership, corsica: 'DEU' } };
-    const destroyed = {
-      ...state,
-      ownership: Object.fromEntries(Object.keys(state.ownership).map((region) => [region, 'DEU'])),
-    };
 
     expect(mayRebel(far, world, 'corsica')).toBeUndefined();
-    expect(mayRebel(destroyed, world, 'normandy')).toBeUndefined();
+  });
+
+  it('gives a destroyed country by the part of its nation, from 30 %, whatever the attitudes', () => {
+    expect(REVIVAL_RATE).toBe(0.03);
+    expect(NATION_CLAIM).toBe(0.3);
+    expect(mayRebel(destroyed(0.9), world, 'normandy')?.country).toBe('FRA');
+    expect(mayRebel(destroyed(0.9), world, 'normandy')?.chance).toBeCloseTo(0.027);
+    expect(mayRebel(destroyed(0.3), world, 'normandy')?.chance).toBeCloseTo(0.009);
+    expect(mayRebel(destroyed(0.29), world, 'normandy')).toBeUndefined();
+
+    const content = {
+      ...destroyed(0.9),
+      attitudes: { ...held().attitudes, normandy: { DEU: 90 } },
+    };
+    expect(mayRebel(content, world, 'normandy')?.country).toBe('FRA');
+    expect(
+      mayRebel({ ...content, rebelling: { normandy: 'FRA' } }, world, 'normandy'),
+    ).toBeUndefined();
+  });
+
+  it('gives a living country nothing for its nation', () => {
+    const state = held();
+    const french = {
+      ...state,
+      attitudes: { ...state.attitudes, normandy: { DEU: 90 } },
+      nations: { ...state.nations, normandy: { FRA: 0.9, DEU: 0.1 } },
+    };
+
+    expect(mayRebel(french, world, 'normandy')).toBeUndefined();
+  });
+
+  it('gives the likelier of a living and a destroyed country', () => {
+    // Switzerland is no more, and France next to Baden is liked better than Germany there.
+    const start = newGame(rhine, 'DEU', 7);
+    const torn = (french: number): GameState => ({
+      ...start,
+      turn: 4,
+      ownership: { ...start.ownership, basel: 'DEU' },
+      countries: { ...start.countries, FRA: reputed(0), DEU: reputed(-10) },
+      attitudes: { ...start.attitudes, baden: { FRA: french, DEU: 10 } },
+      nations: { ...start.nations, baden: { CHE: 0.9, DEU: 0.1 } },
+    });
+
+    // A third of Baden's border is with France: 0.6 × a third × the gap.
+    expect(mayRebel(torn(50), rhine, 'baden')?.country).toBe('FRA');
+    expect(mayRebel(torn(50), rhine, 'baden')?.chance).toBeCloseTo(0.08);
+    expect(mayRebel(torn(15), rhine, 'baden')?.country).toBe('CHE');
+    expect(mayRebel(torn(15), rhine, 'baden')?.chance).toBeCloseTo(0.027);
   });
 
   it("gives none where the country's welfare and reputation add up to no more than the holder's", () => {
@@ -220,16 +275,21 @@ describe('rebelsOf', () => {
     expect(rebelsOf(held(), 'normandy')).toBeUndefined();
   });
 
-  it('raises none once the people like another country best, or theirs is destroyed', () => {
-    const state = risen();
-    const swayed = { ...state, attitudes: { ...state.attitudes, normandy: { FRA: 40, DEU: 50 } } };
-    const destroyed = {
-      ...state,
-      ownership: Object.fromEntries(Object.keys(state.ownership).map((region) => [region, 'DEU'])),
+  it('raises none once the people like another country best, or theirs is destroyed, but for its nation', () => {
+    const rebelling = { normandy: 'FRA' };
+    const gone = (part: number) => rebelsOf({ ...destroyed(part), rebelling }, 'normandy');
+    const swayed = {
+      ...risen(),
+      attitudes: { ...risen().attitudes, normandy: { FRA: 40, DEU: 50 } },
+      nations: destroyed(0.2).nations,
     };
 
     expect(rebelsOf(swayed, 'normandy')).toBeUndefined();
-    expect(rebelsOf(destroyed, 'normandy')).toBeUndefined();
+    expect(gone(0.2)).toBeUndefined();
+    // Half of 3,300,000, at a hundredth.
+    const militia = { country: 'FRA', militia: 16_500 };
+    expect(gone(0.5)).toEqual(militia);
+    expect(rebelsOf({ ...swayed, nations: destroyed(0.5).nations }, 'normandy')).toEqual(militia);
     expect(endTurn(swayed, world)).toMatchObject({ rebelBattles: [], state: { rebelling: {} } });
   });
 });
@@ -477,12 +537,12 @@ describe('a region that joins the player', () => {
     const later = endTurn(state, world).state;
     expect(later.joined).toEqual({});
     expect(heirOf(later, 'normandy')).toBeUndefined();
-    expect(() => giveBack(later, world, 'normandy')).toThrow(RangeError);
+    expect(() => handOver(later, world, 'normandy', 'DEU')).toThrow(RangeError);
   });
 
   it('goes back with its garrison, which leaves gratitude in place of a grievance', () => {
     const state = joined();
-    const back = giveBack(state, world, 'normandy');
+    const back = handOver(state, world, 'normandy', 'DEU');
 
     expect(relationsReasons(state, 'FRA', 'DEU')).toEqual([]);
     expect(relationsReasons(back, 'FRA', 'DEU')).toEqual([
@@ -532,14 +592,14 @@ describe('a region that joins the player', () => {
 
   it('leaves an old grievance near its limit as it was once given back', () => {
     const state = { ...joined(), relations: [standing('DEU', 'FRA', -94)] };
-    const back = giveBack(state, world, 'normandy');
+    const back = handOver(state, world, 'normandy', 'DEU');
 
     expect(relationsReasons(back, 'FRA', 'DEU')).toContainEqual({ kind: 'grievance', value: -94 });
   });
 
   it('is calm once given back to the country it has rebelled to rejoin, and no other', () => {
     const rejoining = { ...joined(), rebelling: { normandy: 'DEU' } };
-    const back = giveBack(rejoining, world, 'normandy');
+    const back = handOver(rejoining, world, 'normandy', 'DEU');
 
     expect(back.rebelling).toEqual({});
     expect(fromSave(world, toSave(back))).toEqual(back);
@@ -552,7 +612,7 @@ describe('a region that joins the player', () => {
       joined: { baden: 'DEU' },
       rebelling: { baden: 'CHE' },
     };
-    expect(giveBack(elsewhere, rhine, 'baden').rebelling).toEqual({ baden: 'CHE' });
+    expect(handOver(elsewhere, rhine, 'baden', 'DEU').rebelling).toEqual({ baden: 'CHE' });
   });
 
   it('drops what the player ordered there, and remembers the garrison', () => {
@@ -568,7 +628,7 @@ describe('a region that joins the player', () => {
       disbanding: { normandy: 7, corsica: 8 },
       fortifying: ['normandy', 'brittany'],
     };
-    const back = giveBack(ordered, world, 'normandy');
+    const back = handOver(ordered, world, 'normandy', 'DEU');
 
     expect(back.orders).toEqual([]);
     expect(back.recruits).toEqual({ brittany: 6 });
@@ -592,7 +652,7 @@ describe('a region that joins the player', () => {
     };
     const { state: seen } = turnWhere(spying, won);
     const visiting = { ...seen, missions: { FRA: 'DEU' } };
-    const back = giveBack(visiting, world, 'normandy');
+    const back = handOver(visiting, world, 'normandy', 'DEU');
 
     expect(seen.intel['FRA']?.['bavaria']?.turn).toBe(4);
     expect(back.intel['FRA']?.['bavaria']?.turn).toBe(3);
@@ -616,7 +676,7 @@ describe('a region that joins the player', () => {
       intel: { DEU: { lorraine: { turn: 4, soldiers: start.army['lorraine'] ?? 0 } } },
     };
     // France has two borders without Baden in place of three, and Germany three either way.
-    const back = giveBack(state, rhine, 'baden');
+    const back = handOver(state, rhine, 'baden', 'CHE');
 
     expect(knownGarrison(state, 'alsace')).toBeUndefined();
     expect(knownGarrison(back, 'alsace')).toEqual({ soldiers: start.army['alsace'] });
@@ -641,7 +701,7 @@ describe('a region that joins the player', () => {
 
     for (const kept of [{ ...state, wars: [war] }, gone, last]) {
       expect(heirOf(kept, 'normandy')).toBeUndefined();
-      expect(() => giveBack(kept, world, 'normandy')).toThrow(RangeError);
+      expect(() => handOver(kept, world, 'normandy', 'DEU')).toThrow(RangeError);
     }
   });
 });

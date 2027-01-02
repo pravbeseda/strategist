@@ -8,7 +8,7 @@ import { makePeace } from './peace.ts';
 import { consent, declinePetition } from './petitions.ts';
 import { isSeed } from './random.ts';
 import type { Seed } from './random.ts';
-import { giveBack } from './rebellions.ts';
+import { handOver, heirOf } from './handover.ts';
 import { fromSave, isRecord as isObject, toSave } from './save.ts';
 import type { SavedGame } from './save.ts';
 import { areShares, NO_SHARES, setShares, SHARED_LINES } from './shares.ts';
@@ -28,8 +28,13 @@ export interface RecordedTurn {
   readonly seed: Seed;
   /** The countries still at war with the player. */
   readonly wars: readonly CountryId[];
-  /** The regions the player gave back, in the order given, on which their missions may hang. */
+  /** The regions the player handed over, in the order given, on which their missions may hang. */
   readonly givenBack: readonly RegionId[];
+  /**
+   * Who got each of them; left out without any, and by the builds before the handovers, which gave
+   * each to its `heirOf` it.
+   */
+  readonly givenTo?: Readonly<Record<RegionId, CountryId>>;
   /** The neighbours the player closed their borders with. */
   readonly closed: readonly CountryId[];
   /** The neighbours the player offered open borders, in the order offered. */
@@ -104,6 +109,11 @@ export function recordTurn(record: GameRecord, played: GameState, ended: GameSta
     seed: ended.seed,
     wars: enemies(played, played.country),
     givenBack,
+    ...(givenBack.length > 0 && {
+      givenTo: Object.fromEntries(
+        Object.entries(played.ownership).filter(([region]) => givenBack.includes(region)),
+      ),
+    }),
     closed: closedThisTurn(played),
     offers,
     ...(alliancesLeft.length > 0 && { alliancesLeft }),
@@ -191,7 +201,7 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
   if (!isObject(value)) return false;
   const { seed, wars, givenBack, closed, offers, orders, recruits, fortifying } = value;
   const { disbanding, shares, sharesLeft, mission, alliancesLeft, allianceOffers } = value;
-  const { asked, answered, takenIn } = value;
+  const { asked, answered, takenIn, givenTo } = value;
   return (
     isSeed(seed) &&
     areShares(shares) &&
@@ -206,6 +216,7 @@ function isRecordedTurn(world: World, value: unknown): value is RecordedTurn {
     (answered === undefined || areAnswers(world, answered)) &&
     (takenIn === undefined || areAmong(world.countries, takenIn)) &&
     areAmong(world.regions, givenBack) &&
+    (givenTo === undefined || areRecipients(world, givenTo)) &&
     Array.isArray(orders) &&
     orders.every(
       (order) =>
@@ -244,6 +255,14 @@ const areAnswers = (world: World, value: unknown): boolean =>
       typeof answer['agreed'] === 'boolean',
   );
 
+/** Whether `value` gives countries of `world` by its regions. */
+const areRecipients = (world: World, value: unknown): boolean =>
+  isObject(value) &&
+  Object.entries(value).every(
+    ([region, to]) =>
+      world.regions.has(region) && typeof to === 'string' && world.countries.has(to),
+  );
+
 /** Whether `value` is a list of the keys of `known`. */
 const areAmong = (known: ReadonlyMap<string, unknown>, value: unknown): boolean =>
   Array.isArray(value) && value.every((id) => typeof id === 'string' && known.has(id));
@@ -275,7 +294,7 @@ export class ReplayError extends Error {
 
 /**
  * Plays the turns of a part of a record again, one by one: from the state the last left, it makes
- * peace with every country no longer at war, gives back the regions given back in theirs, closes
+ * peace with every country no longer at war, hands over the regions handed over in theirs, closes
  * the borders closed, refuses the calls for help and the petitions refused, leaves the alliances left,
  * agrees to the other calls and to the petitions agreed to, offers open borders and alliances and
  * calls for help in their order, gives the orders in theirs, orders the forts in theirs and sets the
@@ -328,7 +347,11 @@ function playInput(state: GameState, world: World, entry: RecordedTurn): GameSta
     // A part may start within a turn, some of its regions given back and borders closed already.
     played = entry.givenBack
       .slice(state.givenBack.length)
-      .reduce((now, region) => giveBack(now, world, region), played);
+      .reduce(
+        (now, region) =>
+          handOver(now, world, region, entry.givenTo?.[region] ?? heirOf(now, region) ?? ''),
+        played,
+      );
     const closed = closedThisTurn(played);
     played = entry.closed
       .filter((country) => !closed.includes(country))

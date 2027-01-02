@@ -106,9 +106,14 @@ describe('turnChanges', () => {
     const after = bavaria + normandy + brittany + corsica + alsace;
     const grown = Object.values(turn.growth).reduce((sum, people) => sum + people, 0);
 
-    expect(changes.army.causes.killed).toBe(battle.attackersLeft - 50_000);
+    // Germany's partisans rise in its last region, and cost the garrison some more.
+    const [rising] = turn.risings;
+    if (!rising) throw new Error('Nobody rose in Bavaria');
+    expect(changes.army.causes.killed).toBe(
+      battle.attackersLeft - 50_000 + rising.defendersLeft - rising.defenders,
+    );
     const { gained, lost, growth } = changes.population.causes;
-    expect(gained).toBeCloseTo(13_100_000, 3);
+    expect(gained).toBeCloseTo(13_100_000 - rising.attackers, 3);
     expect(changes.population.after).toBeCloseTo(after, 3);
     expect(lost).toBe(0);
     expect(growth).toBeCloseTo(grown, 3);

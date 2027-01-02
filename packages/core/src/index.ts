@@ -62,12 +62,12 @@ export { dowryOf, likingOf } from './joining.ts';
 export type { Dowry, Joining, JoiningEvents } from './joining.ts';
 export { consent, declinePetition, mayTakeIn } from './petitions.ts';
 export type { CallEvents } from './calls.ts';
+export { handOver, heirOf, heirsOf, staysOnGuard } from './handover.ts';
 export { turnChanges } from './changes.ts';
 export type { Change, TurnChanges } from './changes.ts';
 export {
   ATTITUDE_WEAR,
   attitudeOf,
-  attitudesIn,
   borderShare,
   BETTER_LIFE_GAIN,
   captureCulture,
@@ -86,6 +86,7 @@ export {
   ANNUAL_GROWTH,
   BIRTHS_SPREAD,
   growthPerTurn,
+  NATION_CLAIM,
   NEIGHBOUR_PART,
   nationsIn,
 } from './demography.ts';
@@ -195,13 +196,12 @@ export { desertedBy, makePeace } from './peace.ts';
 export { isPublicStat, RANKED_STATS, rankedValue, ranking } from './ranking.ts';
 export type { RankedStat, RankingEntry } from './ranking.ts';
 export {
-  giveBack,
-  heirOf,
   mayRebel,
   MILITIA_RATE,
   REBELLION_RATE,
   rebelOdds,
   rebelsOf,
+  REVIVAL_RATE,
 } from './rebellions.ts';
 export type { Rebellion } from './rebellions.ts';
 export {

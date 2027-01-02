@@ -6,7 +6,7 @@ import {
   endTurn,
   fortify,
   fromRecord,
-  giveBack,
+  handOver,
   giveOrder,
   leaveAlliance,
   makePeace,
@@ -252,8 +252,12 @@ describe('replay', () => {
       orders: [],
       missions: { FRA: 'CHE', CHE: 'FRA' },
     };
-    const given = (...regions: string[]) =>
-      regions.reduce((state, region) => giveBack(state, rhine, region), left);
+    const given = (...regions: ('alsace' | 'saarland')[]) =>
+      regions.reduce(
+        (state, region) =>
+          handOver(state, rhine, region, { alsace: 'DEU', saarland: 'CHE' }[region]),
+        left,
+      );
     const played = given('saarland', 'alsace');
     const { state: ended } = endTurn(played, rhine);
     const [part] = recordTurn(startRecord(left, 'abc123'), played, ended).parts;
@@ -263,11 +267,18 @@ describe('replay', () => {
     expect(played.missions).toEqual(left.missions);
     expect(given('alsace', 'saarland').missions).toEqual({});
     expect(turn.givenBack).toEqual(['saarland', 'alsace']);
+    expect(turn.givenTo).toEqual({ saarland: 'CHE', alsace: 'DEU' });
     expect([...replay(rhine, part)].map((replayed) => replayed.turn.state)).toEqual([ended]);
     // A part that starts within the turn, after the first of the two went back, gives back the rest.
     const resumed = recordTurn(startRecord(given('saarland'), 'def456'), played, ended).parts[0];
     if (!resumed) throw new Error('a turn was played');
     expect([...replay(rhine, resumed)].map((replayed) => replayed.turn.state)).toEqual([ended]);
+
+    // Builds before the handovers told no recipient, and gave each back to who waited for it.
+    const { givenTo, ...older } = turn;
+    const before = { ...part, turns: [older] };
+    expect(givenTo).toBeDefined();
+    expect([...replay(rhine, before)].map((replayed) => replayed.turn.state)).toEqual([ended]);
 
     const strange = { ...part, turns: [{ ...turn, givenBack: ['lorraine'] }] };
     expect(() => [...replay(rhine, strange)]).toThrow(ReplayError);

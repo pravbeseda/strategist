@@ -39,7 +39,7 @@ import { WorldStore } from './world';
  * half of them at first, or all of an army abroad, and sends it; into a battle with the odds of the
  * player's side as far as they know them; anywhere with the countries it begins a war with and what
  * it costs the player's reputation to betray one of them; into the region of no ally, as an attack,
- * with the defenders last sighted there, if any, the allies that guard it, and what its capture costs the player's reputation and does to the welfare, the culture and the spies of
+ * or as a liberation where the player was the first owner, with the defenders last sighted there, if any, the allies that guard it, and what its capture costs the player's reputation and does to the welfare, the culture and the spies of
  * their country.
  */
 @Component({
@@ -64,17 +64,26 @@ import { WorldStore } from './world';
         @if (details.betrayal; as reputation) {
           <p class="betrayal">{{ 'move.betrayal' | transloco: { reputation } }}</p>
         }
+        @let taking = details.taking | transloco;
         @if (details.capture; as capture) {
-          <p class="capture">{{ capture.key | transloco: capture.params }}</p>
+          <p class="capture">
+            {{ capture.key | transloco: { taking, reputation: capture.reputation } }}
+          </p>
         }
         @if (details.welfare; as welfare) {
-          <p class="capture-welfare">{{ 'move.captureWelfare' | transloco: { welfare } }}</p>
+          <p class="capture-welfare">
+            {{ 'move.captureWelfare' | transloco: { taking, welfare } }}
+          </p>
         }
         @if (details.culture; as culture) {
-          <p class="capture-culture">{{ 'move.captureCulture' | transloco: { culture } }}</p>
+          <p class="capture-culture">
+            {{ 'move.captureCulture' | transloco: { taking, culture } }}
+          </p>
         }
         @if (details.espionage; as espionage) {
-          <p class="capture-espionage">{{ 'move.captureEspionage' | transloco: { espionage } }}</p>
+          <p class="capture-espionage">
+            {{ 'move.captureEspionage' | transloco: { taking, espionage } }}
+          </p>
         }
         <label class="size">
           <input
@@ -135,8 +144,9 @@ export class MoveDialog {
     const from = this.move.from();
     const to = this.move.to();
     const state = this.game.state();
-    const target = to === undefined ? undefined : this.world.loaded()?.world.regions.get(to);
-    if (!state || from === undefined || !target) return undefined;
+    const world = this.world.loaded()?.world;
+    const target = to === undefined ? undefined : world?.regions.get(to);
+    if (!state || !world || from === undefined || !target) return undefined;
     const holder = state.ownership[target.id] ?? state.country;
     const language = this.preferences.language();
     const own = holder === state.country;
@@ -145,19 +155,20 @@ export class MoveDialog {
     const wars = warsBegunIn(state, target.id);
     const betrayed = wars.filter((country) => isBetrayal(state, state.country, country));
     const names = (countries: readonly CountryId[]) =>
-      countries
-        .map((id) => this.world.loaded()?.world.countries.get(id)?.names[language] ?? id)
-        .join(', ');
+      countries.map((id) => world.countries.get(id)?.names[language] ?? id).join(', ');
     const guards = Object.keys(armiesAbroad(state, target.id)).filter((country) =>
       isGuarding(state, target.id, country),
     );
     // Nothing for a region of the player's own.
     const moved = (change: number) =>
       !foreign || tenths(change) === 0 ? undefined : signed(tenths(change), language);
+    const liberates = world.ownership.get(target.id) === state.country;
     return {
       title: foreign
         ? state.abroad[target.id]?.[state.country] === undefined
-          ? 'move.attack'
+          ? liberates
+            ? 'move.liberate'
+            : 'move.attack'
           : 'move.reinforce'
         : helps
           ? 'move.help'
@@ -175,8 +186,9 @@ export class MoveDialog {
           ? signed(-REPUTATION_BETRAYAL_COST * betrayed.length, language)
           : undefined,
       capture: foreign
-        ? captureLine(conquestCost(state, target.id, state.country), language)
+        ? captureLine(conquestCost(state, world, target.id, state.country), liberates, language)
         : undefined,
+      taking: liberates ? 'move.taking.liberation' : 'move.taking.capture',
       welfare: moved(captureWelfare(state, target.id, state.country)),
       culture: moved(captureCulture(state, target.id, state.country)),
       espionage: moved(captureEspionage(state, target.id, state.country)),
@@ -237,9 +249,9 @@ function defendersLine(
 /** The dialog's line for what a capture costs the reputation, or why it costs nothing. */
 function captureLine(
   cost: number,
+  liberates: boolean,
   language: string,
-): { key: string; params: Record<string, unknown> } {
-  return cost > 0
-    ? { key: 'move.capture', params: { reputation: signed(-cost, language) } }
-    : { key: 'move.captureSupported', params: {} };
+): { key: string; reputation?: string } {
+  if (cost > 0) return { key: 'move.capture', reputation: signed(-cost, language) };
+  return { key: liberates ? 'move.captureFree' : 'move.captureSupported' };
 }

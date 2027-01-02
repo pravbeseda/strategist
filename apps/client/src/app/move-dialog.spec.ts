@@ -236,6 +236,27 @@ describe('MoveDialog', () => {
     expect(capture()).toBe('Захват: репутация −2');
   });
 
+  it("tells the attack on a region that was the player's first as a liberation, at no cost to the reputation", async () => {
+    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
+    const { fixture, capture, dialog } = await render(
+      undefined,
+      { from: 'brittany', to: 'normandy' },
+      {
+        ...start,
+        ownership: { ...start.ownership, normandy: 'DEU' },
+        attitudes: { ...start.attitudes, normandy: { DEU: 50 } },
+      },
+    );
+    const title = () => dialog()?.querySelector('h2')?.textContent;
+
+    expect(title()).toBe('Liberate Normandy');
+    expect(capture()).toBe('Liberation: no loss of reputation');
+
+    TestBed.inject(TranslocoService).setActiveLang('ru');
+    await fixture.whenStable();
+    expect(capture()).toBe('Освобождение: репутация не пострадает');
+  });
+
   it('tells that the people support the capture where they like the player best', async () => {
     const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
     const { fixture, capture } = await render(

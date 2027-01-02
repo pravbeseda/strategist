@@ -186,10 +186,11 @@ describe('battles in endTurn', () => {
     );
 
     expect(next.ownership.bavaria).toBe('FRA');
-    expect(next.army.bavaria).toBe(15_000 - 1_875);
+    // Then 13,100 partisans at 1 fall on the garrison at 1.5, for Germany, which has no other region.
+    expect(next.army.bavaria).toBe(15_000 - 1_875 - 8_733);
     expect(next.army.normandy).toBe(0);
     expect(next.abroad).toEqual({});
-    expect(next.population.bavaria).toBe(13_100_000 + (growth['bavaria'] ?? 0));
+    expect(next.population.bavaria).toBe(13_086_900 + (growth['bavaria'] ?? 0));
   });
 
   it('sends attackers the garrison outweighs home to the largest garrison next to it', () => {
@@ -275,7 +276,8 @@ describe('battles in endTurn', () => {
     );
 
     expect(next.ownership.bavaria).toBe('FRA');
-    expect(next.army.bavaria).toBe(40_000);
+    // Less the 8,733 Germany's partisans cost them.
+    expect(next.army.bavaria).toBe(40_000 - 8_733);
     expect(next.army.alsace).toBe(0);
   });
 
@@ -294,7 +296,9 @@ describe('battles in endTurn', () => {
   });
 
   it('hands the fort of a region taken empty to its taker whole', () => {
-    const next = play(attack(armed(1, { bavaria: 0, forts: { bavaria: 3 } }), 'normandy', 1));
+    const next = play(
+      attack(armed(20_000, { bavaria: 0, forts: { bavaria: 3 } }), 'normandy', 20_000),
+    );
 
     expect(next.ownership.bavaria).toBe('FRA');
     expect(next.forts).toEqual({ bavaria: 3 });
@@ -400,8 +404,9 @@ describe('income in endTurn', () => {
 
     const next = play(giveOrder(armed, world, { from: 'normandy', to: 'bavaria', size: 15_000 }));
 
-    // Bavaria's 13,100,000 people pay France, and of the 15,000 who took it 13,125 are left to pay.
-    expect(next.countries.FRA?.treasury).toBe(8_940_000 + 13_100_000 - (45_000 + 13_125) * 10);
+    // Bavaria's 13,100,000 people less 13,100 partisans pay France, and of the 15,000 who took it
+    // 13,125 are left by the battle and 4,392 by the partisans.
+    expect(next.countries.FRA?.treasury).toBe(8_940_000 + 13_086_900 - (45_000 + 4_392) * 10);
     expect(next.countries.DEU).toMatchObject({ treasury: 0, espionage: 0 });
   });
 
@@ -417,8 +422,8 @@ describe('income in endTurn', () => {
       world,
     );
 
-    expect(paid?.taxes).toBe(8_940_000 + 13_100_000);
-    expect(paid?.upkeep).toBe((45_000 + 13_125) * 10);
+    expect(paid?.taxes).toBe(8_940_000 + 13_086_900);
+    expect(paid?.upkeep).toBe((45_000 + 4_392) * 10);
     expect(paid?.income).toBe(state.countries.FRA?.treasury);
   });
 });

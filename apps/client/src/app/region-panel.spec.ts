@@ -10,7 +10,7 @@ import { GameStore } from './game';
 import { MoveStore } from './move';
 import { Preferences } from './preferences';
 import { RecruitStore } from './recruit';
-import { RegionPanel, shownAttitudes, shownNations } from './region-panel';
+import { RegionPanel, shownNations } from './region-panel';
 import { SelectionStore } from './selection';
 import {
   loadTestWorld,
@@ -1033,8 +1033,8 @@ describe('RegionPanel', () => {
       joined: { bavaria: 'DEU' },
     }));
     const game = TestBed.inject(GameStore);
-    const button = () => element.querySelector<HTMLButtonElement>('app-give-back > button');
-    const dialog = () => element.querySelector<HTMLDialogElement>('app-give-back dialog');
+    const button = () => element.querySelector<HTMLButtonElement>('app-hand-over > button');
+    const dialog = () => element.querySelector<HTMLDialogElement>('app-hand-over dialog');
 
     expect(button()?.textContent.trim()).toBe('Give back to Germany');
     button()?.click();
@@ -1055,46 +1055,76 @@ describe('RegionPanel', () => {
     expect(button()).toBeNull();
   });
 
-  it('shows the attitudes towards the countries liked best and the player, in either language', async () => {
-    TestBed.configureTestingModule({
-      imports: [RegionPanel, TEST_TRANSLOCO],
-      providers: TEST_DEVICE,
-    });
-    const start = newGame(TEST_WORLD, 'FRA', TEST_SEED);
-    TestBed.inject(MemoryGameStorage).saved = toSave({
-      ...start,
-      attitudes: { ...start.attitudes, normandy: { FRA: 61.6, DEU: 38.2 } },
-    });
-    await loadTestWorld();
-    const fixture = TestBed.createComponent(RegionPanel);
-    const element = fixture.nativeElement as HTMLElement;
-    TestBed.inject(SelectionStore).pick('normandy');
-    await fixture.whenStable();
-    await open(fixture, 'people');
+  it('hands a region over to who has a claim to it once confirmed, and brings a destroyed country back', async () => {
+    stubDialogs();
+    // Bavaria was Germany's, which is no more, and a third of its people are Austrians.
+    const { fixture, element } = await renderChanged('bavaria', (start) => ({
+      ownership: { ...start.ownership, bavaria: 'FRA' },
+      army: { ...start.army, bavaria: 1_200 },
+      nations: { ...start.nations, bavaria: { DEU: 0.5, AUT: 0.3, FRA: 0.2 } },
+    }));
+    const game = TestBed.inject(GameStore);
+    const buttons = () => [
+      ...element.querySelectorAll<HTMLButtonElement>('app-hand-over > button'),
+    ];
+    const labels = () => buttons().map((button) => button.textContent.trim());
+    const questions = () =>
+      [...element.querySelectorAll('app-hand-over dialog')].map((dialog) => [
+        textOf(dialog.querySelector('h2')),
+        textOf(dialog.querySelector('p')),
+      ]);
 
-    expect(rows(element, '.attitudes, .attitude')).toEqual([
-      'Attitude towards countries: out of 100',
-      'France: 62',
-      'Germany: 38',
+    expect(labels()).toEqual([]);
+    expect(textOf(element.querySelector('.unrest'))).toBe(
+      'May rebel to bring Germany back: 1.5% a turn',
+    );
+    await open(fixture, 'people');
+    expect(labels()).toEqual(['Bring Germany back', 'Hand over to Austria']);
+    expect(questions()).toEqual([
+      [
+        'Bring Germany back?',
+        'It gets Bavaria with its garrison, soldiers: 1,200. Our orders there are dropped, and our relations with it grow by 20.',
+      ],
+      [
+        'Hand Bavaria over to Austria?',
+        'The region goes with its garrison, soldiers: 1,200. Our orders there are dropped, and relations grow by 20.',
+      ],
     ]);
-    expect(
-      [...element.querySelectorAll<HTMLElement>('.attitude .bar span')].map(
-        ({ style }) => style.width,
-      ),
-    ).toEqual(['61.6%', '38.2%']);
 
     TestBed.inject(Preferences).setLanguage('ru');
     TestBed.inject(TranslocoService).setActiveLang('ru');
     await fixture.whenStable();
-    expect(rows(element, '.attitudes, .attitude')).toEqual([
-      'Отношение к странам: из 100',
-      'Франция: 62',
-      'Германия: 38',
-    ]);
+    expect(labels()).toEqual(['Возродить страну Германия', 'Передать стране Австрия']);
 
-    TestBed.inject(SelectionStore).pick('tyrol');
+    buttons()[0]?.click();
+    element.querySelector<HTMLButtonElement>('app-hand-over .confirm')?.click();
     await fixture.whenStable();
-    expect(rows(element, '.attitude')).toEqual(['Австрия: 50', 'Франция: 0']);
+    expect(game.state()?.ownership['bavaria']).toBe('DEU');
+    expect(game.state()?.army['bavaria']).toBe(1_200);
+    expect(labels()).toEqual([]);
+  });
+
+  it('tells that the army stays on guard in a region handed over to an ally', async () => {
+    const { fixture, element } = await renderChanged('bavaria', (start) => ({
+      turn: 5,
+      ownership: { ...start.ownership, bavaria: 'FRA', tyrol: 'DEU' },
+      relations: [
+        {
+          sides: ['DEU', 'FRA'],
+          peaceSince: 2,
+          grievance: 0,
+          sharedEnemy: 0,
+          gratitude: 0,
+          missions: [0, 0],
+          alliance: { kind: 'standing', since: 3 },
+        },
+      ],
+    }));
+    await open(fixture, 'people');
+
+    expect(textOf(element.querySelector('app-hand-over dialog p'))).toMatch(
+      /^This is our ally, so our army stays there on guard, soldiers: /,
+    );
   });
 
   it('shows the nations of a region, in either language', async () => {
@@ -1215,23 +1245,6 @@ describe('RegionPanel', () => {
       'Own land: ×1.25',
       'Training: unknown',
       "A defender's strength: from ×1.88",
-    ]);
-  });
-
-  it("lists the three countries liked best, then the player's, if need be at 0", () => {
-    const attitudes = [
-      { country: 'FRA', attitude: 60 },
-      { country: 'DEU', attitude: 40 },
-      { country: 'AUT', attitude: 30 },
-      { country: 'CHE', attitude: 20 },
-      { country: 'ITA', attitude: 10 },
-    ];
-
-    expect(shownAttitudes(attitudes, 'ITA')).toEqual([...attitudes.slice(0, 3), attitudes[4]]);
-    expect(shownAttitudes(attitudes, 'DEU')).toEqual(attitudes.slice(0, 3));
-    expect(shownAttitudes(attitudes.slice(0, 2), 'ESP')).toEqual([
-      ...attitudes.slice(0, 2),
-      { country: 'ESP', attitude: 0 },
     ]);
   });
 

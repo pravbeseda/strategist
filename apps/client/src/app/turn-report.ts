@@ -66,17 +66,19 @@ interface NewsLine {
  * What may have happened to a region, in the order the report tells it: what changed on the map,
  * the fights that changed nothing there, then what may change next. A region is told by whose it
  * was before the first fight and whose it is after the last: `returned` when the player's partisans
- * took back a region of the player's, as the turn or the game began, and `joined` when they, or its
+ * took back a region of the player's, as the turn or the game began, `liberated` when the player's
+ * army took one that was theirs as the game began, and `joined` when the partisans, or its
  * rebels, won one that was the player's at neither, and `goesOn` while an army of the player's
  * fights on there. Of a region of an ally the player guards: `defended` and `fallen`; `shared` for
- * one the player won together with an ally that took it, and `given` for one they won and gave to one. Of rebels alone: `givenBack` for a region of
- * the player's that the country its rebels joined gave back, `gaveBack` for one the player did,
+ * one the player won together with an ally that took it, and `given` for one they won and handed over. Of rebels alone: `givenBack` for a region of
+ * the player's that the country its rebels joined gave back, `gaveBack` for one the player handed over,
  * `putDown` and `crushed` for a rebellion against the player and for them that failed, `brokenOff`
  * for one that ended without its battle, `leaving` and `joining` for one that begins.
  */
 const OUTCOMES = {
   lost: { icon: ICONS.lost, tone: 'war' },
   captured: { icon: ICONS.captured, tone: 'good' },
+  liberated: { icon: ICONS.captured, tone: 'good' },
   joined: { icon: ICONS.partisans, tone: 'good' },
   returned: { icon: ICONS.partisans, tone: 'good' },
   givenBack: { icon: ICONS.peace, tone: 'good' },
@@ -110,7 +112,7 @@ interface Pair {
  * Then, a line each: the shares of the budget lowered as the treasury ran out, the soldiers
  * deserted unpaid, the wars declared on the player or begun with them, those the player's spies warn
  * of, the peace an enemy offers with what it does to the welfare, the orders dropped because an army
- * came first, the regions an ally won for the player, the alliances an ally left, and the treaties of
+ * came first, the regions an ally won for the player or another handed over to them, the alliances an ally left, and the treaties of
  * open borders a partner ended, each with the answers to the player's offers and the offers of
  * others; an offer has the button to accept it. Among them are the calls for the player's help that
  * wait for an answer and the help they have pledged, each with a way to look at a region of the
@@ -119,7 +121,7 @@ interface Pair {
  * Then the regions, under a heading for each of the `OUTCOMES`: those fought for, and the
  * rebellions broken off or begun for the player or in a region of the player's. Then the regions
  * near the player whose favourite changed, each with a heart, and last the other countries' wars,
- * peace and destruction. A region's row opens on a tap, and its button there closes the card and
+ * peace, return and destruction. A region's row opens on a tap, and its button there closes the card and
  * shows the region on the map.
  */
 @Component({
@@ -214,7 +216,7 @@ interface Pair {
           @if (view.quiet) {
             <p class="quiet">{{ 'report.quiet' | transloco }}</p>
           }
-          @if (view.pairs.length > 0 || view.destroyed.length > 0) {
+          @if (view.pairs.length + view.destroyed.length + view.revived.length > 0) {
             <ul class="world">
               @for (pair of view.pairs; track $index) {
                 <li class="chip">
@@ -231,6 +233,19 @@ interface Pair {
                       </svg>
                       <app-country-flag [country]="pair.other.id" />{{ pair.other.name }}
                     </span>
+                  </span>
+                </li>
+              }
+              @for (country of view.revived; track country.id) {
+                <li class="chip">
+                  <span class="unseen">{{
+                    'report.revived' | transloco: { country: country.name }
+                  }}</span>
+                  <span class="row" aria-hidden="true">
+                    <svg class="peace" viewBox="0 0 512 512">
+                      <path [attr.d]="icons.partisans.path" />
+                    </svg>
+                    <app-country-flag [country]="country.id" />{{ country.name }}
                   </span>
                 </li>
               }
@@ -450,7 +465,7 @@ export class TurnReport {
       heart: undefined,
       notes: [],
       fights: [],
-      joined: false,
+      won: false,
       ...parts,
     });
 
@@ -574,7 +589,8 @@ export class TurnReport {
       const partisansWon = last.won && last.people?.side === 'ours';
       // Its people may have risen against the player before, in vain.
       const gaveAway = last.won && !rebels && state.givenBack.includes(region);
-      const ours = wasOurs || world?.ownership.get(region) === player;
+      const first = world?.ownership.get(region) === player;
+      const ours = wasOurs || first;
       const kept = ally
         ? last.won
           ? 'defended'
@@ -588,7 +604,9 @@ export class TurnReport {
                 ? 'held'
                 : 'lost'
               : last.won
-                ? 'captured'
+                ? first
+                  ? 'liberated'
+                  : 'captured'
                 : 'repelled';
       // As both sides stand now: soldiers may have deserted since, or a third country come to hold it.
       const garrison = state.army[region] ?? 0;
@@ -651,7 +669,7 @@ export class TurnReport {
             : []),
         ],
         fights,
-        joined: outcome === 'joined' || state.spoils[region] !== undefined,
+        won: own(region) && !wasOurs && last.won,
       });
     }
     for (const { region, country, holder, orphaned } of report.brokenOff) {
@@ -675,7 +693,8 @@ export class TurnReport {
         key: `report.likes.${kind}`,
         params: { country: named(other).name, previous: named(previous).name },
       };
-      const follows = followsOf(kind, own(region), !!world && !!mayRebel(state, world, region));
+      const rising = world && mayRebel(state, world, region)?.country;
+      const follows = followsOf(kind, own(region), rising, player);
       return rowOf('heart', region, other, {
         left: kind === 'others' ? previous : player,
         heart: {
@@ -853,6 +872,9 @@ export class TurnReport {
             country,
           ),
         ),
+        ...report.handed.map(({ region, country }) =>
+          line('handed', ICONS.captured, 'good', { region: nameOf(region) }, country),
+        ),
         ...report.allianceLeft.map((country) =>
           line('allianceLeft', ICONS.alliance, 'war', {}, country),
         ),
@@ -905,6 +927,7 @@ export class TurnReport {
         ...report.peace.map(([one, other]) => pair(true, named(one), named(other))),
       ],
       destroyed: report.destroyed.map(named),
+      revived: report.revived.map(named),
     };
     return {
       changes: report.changes,
@@ -977,15 +1000,19 @@ function rebellionOutcome(
   return returned ? 'givenBack' : 'lost';
 }
 
-/** What follows from a region's new favourite, for one the player holds or not, that may rise or not. */
+/**
+ * What follows from a region's new favourite, for one `player` holds or not, that may rise for
+ * `rising`, if for anyone.
+ */
 function followsOf(
   kind: 'won' | 'lost' | 'others',
   own: boolean,
-  mayRise: boolean,
+  rising: CountryId | undefined,
+  player: CountryId,
 ): 'safe' | 'mayLeave' | 'mayJoin' | 'noMore' | undefined {
-  if (own) return kind === 'won' ? 'safe' : mayRise ? 'mayLeave' : undefined;
+  if (own) return rising !== undefined ? 'mayLeave' : kind === 'won' ? 'safe' : undefined;
   if (kind === 'lost') return 'noMore';
-  return kind === 'won' && mayRise ? 'mayJoin' : undefined;
+  return kind === 'won' && rising === player ? 'mayJoin' : undefined;
 }
 
 /**

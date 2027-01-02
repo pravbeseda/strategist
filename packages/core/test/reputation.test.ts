@@ -45,19 +45,20 @@ const after = (
   attitudes: GameState['attitudes'] = start.attitudes,
 ): Record<CountryId, number> =>
   Object.fromEntries(
-    Object.entries(withReputations(countries, { ...start, wars, attitudes }, turn)).map(
+    Object.entries(withReputations(countries, { ...start, wars, attitudes }, turn, world)).map(
       ([country, { reputation }]) => [country, reputation],
     ),
   );
 
 describe('conquestCost', () => {
-  it('is REPUTATION_CONQUEST_COST, and nothing where the people like the captor best', () => {
+  it('is REPUTATION_CONQUEST_COST, and nothing where the people like the captor best or it held first', () => {
     const state = { attitudes: { ...start.attitudes, baden: { DEU: 40, FRA: 50 } } };
 
-    expect(conquestCost(start, 'baden', 'FRA')).toBe(REPUTATION_CONQUEST_COST);
-    expect(conquestCost(start, 'alsace', 'FRA')).toBe(0);
-    expect(conquestCost(state, 'baden', 'FRA')).toBe(0);
-    expect(conquestCost(state, 'baden', 'DEU')).toBe(REPUTATION_CONQUEST_COST);
+    expect(conquestCost(start, world, 'baden', 'FRA')).toBe(REPUTATION_CONQUEST_COST);
+    expect(conquestCost(start, world, 'alsace', 'FRA')).toBe(0);
+    expect(conquestCost(state, world, 'baden', 'FRA')).toBe(0);
+    expect(conquestCost(state, world, 'baden', 'DEU')).toBe(0);
+    expect(conquestCost(state, world, 'baden', 'CHE')).toBe(REPUTATION_CONQUEST_COST);
   });
 });
 
@@ -65,7 +66,7 @@ describe('withReputations', () => {
   it('leaves a clean reputation clean through a quiet turn, and every other value as it was', () => {
     const countries = reputed();
 
-    expect(withReputations(countries, { ...start, wars: [] }, quiet)).toEqual(countries);
+    expect(withReputations(countries, { ...start, wars: [] }, quiet, world)).toEqual(countries);
   });
 
   it('takes REPUTATION_WAR_COST from a country that declares war, and nothing from its target', () => {
@@ -128,13 +129,11 @@ describe('withReputations', () => {
     });
   });
 
-  it('takes it from a first owner that takes back a region that likes another country best', () => {
+  it('takes nothing from a first owner that liberates a region that likes another country best', () => {
     const turn = { battles: [battle('alsace', 'FRA', 'DEU', true)], declarations: [] };
     const attitudes = { ...start.attitudes, alsace: { FRA: 40, DEU: 50 } };
 
-    expect(after(reputed(), [war('DEU', 'FRA')], turn, attitudes).FRA).toBe(
-      -REPUTATION_CONQUEST_COST,
-    );
+    expect(after(reputed(), [war('DEU', 'FRA')], turn, attitudes).FRA).toBe(0);
   });
 
   it('takes both from a country that starts a war with a region conquered', () => {

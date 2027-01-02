@@ -27,8 +27,9 @@ export interface TurnChanges {
    */
   readonly population: Change<'growth' | 'gained' | 'lost' | 'army' | 'rebels'>;
   /**
-   * The soldiers: recruited, those of the partisans and rebels who came over with a region and of the
-   * countries that joined, killed, gone over to rebels, deserted and disbanded.
+   * The soldiers: recruited, those of the partisans and rebels who came over with a region, of a
+   * region another country handed over and of the countries that joined, killed, gone over to
+   * rebels, deserted and disbanded.
    */
   readonly army: Change<'recruited' | 'joined' | 'killed' | 'wentOver' | 'deserted' | 'disbanded'>;
   readonly levels: Readonly<
@@ -124,7 +125,7 @@ const joinedTo = (country: CountryId, { joinings }: Turn): readonly Joining[] =>
   joinings.filter(({ to }) => to === country);
 
 function armyChange(played: GameState, turn: Turn): TurnChanges['army'] {
-  const { state, battles, risings, rebelBattles, deserters } = turn;
+  const { state, battles, risings, rebelBattles, handed, deserters } = turn;
   const { country, recruits, disbanding } = played;
   const people = [...risings, ...rebelBattles];
   // Each of several attackers of a garrison tells all of its losses, which count once.
@@ -150,7 +151,8 @@ function armyChange(played: GameState, turn: Turn): TurnChanges['army'] {
     recruited: total(Object.values(recruits)),
     joined:
       total(joined.map(({ attackersLeft }) => attackersLeft)) +
-      total(joinedTo(country, turn).map(({ soldiers }) => soldiers)),
+      total(joinedTo(country, turn).map(({ soldiers }) => soldiers)) +
+      total(handed.filter(({ to }) => to === country).map(({ soldiers }) => soldiers)),
     killed:
       total(attacked.map(({ attackers, attackersLeft }) => attackersLeft - attackers)) +
       total(defended.map(({ defenders, defendersLeft }) => defendersLeft - defenders)) +

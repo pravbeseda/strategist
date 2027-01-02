@@ -117,7 +117,7 @@ import { WorldStore } from './world';
     .turn > * {
       pointer-events: auto;
     }
-    /* On a narrow screen the panel of a region needs the room, and tells the attitudes itself. */
+    /* On a narrow screen the panel of a region needs the room. */
     @media (max-width: 719px) {
       .beside .legend {
         display: none;
