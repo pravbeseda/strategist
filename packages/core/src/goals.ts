@@ -44,7 +44,8 @@ export function goalsAfter(
       [other, one],
     ] as const) {
       if (country === state.country) continue;
-      const goal = goalAfter(before, state, world, dice, attacks, { country, enemy });
+      const sides = { country, enemy };
+      const goal = goalAfter(war.goals?.[country], before, state, world, dice, attacks, sides);
       if (goal) goals[country] = goal;
     }
     return Object.keys(goals).length > 0 ? { ...war, goals } : war;
@@ -52,6 +53,7 @@ export function goalsAfter(
 }
 
 function goalAfter(
+  goal: Goal | undefined,
   before: Pick<GameState, 'ownership'>,
   state: GameState,
   world: World,
@@ -66,7 +68,6 @@ function goalAfter(
     return region === undefined ? over : { region, since: turn };
   };
   const hopes = () => dice.roll() < assumedRatio(state, world, country, enemy) / HOPE_RATIO;
-  const goal = warBetween(state, country, enemy)?.goals?.[country];
   if (goal && 'ally' in goal) return warBetween(state, goal.ally, enemy) ? goal : over;
   if (goal && 'region' in goal) {
     if (ownership[goal.region] !== enemy) return next();

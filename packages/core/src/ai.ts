@@ -174,7 +174,8 @@ export const AI_MISSION_RECALL = 1 / 40;
  * Its army that fights there already counts in the odds. Last, each of its regions away from the
  * enemy sends what is sendable one step towards the nearest region next to a goal, or without one
  * next to an enemy or to an ally's that `needsHelp`, counted over the country's own regions, the
- * first on the map among equally near ones; a region with no way there stays.
+ * first on the map among equally near ones; so does one next to an enemy but to no goal, of what is
+ * above its `garrisonNeeded`. A region with no way there stays.
  */
 export function aiOrders(state: GameState, world: World, country: CountryId, dice: Dice): Order[] {
   const isFoe = enemyRegion(state, country);
@@ -217,6 +218,8 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
     let target: RegionId | undefined;
     for (const neighbour of neighboursOf(world, region)) {
       if (!isFoe(neighbour) || !mayAttack(state, country, neighbour)) continue;
+      // All next to a goal have decided on it together.
+      if (goals.includes(neighbour)) continue;
       const odds = attackOdds(state, country, region, neighbour);
       if (dice.roll() >= attackChance(state, country, neighbour, odds)) continue;
       if (
@@ -243,8 +246,12 @@ export function aiOrders(state: GameState, world: World, country: CountryId, dic
   const moves: Order[] = [];
   for (const region of regions) {
     const step = steps.get(region);
-    const size = sendable(state, region);
-    if (!step || size < 1 || sent.has(region) || fronts.has(region)) continue;
+    // A front away from the goals keeps what its border needs.
+    const spare = fronts.has(region)
+      ? (state.army[region] ?? 0) - garrisonNeeded(state, world, country, region)
+      : Infinity;
+    const size = Math.min(sendable(state, region), spare);
+    if (!step || size < 1 || sent.has(region)) continue;
     const nearer = regions.find(
       (other) => steps.get(other) === step - 1 && neighboursOf(world, region).has(other),
     );
@@ -264,13 +271,14 @@ function goalsOf(state: GameState, country: CountryId): RegionId[] {
 }
 
 /**
- * Whether `country` attacks `region` of an enemy at all: not once its goal in their war is over, but
- * for a battle its army already fights there.
+ * Whether `country` attacks `region` of an enemy at all: not once its goal in their war is over, or
+ * the war of the ally it helps, but for a battle its army already fights there.
  */
 function mayAttack(state: GameState, country: CountryId, region: RegionId): boolean {
   const holder = state.ownership[region];
   const goal = holder && warBetween(state, country, holder)?.goals?.[country];
-  return !goal || !('over' in goal) || armiesAbroad(state, region)[country] !== undefined;
+  if (!goal || armiesAbroad(state, region)[country] !== undefined) return true;
+  return 'ally' in goal ? warBetween(state, goal.ally, holder) !== undefined : !('over' in goal);
 }
 
 /**

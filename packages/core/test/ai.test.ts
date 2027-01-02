@@ -207,6 +207,68 @@ describe('aiOrders with a goal', () => {
     ]);
   });
 
+  it('gets there what another border on the way can spare', () => {
+    // Franconia, next to Swabia, which France holds, is two steps from Baden, next to the goal.
+    const start = frugalGame(depth, 'FRA', 7);
+    const sent = (swabia: number) => {
+      const state: GameState = {
+        ...start,
+        ownership: { ...start.ownership, swabia: 'FRA' },
+        army: {
+          ...start.army,
+          alsace: 900_000,
+          baden: 10,
+          palatinate: 0,
+          franconia: 20_000,
+          swabia,
+        },
+        wars: [{ sides: ['DEU', 'FRA'], calmSince: 1, goals: { DEU: alsace } }],
+      };
+      return plan(seeing(state, 'DEU'), depth, 'DEU').filter(({ from }) => from === 'franconia');
+    };
+
+    expect(sent(12_000)).toEqual([{ from: 'franconia', to: 'palatinate', size: 10_000 }]);
+    // Half of 60,000 is worth 16,000 of its defenders.
+    expect(sent(60_000)).toEqual([{ from: 'franconia', to: 'palatinate', size: 4_000 }]);
+    expect(sent(90_000)).toEqual([]);
+  });
+
+  it('leaves it to the next turn once the regions next to it have turned it down together', () => {
+    const state = aimed(alsace, {
+      saarland: 25_000,
+      baden: 25_000,
+      alsace: 100,
+      lorraine: 900_000,
+    });
+    const cultured = { ...funds(0), shares: { ...NO_SHARES, culture: 50 } };
+    const torn = { ...state, countries: { ...state.countries, DEU: cultured } };
+
+    expect(plan(torn, rhine, 'DEU', loaded(0))).toHaveLength(2);
+    expect(plan(torn, rhine, 'DEU', loaded(0.99, 0))).toEqual([]);
+  });
+
+  it('attacks nothing for an ally whose war is over by now', () => {
+    const army = { baden: 90_000, basel: 100 };
+    const both = warring(
+      [
+        ['CHE', 'DEU'],
+        ['CHE', 'FRA'],
+      ],
+      army,
+    );
+    const helping = (state: GameState): GameState => ({
+      ...state,
+      wars: state.wars.map((war) =>
+        war.sides.includes('DEU') ? { ...war, goals: { DEU: { ally: 'FRA' } } } : war,
+      ),
+    });
+
+    const attacks = (state: GameState) =>
+      plan(helping(state), rhine, 'DEU').filter(({ to }) => to === 'basel');
+    expect(attacks(both)).toEqual([{ from: 'baden', to: 'basel', size: 45_000 }]);
+    expect(attacks(warring([['CHE', 'DEU']], army))).toEqual([]);
+  });
+
   it('attacks nothing once it is over, but where its army fights already', () => {
     const over = aimed({ over: 1 }, { saarland: 50_000, baden: 50_000 });
     expect(plan(over, rhine, 'DEU')).toEqual([]);
