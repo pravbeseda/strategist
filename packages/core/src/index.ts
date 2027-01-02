@@ -217,6 +217,8 @@ export {
   RETURN_GRATITUDE,
   SHARED_ENEMY_GAIN,
   SHARED_ENEMY_LIMIT,
+  TRUCE_TURNS,
+  truceTurnsLeft,
   WAR_GRIEVANCE,
 } from './relations.ts';
 export type { RelationsLevel, RelationsReason } from './relations.ts';

@@ -27,6 +27,7 @@ import {
   giveOrder,
   newGame,
   NO_SHARES,
+  TRUCE_TURNS,
 } from '../src/index.ts';
 import type {
   CountryId,
@@ -955,6 +956,17 @@ describe('aiDeclarations', () => {
     const declared = seeds.map((seed) => declare(open, seed).declarations);
     expect(declared).toContainEqual([{ country: 'DEU', enemy: 'FRA' }]);
     expect(declared).toContainEqual([]);
+  });
+
+  it('rolls for no war on one it made peace with of late', () => {
+    const since = (peaceSince: number, turn: number) => {
+      const relations = [{ ...standing('DEU', 'FRA', 0), peaceSince }];
+      return aiDeclarations({ ...open, turn, relations }, rhine, loaded(0)).rolls;
+    };
+
+    // The state is that of the turn that begins, the roll still of the one that ends.
+    expect(since(2, 2 + TRUCE_TURNS)).toEqual([]);
+    expect(since(2, 3 + TRUCE_TURNS)).toHaveLength(1);
   });
 
   it('draws against the chance the relations of the pair give, twice WAR_CHANCE at the worst', () => {

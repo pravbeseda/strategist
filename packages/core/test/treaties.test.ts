@@ -207,7 +207,8 @@ describe('a betrayal', () => {
     /** Germany finds a target in Lorraine. */
     const chance = (borders?: Borders) => {
       const state = between('DEU', 'FRA', 0, borders);
-      const weak = { ...state, army: { ...state.army, lorraine: 1_000 } };
+      const relations = state.relations.map((one) => ({ ...one, peaceSince: 1 }));
+      const weak = { ...state, relations, army: { ...state.army, lorraine: 1_000 } };
       const { rolls } = aiDeclarations(seeing(weak, 'DEU'), rhine, loaded(1));
       return rolls.find(({ country, enemy }) => country === 'DEU' && enemy === 'FRA')?.chance ?? 0;
     };

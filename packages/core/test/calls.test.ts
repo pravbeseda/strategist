@@ -28,6 +28,7 @@ import {
   replay,
   startRecord,
   toSave,
+  TRUCE_TURNS,
   warBetween,
   withdrawCall,
 } from '../src/index.ts';
@@ -545,6 +546,70 @@ describe('a peace alone', () => {
     const events = callsAfter(both, after, rhine, against(), [], [['CHE', 'DEU']]);
 
     expect(events.deserted).toEqual([{ country: 'CHE', ally: 'FRA', enemy: 'DEU' }]);
+  });
+});
+
+describe('the truce after a peace', () => {
+  // Switzerland has left Germany, its ally, at war with France alone.
+  const left = game([allied('CHE', 'DEU', 40), pair('CHE', 'FRA')], [war('DEU', 'FRA', 'FRA')], {
+    army: { ...even, alsace: 90_000 },
+  });
+  const since = (peaceSince: number): GameState => ({
+    ...left,
+    relations: [allied('CHE', 'DEU', 40), pair('CHE', 'FRA', 0, { peaceSince })],
+  });
+  /** The turn that ends is the last of the truce, and the first after it. */
+  const last = since(TURN + 1 - TRUCE_TURNS);
+  const over = since(TURN - TRUCE_TURNS);
+
+  it('keeps a country from coming back to the war of its ally', () => {
+    for (const state of [left, last]) expect(settle(state, loaded(0)).joined).toEqual([]);
+    expect(settle(over, loaded(0)).joined).toEqual([{ country: 'CHE', enemy: 'FRA' }]);
+  });
+
+  it('frees an ally from the help an attack obliges it to, and keeps the alliance', () => {
+    const wars = [war('DEU', 'FRA', 'FRA', TURN + 1)];
+    const struck = (state: GameState) =>
+      callsAfter(
+        state,
+        { ...state, turn: TURN + 1, wars },
+        rhine,
+        loaded(0),
+        [{ country: 'FRA', enemy: 'DEU' }],
+        [],
+      );
+
+    for (const state of [left, last]) {
+      expect(struck(state)).toMatchObject({ joined: [], failures: [] });
+    }
+    expect(struck(over).joined).toEqual([{ country: 'CHE', enemy: 'FRA' }]);
+  });
+
+  it('has the player wait before they call one against the enemy it made peace with', () => {
+    const called = (wars: War[]) =>
+      game([allied('CHE', 'FRA', 30), pair('CHE', 'DEU')], wars, { army: even });
+
+    // An attack on the player obliges it no sooner.
+    for (const by of ['FRA', 'DEU']) {
+      const state = called([war('DEU', 'FRA', by)]);
+      expect(callPause(state, 'CHE', 'FRA', 'DEU')).toBe(TRUCE_TURNS);
+      expect(() => callForHelp(state, rhine, { country: 'CHE', enemy: 'DEU' })).toThrow(RangeError);
+    }
+  });
+
+  it('holds for the peace the player makes with one whose ally fights on', () => {
+    const wars = [war('CHE', 'FRA'), war('DEU', 'FRA', 'FRA')];
+    const both = game([allied('CHE', 'DEU', 40)], wars, { army: { ...even, alsace: 90_000 } });
+    for (let seed = 1; seed <= 20; seed++) {
+      let state = makePeace(
+        { ...both, relations: [...both.relations, pair('CHE', 'FRA')], seed },
+        'CHE',
+      );
+      for (let turn = 1; turn < TRUCE_TURNS; turn++) {
+        state = endTurn(state, rhine).state;
+        expect(atWar(state, 'CHE', 'FRA')).toBe(false);
+      }
+    }
   });
 });
 

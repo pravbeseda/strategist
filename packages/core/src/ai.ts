@@ -39,7 +39,12 @@ import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import { between } from './random.ts';
 import type { Dice } from './random.ts';
 import { rebelsOf } from './rebellions.ts';
-import { declarationChance, FRIENDLY_RELATIONS, relationsBetween } from './relations.ts';
+import {
+  declarationChance,
+  FRIENDLY_RELATIONS,
+  relationsBetween,
+  truceTurnsLeft,
+} from './relations.ts';
 import { REPUTATION_WAR_COST, warCost } from './reputation.ts';
 import { SHARES_LIMIT } from './shares.ts';
 import { attackerStrength, defenderStrength, guardStrength, soldiersWorth } from './strength.ts';
@@ -752,7 +757,7 @@ export interface WarRoll extends WarRisk {
  * `uncultured` of it and what its trade with the neighbour takes, as `unbound` gives it, times its
  * `boldness` and never more than `AI_WAR_CHANCE_MOST`, of which the allies of the neighbour leave
  * what is `unaided`, the same against the player as against any other country; none against a
- * friend, and no weighing of an ally. In the order of the ids.
+ * friend, and no weighing of an ally or of one in a truce with it. In the order of the ids.
  */
 export function warRisks(
   state: GameState,
@@ -760,13 +765,18 @@ export function warRisks(
   country: CountryId,
   turn: number,
 ): WarRisk[] {
-  const declaring = { turn, relations: state.relations };
+  const declaring = { ...state, turn };
   const reputation = state.countries[country]?.reputation ?? 0;
   const shares = tradeShares(state, world, country);
   const culture = state.countries[country]?.shares.culture ?? 0;
   const saved = turnsSaved(state, world, country);
   return targets(state, world, country)
-    .filter((enemy) => !warBetween(state, country, enemy) && !areAllied(state, country, enemy))
+    .filter(
+      (enemy) =>
+        !warBetween(state, country, enemy) &&
+        !areAllied(state, country, enemy) &&
+        truceTurnsLeft(declaring, country, enemy) === 0,
+    )
     .map((enemy) => {
       // No war is weighed by its own cost, a betrayal by what it costs above that.
       const betrayalCost = warCost(declaring, country, enemy) - REPUTATION_WAR_COST;
