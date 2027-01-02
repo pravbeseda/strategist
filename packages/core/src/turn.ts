@@ -11,7 +11,7 @@ import {
   aiShares,
   aiWelfare,
 } from './ai.ts';
-import type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
+import type { PeaceRoll, WarRoll } from './ai.ts';
 import { alliancesAfter } from './alliances.ts';
 import type { AllianceEvents } from './alliances.ts';
 import { soldiersFor } from './army.ts';
@@ -36,7 +36,7 @@ import {
   TURNS_PER_YEAR,
   withForts,
 } from './game.ts';
-import type { CountryState, GameState, Order, Shares, Sighting, War } from './game.ts';
+import type { CountryState, Declaration, GameState, Order, Shares, Sighting, War } from './game.ts';
 import { joiningsAfter } from './joining.ts';
 import type { JoiningEvents } from './joining.ts';
 import type { CountryId, RegionId, World } from './model.ts';

@@ -1,4 +1,3 @@
-import type { Declaration } from './ai.ts';
 import { ALLIANCE } from './alliance-rules.ts';
 import { areFree, haveRoom, partedWith } from './alliances.ts';
 import { pressure, survey } from './danger.ts';
@@ -6,6 +5,7 @@ import type { Stands, Survey } from './danger.ts';
 import {
   alliesOf,
   areAllied,
+  armiesAbroad,
   countriesAtWar,
   countryTotals,
   enemies,
@@ -13,8 +13,8 @@ import {
   sidesOf,
   warBetween,
 } from './game.ts';
-import type { Call, GameState, Help, Pledge, Relation, War } from './game.ts';
-import type { CountryId, World } from './model.ts';
+import type { Call, Declaration, GameState, Help, Pledge, Relation, War } from './game.ts';
+import type { CountryId, RegionId, World } from './model.ts';
 import { between } from './random.ts';
 import type { Dice } from './random.ts';
 import {
@@ -139,6 +139,26 @@ function mayCome(state: Stands, country: CountryId, caller: CountryId, enemy: Co
 }
 
 /**
+ * Whether `country` can get to the war of `caller` with `enemy`: it is next to the enemy, or to a
+ * region of the caller that the enemy fights for or is next to.
+ */
+function canReach(
+  state: Pick<GameState, 'ownership' | 'abroad'>,
+  world: World,
+  country: CountryId,
+  caller: CountryId,
+  enemy: CountryId,
+): boolean {
+  const isNextTo = (region: RegionId, holder: CountryId) =>
+    [...(world.neighbours.get(region) ?? [])].some((other) => state.ownership[other] === holder);
+  return Object.entries(state.ownership).some(([region, holder]) => {
+    if (holder === country) return isNextTo(region, enemy);
+    if (holder !== caller || !isNextTo(region, country)) return false;
+    return armiesAbroad(state, region)[enemy] !== undefined || isNextTo(region, enemy);
+  });
+}
+
+/**
  * The turns before `caller` may call `country` against `enemy`: those left of the truce of `country`
  * with the enemy, and, but for one its alliance `obliges`, since a refusal of one of the two; 0
  * without either.
@@ -186,9 +206,23 @@ function strongest(state: GameState, countries: readonly CountryId[]): CountryId
   );
 }
 
+/** Whether the player may call `country` against `enemy`: it `mayBeCalled` and `canReach` the war. */
+export function mayCall(
+  state: GameState,
+  world: World,
+  country: CountryId,
+  enemy: CountryId,
+): boolean {
+  const { country: player } = state;
+  return (
+    mayBeCalled(state, world, country, player, enemy) &&
+    canReach(state, world, country, player, enemy)
+  );
+}
+
 /**
- * The enemy the player would call `country` to their help against: the strongest of those it may be
- * called against, if any, one without a `callPause` before the others.
+ * The enemy the player would call `country` to their help against: the strongest of those they
+ * `mayCall` it against, if any, one without a `callPause` before the others.
  */
 export function enemyToCallAgainst(
   state: GameState,
@@ -196,22 +230,19 @@ export function enemyToCallAgainst(
   country: CountryId,
 ): CountryId | undefined {
   const { country: player } = state;
-  const against = enemies(state, player).filter((enemy) =>
-    mayBeCalled(state, world, country, player, enemy),
-  );
+  const against = enemies(state, player).filter((enemy) => mayCall(state, world, country, enemy));
   const now = against.filter((enemy) => callPause(state, country, player, enemy) === 0);
   return strongest(state, now.length > 0 ? now : against);
 }
 
 /**
  * Calls `country` to the player's help against `enemy`, which it answers as the turn ends. Throws
- * `RangeError` for one that `mayBeCalled` no more, or not before a `callPause`.
+ * `RangeError` for one the player `mayCall` no more, or not before a `callPause`.
  */
 export function callForHelp(state: GameState, world: World, { country, enemy }: Help): GameState {
   const fights = warBetween(state, state.country, enemy) !== undefined;
   const may =
-    mayBeCalled(state, world, country, state.country, enemy) &&
-    callPause(state, country, state.country, enemy) === 0;
+    mayCall(state, world, country, enemy) && callPause(state, country, state.country, enemy) === 0;
   if (!fights || !may) {
     throw new RangeError(`${state.country} may not call ${country} for help against ${enemy}`);
   }
@@ -315,12 +346,13 @@ export interface CallEvents {
  * calls that oblige them are settled: one whose war is over, whom the player helps, or that has
  * just ended the alliance by a refusal, is done with, any other waits for `ALLIANCE.callTurns`.
  * Then each country attacked calls its allies, in the order of their ids, but for those in a truce
- * with who attacked it. The other calls to the player wait while the caller is in danger. Last,
- * each other country at war calls one of those it may and that no `callPause` keeps from it, the
- * likeliest to come, with a chance that rises with the danger as `ALLIANCE.calls` tells. A country
- * the AI plays that comes goes to war with the enemy at once and allies with the caller; the
- * player's call waits in `calls`, one at most of each country, and none beside a pledge to it or
- * its petition. An ally that refuses where it is obliged to come ends the alliance.
+ * with who attacked it and those that cannot get to the war. The other calls to the player wait
+ * while the caller is in danger. Last, each other country at war calls one of those it may, that
+ * `canReach` the war and that no `callPause` keeps from it, the likeliest to come, with a chance
+ * that rises with the danger as `ALLIANCE.calls` tells. A country the AI plays that comes goes to
+ * war with the enemy at once and allies with the caller; the player's call waits in `calls`, one at
+ * most of each country, and none beside a pledge to it or its petition. An ally that refuses where
+ * it is obliged to come ends the alliance.
  */
 export function callsAfter(
   played: GameState,
@@ -408,6 +440,7 @@ export function callsAfter(
     if (attacked === player || warBetween(now, foe, attacked)?.attack?.by !== foe) continue;
     for (const ally of alliesOf(now, attacked)) {
       if (!holds(ally) || !mayCome(now, ally, attacked, foe) || inTruce(ally, foe)) continue;
+      if (!canReach(now, world, ally, attacked, foe)) continue;
       if (ally !== player) {
         answer(now, ally, attacked, foe, chanceToCome(now, found, ally, attacked, foe));
       } else if (!bound(attacked) && !helps(now, player, attacked, foe)) {
@@ -439,6 +472,7 @@ export function callsAfter(
       if (!holds(country) || !mayCome(now, country, caller, enemy)) continue;
       if (country === player && (bound(caller) || helps(now, player, caller, enemy))) continue;
       if (inTruce(country, enemy) || callPause(now, country, caller, enemy) > 0) continue;
+      if (!canReach(now, world, country, caller, enemy)) continue;
       const chance = chanceToCome(now, found, country, caller, enemy);
       if (!best || chance > best.chance) best = { country, chance };
     }

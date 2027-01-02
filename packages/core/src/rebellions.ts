@@ -1,5 +1,6 @@
 import { leftOnGuard } from './abroad.ts';
 import { mayAlly } from './alliances.ts';
+import { mayCall } from './calls.ts';
 import {
   ATTITUDE_LIMIT,
   attitudeOf,
@@ -17,7 +18,6 @@ import type { Dice } from './random.ts';
 import { relationsOnReturn } from './relations.ts';
 import { standingSightings } from './sightings.ts';
 import { soldiersWorth } from './strength.ts';
-import { neighbourCountries } from './trade.ts';
 import { maySign } from './treaties.ts';
 import { welfareOf } from './welfare.ts';
 
@@ -144,9 +144,10 @@ export function heirOf(
  * joined the player goes back with the garrison that stands there, and its people `coolTowards` the
  * player; in one won for an ally the player's army stays and guards it. A rebellion to join that
  * country is over. The player's orders, recruitment and fort there are dropped, and so are the
- * missions, the offers of open borders and of alliances and the calls for help that lose their
- * border. The player remembers the garrison as the last turn left it, and the spies of every country see by the borders
- * that are left. Throws `RangeError` for a region without one to give it to.
+ * missions, the offers of open borders and of alliances that lose their border and the calls for
+ * help that lose their way to the war. The player remembers the garrison as the last turn left it,
+ * and the spies of every country see by the borders that are left. Throws `RangeError` for a region
+ * without one to give it to.
  */
 export function giveBack(state: GameState, world: World, region: RegionId): GameState {
   const heir = heirOf(state, region);
@@ -160,9 +161,6 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     maySign({ ...state, ownership }, world, state.country, country);
   const allying = (country: CountryId) =>
     mayAlly({ ...state, ownership }, world, state.country, country);
-  const callable = (country: CountryId) =>
-    areAllied(state, state.country, country) ||
-    neighbourCountries({ ownership }, world, state.country).has(country);
   const won = state.spoils[region] !== undefined;
   const { army, abroad } = won ? leftOnGuard(state, region, state.country) : state;
   const seen = {
@@ -185,7 +183,9 @@ export function giveBack(state: GameState, world: World, region: RegionId): Game
     offered: state.offered.filter(signing),
     allianceOffers: state.allianceOffers.filter(allying),
     allianceOffered: state.allianceOffered.filter(allying),
-    asked: state.asked.filter(({ country }) => callable(country)),
+    asked: state.asked.filter(({ country, enemy }) =>
+      mayCall({ ...state, ownership }, world, country, enemy),
+    ),
     orders: state.orders.filter(({ from, to }) => from !== region && to !== region),
     fortifying: state.fortifying.filter((other) => other !== region),
     attitudes: won ? state.attitudes : coolTowards(state.attitudes, region, state.country),

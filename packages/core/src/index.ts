@@ -23,7 +23,7 @@ export {
   aiTraining,
   aiWelfare,
 } from './ai.ts';
-export type { Declaration, PeaceRoll, WarRoll } from './ai.ts';
+export type { PeaceRoll, WarRoll } from './ai.ts';
 export {
   ARMY,
   armyUpkeep,
@@ -146,6 +146,7 @@ export type {
   Answer,
   Call,
   CountryState,
+  Declaration,
   FortStep,
   GameState,
   Help,
