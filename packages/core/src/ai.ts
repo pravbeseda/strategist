@@ -765,7 +765,7 @@ export function warRisks(
   country: CountryId,
   turn: number,
 ): WarRisk[] {
-  const declaring = { turn, relations: state.relations };
+  const declaring = { ...state, turn };
   const reputation = state.countries[country]?.reputation ?? 0;
   const shares = tradeShares(state, world, country);
   const culture = state.countries[country]?.shares.culture ?? 0;
@@ -775,7 +775,7 @@ export function warRisks(
       (enemy) =>
         !warBetween(state, country, enemy) &&
         !areAllied(state, country, enemy) &&
-        truceTurnsLeft({ ...state, turn }, country, enemy) === 0,
+        truceTurnsLeft(declaring, country, enemy) === 0,
     )
     .map((enemy) => {
       // No war is weighed by its own cost, a betrayal by what it costs above that.
