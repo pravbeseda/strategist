@@ -79,6 +79,12 @@ export interface War {
   readonly attack?: { readonly by: CountryId; readonly turn: number };
 }
 
+/** A declaration of war by `country` on `enemy`. */
+export interface Declaration {
+  readonly country: CountryId;
+  readonly enemy: CountryId;
+}
+
 /** What the past left between two countries, in whole points; `relationsReasons` reads it. */
 export interface Relation {
   /** The two countries, in the order of their ids. */

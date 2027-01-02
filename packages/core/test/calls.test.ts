@@ -14,6 +14,7 @@ import {
   enemyToCallAgainst,
   fromRecord,
   fromSave,
+  giveBack,
   giveOrder,
   GRIEVANCE_HEALING,
   helpChance,
@@ -33,6 +34,7 @@ import {
   withdrawCall,
 } from '../src/index.ts';
 import type { Call, CountryId, GameState, Pledge, Relation, War } from '../src/index.ts';
+import type { Dice } from '../src/random.ts';
 import { against, alps, frugalGame, funds, loaded, rhine, standing } from './worlds.ts';
 
 const TURN = 41;
@@ -67,8 +69,12 @@ const grievanceOf = (state: GameState, other: CountryId, one: CountryId = 'FRA')
 const atWar = (state: GameState, one: CountryId, other: CountryId) =>
   warBetween(state, one, other) !== undefined;
 /** The calls of a turn that did nothing else, from `state` played to the next turn. */
-const settle = (state: GameState, dice = against(), changes: Partial<GameState> = {}) =>
-  callsAfter(state, { ...state, turn: TURN + 1, ...changes }, rhine, dice, [], []);
+const settle = (
+  state: GameState,
+  dice = against(),
+  changes: Partial<GameState> = {},
+  world = rhine,
+) => callsAfter(state, { ...state, turn: TURN + 1, ...changes }, world, dice, [], []);
 /** Nobody of them is beaten: every army is worth as much. */
 const even = { alsace: 5_000, lorraine: 5_000, saarland: 5_000, baden: 5_000, basel: 10_000 };
 const { help, obliged, callTurns } = ALLIANCE;
@@ -610,6 +616,84 @@ describe('the truce after a peace', () => {
         expect(atWar(state, 'CHE', 'FRA')).toBe(false);
       }
     }
+  });
+});
+
+describe('help from who cannot get to the war', () => {
+  /** Lorraine is French, next to Saarland alone; Basel, Swiss, is next to Baden behind it. */
+  const far = (country: CountryId, changes: Partial<GameState> = {}): GameState => ({
+    ...frugalGame(alps, country, 7),
+    turn: TURN,
+    ownership: {
+      ...{ lorraine: 'FRA', saarland: 'DEU', baden: 'DEU', basel: 'CHE' },
+      ...{ alsace: 'ITA', piedmont: 'ITA' },
+    },
+    army: { ...even, lorraine: 90_000, piedmont: 5_000 },
+    relations: [allied('CHE', 'DEU', 40), pair('DEU', 'FRA'), pair('DEU', 'ITA', -90)],
+    wars: [war('DEU', 'FRA', 'FRA')],
+    ...changes,
+  });
+  const inBaden = { abroad: { baden: { FRA: 1_000 } } };
+  const help = { country: 'CHE', enemy: 'FRA' };
+  const struck = (state: GameState, dice: Dice) =>
+    callsAfter(
+      state,
+      { ...state, turn: TURN + 1, wars: [war('DEU', 'FRA', 'FRA', TURN + 1)] },
+      alps,
+      dice,
+      [{ country: 'FRA', enemy: 'DEU' }],
+      [],
+    );
+
+  it('is not asked of an ally as one is attacked, and ends no alliance', () => {
+    for (const dice of [loaded(0), against()]) {
+      expect(struck(far('ITA'), dice)).toMatchObject({ joined: [], failures: [] });
+    }
+    expect(struck(far('CHE'), against()).calls).toEqual([]);
+  });
+
+  it('is asked once the enemy fights in a region next to the ally, or is next to one', () => {
+    expect(struck(far('ITA', inBaden), loaded(0)).joined).toEqual([help]);
+    expect(struck(far('CHE', inBaden), against()).calls).toEqual([
+      { country: 'DEU', enemy: 'FRA', since: TURN + 1, obliged: true },
+    ]);
+    const ownership = { ...far('ITA').ownership, alsace: 'FRA', basel: 'ITA', piedmont: 'CHE' };
+    expect(struck(far('ITA', { ownership }), loaded(0)).joined).toEqual([help]);
+  });
+
+  it('is not asked by one in danger either', () => {
+    expect(settle(far('ITA'), loaded(0), {}, alps).joined).toEqual([]);
+    expect(settle(far('ITA', inBaden), loaded(0), {}, alps).joined).toEqual([help]);
+    expect(settle(far('CHE'), loaded(0), {}, alps).calls).toEqual([]);
+  });
+
+  it('is not for the player to ask', () => {
+    const player = far('DEU');
+    expect(enemyToCallAgainst(player, alps, 'CHE')).toBeUndefined();
+    expect(() => callForHelp(player, alps, help)).toThrow(RangeError);
+    expect(enemyToCallAgainst(far('DEU', inBaden), alps, 'CHE')).toBe('FRA');
+  });
+
+  it('asked on a build that allowed it is asked no more as the game loads', () => {
+    const load = (state: GameState) =>
+      fromSave(alps, JSON.parse(JSON.stringify(toSave({ ...state, asked: [help] }))));
+    expect(load(far('DEU'))).toEqual(far('DEU'));
+    expect(load(far('DEU', inBaden))?.asked).toEqual([help]);
+    // Nor is one against a country in a truce with who was called.
+    const relations = [allied('CHE', 'DEU', 40), pair('CHE', 'FRA', 0, { peaceSince: TURN })];
+    expect(load(far('DEU', { ...inBaden, relations }))?.asked).toEqual([]);
+  });
+
+  it('is asked no more once the player gives back the region on the way', () => {
+    const { ownership } = far('DEU');
+    const through = far('DEU', {
+      ownership: { ...ownership, alsace: 'DEU' },
+      joined: { alsace: 'ITA' },
+    });
+    const called = callForHelp(through, alps, help);
+
+    expect(called.asked).toEqual([help]);
+    expect(giveBack(called, alps, 'alsace').asked).toEqual([]);
   });
 });
 

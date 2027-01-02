@@ -33,7 +33,7 @@ import {
   REPUTATION_LIMIT,
   warBetween,
 } from './game.ts';
-import type { GameState, Order, Shares, War } from './game.ts';
+import type { Declaration, GameState, Order, Shares, War } from './game.ts';
 import type { CountryId, RegionId, World } from './model.ts';
 import { PARTISAN_STRENGTH, uprising } from './partisans.ts';
 import { between } from './random.ts';
@@ -721,12 +721,6 @@ function spared(state: GameState, world: World, country: CountryId): number {
   const means = (state.countries[country]?.treasury ?? 0) + AI_MEANS_TURNS * disposable;
   const left = price > 0 ? means / (means + price) : 1;
   return left * (enemies(state, country).length > 0 ? AI_WAR_SPARES : 1);
-}
-
-/** A declaration of war by `country` on `enemy`. */
-export interface Declaration {
-  readonly country: CountryId;
-  readonly enemy: CountryId;
 }
 
 /** What a country weighs before it may declare war on a neighbour at peace with it. */

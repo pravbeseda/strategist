@@ -1,6 +1,6 @@
 import { ALLIANCE } from './alliance-rules.ts';
 import { mayAlly } from './alliances.ts';
-import { mayBeCalled } from './calls.ts';
+import { mayAsk, mayBeCalled } from './calls.ts';
 import { TRAINING_LIMIT } from './army.ts';
 import { ATTITUDE_LIMIT } from './culture.ts';
 import { spiedRegions } from './espionage.ts';
@@ -269,7 +269,8 @@ export function fromSave(world: World, saved: unknown): GameState | undefined {
     calls,
     pledges,
     petitions,
-    asked,
+    // Earlier builds let the player call who cannot get to the war or is in a truce with the enemy.
+    asked: asked.filter((help) => mayAsk({ ...standing, turn, abroad }, world, help)),
     answered,
     seed,
     countries,
